@@ -1,0 +1,11 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521
+cpu: Apple M4 Max
+BenchmarkGeneratorEquation-16    	 1307786	       275.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeneratorEquation-16    	 1306347	       275.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeneratorEquation-16    	 1286260	       279.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeneratorEquation-16    	 1282574	       280.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeneratorEquation-16    	 1291638	       278.6 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/roasbeef/libp521	2.709s

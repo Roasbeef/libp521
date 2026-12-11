@@ -1,0 +1,30 @@
+goos: darwin
+goarch: arm64
+cpu: Apple M4 Max
+BenchmarkP521/IsOnCurve-16         	  524077	       663.3 ns/op	     408 B/op	       5 allocs/op
+BenchmarkP521/IsOnCurve-16         	  543214	       654.6 ns/op	     408 B/op	       5 allocs/op
+BenchmarkP521/IsOnCurve-16         	  488493	       668.5 ns/op	     408 B/op	       5 allocs/op
+BenchmarkP521/IsOnCurve-16         	  548383	       656.0 ns/op	     408 B/op	       5 allocs/op
+BenchmarkP521/IsOnCurve-16         	  549031	       655.5 ns/op	     408 B/op	       5 allocs/op
+BenchmarkP521/Add-16               	   12393	     29038 ns/op	    1248 B/op	      15 allocs/op
+BenchmarkP521/Add-16               	   12387	     29078 ns/op	    1248 B/op	      15 allocs/op
+BenchmarkP521/Add-16               	   12265	     29399 ns/op	    1248 B/op	      15 allocs/op
+BenchmarkP521/Add-16               	   12050	     29750 ns/op	    1248 B/op	      15 allocs/op
+BenchmarkP521/Add-16               	   12301	     29297 ns/op	    1248 B/op	      15 allocs/op
+BenchmarkP521/Double-16            	   12196	     29412 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/Double-16            	   12703	     28547 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/Double-16            	   12496	     28737 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/Double-16            	   12559	     28642 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/Double-16            	   12717	     28270 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/ScalarBaseMult-16    	    1914	    187814 ns/op	     696 B/op	       9 allocs/op
+BenchmarkP521/ScalarBaseMult-16    	    1920	    188984 ns/op	     696 B/op	       9 allocs/op
+BenchmarkP521/ScalarBaseMult-16    	    1880	    189596 ns/op	     696 B/op	       9 allocs/op
+BenchmarkP521/ScalarBaseMult-16    	    1899	    192484 ns/op	     696 B/op	       9 allocs/op
+BenchmarkP521/ScalarBaseMult-16    	    1864	    187746 ns/op	     696 B/op	       9 allocs/op
+BenchmarkP521/ScalarMult-16        	     543	    659164 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/ScalarMult-16        	     553	    651918 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/ScalarMult-16        	     549	    652401 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/ScalarMult-16        	     554	    666731 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/ScalarMult-16        	     534	    659420 ns/op	     840 B/op	      10 allocs/op
+PASS
+ok  	command-line-arguments	9.335s
