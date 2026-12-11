@@ -66,7 +66,8 @@ for the assumptions and input ranges behind the entries below.
 - `point.add` has [`wp_point_add`](../../../lean-goose/PointAdd.lean).
 - `point.double` has [`wp_point_double`](../../../lean-goose/PointAdd.lean).
 - `lookup` has [`wp_lookup`](../../../lean-goose/Lookup.lean).
-- Translated with proof open — `point.mul`, `point.equal`, `lift`, `point.compressed`, `parsePoint`.
+- `point.mul` has [`wp_point_mul`](../../../lean-goose/PointMul.lean).
+- Translated with proof open — `point.equal`, `lift`, `point.compressed`, `parsePoint`.
 
 ### [product_generated.go](../../../internal/curve/product_generated.go)
 

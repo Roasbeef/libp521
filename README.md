@@ -91,4 +91,6 @@ composes the generated multiplication and squaring methods to compute
 $x^{p-2} \bmod p$ across the full addition chain.
 The [point proofs](docs/wiki/implementation/points.md#from-go-coordinates-to-a-group-operation)
 connect the translated addition and doubling formulas to the P-521 group
-through a shared model of the three output coordinates.
+through a shared model of the three output coordinates. The
+[variable-base multiplication proof](lean-goose/PointMul.lean)
+uses both operations to build the table and process all 521 bits.

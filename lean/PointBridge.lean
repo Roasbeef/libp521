@@ -39,11 +39,56 @@ theorem twice_correct (a : Triple) {q : curve.Point} (ha : represents a.coords q
   rw [eq]
   exact doubling ha
 
+theorem row_correct (a : Triple) {q : curve.Point} (ha : represents a.coords q)
+    (i : Nat) : represents (a.row i).coords (i • q) := by
+  induction i using Nat.strong_induction_on with
+  | h i ih =>
+    rw [row]
+    split
+    · subst i
+      rw [zero_smul ℕ q]
+      exact ⟨1,one_ne_zero,by simp [coords,scale,xyz]⟩
+    split
+    · subst i
+      simpa using ha
+    have d := twice_correct _ (ih (i/2) (by omega))
+    rw [← mul_smul] at d
+    dsimp only
+    split
+    · rwa [show 2 * (i / 2) = i by omega] at d
+    · have h := sum_correct _ _ d ha
+      rwa [← succ_nsmul,show 2 * (i / 2) + 1 = i by omega] at h
+
+theorem scanDigits_correct (a : Triple) {q : curve.Point} (ha : represents a.coords q)
+    (k n : Nat) (hk : k < 2 * 16^n) : represents (a.scanDigits k n).coords (k • q) := by
+  induction n generalizing k with
+  | zero =>
+    rw [scanDigits]
+    split
+    · subst k
+      rw [zero_smul ℕ q]
+      exact ⟨1,one_ne_zero,by simp [coords,scale,xyz]⟩
+    · rw [show k = 1 by omega,one_smul]
+      exact ha
+  | succ n ih =>
+    rw [pow_succ] at hk
+    have h := ih (k/16) (by omega)
+    have d := twice_correct _ (twice_correct _ (twice_correct _ (twice_correct _ h)))
+    have next := sum_correct _ _ d (row_correct a ha (k%16))
+    simp only [← mul_smul,← add_smul] at next
+    rw [scanDigits]
+    rwa [show 2 * (2 * (2 * (2 * (k/16)))) + k%16 = k by omega] at next
+
+theorem mul_correct (a : Triple) {q : curve.Point} (ha : represents a.coords q)
+    (k : Nat) (hk : k < 2^521) : represents (a.scanDigits k 130).coords (k • q) :=
+  scanDigits_correct a ha k 130 hk
+
 end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct] do
+  for name in [``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
+      ``P521.Spec.Triple.mul_correct] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

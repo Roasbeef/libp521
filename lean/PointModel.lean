@@ -47,5 +47,17 @@ def sum (a b : Triple) : Triple :=
   ⟨minus (mul xy plus) (mul yz v),add (mul plus neg) (mul w v),
     add (mul yz neg) (mul xy w)⟩
 
+-- Row zero is implicit. Each pass fills the next pair of rows.
+def row (a : Triple) (i : Nat) : Triple :=
+  if i = 0 then ⟨0,1,0⟩ else if i = 1 then a else
+    let d := (row a (i/2)).twice
+    if i%2 = 0 then d else d.sum a
+termination_by i
+
+-- The accumulator contains the high bit followed by n four-bit digits.
+def scanDigits (a : Triple) (k : Nat) : Nat → Triple
+  | 0 => if k = 0 then ⟨0,1,0⟩ else a
+  | n+1 => (scanDigits a (k/16) n).twice.twice.twice.twice.sum (a.row (k%16))
+
 end Triple
 end P521.Spec

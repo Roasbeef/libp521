@@ -48,6 +48,13 @@ adding P for slot 2i+1. Start with P if bit 520 is set, or the identity
 otherwise. That leaves exactly 130 four-bit digits. Given a prefix j,
 four doublings followed by the selected addition turn jP into (16j+d)P.
 
+The [Go loop proof](../../../lean-goose/PointMul.lean) counts down the
+remaining windows $j$. At the start of each pass, the accumulator
+represents $\lfloor k/16^j \rfloor P$. The next index is $4j-4$.
+For $j=1$ the loop consumes the low nibble, then the index becomes
+$-4$ and the loop exits. The [group proof](../../../lean/PointBridge.lean)
+shows why this works for every 521-bit input, including $k=0$.
+
 The lookup starts at the identity and scans slots 1 through 15. For a
 digit d and slot i, the word (d XOR i) − 1 has its high bit set only
 when d = i. A zero digit selects no slot, so the identity survives.

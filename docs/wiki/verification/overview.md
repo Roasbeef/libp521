@@ -78,8 +78,8 @@ inputs already contain adjusted nonce points and weighted public keys.
 agrees with complete addition, including at infinity. It constructs the
 multiples recursively and proves that the high bit and 130 base-16 digits
 compute kP for every k below 2⁵²¹. A separate word lemma covers the
-lookup mask. The connection from the indexed table model to the Go
-scan and limb reads still needs a refinement proof.
+lookup mask. The Go proof below uses the same recurrence over canonical
+coordinate triples so both Lean builds can import it.
 
 [FixedBase.lean](../../../lean/FixedBase.lean) proves the signed
 five-bit recurrence for every 521-bit scalar. Its invariant accounts
@@ -184,6 +184,15 @@ contains something else. Digits 1 through 15 return the corresponding
 row. The caller retains the original table. The proof leaves the
 construction of the multiples to `point.mul` and makes no timing claim.
 
+[PointMul.lean](../../../lean-goose/PointMul.lean) proves the translated
+`point.mul` constructs all 15 nonzero rows, reads the high bit and
+processes each four-bit window. Given canonical coordinates and a
+nine-limb scalar $0 \le k < 2^{521}$, the returned coordinates encode
+`Triple.scanDigits a k 130`. For an input representing $P$,
+[`Triple.mul_correct`](../../../lean/PointBridge.lean) proves those
+coordinates represent $kP$. This covers zero and infinity. The separate
+fixed-base path uses a different table and digit schedule.
+
 [PointOps.lean](../../../lean-goose/PointOps.lean) composes the field addition and subtraction
 proofs. Tripling calls the adder twice and returns 3x mod p for x < p.
 Point negation leaves X and Z intact and computes (p − Y) mod p for
@@ -248,9 +257,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 35 have audited proofs under the
+methods. Of the 95 translated bodies, 36 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 59 have no refinement theorem yet. Another 20 remain
+premise, and 58 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
