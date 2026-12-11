@@ -4,7 +4,7 @@ import Spec
 namespace Perennial
 noncomputable section
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
-open github_com.roasbeef.libp521
+open github_com.roasbeef.libp521.internal.curve
 
 def primeWords : GoArray w64 9 :=
   array.mk 9 (List.replicate 8 (W64 18446744073709551615) ++ [W64 511])
@@ -51,11 +51,11 @@ macro "normalizeWords" : tactic => `(tactic|
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.Assumptions]
+variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
 
 
 theorem wp_prime :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521 }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
       (App (Val (@! prime)) (Val #()))
     {{ RET #primeWords; True }} := by
   wp_start
@@ -65,7 +65,7 @@ theorem wp_prime :
   wp_end
 
 theorem wp_order :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521 }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
       (App (Val (@! order)) (Val #()))
     {{ RET #orderWords; True }} := by
   wp_start
@@ -75,7 +75,7 @@ theorem wp_order :
   wp_end
 
 theorem wp_curveB :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521 }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
       (App (Val (@! curveB)) (Val #()))
     {{ RET #bWords; True }} := by
   wp_start
@@ -85,7 +85,7 @@ theorem wp_curveB :
   wp_end
 
 theorem wp_basePoint :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521 }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
       (App (Val (@! basePoint)) (Val #()))
     {{ RET #(point.mk gxWords gyWords (array.mk 9 ((List.replicate 9 (zero_val w64)).set 0 (W64 1)))); True }} := by
   wp_start
@@ -95,7 +95,7 @@ theorem wp_basePoint :
   wp_end
 
 theorem wp_infinity :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521 }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
       (App (Val (@! infinity)) (Val #()))
     {{ RET #(point.mk (zero_val field) (array.mk 9 ((List.replicate 9 (zero_val w64)).set 0 (W64 1))) (zero_val field)); True }} := by
   wp_start

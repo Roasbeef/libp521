@@ -4,7 +4,7 @@ import Perennial.Proof.math.bits.Mul64
 namespace Perennial
 noncomputable section
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
-open github_com.roasbeef.libp521
+open github_com.roasbeef.libp521.internal.curve
 
 -- Add64 computes the carry from the top bit of this expression.
 def carry64 (x y c : w64) :=
@@ -29,7 +29,7 @@ theorem carry64_nat (x y c : w64) (hc : c.toNat ≤ 1) :
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.Assumptions]
+variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
 
 theorem wp_add64 (x y c : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.math.bits }}
@@ -41,7 +41,7 @@ theorem wp_add64 (x y c : w64) :
   wp_end
 
 theorem wp_mac (a b t c : w64) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521 }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
       (App (App (App (App (Val (@! mac)) (Val #a)) (Val #b)) (Val #t)) (Val #c))
     {{ (hi lo : w64), RET (PairV #hi #lo);
        ⌜lo.toNat + 2^64 * hi.toNat = a.toNat*b.toNat+t.toNat+c.toNat⌝ }} := by

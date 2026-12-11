@@ -1,5 +1,5 @@
-// Package p521 contains experimental arithmetic for secp521r1.
-package p521
+// Package curve contains experimental arithmetic for secp521r1.
+package curve
 
 import (
 	"encoding/binary"
@@ -18,9 +18,11 @@ func decode(in [66]byte) (field, bool) {
 	for i := 0; i < 8; i++ {
 		x[i] = binary.BigEndian.Uint64(in[58-8*i:])
 	}
+
 	if x[8] > topMask || x == prime() {
 		return field{}, false
 	}
+
 	return x, true
 }
 
@@ -34,6 +36,7 @@ func (x field) bytes() (out [66]byte) {
 	for i := 0; i < 8; i++ {
 		binary.BigEndian.PutUint64(out[58-8*i:], x[i])
 	}
+
 	return out
 }
 
@@ -50,11 +53,14 @@ func (x field) add(y field) (z field) {
 	for i := 0; i < 9; i++ {
 		z[i], c = bits.Add64(x[i], y[i], c)
 	}
+
+	// A carry past bit 520 cancels the initial increment modulo p.
 	borrow := correction(z[8])
 	z[8] &= topMask
 	for i := 0; i < 9; i++ {
 		z[i], borrow = bits.Sub64(z[i], 0, borrow)
 	}
+
 	return z
 }
 
@@ -62,6 +68,7 @@ func (x field) sub(y field) field {
 	for i := 0; i < 8; i++ {
 		y[i] = ^y[i]
 	}
+
 	y[8] ^= topMask
 	return x.add(y)
 }
@@ -83,6 +90,7 @@ func reduce(t *[18]uint64) field {
 		lo[i] = t[i]
 		hi[i] = t[i+8]>>9 | t[i+9]<<55
 	}
+
 	lo[8] = t[8] & topMask
 	hi[8] = t[16] >> 9
 	return lo.add(hi)
@@ -97,6 +105,7 @@ func (x field) mul(y field) field {
 		}
 		t[i+9] = c
 	}
+
 	return reduce(&t)
 }
 
@@ -111,16 +120,19 @@ func (x field) square() field {
 		}
 		t[i+9] = c
 	}
+
 	var c uint64
 	for i := 0; i < 18; i++ {
 		t[i], c = bits.Add64(t[i], t[i], c)
 	}
+
 	// The doubled sum is at most x², so its final carry is zero.
 	for i := 0; i < 9; i++ {
 		hi, lo := bits.Mul64(x[i], x[i])
 		t[2*i], c = bits.Add64(t[2*i], lo, c)
 		t[2*i+1], c = bits.Add64(t[2*i+1], hi, c)
 	}
+
 	return reduce(&t)
 }
 
@@ -128,6 +140,7 @@ func (x field) squares(n int) field {
 	for i := 0; i < n; i++ {
 		x = x.square()
 	}
+
 	return x
 }
 
@@ -140,6 +153,7 @@ func (x field) inverse() field {
 	for n := 4; n < 512; n *= 2 {
 		z = z.squares(n).mul(z)
 	}
+
 	z = z.squares(4).mul(x4)
 	z = z.squares(2).mul(x2)
 	z = z.square().mul(x)

@@ -1,4 +1,4 @@
-package p521
+package curve
 
 import "math/bits"
 
@@ -6,10 +6,16 @@ import "math/bits"
 type scalar [9]uint64
 
 func order() scalar {
-	return scalar{0xbb6fb71e91386409, 0x3bb5c9b8899c47ae, 0x7fcc0148f709a5d0, 0x51868783bf2f966b, 0xfffffffffffffffa, ^uint64(0), ^uint64(0), ^uint64(0), 0x1ff}
+	return scalar{
+		0xbb6fb71e91386409, 0x3bb5c9b8899c47ae, 0x7fcc0148f709a5d0,
+		0x51868783bf2f966b, 0xfffffffffffffffa, ^uint64(0),
+		^uint64(0), ^uint64(0), 0x1ff,
+	}
 }
 
-func (a scalar) bytes() [66]byte { return field(a).bytes() }
+func (a scalar) bytes() [66]byte {
+	return field(a).bytes()
+}
 
 func parseScalar(buf [66]byte) (scalar, bool) {
 	x, ok := decode(buf)
@@ -18,6 +24,7 @@ func parseScalar(buf [66]byte) (scalar, bool) {
 	if !ok || borrow == 0 {
 		return scalar{}, false
 	}
+
 	return a, true
 }
 
@@ -25,16 +32,20 @@ func (a scalar) minus(b scalar) (z scalar, borrow uint64) {
 	for i := 0; i < 9; i++ {
 		z[i], borrow = bits.Sub64(a[i], b[i], borrow)
 	}
+
 	return z, borrow
 }
 
 // chooseWord selects b when bit is one and a when it is zero.
-func chooseWord(a, b, bit uint64) uint64 { return a ^ ((a ^ b) & (0 - bit)) }
+func chooseWord(a, b, bit uint64) uint64 {
+	return a ^ ((a ^ b) & (0 - bit))
+}
 
 func (a scalar) choose(b scalar, bit uint64) (z scalar) {
 	for i := 0; i < 9; i++ {
 		z[i] = chooseWord(a[i], b[i], bit)
 	}
+
 	return z
 }
 
@@ -44,6 +55,7 @@ func (a scalar) add(b scalar) (z scalar) {
 	for i := 0; i < 9; i++ {
 		z[i], c = bits.Add64(a[i], b[i], c)
 	}
+
 	d, borrow := z.minus(order())
 	return d.choose(z, borrow)
 }
@@ -53,12 +65,15 @@ func (a scalar) neg() scalar {
 	return d.add(scalar{})
 }
 
-func (a scalar) bit(i int) uint64 { return (a[i/64] >> uint(i%64)) & 1 }
+func (a scalar) bit(i int) uint64 {
+	return (a[i/64] >> uint(i%64)) & 1
+}
 
 func (a scalar) mul(b scalar) (z scalar) {
 	for i := 520; i >= 0; i-- {
 		z = z.add(z)
 		z = z.choose(z.add(a), b.bit(i))
 	}
+
 	return z
 }

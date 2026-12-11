@@ -1,4 +1,4 @@
-package p521
+package curve
 
 import (
 	"crypto/sha3"
@@ -12,7 +12,10 @@ type profile struct {
 	expand func([]byte, int) []byte
 }
 
-func shakeProfile() profile { return profile{"SHAKE256", sha3.SumSHAKE256} }
+// ShakeProfile selects the transcript used by the draft specifications.
+func ShakeProfile() profile {
+	return profile{"SHAKE256", sha3.SumSHAKE256}
+}
 
 func frame(dst, data []byte) []byte {
 	dst = binary.BigEndian.AppendUint64(dst, uint64(len(data)))
@@ -27,6 +30,7 @@ func (s profile) derive(size int, purpose string, parts ...[]byte) []byte {
 	for _, p := range parts {
 		buf = frame(buf, p)
 	}
+
 	return s.expand(buf, size)
 }
 
@@ -40,6 +44,7 @@ func reduceWide(buf [wideSize]byte) (z scalar) {
 			z = z.add(z).add(scalar{uint64(buf[i] >> uint(j) & 1)})
 		}
 	}
+
 	return z
 }
 

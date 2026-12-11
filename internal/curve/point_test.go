@@ -1,4 +1,4 @@
-package p521
+package curve
 
 import "testing"
 

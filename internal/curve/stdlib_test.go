@@ -1,6 +1,6 @@
 //go:build stdlib
 
-package p521
+package curve
 
 import (
 	"crypto/elliptic"

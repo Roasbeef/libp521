@@ -1,0 +1,2 @@
+translate = ["field", "field.*", "topMask", "decode", "prime", "correction", "mac", "reduce", "field.triple", "scalar", "scalar.*", "order", "parseScalar", "chooseWord", "point", "point.*", "infinity", "curveB", "basePoint", "lift", "parsePoint", "profile", "profile.*", "frame", "PrivateNode", "PublicNode", "PrivateNode.Public", "wideSize", "hardened", "reduceWide", "evenKey", "signature", "SigningGroup", "PublicNonce", "round", "SigningGroup.session", "SigningGroup.checkPartial", "SigningGroup.Combine", "partial"]
+imports = ["encoding/binary", "math/bits"]

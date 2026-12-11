@@ -1,19 +1,42 @@
-package p521
+package curve
 
 // A projective point represents (X/Z,Y/Z). Infinity is (0:1:0).
 type point struct{ x, y, z field }
 
-func infinity() point { return point{y: field{1}} }
+func infinity() point {
+	return point{y: field{1}}
+}
+
 func basePoint() point {
-	return point{field{0xf97e7e31c2e5bd66, 0x3348b3c1856a429b, 0xfe1dc127a2ffa8de, 0xa14b5e77efe75928, 0xf828af606b4d3dba, 0x9c648139053fb521, 0x9e3ecb662395b442, 0x858e06b70404e9cd, 0x00c6}, field{0x88be94769fd16650, 0x353c7086a272c240, 0xc550b9013fad0761, 0x97ee72995ef42640, 0x17afbd17273e662c, 0x98f54449579b4468, 0x5c8a5fb42c7d1bd9, 0x39296a789a3bc004, 0x0118}, field{1}}
+	return point{
+		field{
+			0xf97e7e31c2e5bd66, 0x3348b3c1856a429b, 0xfe1dc127a2ffa8de,
+			0xa14b5e77efe75928, 0xf828af606b4d3dba, 0x9c648139053fb521,
+			0x9e3ecb662395b442, 0x858e06b70404e9cd, 0x00c6,
+		}, field{
+			0x88be94769fd16650, 0x353c7086a272c240, 0xc550b9013fad0761,
+			0x97ee72995ef42640, 0x17afbd17273e662c, 0x98f54449579b4468,
+			0x5c8a5fb42c7d1bd9, 0x39296a789a3bc004, 0x0118,
+		},
+		field{1},
+	}
 }
+
 func curveB() field {
-	return field{0xef451fd46b503f00, 0x3573df883d2c34f1, 0x1652c0bd3bb1bf07, 0x56193951ec7e937b, 0xb8b489918ef109e1, 0xa2da725b99b315f3, 0x929a21a0b68540ee, 0x953eb9618e1c9a1f, 0x0051}
+	return field{
+		0xef451fd46b503f00, 0x3573df883d2c34f1, 0x1652c0bd3bb1bf07,
+		0x56193951ec7e937b, 0xb8b489918ef109e1, 0xa2da725b99b315f3,
+		0x929a21a0b68540ee, 0x953eb9618e1c9a1f, 0x0051,
+	}
 }
 
-func (p point) isInfinity() bool { return p.z == field{} }
+func (p point) isInfinity() bool {
+	return p.z == field{}
+}
 
-func (p point) neg() point { return point{p.x, field{}.sub(p.y), p.z} }
+func (p point) neg() point {
+	return point{p.x, field{}.sub(p.y), p.z}
+}
 
 func (p point) choose(q point, bit uint64) (r point) {
 	for i := 0; i < 9; i++ {
@@ -21,10 +44,13 @@ func (p point) choose(q point, bit uint64) (r point) {
 		r.y[i] = chooseWord(p.y[i], q.y[i], bit)
 		r.z[i] = chooseWord(p.z[i], q.z[i], bit)
 	}
+
 	return r
 }
 
-func (a field) triple() field { return a.add(a).add(a) }
+func (a field) triple() field {
+	return a.add(a).add(a)
+}
 
 // add uses the complete a=-3 formulas of Renes, Costello and Batina,
 // Appendix A.2. The mixed terms also work for equal and opposite inputs.
@@ -33,19 +59,27 @@ func (p point) add(q point) point {
 	xy := p.x.add(p.y).mul(q.x.add(q.y)).sub(xx.add(yy))
 	yz := p.y.add(p.z).mul(q.y.add(q.z)).sub(yy.add(zz))
 	xz := p.x.add(p.z).mul(q.x.add(q.z)).sub(xx.add(zz))
+
+	// Group the shared products before forming the three coordinates.
 	u := xz.sub(curveB().mul(zz)).triple()
 	v := curveB().mul(xz).sub(zz.triple()).sub(xx).triple()
 	w := xx.sub(zz).triple()
 	plus, minus := yy.add(u), yy.sub(u)
-	return point{xy.mul(plus).sub(yz.mul(v)), plus.mul(minus).add(w.mul(v)), yz.mul(minus).add(xy.mul(w))}
+	return point{
+		xy.mul(plus).sub(yz.mul(v)),
+		plus.mul(minus).add(w.mul(v)),
+		yz.mul(minus).add(xy.mul(w)),
+	}
 }
 
+// mul processes all 521 bits, selecting the sum after each doubling.
 func (p point) mul(k scalar) point {
 	r := infinity()
 	for i := 520; i >= 0; i-- {
 		r = r.add(r)
 		r = r.choose(r.add(p), k.bit(i))
 	}
+
 	return r
 }
 
@@ -65,14 +99,17 @@ func lift(buf [66]byte, parity byte) (point, bool) {
 	if !ok || parity > 1 {
 		return point{}, false
 	}
+
 	rhs := x.square().sub(field{3}).mul(x).add(curveB())
 	y := rhs.squares(519)
 	if y.square() != rhs {
 		return point{}, false
 	}
+
 	if byte(y[0]&1) != parity {
 		y = field{}.sub(y)
 	}
+
 	return point{x, y, field{1}}, true
 }
 
@@ -80,6 +117,7 @@ func (p point) compressed() (out [67]byte, ok bool) {
 	if p.isInfinity() {
 		return out, false
 	}
+
 	x, y := p.affine()
 	out[0] = 2 + byte(y[0]&1)
 	buf := x.bytes()
