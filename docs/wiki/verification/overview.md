@@ -113,7 +113,15 @@ translated method returns the result of comparing Z with the zero array.
 It assumes `go.IsStrictlyComparable field.ty field`, the Go equality rule
 for the nine-word array. This extra premise remains open.
 
-The remaining 60 translated bodies need refinement proofs. In particular
+The [scalar bit proof](../../../lean-goose/ScalarBit.lean) covers
+the translated `scalar.bit` method. For any nine words and any index
+i from 0 through 520, its result is ⌊decodeWords(xs)/2ⁱ⌋ mod 2.
+The proof relates signed Go division to the limb index, establishes
+the array bound and reads that word through the Go memory model.
+It then connects the shift and mask to the full little-endian integer.
+Callers still have to establish the index bound.
+
+The remaining 59 translated bodies need refinement proofs. In particular
 we still need to relate the array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

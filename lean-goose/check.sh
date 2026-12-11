@@ -28,7 +28,7 @@ translate proofgen GeneratedProof
 for name in Field Shake Spec; do
     lean -DwarningAsError=true --root="$root/lean" -o "$out/$name.olean" "$root/lean/$name.lean"
 done
-for name in "Code/$pkg" "GeneratedProof/$pkg" Correction Mac Parameters Audit; do
+for name in "Code/$pkg" "GeneratedProof/$pkg" Correction Mac Parameters ScalarBit Audit; do
     lean -DwarningAsError=true --root="$root/lean-goose" \
         -o "$out/$name.olean" "$root/lean-goose/$name.lean"
 done
