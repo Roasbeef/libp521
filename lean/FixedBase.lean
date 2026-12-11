@@ -8,12 +8,6 @@ set_option maxHeartbeats 1800000
 set_option maxRecDepth 4096
 set_option exponentiation.threshold 2048
 
--- The sign bit of one group is the carry into the next. The incoming
--- carry affects the magnitude but never changes the outgoing carry.
-def signBit (k : Nat) := (k%32)/16
-def magnitude (k c : Nat) :=
-  if signBit k = 0 then k%32+c else 32-(k%32+c)
-
 theorem magnitude_bound (k c : Nat) (hc : c ≤ 1) : magnitude k c ≤ 16 := by
   unfold magnitude signBit
   split <;> omega

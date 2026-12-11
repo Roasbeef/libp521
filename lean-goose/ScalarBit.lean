@@ -6,7 +6,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.roasbeef.libp521.internal.curve
 
 -- Go indexes with signed ints, even though the scalar limbs are unsigned.
-private theorem word_position (i : w64) (hi : i.toNat < 521) :
+theorem word_position (i : w64) (hi : i.toNat < 521) :
     sint.Z (BitVec.sdiv i (W64 64)) = (i.toNat/64 : Nat) ∧
     (BitVec.srem i (W64 64)).toNat = i.toNat%64 := by
   have h : ∀ j : Fin 521,
@@ -16,7 +16,7 @@ private theorem word_position (i : w64) (hi : i.toNat < 521) :
   simpa using h ⟨i.toNat,hi⟩
 
 -- Dividing by a whole number of limbs discards that many low words.
-private theorem limb_at (xs : List w64) (j : Nat) (v : w64)
+theorem limb_at (xs : List w64) (j : Nat) (v : w64)
     (hv : xs[j]? = some v) :
     P521.value (xs.map BitVec.toNat) / 2^(64*j) % 2^64 = v.toNat := by
   induction xs generalizing j with

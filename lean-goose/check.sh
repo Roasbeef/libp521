@@ -32,7 +32,7 @@ for name in Field Shake Spec; do
     lean -DwarningAsError=true --root="$root/lean" -o "$out/$name.olean" "$root/lean/$name.lean"
 done
 for name in "Code/$pkg" "GeneratedProof/$pkg" "Code/$hd" "GeneratedProof/$hd" \
-        Correction Mac Parameters ScalarBit Audit; do
+        Correction Mac Parameters ScalarBit SignedDigit Audit; do
     lean -DwarningAsError=true --root="$root/lean-goose" \
         -o "$out/$name.olean" "$root/lean-goose/$name.lean"
 done

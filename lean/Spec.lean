@@ -7,6 +7,12 @@ set_option exponentiation.threshold 2048
 
 def n : Nat := 0x01fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa51868783bf2f966b7fcc0148f709a5d03bb5c9b8899c47aebb6fb71e91386409
 
+-- The sign bit of one group is the carry into the next. The incoming
+-- carry affects the magnitude but never changes the outgoing carry.
+def signBit (k : Nat) := (k%32)/16
+def magnitude (k c : Nat) :=
+  if signBit k = 0 then k%32+c else 32-(k%32+c)
+
 def coeffB : Nat := 0x0051953eb9618e1c9a1f929a21a0b68540eea2da725b99b315f3b8b489918ef109e156193951ec7e937b1652c0bd3bb1bf073573df883d2c34f1ef451fd46b503f00
 
 def be (size x : Nat) : Bytes := (Array.range size).map fun i =>
