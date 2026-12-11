@@ -43,7 +43,7 @@ on both sides. See the [benchmark inputs](../../../bench/stdlib_test.go).
 
 ```sh
 go test -run '^$' -bench . -benchmem -count=5 -benchtime=300ms ./internal/curve
-go test -run '^$' -bench . -benchmem -count=5 -benchtime=300ms bench/stdlib_test.go
+(cd bench && go test -run '^$' -bench . -benchmem -count=5 -benchtime=300ms .)
 ```
 
 [Field arithmetic](field.md) · [Overview](../overview.md)
@@ -76,3 +76,29 @@ Replay the [five samples](../../raw/affine-m4-max.txt) with
 `go test -tags stdlib -run '^$' -bench Affine -benchmem -count=5 -benchtime=300ms ./internal/curve`.
 Run `go test -tags stdlib ./...` to include the oracle checks. The tag
 keeps the standard library curve out of the default test binary.
+
+## Three-curve comparison before optimization
+
+Our target is a lower median than Go P-521 on **each** row using the
+same scalar, decoded affine inputs and affine outputs. Track allocations
+as well as latency. A win on one row says nothing about the other three.
+
+Run [compare.sh](../../../bench/compare.sh) from the repository root.
+It builds both test binaries once, then alternates them for five rounds
+of 300 ms samples. The [bench module](../../../bench/go.mod) pins
+btcec/v2 v2.5.1 and requires Go 1.26.10. The library remains on Go 1.24.
+We use btcec's S256 affine interface with a separate full-width 256-bit
+scalar and P = kG. The curve and scalar width differ, so those timings
+provide context for Bitcoin applications. They do not establish equal
+security properties or comparable timing behavior.
+
+| Operation | libp521 ns/op | Go P-521 ns/op | btcec secp256k1 ns/op |
+|---|---:|---:|---:|
+| G + P | 66,727 | 57,233 | 13,084 |
+| 2P | 73,523 | 57,805 | 13,311 |
+| kG | 3,039,297 | 396,540 | 33,357 |
+| kP | 3,099,854 | 1,147,006 | 117,466 |
+
+The [raw samples](../../raw/three-curves-m4-max.txt) show substantial
+host variation. For example, Go's fixed-base samples span 212 to 441 µs.
+Repeat close comparisons on an idle host before drawing conclusions.
