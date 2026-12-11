@@ -5,16 +5,16 @@ import (
 	"encoding/binary"
 )
 
-// A profile binds an expansion algorithm to its transcript identifier.
+// A Profile binds an expansion algorithm to its transcript identifier.
 // Every field has an explicit length, including the profile and purpose.
-type profile struct {
+type Profile struct {
 	id     string
 	expand func([]byte, int) []byte
 }
 
 // ShakeProfile selects the transcript used by the draft specifications.
-func ShakeProfile() profile {
-	return profile{"SHAKE256", sha3.SumSHAKE256}
+func ShakeProfile() Profile {
+	return Profile{"SHAKE256", sha3.SumSHAKE256}
 }
 
 func frame(dst, data []byte) []byte {
@@ -22,7 +22,8 @@ func frame(dst, data []byte) []byte {
 	return append(dst, data...)
 }
 
-func (s profile) derive(size int, purpose string, parts ...[]byte) []byte {
+// Expand frames each input and binds the profile, purpose and output size.
+func (s Profile) Expand(size int, purpose string, parts ...[]byte) []byte {
 	buf := frame(nil, []byte("libp521/v1"))
 	buf = frame(buf, []byte(s.id))
 	buf = frame(buf, []byte(purpose))
@@ -48,6 +49,6 @@ func reduceWide(buf [wideSize]byte) (z scalar) {
 	return z
 }
 
-func (s profile) hashScalar(purpose string, parts ...[]byte) scalar {
-	return reduceWide([wideSize]byte(s.derive(wideSize, purpose, parts...)))
+func (s Profile) hashScalar(purpose string, parts ...[]byte) scalar {
+	return reduceWide([wideSize]byte(s.Expand(wideSize, purpose, parts...)))
 }

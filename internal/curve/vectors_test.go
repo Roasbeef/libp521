@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestLeanVectors checks each intermediate value emitted by lean/Vectors.lean.
+// TestLeanVectors checks the signing records emitted by lean/Vectors.lean.
 func TestLeanVectors(t *testing.T) {
 	buf, err := os.ReadFile("../../testdata/shake256.txt")
 	if err != nil {
@@ -21,24 +21,12 @@ func TestLeanVectors(t *testing.T) {
 		}
 		lines = lines[1:]
 	}
-	node := func(name string, n PrivateNode, ok bool) {
-		key := n.key.bytes()
-		check(name, append(key[:], n.chain[:]...), ok)
+	// The bip32 package checks the four derivation records.
+	if len(lines) != 12 {
+		t.Fatalf("unexpected vector count: %d", len(lines))
 	}
+	lines = lines[4:]
 	s := ShakeProfile()
-	var seed [64]byte
-	for i := range seed {
-		seed[i] = byte(i)
-	}
-	master, ok := s.Master(seed[:])
-	node("master", master, ok)
-	hard, ok := s.PrivateChild(master, hardened+7)
-	node("hardened", hard, ok)
-	normal, ok := s.PrivateChild(hard, 42)
-	node("normal", normal, ok)
-	pub, ok := s.PublicChild(hard.Public(), 42)
-	pk, valid := pub.key.compressed()
-	check("normalPub", pk[:], ok && valid && pub.chain == normal.chain)
 	msg := []byte("libp521")
 	a, b := scalar{3}, scalar{5}
 	_, x := evenKey(a)

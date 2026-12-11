@@ -9,6 +9,21 @@ def hexBytes (a : Bytes) : String := Id.run do
     out := (out.push digits[b.toNat/16]!).push digits[b.toNat%16]!
   return out
 
+-- Expose the exact bytes handed to SHAKE without duplicating the framing.
+def hdRecord (label : String) (parts : List Bytes) (node : Nat × Bytes)
+    (depth index : Nat) (parent : Bytes) : List (String × Bytes) :=
+  let inspect : Profile := ⟨shake.id,fun input _ => input⟩
+  let input := derive inspect 162 label parts
+  let stream := derive shake 162 label parts
+  let pk := compressed node.1
+  let id := derive shake 32 "hd/id" [pk]
+  let envelope := fun (kind : UInt8) (key : Bytes) =>
+    text "P521" ++ #[1,1,kind,depth.toUInt8] ++ parent ++ be 4 index ++ node.2 ++ key
+  [(label ++ ".input",input), (label ++ ".stream",stream),
+   (label ++ ".scalar",be 66 (num (stream.extract 0 98) % n)),
+   (label ++ ".id",id), (label ++ ".private",envelope 0 (#[0] ++ be 66 node.1)),
+   (label ++ ".public",envelope 1 pk)]
+
 def main (args : List String) : IO Unit := do
   -- The public Session API binds a fixed 32-byte message.
   if args == ["session"] then
@@ -21,6 +36,16 @@ def main (args : List String) : IO Unit := do
   let master := split s "hd/master" [seed]
   let hard := child s master (2^31+7)
   let normal := child s hard 42
+  if args == ["hd"] then
+    let fp := fun (d : Nat) => (derive s 32 "hd/id" [compressed d]).extract 0 4
+    let records := hdRecord "hd/master" [seed] master 0 0 (be 4 0) ++
+      hdRecord "hd/hardened" [master.2,be 66 master.1,be 4 (2^31+7)]
+        hard 1 (2^31+7) (fp master.1) ++
+      hdRecord "hd/normal" [hard.2,compressed hard.1,be 4 42] normal 2 42 (fp hard.1)
+    for (name,bytes) in records do
+      IO.println s!"{name} {hexBytes bytes}"
+    return
+
   let m := text "libp521"
   let node := fun (x : Nat × Bytes) => be 66 x.1 ++ x.2
   let vectors := [("master",node master),("hardened",node hard),

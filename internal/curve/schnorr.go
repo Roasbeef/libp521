@@ -6,7 +6,7 @@ func evenKey(d scalar) (scalar, [66]byte) {
 	return d.choose(d.neg(), y[0]&1), x.bytes()
 }
 
-func (s profile) challenge(r, pk [66]byte, msg []byte) scalar {
+func (s Profile) challenge(r, pk [66]byte, msg []byte) scalar {
 	return s.hashScalar("schnorr/challenge", r[:], pk[:], msg)
 }
 
@@ -19,7 +19,7 @@ func signature(r [66]byte, z scalar) (sig [132]byte) {
 
 // Sign masks the normalized secret before deriving the nonce. Verify the
 // result against the same x-only key before releasing the signature.
-func (s profile) Sign(secret [66]byte, msg []byte, aux [32]byte) ([132]byte, bool) {
+func (s Profile) Sign(secret [66]byte, msg []byte, aux [32]byte) ([132]byte, bool) {
 	d, ok := parseScalar(secret)
 	if !ok || d == (scalar{}) {
 		return [132]byte{}, false
@@ -27,7 +27,7 @@ func (s profile) Sign(secret [66]byte, msg []byte, aux [32]byte) ([132]byte, boo
 
 	d, pk := evenKey(d)
 	db := d.bytes()
-	mask := s.derive(66, "schnorr/aux", aux[:])
+	mask := s.Expand(66, "schnorr/aux", aux[:])
 	for i := range db {
 		db[i] ^= mask[i]
 	}
@@ -46,7 +46,7 @@ func (s profile) Sign(secret [66]byte, msg []byte, aux [32]byte) ([132]byte, boo
 	return sig, true
 }
 
-func (s profile) Verify(pk [66]byte, msg []byte, sig [132]byte) bool {
+func (s Profile) Verify(pk [66]byte, msg []byte, sig [132]byte) bool {
 	p, ok := lift(pk, 0)
 	if !ok {
 		return false

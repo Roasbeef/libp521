@@ -7,12 +7,12 @@ import (
 
 func TestTranscript(t *testing.T) {
 	s := ShakeProfile()
-	a := s.derive(32, "ab", []byte("c"))
+	a := s.Expand(32, "ab", []byte("c"))
 	for _, candidate := range [][]byte{
-		s.derive(32, "a", []byte("bc")),
-		s.derive(32, "ab", nil, []byte("c")),
-		s.derive(64, "ab", []byte("c"))[:32],
-		(profile{"other", s.expand}).derive(32, "ab", []byte("c")),
+		s.Expand(32, "a", []byte("bc")),
+		s.Expand(32, "ab", nil, []byte("c")),
+		s.Expand(64, "ab", []byte("c"))[:32],
+		(Profile{"other", s.expand}).Expand(32, "ab", []byte("c")),
 	} {
 		if bytes.Equal(a, candidate) {
 			t.Fatal("ambiguous transcript")
@@ -54,33 +54,6 @@ func TestSchnorr(t *testing.T) {
 		if _, ok := s.Sign(bad, nil, [32]byte{}); ok {
 			t.Fatal("bad secret")
 		}
-	}
-}
-
-func TestHD(t *testing.T) {
-	s := ShakeProfile()
-	if _, ok := s.Master(make([]byte, 31)); ok {
-		t.Fatal("short seed")
-	}
-	n, ok := s.Master(make([]byte, 64))
-	if !ok {
-		t.Fatal("master")
-	}
-	if _, ok := s.PublicChild(n.Public(), hardened); ok {
-		t.Fatal("hardened xpub")
-	}
-	n, ok = s.PrivateChild(n, hardened+7)
-	if !ok {
-		t.Fatal("hardened")
-	}
-	pub := n.Public()
-	for _, i := range []uint32{0, 1, hardened - 1} {
-		d, a := s.PrivateChild(n, i)
-		p, b := s.PublicChild(pub, i)
-		if !a || !b || d.chain != p.chain || !p.key.equal(d.Public().key) {
-			t.Fatalf("child %d", i)
-		}
-		n, pub = d, p
 	}
 }
 

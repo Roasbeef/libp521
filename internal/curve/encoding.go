@@ -33,19 +33,35 @@ func (g SigningGroup) Key() [66]byte {
 	return g.pk
 }
 
-// Bytes returns the private scalar and its chain code.
-func (n PrivateNode) Bytes() ([66]byte, [64]byte) {
-	return n.key.bytes(), n.chain
-}
-
-// Bytes preserves the parent parity needed for normal derivation.
-func (n PublicNode) Bytes() ([67]byte, [64]byte) {
-	k, _ := n.key.compressed()
-	return k, n.chain
-}
-
 // Bind keeps the aggregate weights and fixes the message for one session.
 func (g SigningGroup) Bind(msg []byte) SigningGroup {
 	g.message = append([]byte(nil), msg...)
 	return g
+}
+
+// ReduceWide returns the canonical encoding of a 784-bit integer modulo n.
+func ReduceWide(buf [98]byte) [66]byte {
+	return reduceWide(buf).bytes()
+}
+
+// AddScalars adds two canonical scalars modulo n. Zero is a valid result.
+func AddScalars(a, b [66]byte) ([66]byte, bool) {
+	x, ok := parseScalar(a)
+	y, valid := parseScalar(b)
+	if !ok || !valid {
+		return [66]byte{}, false
+	}
+
+	return x.add(y).bytes(), true
+}
+
+// AddGenerator returns P + tG in compressed form. Infinity has no encoding.
+func AddGenerator(p [67]byte, t [66]byte) ([67]byte, bool) {
+	q, ok := parsePoint(p)
+	k, valid := parseScalar(t)
+	if !ok || !valid {
+		return [67]byte{}, false
+	}
+
+	return q.add(mulBase(k)).compressed()
 }

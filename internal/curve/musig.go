@@ -5,7 +5,7 @@ import "sync/atomic"
 // A SigningGroup fixes the ordered roster, message and expansion profile
 // before any signer publishes a nonce.
 type SigningGroup struct {
-	suite   profile
+	suite   Profile
 	keys    [][67]byte
 	weights []scalar
 	list    [64]byte
@@ -22,7 +22,7 @@ type round struct {
 
 // Group requires distinct compressed keys. The second coefficient is one.
 // Folding the key parity into each weight gives an even aggregate key.
-func (s profile) Group(keys [][67]byte, msg []byte) (SigningGroup, bool) {
+func (s Profile) Group(keys [][67]byte, msg []byte) (SigningGroup, bool) {
 	if len(keys) < 2 {
 		return SigningGroup{}, false
 	}
@@ -37,7 +37,7 @@ func (s profile) Group(keys [][67]byte, msg []byte) (SigningGroup, bool) {
 		roster = append(roster, key[:]...)
 	}
 
-	l := [64]byte(s.derive(64, "musig/list", roster))
+	l := [64]byte(s.Expand(64, "musig/list", roster))
 	weights := make([]scalar, len(keys))
 	sum := infinity()
 	for i, key := range keys {
