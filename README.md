@@ -8,14 +8,36 @@ The Go library has no external dependencies and doesn't use `math/big`.
 
 **Experimental. Don't use real keys.** The protocol drafts have their
 own transcripts and encodings. They aren't compatible with Bitcoin's
-existing keys or signatures. Timing
-behavior and end-to-end correctness remain unverified.
+existing keys or signatures. Timing behavior and end-to-end correctness remain unverified.
 
 Start with the [wiki](docs/wiki/overview.md). Follow a
 [field product](docs/wiki/implementation/field.md) into
 [projective addition](docs/wiki/implementation/points.md), or compare
 [the affine benchmarks](docs/wiki/implementation/benchmarks.md) with
 Go's standard library.
+
+## Proposed Bitcoin protocols
+
+These local BIP-style drafts are unnumbered. Each records its design
+decisions, unresolved questions, executable examples and proof limits.
+
+| Draft | Starting point | Main decision |
+|---|---|---|
+| [P521-HD](docs/wiki/specs/hd.md) | BIP 32 | Split 162 bytes into a wide tweak input and a chain code. Preserve parent parity. |
+| [P521-Schnorr](docs/wiki/specs/schnorr.md) | BIP 340 | Use even lifts, 66-byte public keys and 132-byte signatures. |
+| [P521-MuSig2](docs/wiki/specs/musig2.md) | BIP 327 | Fix the roster and message before publishing nonce pairs. |
+
+The [shared profile](docs/wiki/specs/expansion.md) specifies the exact
+SHAKE256 transcripts and the questions a future HKDF-SHA512 profile
+would have to resolve.
+
+## Performance target
+
+We aim to beat Go's `elliptic.P521()` on affine addition, doubling,
+fixed-base and variable-base multiplication. Run `./bench/compare.sh`
+for five interleaved samples and a separate btcec secp256k1 comparison.
+[Measurements and methodology](docs/wiki/implementation/benchmarks.md)
+track the gap. The isolated benchmark module requires Go 1.26.10 or later.
 
 ## Packages
 

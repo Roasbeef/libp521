@@ -1,4 +1,9 @@
-# Bitcoin protocols over P-521
+# Three BIP-style proposals for P-521
+
+These local drafts follow the [BIP process guide](https://bips.dev/3/)
+for their technical sections. None has an assigned BIP number or
+proposes a consensus activation. Each records the rationale for its
+choices and questions for review.
 
 The [expansion draft](../specs/expansion.md) defines a common interface
 and the first profile. A 512-bit digest can't cover the full range of

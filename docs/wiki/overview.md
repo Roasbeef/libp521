@@ -29,4 +29,4 @@ The [benchmarks](implementation/benchmarks.md) record the baseline.
 [Open questions](open-questions.md) track the work from field arithmetic
 through the three protocols.
 
-[Go package guide](implementation/packages.md)
+[BIP-style proposals](concepts/protocols.md) · [Go package guide](implementation/packages.md)
