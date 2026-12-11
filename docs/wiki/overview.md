@@ -22,7 +22,7 @@ in keeping the derivation, code and proof obligations together. The
 [references](sources/references.md) distinguish the proposed Bitcoin use
 from the existing standards.
 
-Follow [one field product](implementation/field.md) through the reduction
+Follow [one field product](implementation/field.md) into [projective addition](implementation/points.md)
 and then [check the proof obligations](verification/overview.md).
 
 The [benchmarks](implementation/benchmarks.md) record the baseline.

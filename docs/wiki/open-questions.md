@@ -1,34 +1,28 @@
----
-title: Open questions
-type: roadmap
-updated: 2026-12-11
----
+# What remains open?
 
-# What comes next?
+## Which expansion profile should we standardize?
 
-## Field arithmetic
+Compare [SHAKE256 and HKDF-SHA512](specs/expansion.md) for each purpose.
+The current profile generates reproducible vectors. A final choice needs
+review of the key derivation assumptions, domain separation, implementation
+costs and wallet interoperability. The HD draft still needs an extended
+key format. The MuSig2 draft still needs a nonce lifecycle suitable for
+wallets that can crash or restore state.
 
-Can we prove that the nine-word loops preserve the [model](verification/overview.md)?
-Start with the carry and borrow in `add`, then use that contract in
-`sub` and `reduce`. For multiplication, relate the prefix of the
-output array to the words emitted by `product`. Inversion also needs a
-proof of the Fermat hypothesis for every nonzero input.
+## What do the proofs cover?
 
-## Points and scalars
+See the [proof inventory](verification/overview.md). A proof about an
+arithmetic recurrence doesn't establish that a Go loop implements it.
+The carry and borrow loops, array bounds, group formulas and protocol
+state still need refinement proofs. The proofs don't establish a
+security reduction or constant-time execution.
 
-Keep coordinate and scalar reduction separate. On the [M4 Max](implementation/benchmarks.md),
-one inversion costs about 534 multiplications. Which projective formulas
-minimize the total cost, including the final conversion to affine coordinates?
-Compare affine outputs with Go's P-521 implementation and include the
-identity, opposite points, equal points and multiplication by n. Review
-control flow and memory accesses on each target before handling secrets.
+## Where does the time go?
 
-## Protocols
-
-Settle framing, domain separation, scalar sampling and parity in the
-[protocol notes](concepts/protocols.md). Publish deterministic transcripts
-and rejection cases for each scheme. Start with Schnorr so the MuSig2
-tests can use an independent verifier. Check that HD public and private
-derivation agree across more than one generation.
+On the [M4 Max](implementation/benchmarks.md), an inversion costs about
+534 field multiplications. Compare a specialized doubling path and a
+fixed-base table with the current bit loop. Measure affine outputs on
+both arm64 and amd64. Review the compiled memory access patterns before
+handling secrets.
 
 [Overview](overview.md)

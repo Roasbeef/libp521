@@ -38,17 +38,52 @@ carry into the next column. Induction over the rows gives `field_product`.
 The square proof separates the diagonal from the cross terms. The
 `high_word` and `high_top` lemmas check the arithmetic of the split.
 
-The inversion model proves that the chain computes x^(p-2) modulo p.
-`inverse_of_fermat` takes x^(p-1) = 1 mod p as a hypothesis. We haven't
-formalized primality or discharged that hypothesis for all nonzero inputs.
+[Arithmetic.lean](../../../lean/Arithmetic.lean) proves the carry and
+borrow recurrences, scalar addition and a bit-scanning invariant.
+[Proofs.lean](../../../lean/Proofs.lean) applies Lucas–Lehmer to p and
+uses Fermat's little theorem to prove the inversion chain correct on
+every nonzero field element.
+
+## Which point are we multiplying?
+
+Start with the generator in [Spec.lean](../../../lean/Spec.lean).
+The mathlib proof checks that it is a nonsingular point on the
+specified curve over ZMod p. To check nG = 0, we generate the binary
+addition chain for (n - 1)G. The [generator](../../../lean/GenerateOrder.lean)
+supplies a slope at each step so the [checker](../../../lean/Certificate.lean)
+can verify a multiplication identity instead of computing an inverse.
+Lean checks all 912 finite steps of the [chain](../../../lean/Order.lean).
+The last point is -G. Adding G gives infinity.
+
+[Lucas.lean](../../../lean/Lucas.lean) and [PrimeN.lean](../../../lean/PrimeN.lean)
+prove n prime. Since G is finite, [Group.lean](../../../lean/Group.lean)
+concludes its order is exactly n. The group proofs establish the bit
+loop invariant, parity normalization, public derivation and response
+equations for Schnorr and a pair of MuSig2 signers. They take the
+challenge and adjusted scalars as inputs. They don't prove that the Go
+implementation computes those inputs, or that its projective formulas
+implement mathlib addition.
+
+The [executable examples](../specs/vectors.md) cover successful
+transcripts under the SHAKE256 profile. They use a Jacobian oracle.
+We haven't proved that oracle or the Keccak permutation correct.
+
+## Which Go functions have proofs?
 
 [Goose](../../../lean-goose/Code/github_com/roasbeef/libp521.lean)
-translates all twelve Go functions and methods.
-[Correction.lean](../../../lean-goose/Correction.lean) proves a Perennial
-triple for `correction`. Given the package assumptions and a top word
-below 1024, the returned word agrees with the arithmetic model.
-The other eleven bodies still need refinement proofs, including the
-array accesses, carry and borrow loops, encoding, and inversion schedule.
+translates 56 of the 58 package functions and methods. The profile
+constructor that selects Go's SHAKE256 and the MuSig2 signer constructor
+that owns the atomic consumption flag are outside the snapshot.
+
+| Perennial proof | What it establishes under the Go semantics and package assumptions |
+|---|---|
+| [Correction](../../../lean-goose/Correction.lean) | `correction` matches the model for ten-bit inputs. `chooseWord` selects the requested word for a bit input. |
+| [Mac](../../../lean-goose/Mac.lean) | `mac` returns both halves of the exact product plus the old word and carry. The file also checks the translated standard library Add64 and Sub64 expressions. |
+| [Parameters](../../../lean-goose/Parameters.lean) | `prime`, `order`, `curveB`, `basePoint` and `infinity` return the specified arrays or points. The parameter limbs decode to the shared Lean constants. |
+
+The remaining 48 translated bodies need refinement proofs. In particular
+we still need to relate the array loops to the arithmetic, and the
+projective point and protocol implementations to the specifications.
 
 ## Replay
 
@@ -56,6 +91,9 @@ Use Go 1.24 or later for the library. We ran the full replay with Go
 1.27.3 and Lean 4.34.1. From the project root, with elan installed, run
 
 ```sh
+./lean/check.sh
+(cd lean && lake build Proofs)
+go test -race -tags stdlib ./...
 git clone https://github.com/mit-pdos/perennial.git ../perennial-p521
 git -C ../perennial-p521 checkout --detach 4b18a8f4bb14e57a2eec31007f881afa45711f2e
 ./lean-goose/check.sh ../perennial-p521

@@ -52,3 +52,27 @@ The [bench module](../../../bench/go.mod) isolates the standard library
 curve's `big.Int` interface. Running `go test ./...` in the root covers
 the fixed-limb code. Run `(cd bench && go test -bench . -benchmem ./...)`
 to exercise the Go curve separately.
+
+## First affine comparison
+
+The [Go differential tests](../../../stdlib_test.go) use 32 deterministic
+scalar pairs. The benchmarks use the same k and P as the standard library
+runs above. Each timed iteration starts with decoded coordinates and
+returns affine coordinates, including the projective inversion in libp521.
+The Go interface also converts the integers at its API boundary.
+
+| Operation | libp521 median ns/op | Go P521 median ns/op |
+|---|---:|---:|
+| G + P | 46,364 | 29,297 |
+| 2P | 46,377 | 28,642 |
+| kG | 1,760,966 | 188,984 |
+| kP | 1,761,550 | 659,164 |
+
+All four libp521 operations reported zero allocations. Go was faster in
+each case. The current loop uses a full addition for every doubling and
+a second addition for each bit. It has no precomputed base table.
+
+Replay the [five samples](../../raw/affine-m4-max.txt) with
+`go test -tags stdlib -run '^$' -bench Affine -benchmem -count=5 -benchtime=300ms .`.
+Run `go test -tags stdlib ./...` to include the oracle checks. The tag
+keeps the standard library curve out of the default test binary.

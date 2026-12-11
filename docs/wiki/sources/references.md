@@ -19,3 +19,9 @@ Finney separates the arithmetic model from the proof about Go. In btclean,
 the replay also checks that the translation still matches its source.
 
 [Overview](../overview.md)
+
+For the group-order certificate we used the P-521 factorization on
+[page 6 of the SECRYPT paper](https://sites.iiserpune.ac.in/~ayan/published/SECRYPT_2017_13.pdf#page=6),
+[FactorDB](https://factordb.com/index.php?id=1100000007601213585)
+and PARI/GP to find witnesses. The certificate checks each prime and
+factorization in Lean. Replay requires no network lookup of these numbers.

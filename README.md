@@ -1,26 +1,33 @@
 # libp521
 
-We're building a fixed-limb Go library for [secp521r1](docs/wiki/curves/secp521r1.md)
-with Lean 4 proofs. The goal is to support Bitcoin-style Schnorr signatures,
-HD key derivation and MuSig2 over P-521 without using `math/big`.
+We're building a fixed-limb Go implementation of
+[secp521r1](docs/wiki/curves/secp521r1.md) with Lean 4 proofs. The
+package has internal implementations of [Schnorr](docs/wiki/specs/schnorr.md),
+[HD derivation](docs/wiki/specs/hd.md) and [MuSig2](docs/wiki/specs/musig2.md).
+The Go library has no external dependencies and doesn't use `math/big`.
 
-Experimental. Don't use this project with real keys. The
-[protocol designs](docs/wiki/concepts/protocols.md) are preliminary and
-incompatible with existing Bitcoin keys and signatures.
+**Experimental. Don't use real keys.** The protocol drafts have their
+own transcripts and encodings. They aren't compatible with Bitcoin's
+existing keys or signatures. The package has no exported API. Timing
+behavior and end-to-end correctness remain unverified.
 
-Start with the [wiki](docs/wiki/overview.md) or follow a
-[field product](docs/wiki/implementation/field.md) from its limbs to the
-[proof obligations](docs/wiki/verification/overview.md).
+Start with the [wiki](docs/wiki/overview.md). Follow a
+[field product](docs/wiki/implementation/field.md) into
+[projective addition](docs/wiki/implementation/points.md), or compare
+[the affine benchmarks](docs/wiki/implementation/benchmarks.md) with
+Go's standard library.
 
-## Running the checks
+## Replay
 
-Run `go test ./...` and `go vet ./...` from this directory. For the
-arithmetic proofs alone, run `(cd lean && lean -DwarningAsError=true Field.lean)`.
-The [replay instructions](docs/wiki/verification/overview.md) cover Goose.
+```sh
+go test ./...
+go vet ./...
+go test -race -tags stdlib ./...
+./lean/check.sh
+(cd lean && lake build Proofs)
+```
 
-The current package is internal in scope. It has no exported API. We have
-a Go proof for the correction step and Lean models for field arithmetic.
-Proving the other translated Go functions remains open.
-
-See the [M4 Max benchmarks](docs/wiki/implementation/benchmarks.md) for
-the field timings and Go's `elliptic.P521()` baseline.
+The optional `stdlib` tag compares the group operations with Go's
+`elliptic.P521()`. The [vector checks](docs/wiki/specs/vectors.md)
+use a separate Lean implementation. See [verification](docs/wiki/verification/overview.md)
+for mathlib setup, the pinned Goose replay and the precise proof boundary.
