@@ -1,0 +1,2 @@
+translate = ["field", "field.*", "topMask", "decode", "prime", "correction", "mac", "reduce"]
+imports = ["encoding/binary", "math/bits"]
