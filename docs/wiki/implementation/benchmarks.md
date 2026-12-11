@@ -131,3 +131,21 @@ benchmark uses a dense scalar.
 The median fell from 1,671,623 to 995,398 ns/op over five samples with
 zero allocations. Replay with
 `go test -run '^$' -bench '^Benchmark(Bits|Window)$' -benchmem -count=5 -benchtime=300ms ./internal/curve`.
+
+## After generated field arithmetic and the four-bit window
+
+[Five interleaved rounds](../../raw/window-comparison-m4-max.txt)
+at `0de7c49` used the same comparison script as the baseline.
+
+| Operation | libp521 ns/op | Go P-521 ns/op | btcec secp256k1 ns/op |
+|---|---:|---:|---:|
+| G + P | 37,331 | 54,022 | 13,945 |
+| 2P | 45,751 | 55,535 | 13,309 |
+| kG | 1,186,969 | 317,535 | 31,715 |
+| kP | 1,215,638 | 972,465 | 97,341 |
+
+Addition and doubling had lower medians in this run. The ranges overlap
+substantially. Both scalar multiplications remain slower. Fixed-base
+multiplication has the largest gap, since we currently rebuild the same
+table for G on every call. The two multiplication rows exercise the same
+algorithm with different input points.
