@@ -63,7 +63,9 @@ for the assumptions and input ranges behind the entries below.
 - `field.triple` has [`wp_field_triple`](../../../lean-goose/PointOps.lean).
 - `point.choose` has [`wp_point_choose`](../../../lean-goose/PointChoose.lean).
 - `point.affine` has [`wp_point_affine`](../../../lean-goose/Inverse.lean).
-- Translated with proof open — `point.add`, `point.double`, `lookup`, `point.mul`, `point.equal`, `lift`, `point.compressed`, `parsePoint`.
+- `point.add` has [`wp_point_add`](../../../lean-goose/PointAdd.lean).
+- `point.double` has [`wp_point_double`](../../../lean-goose/PointAdd.lean).
+- Translated with proof open — `lookup`, `point.mul`, `point.equal`, `lift`, `point.compressed`, `parsePoint`.
 
 ### [product_generated.go](../../../internal/curve/product_generated.go)
 

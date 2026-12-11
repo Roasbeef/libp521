@@ -163,6 +163,14 @@ to $XZ^{p-2} \bmod p$ and $YZ^{p-2} \bmod p$.
 with the coordinates of a represented point, including the sentinel
 pair (0,0) at infinity. The mathlib and Goose checks run separately.
 
+[PointAdd.lean](../../../lean-goose/PointAdd.lean) proves the Go
+methods return the three canonical residues specified by
+[PointModel.lean](../../../lean/PointModel.lean).
+[PointBridge.lean](../../../lean/PointBridge.lean) proves that those
+residues represent the group sum or double when the inputs represent
+points on the curve. The two builds import the same model. See the
+[coordinate derivation](../implementation/points.md#from-go-coordinates-to-a-group-operation).
+
 [PointChoose.lean](../../../lean-goose/PointChoose.lean) follows one
 loop over X, Y and Z. After j iterations each coordinate contains the
 first j limbs of the selected input followed by zeros. For nine-limb
@@ -233,9 +241,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 32 have audited proofs under the
+methods. Of the 95 translated bodies, 34 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 62 have no refinement theorem yet. Another 20 remain
+premise, and 60 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

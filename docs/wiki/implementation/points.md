@@ -18,6 +18,24 @@ are available. Multiply the two sums X+Y, then subtract xx and yy.
     Y = (yy + u)(yy - u) + w·v
     Z = yz(yy - u) + xy·w
 
+## From Go coordinates to a group operation
+
+Each field operation returns a nine-word value below p. The
+[operand proofs](../../../lean-goose/Element.lean) carry that bound
+forward with the value, so we can apply the next field theorem
+without an assumption about the intermediate result.
+
+[PointAdd.lean](../../../lean-goose/PointAdd.lean) checks the translated
+`point.add` and `point.double` methods against the same
+[integer formulas](../../../lean/PointModel.lean) that
+[PointBridge.lean](../../../lean/PointBridge.lean) interprets over the
+field. For instance, before casting $x+p-y$ into the field we prove
+$y<p$. This rules out truncation in natural-number subtraction.
+
+The Go proofs take canonical coordinates. The group proofs also require
+that the inputs represent curve points. They apply to equal inputs,
+opposites and the identity. Neither proof validates a wire encoding.
+
 ## Four bits at a time
 
 Set both inputs to P. The mixed terms become 2XY, 2YZ and 2XZ.

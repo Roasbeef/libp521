@@ -1,4 +1,5 @@
 import PointOps
+import PointAdd
 import Reduce
 import Inverse
 import PointChoose
@@ -11,7 +12,8 @@ import Lean
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``Perennial.wp_field_mul, ``Perennial.wp_field_square,
+  for name in [``Perennial.wp_point_add, ``Perennial.wp_point_double,
+      ``Perennial.wp_field_mul, ``Perennial.wp_field_square,
       ``Perennial.wp_field_squares, ``Perennial.wp_field_inverse,
       ``Perennial.wp_point_affine, ``Perennial.rows_eq, ``Perennial.squareWords_eq,
       ``Perennial.wp_reduce, ``Perennial.wp_point_choose,

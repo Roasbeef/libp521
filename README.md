@@ -89,3 +89,6 @@ the Go loop that multiplies two scalars modulo the group order.
 For field elements, the [inversion proof](lean-goose/Inverse.lean)
 composes the generated multiplication and squaring methods to compute
 $x^{p-2} \bmod p$ across the full addition chain.
+The [point proofs](docs/wiki/implementation/points.md#from-go-coordinates-to-a-group-operation)
+connect the translated addition and doubling formulas to the P-521 group
+through a shared model of the three output coordinates.

@@ -28,7 +28,7 @@ translate() {
 }
 translate goose Code
 translate proofgen GeneratedProof
-for name in Field Shake Spec; do
+for name in Field Shake Spec PointModel; do
     lean -DwarningAsError=true --root="$root/lean" -o "$out/$name.olean" "$root/lean/$name.lean"
 done
 compile() {
@@ -41,7 +41,7 @@ for pkg in $packages; do
 done
 for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product Square \
         FieldMul FieldSquare Squares Inverse FieldSub \
-        PointOps ScalarOps PointChoose ScalarMul Wide SignedDigit KeyBytes ChainCode SignatureBytes Audit; do
+        PointOps Element PointAdd ScalarOps PointChoose ScalarMul Wide SignedDigit KeyBytes ChainCode SignatureBytes Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."
