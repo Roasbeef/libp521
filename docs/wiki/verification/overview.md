@@ -152,6 +152,12 @@ value and uses the next bit to select whether to add a. At j = 0 the
 signed Go index is −1, so the loop exits before another array read.
 Scalar parsing and serialization have separate proof obligations.
 
+[Wide.lean](../../../lean-goose/Wide.lean) proves the two nested Go loops
+in `reduceWide`. For every 98-byte array, the nine output words represent
+the big-endian integer computed by the executable spec's `num`, reduced
+modulo n. This proof starts with the expansion bytes. It leaves the
+transcript, expansion and serialization to separate proofs.
+
 The [infinity test](../../../lean-goose/Parameters.lean) proves the
 translated method returns the result of comparing Z with the zero array.
 It assumes `go.IsStrictlyComparable field.ty field`, the Go equality rule
@@ -189,9 +195,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 24 have audited proofs under the
+methods. Of the 95 translated bodies, 25 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 70 have no refinement theorem yet. Another 20 remain
+premise, and 69 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

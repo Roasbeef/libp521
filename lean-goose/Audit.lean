@@ -1,5 +1,6 @@
 import PointOps
 import ScalarMul
+import Wide
 import SignedDigit
 import ChainCode
 import SignatureBytes
@@ -7,7 +8,7 @@ import Lean
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``Perennial.wp_scalar_mul, ``Perennial.wp_scalar_neg,
+  for name in [``Perennial.wp_reduceWide, ``Perennial.wp_scalar_mul, ``Perennial.wp_scalar_neg,
       ``Perennial.wp_scalar_add, ``Perennial.wp_scalar_minus, ``Perennial.wp_scalar_choose,
       ``Perennial.wp_point_neg, ``Perennial.wp_field_triple,
       ``Perennial.wp_field_sub, ``Perennial.wp_field_add, ``Perennial.Limbs.field_add,

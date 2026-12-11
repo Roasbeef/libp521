@@ -27,6 +27,13 @@ either the quotient or one more preimage, so its probability differs
 from 1/n by at most 1/2⁷⁸⁴. This calculation assumes uniform bytes.
 Expanding a seed doesn't increase its entropy.
 
+The [Go reduction proof](../../../lean-goose/Wide.lean) covers every
+98-byte input, including zero and strings starting with zero bytes.
+After each bit, the accumulator holds the residue of the prefix seen
+so far. The proof compares the result directly with
+[`num`](../../../lean/Spec.lean) modulo n. It assumes nothing about
+how the bytes were sampled. The distribution bound above is separate.
+
 Write S(d) and X(P) for 66-byte big-endian encodings of a scalar and
 an affine x coordinate. C(P) is one byte (02 for even y or 03 for odd y)
 followed by X(P). Reject any incorrect length, scalar ≥ n, coordinate ≥ p,
