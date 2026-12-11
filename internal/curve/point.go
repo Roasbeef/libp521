@@ -72,12 +72,62 @@ func (p point) add(q point) point {
 	}
 }
 
-// mul processes all 521 bits, selecting the sum after each doubling.
-func (p point) mul(k scalar) point {
+// double specializes complete addition to equal inputs. The mixed
+// terms become twice a product. On the curve, the two terms of the
+// output Z coordinate collapse to 8Y³Z, including at infinity.
+func (p point) double() point {
+	xx, yy, zz := p.x.square(), p.y.square(), p.z.square()
+	xy := p.x.mul(p.y)
+	yz := p.y.mul(p.z)
+	xz := p.x.mul(p.z)
+	xy, yz, xz = xy.add(xy), yz.add(yz), xz.add(xz)
+
+	u := xz.sub(curveB().mul(zz)).triple()
+	v := curveB().mul(xz).sub(zz.triple()).sub(xx).triple()
+	w := xx.sub(zz).triple()
+	plus, minus := yy.add(u), yy.sub(u)
+
+	z := yz.mul(yy)
+	z = z.add(z)
+	return point{
+		xy.mul(plus).sub(yz.mul(v)),
+		plus.mul(minus).add(w.mul(v)),
+		z.add(z),
+	}
+}
+
+// lookup scans all nonzero multiples. An unmatched digit leaves the
+// identity in place. For digits in [0,15], only zero has no match.
+func lookup(table *[16]point, digit uint64) point {
 	r := infinity()
-	for i := 520; i >= 0; i-- {
-		r = r.add(r)
-		r = r.choose(r.add(p), k.bit(i))
+	for i := 1; i < 16; i++ {
+		// The XOR fits in four bits, so only zero underflows.
+		match := ((digit ^ uint64(i)) - 1) >> 63
+		for j := 0; j < 9; j++ {
+			r.x[j] = chooseWord(r.x[j], table[i].x[j], match)
+			r.y[j] = chooseWord(r.y[j], table[i].y[j], match)
+			r.z[j] = chooseWord(r.z[j], table[i].z[j], match)
+		}
+	}
+
+	return r
+}
+
+// mul consumes the top bit followed by 130 four-bit windows. Each
+// window stays within one word since four divides the limb width.
+func (p point) mul(k scalar) point {
+	var table [16]point
+	table[1] = p
+	for i := 1; i < 8; i++ {
+		table[2*i] = table[i].double()
+		table[2*i+1] = table[2*i].add(p)
+	}
+
+	r := infinity().choose(p, k.bit(520))
+	for i := 516; i >= 0; i -= 4 {
+		digit := (k[i/64] >> uint(i%64)) & 15
+		r = r.double().double().double().double()
+		r = r.add(lookup(&table, digit))
 	}
 
 	return r

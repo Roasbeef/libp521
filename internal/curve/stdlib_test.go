@@ -81,7 +81,7 @@ func BenchmarkAffine(b *testing.B) {
 	})
 	b.Run("Double", func(b *testing.B) {
 		for b.Loop() {
-			p.add(p).affine()
+			p.double().affine()
 		}
 	})
 	b.Run("ScalarBaseMult", func(b *testing.B) {
