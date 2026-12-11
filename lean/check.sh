@@ -5,10 +5,11 @@ cd "$(dirname "$0")"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 export LEAN_PATH="$out"
-for unit in Field Shake Spec Arithmetic; do
+for unit in Field Shake Spec Drafts Arithmetic; do
     lean -DwarningAsError=true -o "$out/$unit.olean" "$unit.lean"
 done
 lean -DwarningAsError=true --run CheckExamples.lean
+lean -DwarningAsError=true --run CheckDrafts.lean
 lean -DwarningAsError=true --run Vectors.lean > "$out/shake256.txt"
 cmp "$out/shake256.txt" ../testdata/shake256.txt
 lean -DwarningAsError=true --run Vectors.lean session > "$out/session.txt"

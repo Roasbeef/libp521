@@ -1,0 +1,298 @@
+import Spec
+import Lean
+
+namespace P521.Spec
+
+-- Points crossing an algorithm boundary are affine or infinity.
+def affine (q : J) : J :=
+  let z := inverse q.z
+  ⟨q.x*z^2 % p, q.y*z^3 % p, q.z*z % p⟩
+
+-- The second input is affine. The first may still be Jacobian.
+def mixed (q a : J) : J :=
+  if a.z = 0 then q else if q.z = 0 then a else
+  let h := sub (a.x*q.z^2) q.x
+  let r := sub (a.y*q.z^3) q.y
+  if h = 0 ∧ r = 0 then double q else
+  let u := q.x*h^2 % p
+  let x := sub (r^2) (h^3+2*u)
+  ⟨x, sub (r*sub u x) (q.y*h^3), q.z*h % p⟩
+
+def times (k : Nat) (a : J) : J := Id.run do
+  let mut q : J := ⟨1,1,0⟩
+  for i in [:521] do
+    q := double q
+    if (k%n).testBit (520-i) then q := mixed q a
+  return affine q
+
+def plus (points : List J) := affine (points.foldl mixed ⟨1,1,0⟩)
+
+def pack (q : J) : Bytes := #[2+(q.y%2).toUInt8] ++ be 66 q.x
+
+def liftX (raw : Bytes) (parity : Nat) : Option J := do
+  let x := num raw
+  guard (raw.size = 66 ∧ x < p)
+  let u := sub (x^3 + coeffB) (3*x)
+  let r := (List.range 519).foldl (fun y _ => y*y%p) u
+  let y := if r%2 = parity then r else sub 0 r
+  guard (y*y%p = u ∧ y%2 = parity)
+  return ⟨x,y,1⟩
+
+def unpack (raw : Bytes) : Option J := do
+  guard (raw.size = 67)
+  let tag := raw[0]!.toNat
+  guard (tag = 2 ∨ tag = 3)
+  liftX (raw.extract 1 67) (tag%2)
+
+def master (s : Profile) (seed : Bytes) : Option (Nat × Bytes) := do
+  guard (32 ≤ seed.size ∧ seed.size ≤ 64)
+  let (d,c) := split s "hd/master" [seed]
+  guard (d ≠ 0)
+  return (d,c)
+
+def neuter (node : Nat × Bytes) := (compressed node.1, node.2)
+
+def privateChild (s : Profile) (node : Nat × Bytes) (i : Nat) :
+    Option (Nat × Bytes) := do
+  guard (i < 2^32)
+  let out := child s node i
+  guard (out.1 ≠ 0)
+  return out
+
+def publicChild (s : Profile) (node : Bytes × Bytes) (i : Nat) :
+    Option (Bytes × Bytes) := do
+  guard (i < 2^31)
+  let q ← unpack node.1
+  let (t,c) := split s "hd/normal" [node.2,node.1,be 4 i]
+  let r := plus [q,base t]
+  guard (r.z ≠ 0)
+  return (pack r,c)
+
+def walk {α : Type} (step : α → Nat → Option α) (root : α) :
+    List Nat → Except Nat α
+  | [] => .ok root
+  | i :: rest => match step root i with
+    | none => .error i
+    | some next => walk step next rest
+
+def fingerprint (s : Profile) (key : Bytes) :=
+  (derive s 32 "hd/id" [key]).extract 0 4
+
+def readNode (raw : Bytes) : Option (Nat × Bytes × Nat × Bytes × Bytes) := do
+  guard (raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[1,1])
+  let kind := raw[6]!
+  let depth := raw[7]!.toNat
+  let parent := raw.extract 8 12
+  let i := num (raw.extract 12 16)
+  guard (depth ≠ 0 ∨ (parent = be 4 0 ∧ i = 0))
+  let key := raw.extract 80 147
+  if kind = 0 then
+    guard (key[0]! = 0 ∧ 0 < num key ∧ num key < n)
+  else
+    guard (kind = 1)
+    let _ ← unpack key
+  return (depth,parent,i,raw.extract 16 80,key)
+
+def writeNode (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) :
+    Option Bytes := do
+  guard (depth < 256 ∧ parent.size = 4 ∧ i < 2^32 ∧ chain.size = 64 ∧ key.size = 67)
+  let kind : UInt8 := if key[0]! = 0 then 0 else 1
+  let raw := text "P521" ++ #[1,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
+  let _ ← readNode raw
+  return raw
+
+def publicX (sk : Bytes) : Option Bytes := do
+  guard (sk.size = 66 ∧ 0 < num sk ∧ num sk < n)
+  return be 66 (base (num sk)).x
+
+structure Equation where
+  key : J
+  nonce : J
+  z : Nat
+  e : Nat
+
+def equation (s : Profile) (pk m sig : Bytes) : Option Equation := do
+  guard (sig.size = 132)
+  let key ← liftX pk 0
+  let r := sig.extract 0 66
+  let nonce ← liftX r 0
+  let z := num (sig.extract 66 132)
+  guard (z < n)
+  return ⟨key,nonce,z,hash s "schnorr/challenge" [r,pk,m]⟩
+
+def verify (s : Profile) (pk m sig : Bytes) : Bool :=
+  match equation s pk m sig with
+  | none => false
+  | some t =>
+    let q := plus [base t.z,times (n-t.e) t.key]
+    q.z != 0 && q.y % 2 == 0 && q.x == t.nonce.x
+
+def signChecked (s : Profile) (sk m aux : Bytes) : Option Bytes := do
+  let pk ← publicX sk
+  guard (aux.size = 32)
+  let d := num sk
+  let a := signed d (base d).y
+  let masked := (be 66 a).zipWith (· ^^^ ·) (derive s 66 "schnorr/aux" [aux])
+  guard (hash s "schnorr/nonce" [masked,pk,m] ≠ 0)
+  let sig := schnorr s d m aux
+  guard (verify s pk m sig)
+  return sig
+
+def coefficient (b : Bytes) : Option Nat := do
+  guard (b.size = 66)
+  let a := num b % 2^521
+  guard (0 < a ∧ a < n)
+  return a
+
+def batch (s : Profile) (items : List (Bytes × Bytes × Bytes))
+    (draws : List Bytes) : Option Bool := do
+  if items.isEmpty then return false
+  let some eqs := items.mapM (fun (k,m,sig) => equation s k m sig) | return false
+  let weights ← (draws.take (eqs.length-1)).mapM coefficient
+  guard (weights.length+1 = eqs.length)
+  let pairs := (1 :: weights).zip eqs
+  let lhs := base ((pairs.map fun (a,t) => a*t.z).sum % n)
+  let rhs := plus (pairs.flatMap fun (a,t) => [times a t.nonce,times (a*t.e) t.key])
+  return lhs.z == rhs.z && (lhs.z == 0 || (lhs.x == rhs.x && lhs.y == rhs.y))
+
+end P521.Spec
+
+namespace P521.Spec
+
+def ordered (keys : List Bytes) (sort : Bool) :=
+  if sort then keys.mergeSort (fun a b => decide (a.toList ≤ b.toList)) else keys
+
+structure Roster where
+  keys : List Bytes
+  weights : List Nat
+  digest : Bytes
+  pk : Bytes
+
+def roster (s : Profile) (keys : List Bytes) : Option Roster := do
+  guard (2 ≤ keys.length ∧ keys.eraseDups = keys)
+  let points ← keys.mapM unpack
+  let l := derive s 64 "musig/list" [keys.foldl (· ++ ·) #[]]
+  let weights := keys.zipIdx.map fun (key,i) =>
+    if i = 1 then 1 else hash s "musig/weight" [l,key]
+  guard (!weights.contains 0)
+  let q := plus (List.zipWith times weights points)
+  guard (q.z ≠ 0)
+  return ⟨keys,weights.map (signed · q.y),l,be 66 q.x⟩
+
+structure Secrets where
+  first : Nat
+  second : Nat
+  pair : Bytes
+  message : Bytes
+  group : Roster
+  position : Nat
+
+def start (s : Profile) (g : Roster) (i d : Nat) (m fresh : Bytes) :
+    Option Secrets := do
+  guard (0 < d ∧ d < n ∧ fresh.size = 32)
+  let key ← g.keys[i]?
+  guard (compressed d = key)
+  let nonce := fun tag => hash s tag [fresh,be 66 d,key,g.digest,g.pk,m]
+  let a := nonce "musig/nonce1"
+  let b := nonce "musig/nonce2"
+  guard (a ≠ 0 ∧ b ≠ 0)
+  return ⟨a,b,compressed a ++ compressed b,m,g,i⟩
+
+structure Round where
+  pairs : List (J × J)
+  binding : Nat
+  nonce : J
+  challenge : Nat
+
+def prepare (s : Profile) (g : Roster) (m : Bytes) (raw : List Bytes) :
+    Option Round := do
+  guard (raw.length = g.keys.length ∧ raw.eraseDups = raw)
+  let pairs ← raw.mapM fun pair => do
+    guard (pair.size = 134)
+    return (← unpack (pair.extract 0 67), ← unpack (pair.extract 67 134))
+  let u := plus (pairs.map Prod.fst)
+  let v := plus (pairs.map Prod.snd)
+  guard (u.z ≠ 0 ∧ v.z ≠ 0)
+  let b := hash s "musig/binding" [pack u,pack v,g.pk,m]
+  let t := plus [u,times b v]
+  guard (t.z ≠ 0)
+  let e := hash s "schnorr/challenge" [be 66 t.x,g.pk,m]
+  return ⟨pairs,b,t,e⟩
+
+def checkShare (g : Roster) (r : Round) (i : Nat) (raw : Bytes) : Option Nat := do
+  let z := num raw
+  guard (raw.size = 66 ∧ z < n)
+  let (u,v) ← r.pairs[i]?
+  let key ← unpack (← g.keys[i]?)
+  let a ← g.weights[i]?
+  let h := signed 1 r.nonce.y
+  let diff := plus [times h u,times (h*r.binding) v,times (r.challenge*a) key,base ((n-z)%n)]
+  guard (diff.z = 0)
+  return z
+
+def share (s : Profile) (state : Secrets) (d : Nat) (m : Bytes)
+    (raw : List Bytes) : Option Bytes := do
+  let i := state.position
+  let g := state.group
+  guard (m = state.message ∧ raw[i]? = some state.pair)
+  guard (0 < d ∧ d < n ∧ g.keys[i]? = some (compressed d))
+  let r ← prepare s g m raw
+  let k := (state.first + r.binding*state.second)%n
+  let a ← g.weights[i]?
+  let z := be 66 (response (signed k r.nonce.y) r.challenge (a*d))
+  let _ ← checkShare g r i z
+  return z
+
+def combine (s : Profile) (g : Roster) (m : Bytes) (pairs shares : List Bytes) :
+    Option Bytes := do
+  guard (shares.length = g.keys.length)
+  let r ← prepare s g m pairs
+  let zs ← shares.zipIdx.mapM fun (z,i) => checkShare g r i z
+  let sig := be 66 r.nonce.x ++ be 66 (zs.sum%n)
+  guard (verify s g.pk m sig)
+  return sig
+
+-- Keep the local contribution separate while collecting peer values.
+def register (state : Secrets) (peers : List Bytes) (pair : Bytes) :
+    Option (List Bytes) := do
+  guard (peers.length + 1 < state.group.keys.length)
+  guard (pair.size = 134 ∧ pair ≠ state.pair ∧ pair ∉ peers)
+  let _ ← unpack (pair.extract 0 67)
+  let _ ← unpack (pair.extract 67 134)
+  return peers ++ [pair]
+
+def assemble (count i : Nat) (own : Bytes) (peers : List Bytes) :
+    Option (List Bytes) :=
+  if i < count ∧ peers.length + 1 = count then
+    some (peers.take i ++ [own] ++ peers.drop i)
+  else none
+
+def attempt (s : Profile) (state : Option Secrets) (d : Nat)
+    (m : Bytes) (pairs : List Bytes) : Option Secrets × Option Bytes :=
+  (none, state.bind fun t => share s t d m pairs)
+
+theorem local_slot (count i : Nat) (own : Bytes) (peers xs : List Bytes)
+    (h : assemble count i own peers = some xs) : xs[i]? = some own := by
+  by_cases ok : i < count ∧ peers.length + 1 = count
+  · simp [assemble,ok] at h
+    subst xs
+    obtain ⟨hi,hlen⟩ := ok
+    have len : (peers.take i).length = i := by simp; omega
+    rw [List.getElem?_append_right (by omega), len, Nat.sub_self]
+    rfl
+  · simp [assemble,ok] at h
+
+theorem consumed (s : Profile) (state : Option Secrets) (d : Nat)
+    (m : Bytes) (pairs : List Bytes) :
+    (attempt s state d m pairs).1 = none := by
+  rfl
+
+end P521.Spec
+
+open Lean Elab Command in
+run_cmd do
+  for name in [``P521.Spec.local_slot, ``P521.Spec.consumed] do
+    let deps ← liftCoreM (collectAxioms name)
+    let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
+    unless extra.isEmpty do
+      throwError "{name} uses unexpected axioms {extra}"
