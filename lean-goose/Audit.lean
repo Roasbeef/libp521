@@ -1,4 +1,4 @@
-import FieldAdd
+import FieldSub
 import SignedDigit
 import ChainCode
 import SignatureBytes
@@ -6,7 +6,7 @@ import Lean
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``Perennial.wp_field_add, ``Perennial.Limbs.field_add,
+  for name in [``Perennial.wp_field_sub, ``Perennial.wp_field_add, ``Perennial.Limbs.field_add,
       ``Perennial.Limbs.scalar_add, ``Perennial.Limbs.scalar_neg,
       ``Perennial.wp_private_bytes, ``Perennial.wp_public_bytes,
       ``Perennial.wp_signature_bytes, ``Perennial.wp_chainCode_nil, ``Perennial.wp_chainCode,

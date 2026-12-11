@@ -7,7 +7,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.roasbeef.libp521.internal.curve
 
 -- A canonical operand, or p itself, has at most nine bits in limb eight.
-private theorem top_word (xs : List w64) (len : xs.length = 9)
+theorem top_word (xs : List w64) (len : xs.length = 9)
     (h : Limbs.valOf xs ≤ P521.p) :
     (xs[8]?.getD (W64 0)).toNat ≤ 511 := by
   have hi : 8 < xs.length := by omega
@@ -27,7 +27,7 @@ private theorem top_sum (x y a b c : w64) (hx : x.toNat ≤ 511)
   simp only [BitVec.toNat_add]
   omega
 
-private theorem nine (xs : List w64) (h : xs.length = 9) :
+theorem nine (xs : List w64) (h : xs.length = 9) :
     ∃ a b c d e f g i j, xs = [a,b,c,d,e,f,g,i,j] := by
   iterate 9
     obtain ⟨x,xs,rfl⟩ := List.exists_cons_of_length_pos (l := xs)
@@ -44,7 +44,7 @@ set_option maxRecDepth 10000
 -- Both helpers recover the length from ownership. This keeps the
 -- index proof independent of the values stored by earlier steps.
 omit package_sem in
-private theorem readWord (l : Loc) (i : Int) (xs : List w64) (hi : 0 ≤ i ∧ i < 9) :
+theorem readWord (l : Loc) (i : Int) (xs : List w64) (hi : 0 ≤ i ∧ i < 9) :
     {{ (typedPointsto l (array.mk 9 xs) (DFrac.own 1) : IProp GF) }}
       (App (Val (GoInstruction (GoLoad go.uint64))) (Val #(arrayIndexRef w64 i l)))
     {{ RET #(xs[i.toNat]?.getD (W64 0)); l ↦ array.mk 9 xs }} := by
@@ -60,7 +60,7 @@ private theorem readWord (l : Loc) (i : Int) (xs : List w64) (hi : 0 ≤ i ∧ i
   iexact Hr
 
 omit package_sem in
-private theorem writeWord (l : Loc) (i : Int) (xs : List w64) (v : w64) (hi : 0 ≤ i ∧ i < 9) :
+theorem writeWord (l : Loc) (i : Int) (xs : List w64) (v : w64) (hi : 0 ≤ i ∧ i < 9) :
     {{ (typedPointsto l (array.mk 9 xs) (DFrac.own 1) : IProp GF) }}
       (App (Val (GoInstruction (GoStore go.uint64))) (Val (PairV #(arrayIndexRef w64 i l) #v)))
     {{ RET #(); l ↦ array.mk 9 (xs.set i.toNat v) }} := by

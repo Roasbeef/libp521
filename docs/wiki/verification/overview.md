@@ -126,6 +126,10 @@ The [generated field addition proof](../../../lean-goose/FieldAdd.lean)
 shows that the translated method returns the canonical sum modulo p
 for nine-word inputs x < p and y ≤ p. It uses the same carry and borrow
 expressions as the translated standard library calls.
+[Field subtraction](../../../lean-goose/FieldSub.lean) requires
+x < p and y < p. The proof follows eight full-word complements and the
+top-word XOR, then invokes the addition theorem with p − y as its second
+operand. When y = 0, that operand is exactly p.
 [LimbAdd.lean](../../../lean-goose/LimbAdd.lean) also checks the word
 models of scalar addition and negation. Their Go loops remain open.
 
@@ -166,9 +170,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 16 have audited proofs under the
+methods. Of the 95 translated bodies, 17 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 78 have no refinement theorem yet. Another 20 remain
+premise, and 77 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

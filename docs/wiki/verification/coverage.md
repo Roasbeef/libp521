@@ -39,10 +39,11 @@ for the assumptions and input ranges behind the entries below.
 
 ### [field.go](../../../internal/curve/field.go)
 
+- `field.sub` has [`wp_field_sub`](../../../lean-goose/FieldSub.lean).
 - `prime` has [`wp_prime`](../../../lean-goose/Parameters.lean).
 - `correction` has [`wp_correction`](../../../lean-goose/Correction.lean).
 - `mac` has [`wp_mac`](../../../lean-goose/Mac.lean).
-- Translated with proof open — `decode`, `field.bytes`, `field.sub`, `field.squares`, `field.inverse`.
+- Translated with proof open — `decode`, `field.bytes`, `field.squares`, `field.inverse`.
 
 ### [musig.go](../../../internal/curve/musig.go)
 
