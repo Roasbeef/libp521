@@ -10,5 +10,7 @@ for unit in Field Shake Spec Arithmetic; do
 done
 lean -DwarningAsError=true --run Vectors.lean > "$out/shake256.txt"
 cmp "$out/shake256.txt" ../testdata/shake256.txt
+lean -DwarningAsError=true --run Vectors.lean session > "$out/session.txt"
+cmp "$out/session.txt" ../testdata/session.txt
 lean -DwarningAsError=true --run GenerateOrder.lean > "$out/Order.lean"
 cmp "$out/Order.lean" Order.lean

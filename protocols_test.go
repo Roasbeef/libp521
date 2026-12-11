@@ -202,3 +202,56 @@ func TestThreeSigners(t *testing.T) {
 		t.Fatal("reuse after failure")
 	}
 }
+
+// TestSessionVectors checks the public session transcript against the
+// independent Lean oracle, including both partial signatures.
+func TestSessionVectors(t *testing.T) {
+	data, err := os.ReadFile("testdata/session.txt")
+	check(t, err)
+	var got bytes.Buffer
+	record := func(name string, b []byte) {
+		got.WriteString(name + " " + hex.EncodeToString(b) + "\n")
+	}
+
+	a, b := signer(t, 3), signer(t, 5)
+	roster := musig2.WithKnownSigners([]*p521.PublicKey{a.PubKey(), b.PubKey()})
+	alice, err := musig2.NewContext(a, false, roster)
+	check(t, err)
+	bob, err := musig2.NewContext(b, false, roster)
+	check(t, err)
+	key, err := alice.CombinedKey()
+	check(t, err)
+	record("aggregate", schnorr.SerializePubKey(key))
+
+	msg := [32]byte{31: 1}
+	sa, err := alice.NewSession(musig2.WithMessage(msg), nonce(8))
+	check(t, err)
+	sb, err := bob.NewSession(musig2.WithMessage(msg), nonce(9))
+	check(t, err)
+	ra, rb := sa.PublicNonce(), sb.PublicNonce()
+	record("nonceA", ra[:])
+	record("nonceB", rb[:])
+
+	_, err = sa.RegisterPubNonce(rb)
+	check(t, err)
+	_, err = sb.RegisterPubNonce(ra)
+	check(t, err)
+	za, err := sa.Sign(msg)
+	check(t, err)
+	zb, err := sb.Sign(msg)
+	check(t, err)
+
+	var share bytes.Buffer
+	check(t, za.Encode(&share))
+	record("shareA", share.Bytes())
+	share.Reset()
+	check(t, zb.Encode(&share))
+	record("shareB", share.Bytes())
+
+	_, err = sa.CombineSig(zb)
+	check(t, err)
+	record("combined", sa.FinalSig().Serialize())
+	if !bytes.Equal(data, got.Bytes()) {
+		t.Fatal("session differs from Lean transcript")
+	}
+}

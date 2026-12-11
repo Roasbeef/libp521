@@ -9,7 +9,13 @@ def hexBytes (a : Bytes) : String := Id.run do
     out := (out.push digits[b.toNat/16]!).push digits[b.toNat%16]!
   return out
 
-def main : IO Unit := do
+def main (args : List String) : IO Unit := do
+  -- The public Session API binds a fixed 32-byte message.
+  if args == ["session"] then
+    for (name,bytes) in musigPair shake 3 5 (be 32 1) (be 32 8) (be 32 9) do
+      IO.println s!"{name} {hexBytes bytes}"
+    return
+
   let s := shake
   let seed := (Array.range 64).map Nat.toUInt8
   let master := split s "hd/master" [seed]
