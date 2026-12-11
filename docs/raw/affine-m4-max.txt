@@ -1,0 +1,26 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521
+cpu: Apple M4 Max
+BenchmarkAffine/Add-16         	    7528	     46479 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Add-16         	    7465	     46205 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Add-16         	    8335	     46368 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Add-16         	    7740	     46364 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Add-16         	    7743	     46264 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Double-16      	    7798	     46292 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Double-16      	    7734	     46470 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Double-16      	    7736	     46336 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Double-16      	    7605	     46377 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Double-16      	    7626	     46649 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarBaseMult-16         	     204	   1766229 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarBaseMult-16         	     202	   1761847 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarBaseMult-16         	     202	   1760966 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarBaseMult-16         	     202	   1759861 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarBaseMult-16         	     204	   1757443 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarMult-16             	     202	   1761550 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarMult-16             	     202	   1767763 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarMult-16             	     204	   1756131 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarMult-16             	     204	   1772461 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarMult-16             	     204	   1758066 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/roasbeef/libp521	7.238s
