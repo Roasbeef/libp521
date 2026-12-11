@@ -86,3 +86,6 @@ For a worked example, follow [field addition](docs/wiki/implementation/field.md#
 from the generated Go through the carry and borrow proofs. The
 [scalar multiplication proof](lean-goose/ScalarMul.lean) follows
 the Go loop that multiplies two scalars modulo the group order.
+For field elements, the [inversion proof](lean-goose/Inverse.lean)
+composes the generated multiplication and squaring methods to compute
+$x^{p-2} \bmod p$ across the full addition chain.

@@ -135,8 +135,33 @@ operand. When y = 0, that operand is exactly p.
 reducer preserves the 18 input words and returns their value modulo p
 when that value is below p². The low 521 bits can equal p. The high
 part is strictly smaller, so a single correction still suffices.
-The proofs of product accumulation in the unrolled multiplication and
-squaring methods remain open.
+
+[FieldMul.lean](../../../lean-goose/FieldMul.lean) follows the 81
+multiply-adds in the generated multiplier. Each row emits one word
+and passes the other nine to the next row. The
+[row invariant](../../../lean-goose/Product.lean) equates the resulting
+18 words with the integer product before calling the reducer.
+
+[FieldSquare.lean](../../../lean-goose/FieldSquare.lean) follows the
+36 cross terms, their doubling and the nine diagonal terms. The
+[carry proof](../../../lean-goose/Square.lean) shows why the first
+diagonal addition can reuse the carry from the last doubling step.
+Both methods require canonical nine-word operands.
+
+[Squares.lean](../../../lean-goose/Squares.lean) covers nonnegative
+counts below 2⁶³. [Inverse.lean](../../../lean-goose/Inverse.lean)
+proves the translated method returns $x^{p-2} \bmod p$ for every
+canonical input, including zero. For nonzero inputs,
+[inv_eq](../../../lean/Field.lean) and
+[inverse_correct](../../../lean/Proofs.lean) identify this residue as
+the multiplicative inverse.
+
+The same file follows `point.affine` through one inversion and two
+multiplications. Given canonical X, Y and Z, the returned words decode
+to $XZ^{p-2} \bmod p$ and $YZ^{p-2} \bmod p$.
+[affine_residues](../../../lean/Coordinates.lean) identifies this pair
+with the coordinates of a represented point, including the sentinel
+pair (0,0) at infinity. The mathlib and Goose checks run separately.
 
 [PointChoose.lean](../../../lean-goose/PointChoose.lean) follows one
 loop over X, Y and Z. After j iterations each coordinate contains the
@@ -208,9 +233,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 27 have audited proofs under the
+methods. Of the 95 translated bodies, 32 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 67 have no refinement theorem yet. Another 20 remain
+premise, and 62 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

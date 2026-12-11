@@ -75,6 +75,18 @@ the 36 terms above the diagonal, double the sum, then add nine squares.
 That saves 36 word multiplications. The extra carry chains also cost time,
 so we [measure both paths](benchmarks.md).
 
+The last doubling step writes a carry. The first diagonal addition
+reads it. Why can we reuse the register without clearing it? Let $C$
+be the sum above the diagonal and $D$ the sum on the diagonal. Then
+
+$$
+2C \le 2C+D=x^2 < p^2 < (2^{64})^{18}.
+$$
+
+So doubling leaves a zero carry. The
+[Lean proof](../../../lean-goose/Square.lean) keeps this carry in
+the input to the second addition until it establishes the bound.
+
 ## Inversion
 
 If z = x^(2ᵏ - 1), squaring z k times and multiplying by the old z gives
@@ -98,4 +110,6 @@ takes the high word directly from the two adjacent product words.
 
 TestProducts checks the expanded schedules against the loops for
 boundary values and reproducible random inputs. These comparisons
-provide regression coverage. The Go bodies still need refinement proofs.
+provide regression coverage. The [multiplication](../../../lean-goose/FieldMul.lean)
+and [squaring](../../../lean-goose/FieldSquare.lean) proofs follow the
+translated reads and writes for all canonical inputs.

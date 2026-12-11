@@ -63,18 +63,21 @@ omit package_sem in
 abbrev readWord := @readArrayWord _ _ _ _ hlc GF _ _ 9
 
 omit package_sem in
-theorem writeWord (l : Loc) (i : Int) (xs : List w64) (v : w64) (hi : 0 ≤ i ∧ i < 9) :
-    {{ (typedPointsto l (array.mk 9 xs) (DFrac.own 1) : IProp GF) }}
+theorem writeArrayWord (n : Nat) (l : Loc) (i : Int) (xs : List w64) (v : w64) (hi : 0 ≤ i ∧ i < n) :
+    {{ (typedPointsto l (array.mk n xs) (DFrac.own 1) : IProp GF) }}
       (App (Val (GoInstruction (GoStore go.uint64))) (Val (PairV #(arrayIndexRef w64 i l) #v)))
-    {{ RET #(); l ↦ array.mk 9 (xs.set i.toNat v) }} := by
+    {{ RET #(); l ↦ array.mk n (xs.set i.toNat v) }} := by
   wp_start as H
   ihave %hlen := array_len _ _ _ _ $$ H
   have h : i.toNat < xs.length := by omega
-  icases array_acc (V := w64) l i _ 9 (array.mk 9 xs) xs[i.toNat] hi.1
+  icases array_acc (V := w64) l i _ n (array.mk n xs) xs[i.toNat] hi.1
     (List.getElem?_eq_getElem h) $$ H with ⟨Hw,Hr⟩
   wp_apply IntoValTyped.wp_store (t := go.uint64) _ _ _ $$ Hw as Hw
   iapply HΦ
   iapply Hr $$ Hw
+
+omit package_sem in
+abbrev writeWord := @writeArrayWord _ _ _ _ hlc GF _ _ 9
 
 -- The second operand may equal p when subtraction adds the complement
 -- of zero. The result is canonical in both cases.

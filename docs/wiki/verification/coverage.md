@@ -44,7 +44,9 @@ for the assumptions and input ranges behind the entries below.
 - `prime` has [`wp_prime`](../../../lean-goose/Parameters.lean).
 - `correction` has [`wp_correction`](../../../lean-goose/Correction.lean).
 - `mac` has [`wp_mac`](../../../lean-goose/Mac.lean).
-- Translated with proof open — `decode`, `field.bytes`, `field.squares`, `field.inverse`.
+- `field.squares` has [`wp_field_squares`](../../../lean-goose/Squares.lean).
+- `field.inverse` has [`wp_field_inverse`](../../../lean-goose/Inverse.lean).
+- Translated with proof open — `decode`, `field.bytes`.
 
 ### [musig.go](../../../internal/curve/musig.go)
 
@@ -60,13 +62,15 @@ for the assumptions and input ranges behind the entries below.
 - `point.neg` has [`wp_point_neg`](../../../lean-goose/PointOps.lean).
 - `field.triple` has [`wp_field_triple`](../../../lean-goose/PointOps.lean).
 - `point.choose` has [`wp_point_choose`](../../../lean-goose/PointChoose.lean).
-- Translated with proof open — `point.add`, `point.double`, `lookup`, `point.mul`, `point.affine`, `point.equal`, `lift`, `point.compressed`, `parsePoint`.
+- `point.affine` has [`wp_point_affine`](../../../lean-goose/Inverse.lean).
+- Translated with proof open — `point.add`, `point.double`, `lookup`, `point.mul`, `point.equal`, `lift`, `point.compressed`, `parsePoint`.
 
 ### [product_generated.go](../../../internal/curve/product_generated.go)
 
 - `field.add` has [`wp_field_add`](../../../lean-goose/FieldAdd.lean).
 - `reduce` has [`wp_reduce`](../../../lean-goose/Reduce.lean).
-- Translated with proof open — `field.mul`, `field.square`.
+- `field.mul` has [`wp_field_mul`](../../../lean-goose/FieldMul.lean).
+- `field.square` has [`wp_field_square`](../../../lean-goose/FieldSquare.lean).
 
 ### [scalar.go](../../../internal/curve/scalar.go)
 

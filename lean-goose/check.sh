@@ -39,7 +39,8 @@ for pkg in $packages; do
     compile "Code/$pkg"
     compile "GeneratedProof/$pkg"
 done
-for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce FieldSub \
+for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product Square \
+        FieldMul FieldSquare Squares Inverse FieldSub \
         PointOps ScalarOps PointChoose ScalarMul Wide SignedDigit KeyBytes ChainCode SignatureBytes Audit; do
     compile "$name"
 done
