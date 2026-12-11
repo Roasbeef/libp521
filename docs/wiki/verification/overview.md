@@ -131,6 +131,13 @@ x < p and y < p. The proof follows eight full-word complements and the
 top-word XOR, then invokes the addition theorem with p − y as its second
 operand. When y = 0, that operand is exactly p.
 
+[Reduce.lean](../../../lean-goose/Reduce.lean) proves that the generated
+reducer preserves the 18 input words and returns their value modulo p
+when that value is below p². The low 521 bits can equal p. The high
+part is strictly smaller, so a single correction still suffices.
+The proofs of product accumulation in the unrolled multiplication and
+squaring methods remain open.
+
 [PointChoose.lean](../../../lean-goose/PointChoose.lean) follows one
 loop over X, Y and Z. After j iterations each coordinate contains the
 first j limbs of the selected input followed by zeros. For nine-limb
@@ -201,9 +208,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 26 have audited proofs under the
+methods. Of the 95 translated bodies, 27 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 68 have no refinement theorem yet. Another 20 remain
+premise, and 67 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

@@ -1,4 +1,5 @@
 import PointOps
+import Reduce
 import PointChoose
 import ScalarMul
 import Wide
@@ -9,7 +10,7 @@ import Lean
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``Perennial.wp_point_choose,
+  for name in [``Perennial.wp_reduce, ``Perennial.wp_point_choose,
       ``Perennial.wp_reduceWide, ``Perennial.wp_scalar_mul, ``Perennial.wp_scalar_neg,
       ``Perennial.wp_scalar_add, ``Perennial.wp_scalar_minus, ``Perennial.wp_scalar_choose,
       ``Perennial.wp_point_neg, ``Perennial.wp_field_triple,

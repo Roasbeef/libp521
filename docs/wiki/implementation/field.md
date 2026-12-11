@@ -53,8 +53,10 @@ The [Go proof](../../../lean-goose/FieldAdd.lean) reads both operands,
 follows the nine calls to Add64, applies the correction bound, then
 follows the nine calls to Sub64. It establishes that the returned
 nine-word integer equals (x + y) mod p for x < p and y ≤ p. Allowing
-y = p covers the complement used when subtracting zero. The generated
-product reducer has different reads and needs its own Go proof.
+y = p covers the complement used when subtracting zero. The [generated
+reducer proof](../../../lean-goose/Reduce.lean) follows the overlapping
+reads at bit 521 for every 18-word input below p². It proves the
+remainder is canonical and the input array is unchanged.
 
 ## From the product to the code
 

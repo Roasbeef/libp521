@@ -16,7 +16,7 @@ theorem top_word (xs : List w64) (len : xs.length = 9)
   unfold Limbs.valOf P521.p P521.B at *
   omega
 
-private theorem top_sum (x y a b c : w64) (hx : x.toNat ≤ 511)
+theorem top_sum (x y a b c : w64) (hx : x.toNat ≤ 511)
     (hy : y.toNat ≤ 511) : (x+y+carry64 a b c).toNat < 1024 := by
   have bit (w : w64) : (w >>> W64 63).toNat ≤ 1 := by
     rw [BitVec.ushiftRight_eq',BitVec.toNat_ushiftRight,
@@ -44,20 +44,23 @@ set_option maxRecDepth 10000
 -- Both helpers recover the length from ownership. This keeps the
 -- index proof independent of the values stored by earlier steps.
 omit package_sem in
-theorem readWord (l : Loc) (i : Int) (xs : List w64) (hi : 0 ≤ i ∧ i < 9) :
-    {{ (typedPointsto l (array.mk 9 xs) (DFrac.own 1) : IProp GF) }}
+theorem readArrayWord (n : Nat) (l : Loc) (i : Int) (xs : List w64) (hi : 0 ≤ i ∧ i < n) :
+    {{ (typedPointsto l (array.mk n xs) (DFrac.own 1) : IProp GF) }}
       (App (Val (GoInstruction (GoLoad go.uint64))) (Val #(arrayIndexRef w64 i l)))
-    {{ RET #(xs[i.toNat]?.getD (W64 0)); l ↦ array.mk 9 xs }} := by
+    {{ RET #(xs[i.toNat]?.getD (W64 0)); l ↦ array.mk n xs }} := by
   wp_start as H
   ihave %hlen := array_len _ _ _ _ $$ H
   have h : i.toNat < xs.length := by omega
-  icases array_acc (V := w64) l i _ 9 (array.mk 9 xs) xs[i.toNat] hi.1
+  icases array_acc (V := w64) l i _ n (array.mk n xs) xs[i.toNat] hi.1
     (List.getElem?_eq_getElem h) $$ H with ⟨Hw,Hr⟩
   wp_apply IntoValTyped.wp_load (t := go.uint64) _ _ _ $$ Hw as Hw
   ispecialize Hr $$ Hw
   simp only [List.getElem?_eq_getElem h,Option.getD_some,List.set_getElem_self]
   iapply HΦ
   iexact Hr
+
+omit package_sem in
+abbrev readWord := @readArrayWord _ _ _ _ hlc GF _ _ 9
 
 omit package_sem in
 theorem writeWord (l : Loc) (i : Int) (xs : List w64) (v : w64) (hi : 0 ≤ i ∧ i < 9) :
