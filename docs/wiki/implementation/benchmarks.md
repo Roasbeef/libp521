@@ -69,8 +69,8 @@ The Go interface also converts the integers at its API boundary.
 | kP | 1,761,550 | 659,164 |
 
 All four libp521 operations reported zero allocations. Go was faster in
-each case. The current loop uses a full addition for every doubling and
-a second addition for each bit. It has no precomputed base table.
+each case. The original loop used a full addition for every doubling and
+a second addition for each bit. It had no precomputed base table.
 
 Replay the [five samples](../../raw/affine-m4-max.txt) with
 `go test -tags stdlib -run '^$' -bench Affine -benchmem -count=5 -benchtime=300ms ./internal/curve`.
@@ -118,3 +118,16 @@ iteration. Five samples gave the following medians on the M4 Max.
 Both versions reported zero allocations. The multiply ranges overlap,
 so repeat that comparison before relying on its margin. Run
 `go test -run '^$' -bench 'Benchmark(Mul|Square)' -count=5 -benchtime=300ms -benchmem ./internal/curve`.
+
+## Variable-base window
+
+The [window comparison](../../raw/window-m4-max.txt) holds field
+arithmetic fixed. Each iteration includes table construction for the
+window method and affine conversion for both methods. Both use the
+generator as a variable input and k = 2⁵²⁰ + 7. The sparse scalar
+exercises the identity digit on most iterations. The separate three-curve
+benchmark uses a dense scalar.
+
+The median fell from 1,671,623 to 995,398 ns/op over five samples with
+zero allocations. Replay with
+`go test -run '^$' -bench '^Benchmark(Bits|Window)$' -benchmem -count=5 -benchtime=300ms ./internal/curve`.

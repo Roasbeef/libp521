@@ -18,10 +18,23 @@ are available. Multiply the two sums X+Y, then subtract xx and yy.
     Y = (yy + u)(yy - u) + w·v
     Z = yz(yy - u) + xy·w
 
-The loop for kP starts at infinity. For each bit from 520 down to zero,
-it computes both 2R and 2R+P and selects the next accumulator word by
-word. After consuming a prefix j, the accumulator should represent jP.
-A fixed iteration count alone doesn't establish constant-time execution.
+## Four bits at a time
+
+Set both inputs to P. The mixed terms become 2XY, 2YZ and 2XZ.
+Substitute Y²Z = X³ − 3XZ² + bZ³ in the last coordinate and the sum
+reduces to 8Y³Z. This specialization saves a product and replaces three
+products with squares. It also works for the identity.
+
+For kP, build slots 1 through 15 by doubling slot i for slot 2i, then
+adding P for slot 2i+1. Start with P if bit 520 is set, or the identity
+otherwise. That leaves exactly 130 four-bit digits. Given a prefix j,
+four doublings followed by the selected addition turn jP into (16j+d)P.
+
+The lookup starts at the identity and scans slots 1 through 15. For a
+digit d and slot i, the word (d XOR i) − 1 has its high bit set only
+when d = i. A zero digit selects no slot, so the identity survives.
+The memory addresses in this scan depend on the loop counters. We
+haven't established constant-time execution of the compiled program.
 
 [Scalar arithmetic](../../../internal/curve/scalar.go) follows the same prefix rule
 modulo n. Each step adds reduced operands, subtracts n once and uses the

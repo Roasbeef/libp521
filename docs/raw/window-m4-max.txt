@@ -1,0 +1,16 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkBits-16      	     222	   1625019 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBits-16      	     219	   1675486 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBits-16      	     208	   1699305 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBits-16      	     213	   1668466 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBits-16      	     214	   1671623 ns/op	       0 B/op	       0 allocs/op
+BenchmarkWindow-16    	     362	    995398 ns/op	       0 B/op	       0 allocs/op
+BenchmarkWindow-16    	     362	    991950 ns/op	       0 B/op	       0 allocs/op
+BenchmarkWindow-16    	     362	   1040457 ns/op	       0 B/op	       0 allocs/op
+BenchmarkWindow-16    	     332	   1020687 ns/op	       0 B/op	       0 allocs/op
+BenchmarkWindow-16    	     362	    991589 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/roasbeef/libp521/internal/curve	3.787s
