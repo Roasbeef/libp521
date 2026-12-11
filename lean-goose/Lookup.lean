@@ -1,0 +1,197 @@
+import PointChoose
+import Parameters
+
+namespace Perennial
+noncomputable section
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+open github_com.roasbeef.libp521.internal.curve
+
+-- Only a matching four-bit digit underflows when we subtract one.
+private theorem hit_eq (d x : w64) (hd : d < 16) (hx : x < 16) :
+    ((d ^^^ x) - W64 1) >>> W64 63 = if d = x then 1 else 0 := by
+  change ((d ^^^ x) - 1) >>> (63 : w64) = _
+  have cases : ∀ a b : Fin 16,
+      ((BitVec.ofNat 64 a.val ^^^ BitVec.ofNat 64 b.val) - 1) >>> (63 : w64) =
+        if BitVec.ofNat 64 a.val = BitVec.ofNat 64 b.val then 1 else 0 := by
+    decide
+  have h := cases ⟨d.toNat,hd⟩ ⟨x.toNat,hx⟩
+  simpa using h
+
+-- Each iteration reads the old limb before overwriting it in place.
+private def update (a b : List w64) (bit : w64) : Nat → List w64
+  | 0 => a
+  | j+1 =>
+    let x := (update a b bit j)[j]?.getD (W64 0)
+    let y := b[j]?.getD (W64 0)
+    (update a b bit j).set j (if bit = 0 then x else y)
+
+private theorem update_done (a b : List w64) (bit : w64)
+    (ha : a.length = 9) (hb : b.length = 9) :
+    update a b bit 9 = if bit = 0 then a else b := by
+  obtain ⟨a0,a1,a2,a3,a4,a5,a6,a7,a8,rfl⟩ := nine a ha
+  obtain ⟨b0,b1,b2,b3,b4,b5,b6,b7,b8,rfl⟩ := nine b hb
+  split <;> rename_i h <;> simp only [update,h,↓reduceIte] <;> rfl
+
+variable [GooseExts]
+private def partialEntry (p q : point) (bit : w64) (j : Nat) :=
+  point.mk
+    (array.mk 9 (update p.x'.arr q.x'.arr bit j))
+    (array.mk 9 (update p.y'.arr q.y'.arr bit j))
+    (array.mk 9 (update p.z'.arr q.z'.arr bit j))
+
+private theorem all_limbs (p q : point) (bit : w64) (hp : pointWidth p) (hq : pointWidth q) :
+    partialEntry p q bit 9 = if bit = 0 then p else q := by
+  rw [partialEntry,update_done _ _ _ hp.1 hq.1,update_done _ _ _ hp.2.1 hq.2.1,
+    update_done _ _ _ hp.2.2 hq.2.2]
+  split <;> rfl
+
+variable [go_gctx : GoGlobalContext] [GooseSemantics] [GooseInterp]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
+
+set_option maxHeartbeats 4000000
+
+
+def identityPoint := point.mk (zero_val field)
+  (array.mk 9 ((List.replicate 9 (zero_val w64)).set 0 (W64 1))) (zero_val field)
+
+private def selected (t : List point) (d i : Nat) :=
+  if 0 < d ∧ d < i then t[d]?.getD identityPoint else identityPoint
+
+-- At index i, the result contains the selected entry if the scan has
+-- reached it, and the identity otherwise. Zero never selects a row.
+theorem wp_lookup (l : Loc) (t : List point) (d : w64)
+    (ht : t.length = 16) (hw : ∀ p ∈ t, pointWidth p) (hd : d.toNat < 16) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
+       l ↦ array.mk 16 t }}
+      (App (App (Val (@! lookup')) (Val #l)) (Val #d))
+    {{ RET #(if d.toNat = 0 then identityPoint else t[d.toNat]?.getD identityPoint);
+       l ↦ array.mk 16 t }} := by
+  wp_start
+  wp_auto
+  wp_apply wp_infinity
+  ihave HI : (∃ (i : Nat),
+      "%Hi" ∷ ⌜1 ≤ i ∧ i ≤ 16⌝ ∗
+      "i" ∷ i_ptr ↦ W64 i ∗
+      "r" ∷ r_ptr ↦ selected t d.toNat i) $$ [i r]
+  · iexists 1
+    rw [show selected t d.toNat 1 = identityPoint by unfold selected; rw [ite_eq_right (by omega)]]
+    iframe
+    ipureintro
+    decide
+  wp_for HI
+  obtain ⟨pos,hi⟩ := Hi
+  wp_if_destruct
+  · irename «match» => flag
+    have inside : i < t.length := by word
+    let a := selected t d.toNat i
+    let b := t[i]
+    let bit := ((d ^^^ W64 i) - W64 1) >>> W64 63
+    have hit : bit = if d.toNat = i then 1 else 0 := by
+      unfold bit
+      rw [hit_eq d _ (by word) (by word)]
+      split <;> split <;> word
+    have hbit : bit = 0 ∨ bit = 1 := by rw [hit]; split <;> simp
+    ihave HJ : (∃ (j : Nat),
+        "%Hj" ∷ ⌜j ≤ 9⌝ ∗
+        "j" ∷ j_ptr ↦ W64 j ∗
+        "r" ∷ r_ptr ↦ partialEntry a b bit j) $$ [j r]
+    · iexists 0
+      rw [show partialEntry a b bit 0 = selected t d.toNat i by rfl]
+      iframe
+      ipureintro
+      decide
+    wp_for HJ
+    wp_if_destruct
+    · have idx : sint.Z (W64 ↑i) = (i : Int) := by word
+      have range : 0 ≤ sint.Z (W64 ↑i) ∧ sint.Z (W64 ↑i) < 16 := by word
+      icases array_acc (V := point) l (sint.Z (W64 ↑i)) _ 16 (array.mk 16 t)
+        b range.1 (by rw [idx,Int.toNat_natCast]; exact List.getElem?_eq_getElem inside)
+        $$ Hpre with ⟨entry,back⟩
+      ihave %hn := typedPointsto_not_null _ _ _ $$ r
+      ihave %he := typedPointsto_not_null _ _ _ $$ entry
+      iStructNamed entry
+      irename x => qx
+      irename y => qy
+      irename z => qz
+      iStructNamed r
+      have jr : 0 ≤ sint.Z (W64 ↑j) ∧ sint.Z (W64 ↑j) < 9 := by word
+      rw [ite_eq_left jr]
+      wp_apply readWord _ _ _ jr $$ x as x
+      rw [ite_eq_left range]
+      wp_auto
+      rw [ite_eq_left jr]
+      wp_apply readWord _ _ _ jr $$ qx as qx
+      wp_apply wp_chooseWord _ _ _ hbit
+      rw [ite_eq_left jr]
+      wp_apply writeWord _ _ _ _ jr $$ x as x
+      rw [ite_eq_left jr]
+      wp_apply readWord _ _ _ jr $$ y as y
+      rw [ite_eq_left range]
+      wp_auto
+      rw [ite_eq_left jr]
+      wp_apply readWord _ _ _ jr $$ qy as qy
+      wp_apply wp_chooseWord _ _ _ hbit
+      rw [ite_eq_left jr]
+      wp_apply writeWord _ _ _ _ jr $$ y as y
+      rw [ite_eq_left jr]
+      wp_apply readWord _ _ _ jr $$ z as z
+      rw [ite_eq_left range]
+      wp_auto
+      rw [ite_eq_left jr]
+      wp_apply readWord _ _ _ jr $$ qz as qz
+      wp_apply wp_chooseWord _ _ _ hbit
+      rw [ite_eq_left jr]
+      wp_apply writeWord _ _ _ _ jr $$ z as z
+      ihave entry : (arrayIndexRef point (sint.Z (W64 ↑i)) l ↦ b) $$ [qx qy qz]
+      · iapply typedPointsto_combine _ _ _ he
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      ispecialize back $$ entry
+      simp only [idx,Int.toNat_natCast,b,List.set_getElem_self]
+      wp_for_post
+      iframe
+      iexists (j+1)
+      have ji : sint.Z (W64 ↑j) = (j : Int) := by word
+      rw [show W64 (j : Int) + W64 1 = W64 ((j+1 : Nat) : Int) by word,ji,Int.toNat_natCast]
+      isplit
+      · ipureintro
+        word
+      iframe
+      iapply typedPointsto_combine _ _ _ hn
+      simp only [TypedPointsto.typedPointstoDef,partialEntry,update]
+      iframe
+    · have done : j = 9 := by word
+      subst j
+      have ha : pointWidth a := by
+        unfold a selected
+        split
+        · rw [List.getElem?_eq_getElem (by omega : d.toNat < t.length),Option.getD_some]
+          exact hw _ (List.getElem_mem _)
+        · exact ⟨rfl,rfl,rfl⟩
+      rw [all_limbs a b bit ha (hw _ (List.getElem_mem _))]
+      have next : (if bit = 0 then a else b) = selected t d.toNat (i+1) := by
+        rw [hit]
+        by_cases hd' : d.toNat = i
+        · simp [hd',selected,show 0 < i by omega,b,List.getElem?_eq_getElem inside]
+        · simp only [hd',↓reduceIte,a,selected]
+          split <;> split <;> first | rfl | omega
+      rw [next]
+      wp_for_post
+      iframe
+      iexists (i+1)
+      rw [show W64 (i : Int) + W64 1 = W64 ((i+1 : Nat) : Int) by word]
+      iframe
+      ipureintro
+      word
+  · have done : i = 16 := by word
+    subst i
+    rw [show selected t d.toNat 16 =
+        (if d.toNat = 0 then identityPoint else t[d.toNat]?.getD identityPoint) by
+      unfold selected
+      split <;> split <;> first | rfl | omega]
+    iapply HΦ
+    iexact Hpre
+
+end
+end Perennial

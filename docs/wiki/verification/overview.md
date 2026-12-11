@@ -177,6 +177,13 @@ first j limbs of the selected input followed by zeros. For nine-limb
 coordinates and a selector of zero or one, the result equals the entire
 first or second input respectively. This also covers infinity.
 
+[Lookup.lean](../../../lean-goose/Lookup.lean) follows the nested scan
+in `lookup`. For a four-bit digit and a 16-entry table of points with
+nine limbs per coordinate, zero returns the identity even if row zero
+contains something else. Digits 1 through 15 return the corresponding
+row. The caller retains the original table. The proof leaves the
+construction of the multiples to `point.mul` and makes no timing claim.
+
 [PointOps.lean](../../../lean-goose/PointOps.lean) composes the field addition and subtraction
 proofs. Tripling calls the adder twice and returns 3x mod p for x < p.
 Point negation leaves X and Z intact and computes (p − Y) mod p for
@@ -241,9 +248,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 34 have audited proofs under the
+methods. Of the 95 translated bodies, 35 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 60 have no refinement theorem yet. Another 20 remain
+premise, and 59 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
