@@ -77,3 +77,5 @@ use a separate Lean implementation. See [verification](docs/wiki/verification/ov
 for mathlib setup and the pinned Goose replay. The
 [Go proof inventory](docs/wiki/verification/coverage.md) maps each
 named library function to its translation status and available theorem.
+For a worked example, follow [field addition](docs/wiki/implementation/field.md#following-one-addition-through-goose)
+from the generated Go through the carry and borrow proofs.

@@ -122,6 +122,13 @@ and justification even when the caller has a snapshot.
 | [Mac](../../../lean-goose/Mac.lean) | `mac` returns both halves of the exact product plus the old word and carry. The file also checks the translated standard library Add64 and Sub64 expressions. |
 | [Parameters](../../../lean-goose/Parameters.lean) | `prime`, `order`, `curveB`, `basePoint` and `infinity` return the specified arrays or points. The parameter limbs decode to the shared Lean constants. `SigningGroup.Key` returns the cached 66 bytes. |
 
+The [generated field addition proof](../../../lean-goose/FieldAdd.lean)
+shows that the translated method returns the canonical sum modulo p
+for nine-word inputs x < p and y ≤ p. It uses the same carry and borrow
+expressions as the translated standard library calls.
+[LimbAdd.lean](../../../lean-goose/LimbAdd.lean) also checks the word
+models of scalar addition and negation. Their Go loops remain open.
+
 The [infinity test](../../../lean-goose/Parameters.lean) proves the
 translated method returns the result of comparing Z with the zero array.
 It assumes `go.IsStrictlyComparable field.ty field`, the Go equality rule
@@ -159,9 +166,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 15 have audited proofs under the
+methods. Of the 95 translated bodies, 16 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 79 have no refinement theorem yet. Another 20 remain
+premise, and 78 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

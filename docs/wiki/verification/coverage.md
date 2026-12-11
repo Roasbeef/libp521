@@ -59,7 +59,8 @@ for the assumptions and input ranges behind the entries below.
 
 ### [product_generated.go](../../../internal/curve/product_generated.go)
 
-- Translated with proof open — `field.add`, `reduce`, `field.mul`, `field.square`.
+- `field.add` has [`wp_field_add`](../../../lean-goose/FieldAdd.lean).
+- Translated with proof open — `reduce`, `field.mul`, `field.square`.
 
 ### [scalar.go](../../../internal/curve/scalar.go)
 

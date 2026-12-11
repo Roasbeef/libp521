@@ -33,6 +33,29 @@ the increment sets bit 521 and leaves zero below it.
 
 [Proof obligations](../verification/overview.md) · [Overview](../overview.md)
 
+## Following one addition through Goose
+
+The [generated add method](../../../internal/curve/product_generated.go)
+uses this same increment trick. Its first carry is one. Take x = p − 1
+and y = 1. Adding the carry gives p + 1 = 2⁵²¹. The low eight words
+are zero and word eight is 512. The correction is zero, and masking the
+top word leaves the canonical zero. If y is zero instead, word eight
+is 511 and the correction subtracts one, restoring p − 1.
+
+The [word model](../../../lean-goose/LimbAdd.lean) records the low
+words and the final carry or borrow separately. For m words of base W,
+the two identities are
+
+    value(sum) + W^m · carryOut = x + y + carryIn
+    value(diff) + y + borrowIn = x + W^m · borrowOut
+
+The [Go proof](../../../lean-goose/FieldAdd.lean) reads both operands,
+follows the nine calls to Add64, applies the correction bound, then
+follows the nine calls to Sub64. It establishes that the returned
+nine-word integer equals (x + y) mod p for x < p and y ≤ p. Allowing
+y = p covers the complement used when subtracting zero. The generated
+product reducer has different reads and needs its own Go proof.
+
 ## From the product to the code
 
 The [generator](../../../internal/curve/gen.go) expands the fixed loop
