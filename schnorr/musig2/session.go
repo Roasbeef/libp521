@@ -1,0 +1,211 @@
+package musig2
+
+import (
+	"errors"
+	"io"
+	"slices"
+
+	"github.com/roasbeef/libp521/internal/curve"
+	"github.com/roasbeef/libp521/schnorr"
+)
+
+// PubNonceSize accounts for two compressed points.
+const PubNonceSize = 134
+
+// PartialSignature carries one canonical response scalar.
+type PartialSignature struct {
+	z [66]byte
+}
+
+// Encode writes a fixed-width response.
+func (p *PartialSignature) Encode(w io.Writer) error {
+	n, err := w.Write(p.z[:])
+	if err == nil && n != len(p.z) {
+		return io.ErrShortWrite
+	}
+
+	return err
+}
+
+// Decode reads exactly one response and checks its range.
+func (p *PartialSignature) Decode(r io.Reader) error {
+	var z [66]byte
+	if _, err := io.ReadFull(r, z[:]); err != nil {
+		return err
+	}
+	if !curve.ValidScalar(z) {
+		return errors.New("noncanonical response")
+	}
+
+	p.z = z
+	return nil
+}
+
+type sessionOptions struct {
+	msg *[32]byte
+	r   io.Reader
+}
+
+// SessionOption configures a single nonce pair.
+type SessionOption func(*sessionOptions)
+
+// WithMessage binds the message before either public nonce is released.
+func WithMessage(msg [32]byte) SessionOption {
+	return func(o *sessionOptions) { o.msg = &msg }
+}
+
+// WithNonceReader supplies a cryptographic random stream. Each session
+// requires 32 fresh unpredictable bytes, even for a repeated message.
+func WithNonceReader(r io.Reader) SessionOption {
+	return func(o *sessionOptions) { o.r = r }
+}
+
+// Session coordinates one signing attempt. Copies share the entire round.
+// Callers must serialize access to session methods.
+type Session struct {
+	*round
+}
+
+type round struct {
+	msg       [32]byte
+	group     curve.SigningGroup
+	index     int
+	finish    func([]curve.PublicNonce) ([66]byte, bool)
+	nonces    []curve.PublicNonce
+	shares    [][66]byte
+	numNonces int
+	numShares int
+	final     *schnorr.Signature
+}
+
+// NewSession requires WithMessage and WithNonceReader. The local nonce is
+// already in its roster slot when the session is returned.
+func (c *Context) NewSession(opts ...SessionOption) (*Session, error) {
+	var o sessionOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+	if o.msg == nil || o.r == nil {
+		return nil, errors.New("message and nonce reader required")
+	}
+
+	var fresh [32]byte
+	if _, err := io.ReadFull(o.r, fresh[:]); err != nil {
+		return nil, err
+	}
+
+	g := c.group.Bind(o.msg[:])
+	d := [66]byte(c.key.Serialize())
+	own, finish, ok := g.Start(c.index, d, fresh)
+	if !ok {
+		return nil, errors.New("nonce generation failed")
+	}
+
+	r := &round{
+		msg: *o.msg, group: g, index: c.index, finish: finish,
+		nonces:    make([]curve.PublicNonce, len(c.keys)),
+		shares:    make([][66]byte, len(c.keys)),
+		numNonces: 1,
+	}
+	r.nonces[c.index] = own
+
+	return &Session{r}, nil
+}
+
+// PublicNonce returns the two local commitments in wire order.
+func (s *Session) PublicNonce() [PubNonceSize]byte {
+	n := s.nonces[s.index]
+	var buf [PubNonceSize]byte
+	copy(buf[:67], n.First[:])
+	copy(buf[67:], n.Second[:])
+	return buf
+}
+
+// NumRegisteredNonces includes the local pair.
+func (s *Session) NumRegisteredNonces() int {
+	return s.numNonces
+}
+
+// peer skips the local slot, which is counted before the first peer.
+func (s *Session) peer(count int) int {
+	if count <= s.index {
+		return count - 1
+	}
+
+	return count
+}
+
+// RegisterPubNonce accepts peers in SigningKeys order, skipping ourselves.
+// The return value reports whether all nonces are present.
+func (s *Session) RegisterPubNonce(buf [PubNonceSize]byte) (bool, error) {
+	if s.numNonces == len(s.nonces) {
+		return false, errors.New("all nonces already registered")
+	}
+
+	n := curve.PublicNonce{
+		First:  [67]byte(buf[:67]),
+		Second: [67]byte(buf[67:]),
+	}
+	if !curve.ValidPoint(n.First) || !curve.ValidPoint(n.Second) ||
+		slices.Contains(s.nonces, n) {
+
+		return false, errors.New("invalid or duplicate nonce pair")
+	}
+
+	s.nonces[s.peer(s.numNonces)] = n
+	s.numNonces++
+	return s.numNonces == len(s.nonces), nil
+}
+
+// Sign consumes the nonce pair on the first attempt, including failures.
+func (s *Session) Sign(msg [32]byte) (*PartialSignature, error) {
+	finish := s.finish
+	s.finish = nil
+	if finish == nil {
+		return nil, errors.New("nonce pair already consumed")
+	}
+	if msg != s.msg || s.numNonces != len(s.nonces) {
+		return nil, errors.New("wrong message or incomplete nonce set")
+	}
+
+	z, ok := finish(s.nonces)
+	if !ok {
+		return nil, errors.New("partial signing failed")
+	}
+
+	s.shares[s.index] = z
+	s.numShares = 1
+	return &PartialSignature{z: z}, nil
+}
+
+// CombineSig takes peer shares in the same order as RegisterPubNonce.
+// Once all shares arrive, verify each one and the resulting signature.
+func (s *Session) CombineSig(p *PartialSignature) (bool, error) {
+	if p == nil || s.numShares == 0 || s.numShares == len(s.shares) {
+		return false, errors.New("unexpected partial signature")
+	}
+
+	s.shares[s.peer(s.numShares)] = p.z
+	s.numShares++
+	if s.numShares < len(s.shares) {
+		return false, nil
+	}
+
+	sig, ok := s.group.Combine(s.nonces, s.shares)
+	if !ok {
+		return false, errors.New("invalid partial signatures")
+	}
+
+	final, err := schnorr.ParseSignature(sig[:])
+	if err != nil {
+		return false, err
+	}
+
+	s.final = final
+	return true, nil
+}
+
+// FinalSig returns nil until combination succeeds.
+func (s *Session) FinalSig() *schnorr.Signature {
+	return s.final
+}

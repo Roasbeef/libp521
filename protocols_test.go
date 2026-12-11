@@ -1,0 +1,204 @@
+package p521_test
+
+import (
+	"bytes"
+	"encoding/hex"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/roasbeef/libp521"
+	"github.com/roasbeef/libp521/bip32"
+	"github.com/roasbeef/libp521/schnorr"
+	"github.com/roasbeef/libp521/schnorr/musig2"
+)
+
+func check(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func signer(t *testing.T, v byte) *p521.PrivateKey {
+	t.Helper()
+	b := [66]byte{65: v}
+	k, err := p521.NewPrivateKey(bytes.NewReader(b[:]))
+	check(t, err)
+	return k
+}
+
+func TestOracle(t *testing.T) {
+	data, err := os.ReadFile("testdata/shake256.txt")
+	check(t, err)
+	want := func(label string, b []byte) {
+		t.Helper()
+		if !strings.Contains("\n"+string(data), "\n"+label+" "+hex.EncodeToString(b)+"\n") {
+			t.Fatalf("%s mismatch", label)
+		}
+	}
+
+	var seed [64]byte
+	for i := range seed {
+		seed[i] = byte(i)
+	}
+	root, err := bip32.NewMaster(seed[:])
+	check(t, err)
+	hard, err := root.Derive(bip32.HardenedKeyStart + 7)
+	check(t, err)
+	child, err := hard.Derive(42)
+	check(t, err)
+	for name, node := range map[string]*bip32.ExtendedKey{
+		"master": root, "hardened": hard, "normal": child,
+	} {
+		key, err := node.ECPrivKey()
+		check(t, err)
+		want(name, append(key.Serialize(), node.ChainCode()...))
+	}
+
+	parent, err := hard.Neuter()
+	check(t, err)
+	if _, err := parent.Derive(bip32.HardenedKeyStart); err == nil {
+		t.Fatal("hardened public derivation")
+	}
+	if _, err := parent.ECPrivKey(); err == nil {
+		t.Fatal("neutered node exposed secret")
+	}
+
+	pub, err := parent.Derive(42)
+	check(t, err)
+	p, err := pub.ECPubKey()
+	check(t, err)
+	want("normalPub", p.SerializeCompressed())
+	if !bytes.Equal(pub.ChainCode(), child.ChainCode()) {
+		t.Fatal("chain code mismatch")
+	}
+
+	key := signer(t, 3)
+	msg := []byte("libp521")
+	sig, err := schnorr.Sign(key, msg, schnorr.CustomNonce([32]byte{31: 4}))
+	check(t, err)
+	want("public", schnorr.SerializePubKey(key.PubKey()))
+	want("signature", sig.Serialize())
+	parsed, err := schnorr.ParseSignature(sig.Serialize())
+	check(t, err)
+	if !parsed.IsEqual(sig) || !parsed.Verify(msg, key.PubKey()) || parsed.Verify(nil, key.PubKey()) {
+		t.Fatal("unexpected signature verification")
+	}
+}
+
+func TestInvalidKeys(t *testing.T) {
+	for _, b := range [][]byte{nil, make([]byte, 66), bytes.Repeat([]byte{255}, 66)} {
+		if k, p := p521.PrivKeyFromBytes(b); k != nil || p != nil {
+			t.Fatal("invalid scalar accepted")
+		}
+	}
+	if _, err := p521.NewPrivateKey(bytes.NewReader(nil)); err == nil {
+		t.Fatal("short read")
+	}
+	if _, err := p521.ParsePubKey(make([]byte, 67)); err == nil {
+		t.Fatal("invalid prefix")
+	}
+
+	var c musig2.Context
+	if _, err := c.CombinedKey(); err == nil {
+		t.Fatal("empty roster accepted")
+	}
+}
+
+func nonce(v byte) musig2.SessionOption {
+	b := [32]byte{31: v}
+	return musig2.WithNonceReader(bytes.NewReader(b[:]))
+}
+
+func TestThreeSigners(t *testing.T) {
+	keys := []*p521.PrivateKey{signer(t, 3), signer(t, 5), signer(t, 7)}
+	pubs := []*p521.PublicKey{keys[0].PubKey(), keys[1].PubKey(), keys[2].PubKey()}
+	var sessions []*musig2.Session
+	var aggregate *p521.PublicKey
+	msg := [32]byte{1}
+	bound := musig2.WithMessage(msg)
+	for i, k := range keys {
+		ctx, err := musig2.NewContext(k, false, musig2.WithKnownSigners(pubs))
+		check(t, err)
+		aggregate, err = ctx.CombinedKey()
+		check(t, err)
+		if _, err := ctx.NewSession(nonce(1)); err == nil {
+			t.Fatal("missing message")
+		}
+		if _, err := ctx.NewSession(bound); err == nil {
+			t.Fatal("missing reader")
+		}
+
+		s, err := ctx.NewSession(bound, nonce(byte(i+6)))
+		check(t, err)
+		sessions = append(sessions, s)
+	}
+
+	// Each participant skips a different slot in the same roster.
+	var shares []*musig2.PartialSignature
+	for i, s := range sessions {
+		if _, err := s.RegisterPubNonce(s.PublicNonce()); err == nil {
+			t.Fatal("duplicate nonce")
+		}
+		for j, peer := range sessions {
+			if i == j {
+				continue
+			}
+
+			done, err := s.RegisterPubNonce(peer.PublicNonce())
+			check(t, err)
+			if done != (s.NumRegisteredNonces() == 3) {
+				t.Fatal("registration state")
+			}
+		}
+
+		alias := *s
+		share, err := s.Sign(msg)
+		check(t, err)
+		if _, err := alias.Sign(msg); err == nil {
+			t.Fatal("nonce reuse")
+		}
+
+		var b bytes.Buffer
+		check(t, share.Encode(&b))
+		var decoded musig2.PartialSignature
+		check(t, decoded.Decode(&b))
+		shares = append(shares, &decoded)
+	}
+
+	for i, s := range sessions {
+		for j, share := range shares {
+			if i == j {
+				continue
+			}
+
+			done, err := s.CombineSig(share)
+			check(t, err)
+			if done != (s.FinalSig() != nil) {
+				t.Fatal("combination state")
+			}
+		}
+
+		if !s.FinalSig().Verify(msg[:], aggregate) {
+			t.Fatal("aggregate signature")
+		}
+	}
+
+	ctx, err := musig2.NewContext(keys[0], false, musig2.WithKnownSigners(pubs))
+	check(t, err)
+	s, err := ctx.NewSession(bound, nonce(42))
+	check(t, err)
+	for _, peer := range sessions[1:] {
+		_, err := s.RegisterPubNonce(peer.PublicNonce())
+		check(t, err)
+	}
+
+	alias := *s
+	if _, err := s.Sign([32]byte{}); err == nil {
+		t.Fatal("wrong message")
+	}
+	if _, err := alias.Sign(msg); err == nil {
+		t.Fatal("reuse after failure")
+	}
+}
