@@ -63,3 +63,25 @@ and Cauchy's theorem rules out an even group size.
 [Coordinates.lean](../../../lean/Coordinates.lean) also checks the parity
 choice in lift. The two possible y values sum to the odd modulus, hence
 exactly one has the requested parity.
+
+## Fixed-base multiplication
+
+When the point is G we can compute all the shifted multiples once.
+[base.go](../../../internal/curve/base.go) builds 105 rows on package
+initialization. Row i holds the first sixteen positive multiples of
+32ⁱG. Double its last point to get the first point in the next row.
+Every invocation reads the same table, including key generation,
+the nonce points and the public tweak in child derivation.
+
+Starting at the low end of the scalar, take five bits d and a carry c
+from the preceding row. Set s = ⌊d/16⌋. The signed digit is d+c−32s,
+and the next carry is s. For example, d = 31 and c = 1 contribute
+zero here and one in the next row. The digit always fits in [−16,16].
+Only bit 520 remains for the last row, so it cannot produce a carry.
+
+The scan visits every positive multiple in the row. A zero magnitude
+leaves the identity in the accumulator for that lookup. For a negative
+digit we negate the selected Y coordinate. The main loop needs one
+complete addition per row and no doublings. The [tests](../../../internal/curve/base_test.go)
+check all table entries, both signs and every possible digit and carry
+at every window position.

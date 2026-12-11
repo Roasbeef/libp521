@@ -146,6 +146,28 @@ at `0de7c49` used the same comparison script as the baseline.
 
 Addition and doubling had lower medians in this run. The ranges overlap
 substantially. Both scalar multiplications remain slower. Fixed-base
-multiplication has the largest gap, since we currently rebuild the same
-table for G on every call. The two multiplication rows exercise the same
+multiplication has the largest gap, since that revision rebuilt the same
+table for G on every call. The two multiplication rows exercised the same
 algorithm with different input points.
+
+## Signed five-bit generator table
+
+The [fixed-base run](../../raw/fixed-base-m4-max.txt) separates the cost
+of building the table from the cost of using it. We measured construction
+with `go test -run '^$' -bench '^BenchmarkBuildRows$' -benchtime=300ms -count=5 -benchmem ./internal/curve`
+before running `./bench/compare.sh`. The table occupies 362,880 bytes
+before allocator rounding. It took a median of 4.28 ms to build, with
+one allocation of about 360 KiB. Importing the package incurs this cost
+even when a program only parses a key.
+
+| Operation | libp521 ns/op | Go P-521 ns/op | btcec secp256k1 ns/op |
+|---|---:|---:|---:|
+| G + P | 63,027 | 66,642 | 20,565 |
+| 2P | 63,060 | 62,338 | 19,057 |
+| kG | 381,492 | 417,590 | 46,466 |
+| kP | 1,622,050 | 1,507,435 | 163,727 |
+
+With the table ready, kG took about 9% less time than Go P-521 in
+this run. All four local operations reported zero timed allocations.
+Doubling and variable-base multiplication still missed the target.
+Absolute times differ across runs, so compare within the same run.

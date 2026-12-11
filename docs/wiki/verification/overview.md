@@ -81,6 +81,14 @@ compute kP for every k below 2⁵²¹. A separate word lemma covers the
 lookup mask. The connection from the indexed table model to the Go
 scan and limb reads still needs a refinement proof.
 
+[FixedBase.lean](../../../lean/FixedBase.lean) proves the signed
+five-bit recurrence for every 521-bit scalar. Its invariant accounts
+for the carry into the next row. A separate mask lemma includes the
+sixteenth positive multiple. Neither statement establishes that the
+Go initializer populated the table or that the compiled lookup reads
+the intended addresses. Goose translates the initializer and helpers.
+The package initialization predicate currently tracks no table contents.
+
 The [executable examples](../specs/vectors.md) cover successful
 transcripts under the SHAKE256 profile. They use a Jacobian oracle.
 We haven't proved that oracle or the Keccak permutation correct.
@@ -88,7 +96,7 @@ We haven't proved that oracle or the Keccak permutation correct.
 ## Which Go functions have proofs?
 
 [Goose](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean)
-translates 66 of the 68 functions and methods in `internal/curve`. The profile
+translates 70 of the 72 functions and methods in `internal/curve`. The profile
 constructor that selects Go's SHAKE256 and the MuSig2 signer constructor
 that owns the atomic consumption flag are outside the snapshot.
 The snapshot includes the eight adapters in [encoding.go](../../../internal/curve/encoding.go)
@@ -105,7 +113,7 @@ translated method returns the result of comparing Z with the zero array.
 It assumes `go.IsStrictlyComparable field.ty field`, the Go equality rule
 for the nine-word array. This extra premise remains open.
 
-The remaining 56 translated bodies need refinement proofs. In particular
+The remaining 60 translated bodies need refinement proofs. In particular
 we still need to relate the array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

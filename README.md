@@ -37,9 +37,11 @@ We aim to beat Go's `elliptic.P521()` on affine addition, doubling,
 fixed-base and variable-base multiplication. Run `./bench/compare.sh`
 for five interleaved samples and a separate btcec secp256k1 comparison.
 [Measurements and methodology](docs/wiki/implementation/benchmarks.md)
-track the gap. The [four-bit window](docs/wiki/implementation/points.md)
-uses specialized doubling and scans the table for each digit.
-The isolated benchmark module requires Go 1.26.10 or later.
+track the gap. The [point operations](docs/wiki/implementation/points.md)
+use four-bit windows for arbitrary points and a precomputed signed
+five-bit table for G. The table occupies about 360 KiB and is built at
+package initialization. The isolated benchmark module requires Go
+1.26.10 or later.
 
 ## Packages
 
