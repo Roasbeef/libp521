@@ -96,7 +96,9 @@ We haven't proved that oracle or the Keccak permutation correct.
 [Batch.lean](../../../lean/Batch.lean) proves that valid equations pass
 the weighted check and that at most one weight can cancel a given
 nonzero residual with all other terms fixed. The proof starts with
-points and scalars. The Goose snapshot includes equation preparation,
+points and scalars. [Buckets.lean](../../../lean/Buckets.lean) proves
+the four-bit bucket recurrence and its application to all 131 windows
+of the batch right-hand side in the abstract group. The Goose snapshot includes equation preparation,
 weighted summation and the bucket loop. Their Go refinement proofs and
 the random reader model remain open.
 

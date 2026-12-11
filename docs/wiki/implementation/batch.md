@@ -44,6 +44,14 @@ down to 1 counts each point as many times as its digit. All points share
 the four doublings between windows. Bucket access depends on the digits.
 Use this variable-time code only for public verification.
 
+[Buckets.lean](../../../lean/Buckets.lean) proves the running sum
+invariant. With i buckets left, the points already in the running sum
+contribute i more times. The proof then splits each scalar into its
+low digit and the quotient by 16. Applying this step 131 times covers
+all 521 bits. The theorem `batch_rhs` equates that computation with the
+right side of the weighted check for canonical weights. Connecting
+the Go array accesses and limb shifts to this model remains open.
+
 Run `go test ./schnorr -run '^$' -bench Batch -benchmem -count 5`.
 Each pair checks the same signatures. The weighted case reads from
 memory, so it excludes the cost of generating random bytes. An initial
