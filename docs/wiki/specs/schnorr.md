@@ -28,5 +28,5 @@ lift. Parse r and z canonically and compute e as above using r for X(R).
 Compute Q = zG - eP. Accept exactly when Q is finite, y(Q) is even,
 and X(Q) = r. A zero response is permitted.
 
-[Go](../../../schnorr.go) · [Lean schnorr and response](../../../lean/Spec.lean) ·
+[Go](../../../internal/curve/schnorr.go) · [Lean schnorr and response](../../../lean/Spec.lean) ·
 [Vectors](vectors.md)

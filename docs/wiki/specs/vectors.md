@@ -3,7 +3,7 @@
 Run `./lean/check.sh` from the root. It checks the Lean files, runs
 [Vectors.lean](../../../lean/Vectors.lean) and compares stdout with
 [the checked-in examples](../../../testdata/shake256.txt). Then run
-`go test -run TestLeanVectors .` to compare the Go outputs at each step.
+`go test -run TestLeanVectors ./internal/curve` to compare the Go outputs at each step.
 Each line contains a label, one space and lowercase hex.
 
 | Draft | Inputs | Outputs |
@@ -22,3 +22,13 @@ multiplying by G. The Go implementation adds the public points. Agreement
 checks these examples across different algorithms. It leaves the
 universal group law, rejection behavior and fault handling to separate
 proofs and tests.
+
+## Public signing session
+
+The [second transcript](../../../testdata/session.txt) uses secrets 3
+and 5 in that order, a 32-byte message encoding 1 and 32-byte freshness
+inputs encoding 8 and 9, all big-endian. Run
+`go test -run TestSessionVectors .` to compare the aggregate key,
+two public nonce pairs, two encoded shares and final signature through
+the [public API](../implementation/packages.md). The replay script
+regenerates both transcripts.

@@ -35,7 +35,7 @@ the increment sets bit 521 and leaves zero below it.
 
 ## From the product to the code
 
-In [field.go](../../../field.go), `mul` adds one row at a time. At column
+In [field.go](../../../internal/curve/field.go), `mul` adds one row at a time. At column
 j of row i, `mac` adds x[i] · y[j], the old word at i+j, and the carry.
 Set W = 2⁶⁴. The largest sum is (W - 1)² + 2(W - 1) = W² - 1, so the
 high word fits in the next carry. No previous row reached i+9. We can

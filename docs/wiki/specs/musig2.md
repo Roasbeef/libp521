@@ -50,5 +50,5 @@ Each signer returns S(zᵢ) only after checking the following equation.
 The aggregator checks all shares in order and verifies X(R) || S(Σ zᵢ mod n)
 under X(Q) before returning the signature.
 
-[Go](../../../musig.go) · [Lean two-party oracle](../../../lean/Spec.lean) ·
+[Go](../../../internal/curve/musig.go) · [Lean two-party oracle](../../../lean/Spec.lean) ·
 [Vectors](vectors.md)

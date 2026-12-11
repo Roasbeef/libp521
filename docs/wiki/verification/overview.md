@@ -60,9 +60,21 @@ prove n prime. Since G is finite, [Group.lean](../../../lean/Group.lean)
 concludes its order is exactly n. The group proofs establish the bit
 loop invariant, parity normalization, public derivation and response
 equations for Schnorr and a pair of MuSig2 signers. They take the
-challenge and adjusted scalars as inputs. They don't prove that the Go
-implementation computes those inputs, or that its projective formulas
-implement mathlib addition.
+challenge and adjusted scalars as inputs. The Go computation of those inputs remains open.
+
+[Projective](../../../lean/Projective.lean) establishes polynomial
+identities for the complete addition formula. [Complete](../../../lean/Complete.lean)
+proves that the formula represents mathlib addition for points killed by n.
+[Cofactor](../../../lean/Cofactor.lean) proves that every P-521 point
+meets that condition. It also proves scalar multiplication by induction
+over a list of bits. [Coordinates](../../../lean/Coordinates.lean)
+covers negation, infinity, equality by cross products, affine conversion
+and square-root testing. It proves that lifting a valid point's x
+coordinate with its original parity recovers y. For any roster length,
+`aggregate_verified` sums the individual verification equations. Its
+inputs already contain adjusted nonce points and weighted public keys.
+The bit list and field operations still need to
+be related to the Go arrays and loops.
 
 The [executable examples](../specs/vectors.md) cover successful
 transcripts under the SHAKE256 profile. They use a Jacobian oracle.
@@ -70,18 +82,25 @@ We haven't proved that oracle or the Keccak permutation correct.
 
 ## Which Go functions have proofs?
 
-[Goose](../../../lean-goose/Code/github_com/roasbeef/libp521.lean)
-translates 56 of the 58 package functions and methods. The profile
+[Goose](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean)
+translates 64 of the 66 functions and methods in `internal/curve`. The profile
 constructor that selects Go's SHAKE256 and the MuSig2 signer constructor
 that owns the atomic consumption flag are outside the snapshot.
+The snapshot includes the eight adapters in [encoding.go](../../../internal/curve/encoding.go)
+while the [exported packages](../implementation/packages.md) remain outside it.
 
 | Perennial proof | What it establishes under the Go semantics and package assumptions |
 |---|---|
 | [Correction](../../../lean-goose/Correction.lean) | `correction` matches the model for ten-bit inputs. `chooseWord` selects the requested word for a bit input. |
 | [Mac](../../../lean-goose/Mac.lean) | `mac` returns both halves of the exact product plus the old word and carry. The file also checks the translated standard library Add64 and Sub64 expressions. |
-| [Parameters](../../../lean-goose/Parameters.lean) | `prime`, `order`, `curveB`, `basePoint` and `infinity` return the specified arrays or points. The parameter limbs decode to the shared Lean constants. |
+| [Parameters](../../../lean-goose/Parameters.lean) | `prime`, `order`, `curveB`, `basePoint` and `infinity` return the specified arrays or points. The parameter limbs decode to the shared Lean constants. `SigningGroup.Key` returns the cached 66 bytes. |
 
-The remaining 48 translated bodies need refinement proofs. In particular
+The [infinity test](../../../lean-goose/Parameters.lean) proves the
+translated method returns the result of comparing Z with the zero array.
+It assumes `go.IsStrictlyComparable field.ty field`, the Go equality rule
+for the nine-word array. This extra premise remains open.
+
+The remaining 54 translated bodies need refinement proofs. In particular
 we still need to relate the array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

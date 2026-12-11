@@ -2,13 +2,13 @@
 
 We're building a fixed-limb Go implementation of
 [secp521r1](docs/wiki/curves/secp521r1.md) with Lean 4 proofs. The
-package has internal implementations of [Schnorr](docs/wiki/specs/schnorr.md),
+library implements [Schnorr](docs/wiki/specs/schnorr.md),
 [HD derivation](docs/wiki/specs/hd.md) and [MuSig2](docs/wiki/specs/musig2.md).
 The Go library has no external dependencies and doesn't use `math/big`.
 
 **Experimental. Don't use real keys.** The protocol drafts have their
 own transcripts and encodings. They aren't compatible with Bitcoin's
-existing keys or signatures. The package has no exported API. Timing
+existing keys or signatures. Timing
 behavior and end-to-end correctness remain unverified.
 
 Start with the [wiki](docs/wiki/overview.md). Follow a
@@ -16,6 +16,15 @@ Start with the [wiki](docs/wiki/overview.md). Follow a
 [projective addition](docs/wiki/implementation/points.md), or compare
 [the affine benchmarks](docs/wiki/implementation/benchmarks.md) with
 Go's standard library.
+
+## Packages
+
+The [key API](keys.go) and the [bip32](bip32), [schnorr](schnorr)
+and [schnorr/musig2](schnorr/musig2) packages share
+[internal/curve](internal/curve). Callers provide a cryptographic
+random reader for key generation and each MuSig2 session.
+See the [package guide](docs/wiki/implementation/packages.md) for
+the signing sequence and the differences from btcec.
 
 ## Replay
 

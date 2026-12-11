@@ -47,5 +47,5 @@ secret derivation? Compare implementation availability, proof obligations
 and measured costs before assigning another profile ID. Changing the
 primitive changes keys and signatures. No HKDF profile is specified here.
 
-[Go framing](../../../expand.go) · [Lean profile and framing](../../../lean/Spec.lean) ·
+[Go framing](../../../internal/curve/expand.go) · [Lean profile and framing](../../../lean/Spec.lean) ·
 [Lean SHAKE256](../../../lean/Shake.lean) · [Protocol index](../concepts/protocols.md)

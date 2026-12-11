@@ -42,7 +42,7 @@ on both sides. See the [benchmark inputs](../../../bench/stdlib_test.go).
 ## Replay
 
 ```sh
-go test -run '^$' -bench . -benchmem -count=5 -benchtime=300ms .
+go test -run '^$' -bench . -benchmem -count=5 -benchtime=300ms ./internal/curve
 go test -run '^$' -bench . -benchmem -count=5 -benchtime=300ms bench/stdlib_test.go
 ```
 
@@ -55,7 +55,7 @@ to exercise the Go curve separately.
 
 ## First affine comparison
 
-The [Go differential tests](../../../stdlib_test.go) use 32 deterministic
+The [Go differential tests](../../../internal/curve/stdlib_test.go) use 32 deterministic
 scalar pairs. The benchmarks use the same k and P as the standard library
 runs above. Each timed iteration starts with decoded coordinates and
 returns affine coordinates, including the projective inversion in libp521.
@@ -73,6 +73,6 @@ each case. The current loop uses a full addition for every doubling and
 a second addition for each bit. It has no precomputed base table.
 
 Replay the [five samples](../../raw/affine-m4-max.txt) with
-`go test -tags stdlib -run '^$' -bench Affine -benchmem -count=5 -benchtime=300ms .`.
+`go test -tags stdlib -run '^$' -bench Affine -benchmem -count=5 -benchtime=300ms ./internal/curve`.
 Run `go test -tags stdlib ./...` to include the oracle checks. The tag
 keeps the standard library curve out of the default test binary.

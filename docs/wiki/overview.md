@@ -28,3 +28,5 @@ and then [check the proof obligations](verification/overview.md).
 The [benchmarks](implementation/benchmarks.md) record the baseline.
 [Open questions](open-questions.md) track the work from field arithmetic
 through the three protocols.
+
+[Go package guide](implementation/packages.md)

@@ -27,5 +27,5 @@ or infinite child point at that exact index. The tweak itself may be zero.
 The draft covers derivation only. Version bytes, metadata and wallet
 export formats remain open.
 
-[Go](../../../hd.go) · [Lean split and child](../../../lean/Spec.lean) ·
+[Go](../../../internal/curve/hd.go) · [Lean split and child](../../../lean/Spec.lean) ·
 [Vectors](vectors.md)
