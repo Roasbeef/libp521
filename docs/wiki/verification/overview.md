@@ -133,7 +133,20 @@ the array bound and reads that word through the Go memory model.
 It then connects the shift and mask to the full little-endian integer.
 Callers still have to establish the index bound.
 
-The remaining 62 translated bodies need refinement proofs. In particular
+The [signed digit proof](../../../lean-goose/SignedDigit.lean) covers
+`signedDigit` for any nine words, offsets from 0 through 520 and
+incoming carry 0 or 1. At offsets 60 through 63 within a limb, the
+second read supplies the high bits. The proof establishes the bounds
+on both reads and shows that OR combines disjoint bits. The resulting
+magnitude and carry use the same [definitions](../../../lean/Spec.lean)
+as the [generator recurrence](../../../lean/FixedBase.lean).
+The caller still needs to establish its loop invariant and table contents.
+
+The [inventory](coverage.md) lists all 115 named library functions and
+methods. Of the 76 translated bodies, 11 have audited proofs under the
+stated input and semantics assumptions, one has the additional array
+premise, and 64 have no refinement theorem yet. Another 39 remain
+outside the translation. In particular
 we still need to relate the array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

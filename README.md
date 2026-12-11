@@ -55,7 +55,8 @@ package initialization. The isolated benchmark module requires Go
 The [key API](keys.go) and the [bip32](bip32), [schnorr](schnorr)
 and [schnorr/musig2](schnorr/musig2) packages share
 [internal/curve](internal/curve). Callers provide a cryptographic
-random reader for key generation and each MuSig2 session.
+random reader for key generation, each MuSig2 session and batches of
+two or more Schnorr signatures.
 See the [package guide](docs/wiki/implementation/packages.md) for
 the signing sequence and the differences from btcec.
 
@@ -73,4 +74,6 @@ go test -race -tags stdlib ./...
 The optional `stdlib` tag compares the group operations with Go's
 `elliptic.P521()`. The [vector checks](docs/wiki/specs/vectors.md)
 use a separate Lean implementation. See [verification](docs/wiki/verification/overview.md)
-for mathlib setup, the pinned Goose replay and the precise proof boundary.
+for mathlib setup and the pinned Goose replay. The
+[Go proof inventory](docs/wiki/verification/coverage.md) maps each
+named library function to its translation status and available theorem.

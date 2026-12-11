@@ -1,0 +1,104 @@
+# Go proof inventory
+
+This inventory counts named functions and methods in the library,
+including generated arithmetic. Anonymous functions belong to their
+enclosing declarations. The generator, tests and benchmark module are
+outside this count. Package initialization, including the construction
+and lifetime of the generator table, still needs a separate proof.
+
+The [replay procedure](overview.md#replay) regenerates the
+[curve](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean)
+and [HD](../../../lean-goose/Code/github_com/roasbeef/libp521/bip32.lean)
+snapshots. The [axiom audit](../../../lean-goose/Audit.lean) checks
+the named theorems. It cannot discharge hypotheses in their statements.
+See the [proof boundaries](overview.md#which-go-functions-have-proofs)
+for the assumptions and input ranges behind the entries below.
+
+## internal/curve
+
+### [base.go](../../../internal/curve/base.go)
+
+- `signedDigit` has [`wp_signedDigit`](../../../lean-goose/SignedDigit.lean).
+- Translated with proof open — `buildRows`, `lookupBase`, `mulBase`.
+
+### [batch.go](../../../internal/curve/batch.go)
+
+- Translated with proof open — `Profile.PrepareEquation`, `CheckBatchNonConst`, `multiScalarNonConst`.
+
+### [encoding.go](../../../internal/curve/encoding.go)
+
+- `SigningGroup.Key` has [`wp_group_key`](../../../lean-goose/Parameters.lean).
+- Translated with proof open — `ValidScalar`, `ValidPoint`, `ValidSignature`, `PublicKey`, `SigningGroup.Bind`, `ReduceWide`, `AddScalars`, `AddGenerator`.
+
+### [expand.go](../../../internal/curve/expand.go)
+
+- Translated with proof open — `frame`, `Profile.Expand`, `reduceWide`, `Profile.hashScalar`.
+- Outside the translation — `ShakeProfile`.
+
+### [field.go](../../../internal/curve/field.go)
+
+- `prime` has [`wp_prime`](../../../lean-goose/Parameters.lean).
+- `correction` has [`wp_correction`](../../../lean-goose/Correction.lean).
+- `mac` has [`wp_mac`](../../../lean-goose/Mac.lean).
+- Translated with proof open — `decode`, `field.bytes`, `field.sub`, `field.squares`, `field.inverse`.
+
+### [musig.go](../../../internal/curve/musig.go)
+
+- Translated with proof open — `Profile.Group`, `SigningGroup.session`, `SigningGroup.checkPartial`, `partial`, `SigningGroup.Combine`.
+- Outside the translation — `SigningGroup.Start`.
+
+### [point.go](../../../internal/curve/point.go)
+
+- `infinity` has [`wp_infinity`](../../../lean-goose/Parameters.lean).
+- `basePoint` has [`wp_basePoint`](../../../lean-goose/Parameters.lean).
+- `curveB` has [`wp_curveB`](../../../lean-goose/Parameters.lean).
+- `point.isInfinity` has [`wp_isInfinity`](../../../lean-goose/Parameters.lean) conditional on array equality.
+- Translated with proof open — `point.neg`, `point.choose`, `field.triple`, `point.add`, `point.double`, `lookup`, `point.mul`, `point.affine`, `point.equal`, `lift`, `point.compressed`, `parsePoint`.
+
+### [product_generated.go](../../../internal/curve/product_generated.go)
+
+- Translated with proof open — `field.add`, `reduce`, `field.mul`, `field.square`.
+
+### [scalar.go](../../../internal/curve/scalar.go)
+
+- `order` has [`wp_order`](../../../lean-goose/Parameters.lean).
+- `chooseWord` has [`wp_chooseWord`](../../../lean-goose/Correction.lean).
+- `scalar.bit` has [`wp_scalar_bit`](../../../lean-goose/ScalarBit.lean).
+- Translated with proof open — `scalar.bytes`, `parseScalar`, `scalar.minus`, `scalar.choose`, `scalar.add`, `scalar.neg`, `scalar.mul`.
+
+### [schnorr.go](../../../internal/curve/schnorr.go)
+
+- Translated with proof open — `evenKey`, `Profile.challenge`, `signature`, `Profile.Sign`, `Profile.Verify`.
+
+## bip32
+
+### [extendedkey.go](../../../bip32/extendedkey.go)
+
+- Translated with proof open — `split`, `privateKey`, `NewMaster`, `ExtendedKey.IsPrivate`, `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`, `ExtendedKey.ChainCode`.
+- Outside the translation — `ExtendedKey.ECPrivKey`, `ExtendedKey.ECPubKey`.
+
+## Root key package
+
+### [keys.go](../../../keys.go)
+
+- Outside the translation — `ParsePrivateKey`, `NewPrivateKey`, `PrivKeyFromBytes`, `PrivateKey.PubKey`, `PrivateKey.Serialize`, `ParsePubKey`, `PublicKey.SerializeCompressed`, `PublicKey.IsEqual`.
+
+## schnorr
+
+### [batch.go](../../../schnorr/batch.go)
+
+- Outside the translation — `BatchVerify`.
+
+### [signature.go](../../../schnorr/signature.go)
+
+- Outside the translation — `ParsePubKey`, `SerializePubKey`, `ParseSignature`, `Signature.Serialize`, `Signature.IsEqual`, `Signature.Verify`, `CustomNonce`, `Sign`.
+
+## schnorr/musig2
+
+### [context.go](../../../schnorr/musig2/context.go)
+
+- Outside the translation — `WithKnownSigners`, `NewContext`, `Context.CombinedKey`, `Context.PubKey`, `Context.SigningKeys`, `Context.NumRegisteredSigners`.
+
+### [session.go](../../../schnorr/musig2/session.go)
+
+- Outside the translation — `PartialSignature.Encode`, `PartialSignature.Decode`, `WithMessage`, `WithNonceReader`, `Context.NewSession`, `Session.PublicNonce`, `Session.NumRegisteredNonces`, `Session.peer`, `Session.RegisterPubNonce`, `Session.Sign`, `Session.CombineSig`, `Session.FinalSig`.
