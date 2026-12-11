@@ -18,120 +18,6 @@ open Iris Iris.BI
 noncomputable section
 namespace github_com.roasbeef.libp521.internal.curve
 
-namespace profile
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.roasbeef.libp521.internal.curve.Assumptions]
-
-noncomputable instance profile_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.roasbeef.libp521.internal.curve.profile where
-  typedPointstoDef l v dq := iprop(
-    "id" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.profile go!"id" l) v.id' dq ∗
-    "expand" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.profile go!"expand" l) v.expand' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance profile_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.roasbeef.libp521.internal.curve.profile github_com.roasbeef.libp521.internal.curve.profile.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance profile_access_load_id (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.profile) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.profile go!"id" l) v.id' dq)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.profile go!"id" l) v.id' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance profile_access_store_id (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.profile) (id' : GoString) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.profile go!"id" l) v.id' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.profile go!"id" l) id' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with id' := id' } : github_com.roasbeef.libp521.internal.curve.profile) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance profile_access_load_expand (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.profile) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.profile go!"expand" l) v.expand' dq)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.profile go!"expand" l) v.expand' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance profile_access_store_expand (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.profile) (expand' : GoFunc) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.profile go!"expand" l) v.expand' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.profile go!"expand" l) expand' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with expand' := expand' } : github_com.roasbeef.libp521.internal.curve.profile) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end profile
-
-namespace PrivateNode
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.roasbeef.libp521.internal.curve.Assumptions]
-
-noncomputable instance PrivateNode_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.roasbeef.libp521.internal.curve.PrivateNode where
-  typedPointstoDef l v dq := iprop(
-    "key" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PrivateNode go!"key" l) v.key' dq ∗
-    "chain" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PrivateNode go!"chain" l) v.chain' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance PrivateNode_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.roasbeef.libp521.internal.curve.PrivateNode github_com.roasbeef.libp521.internal.curve.PrivateNode.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance PrivateNode_access_load_key (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PrivateNode) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PrivateNode go!"key" l) v.key' dq)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PrivateNode go!"key" l) v.key' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance PrivateNode_access_store_key (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PrivateNode) (key' : github_com.roasbeef.libp521.internal.curve.scalar) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PrivateNode go!"key" l) v.key' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PrivateNode go!"key" l) key' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with key' := key' } : github_com.roasbeef.libp521.internal.curve.PrivateNode) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance PrivateNode_access_load_chain (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PrivateNode) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PrivateNode go!"chain" l) v.chain' dq)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PrivateNode go!"chain" l) v.chain' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance PrivateNode_access_store_chain (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PrivateNode) (chain' : (GoArray w8 64)) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PrivateNode go!"chain" l) v.chain' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PrivateNode go!"chain" l) chain' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with chain' := chain' } : github_com.roasbeef.libp521.internal.curve.PrivateNode) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end PrivateNode
-
 namespace point
 section def_
 
@@ -206,7 +92,7 @@ noncomputable instance point_access_store_z (l : Loc) (v : github_com.roasbeef.l
 end def_
 end point
 
-namespace PublicNode
+namespace Equation
 section def_
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -214,54 +100,202 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.roasbeef.libp521.internal.curve.Assumptions]
 
-noncomputable instance PublicNode_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.roasbeef.libp521.internal.curve.PublicNode where
+noncomputable instance Equation_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.roasbeef.libp521.internal.curve.Equation where
   typedPointstoDef l v dq := iprop(
-    "key" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNode go!"key" l) v.key' dq ∗
-    "chain" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNode go!"chain" l) v.chain' dq ∗
+    "key" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"key" l) v.key' dq ∗
+    "nonce" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"nonce" l) v.nonce' dq ∗
+    "response" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"response" l) v.response' dq ∗
+    "challenge" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"challenge" l) v.challenge' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance PublicNode_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.roasbeef.libp521.internal.curve.PublicNode github_com.roasbeef.libp521.internal.curve.PublicNode.underlying := by
+noncomputable instance Equation_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.roasbeef.libp521.internal.curve.Equation github_com.roasbeef.libp521.internal.curve.Equation.underlying := by
   solve_into_val_typed_struct
 
-noncomputable instance PublicNode_access_load_key (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PublicNode) (dq : DFrac) :
+noncomputable instance Equation_access_load_key (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Equation) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNode go!"key" l) v.key' dq)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNode go!"key" l) v.key' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"key" l) v.key' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"key" l) v.key' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance PublicNode_access_store_key (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PublicNode) (key' : github_com.roasbeef.libp521.internal.curve.point) :
+noncomputable instance Equation_access_store_key (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Equation) (key' : github_com.roasbeef.libp521.internal.curve.point) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNode go!"key" l) v.key' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNode go!"key" l) key' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with key' := key' } : github_com.roasbeef.libp521.internal.curve.PublicNode) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"key" l) v.key' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"key" l) key' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with key' := key' } : github_com.roasbeef.libp521.internal.curve.Equation) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance PublicNode_access_load_chain (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PublicNode) (dq : DFrac) :
+noncomputable instance Equation_access_load_nonce (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Equation) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNode go!"chain" l) v.chain' dq)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNode go!"chain" l) v.chain' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"nonce" l) v.nonce' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"nonce" l) v.nonce' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance PublicNode_access_store_chain (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PublicNode) (chain' : (GoArray w8 64)) :
+noncomputable instance Equation_access_store_nonce (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Equation) (nonce' : github_com.roasbeef.libp521.internal.curve.point) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNode go!"chain" l) v.chain' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNode go!"chain" l) chain' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with chain' := chain' } : github_com.roasbeef.libp521.internal.curve.PublicNode) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"nonce" l) v.nonce' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"nonce" l) nonce' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with nonce' := nonce' } : github_com.roasbeef.libp521.internal.curve.Equation) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Equation_access_load_response (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Equation) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"response" l) v.response' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"response" l) v.response' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Equation_access_store_response (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Equation) (response' : github_com.roasbeef.libp521.internal.curve.scalar) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"response" l) v.response' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"response" l) response' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with response' := response' } : github_com.roasbeef.libp521.internal.curve.Equation) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Equation_access_load_challenge (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Equation) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"challenge" l) v.challenge' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"challenge" l) v.challenge' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Equation_access_store_challenge (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Equation) (challenge' : github_com.roasbeef.libp521.internal.curve.scalar) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"challenge" l) v.challenge' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Equation go!"challenge" l) challenge' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with challenge' := challenge' } : github_com.roasbeef.libp521.internal.curve.Equation) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
 end def_
-end PublicNode
+end Equation
+
+namespace term
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.roasbeef.libp521.internal.curve.Assumptions]
+
+noncomputable instance term_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.roasbeef.libp521.internal.curve.term where
+  typedPointstoDef l v dq := iprop(
+    "p" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.term go!"p" l) v.p' dq ∗
+    "k" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.term go!"k" l) v.k' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance term_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.roasbeef.libp521.internal.curve.term github_com.roasbeef.libp521.internal.curve.term.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance term_access_load_p (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.term) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.term go!"p" l) v.p' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.term go!"p" l) v.p' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance term_access_store_p (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.term) (p' : github_com.roasbeef.libp521.internal.curve.point) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.term go!"p" l) v.p' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.term go!"p" l) p' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with p' := p' } : github_com.roasbeef.libp521.internal.curve.term) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance term_access_load_k (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.term) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.term go!"k" l) v.k' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.term go!"k" l) v.k' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance term_access_store_k (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.term) (k' : github_com.roasbeef.libp521.internal.curve.scalar) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.term go!"k" l) v.k' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.term go!"k" l) k' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with k' := k' } : github_com.roasbeef.libp521.internal.curve.term) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end term
+
+namespace Profile
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.roasbeef.libp521.internal.curve.Assumptions]
+
+noncomputable instance Profile_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.roasbeef.libp521.internal.curve.Profile where
+  typedPointstoDef l v dq := iprop(
+    "id" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Profile go!"id" l) v.id' dq ∗
+    "expand" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Profile go!"expand" l) v.expand' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance Profile_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.roasbeef.libp521.internal.curve.Profile github_com.roasbeef.libp521.internal.curve.Profile.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Profile_access_load_id (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Profile) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Profile go!"id" l) v.id' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Profile go!"id" l) v.id' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Profile_access_store_id (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Profile) (id' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Profile go!"id" l) v.id' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Profile go!"id" l) id' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with id' := id' } : github_com.roasbeef.libp521.internal.curve.Profile) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Profile_access_load_expand (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Profile) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Profile go!"expand" l) v.expand' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Profile go!"expand" l) v.expand' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Profile_access_store_expand (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Profile) (expand' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Profile go!"expand" l) v.expand' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Profile go!"expand" l) expand' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with expand' := expand' } : github_com.roasbeef.libp521.internal.curve.Profile) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end Profile
 
 namespace SigningGroup
 section def_
@@ -297,7 +331,7 @@ noncomputable instance SigningGroup_access_load_suite (l : Loc) (v : github_com.
  by
   solve_pointsto_access_struct
 
-noncomputable instance SigningGroup_access_store_suite (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.SigningGroup) (suite' : github_com.roasbeef.libp521.internal.curve.profile) :
+noncomputable instance SigningGroup_access_store_suite (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.SigningGroup) (suite' : github_com.roasbeef.libp521.internal.curve.Profile) :
     AccessStrict (PROP := IProp GF)
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"suite" l) v.suite' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"suite" l) suite' (DFrac.own 1))

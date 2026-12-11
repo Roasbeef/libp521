@@ -1,0 +1,2 @@
+translate = ["ExtendedKey", "HardenedKeyStart", "split", "privateKey", "NewMaster", "ExtendedKey.IsPrivate", "ExtendedKey.publicKey", "ExtendedKey.Neuter", "ExtendedKey.Derive", "ExtendedKey.ChainCode"]
+imports = ["encoding/binary", "errors", "github.com/roasbeef/libp521/internal/curve"]
