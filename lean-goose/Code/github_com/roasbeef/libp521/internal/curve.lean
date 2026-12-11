@@ -145,6 +145,246 @@ noncomputable def evenKey [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def signature [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.signature"
 
+/-- ValidScalar checks the canonical encoding. A signature share may be zero.
+
+    go: encoding.go:4:6 -/
+noncomputable def ValidScalar.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "buf"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (Var "buf"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "buf"))
+  (App (App (Val (GoInstruction (FuncResolve parseScalar []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
+/-- ValidPoint requires a finite point with a compressed SEC prefix.
+
+    go: encoding.go:10:6 -/
+noncomputable def ValidPoint.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "buf"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 67 go.byte)))) (Var "buf"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (Var "buf"))
+  (App (App (Val (GoInstruction (FuncResolve parsePoint []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
+/-- ValidSignature checks both integer ranges before verification.
+
+    go: encoding.go:16:6 -/
+noncomputable def ValidSignature.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "buf"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 132 go.byte)))) (Var "buf"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 66 go.byte)))) (Let "$s" (Var "buf")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 132 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66))))))
+  (App (App (Val (GoInstruction (FuncResolve decode []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")) (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 66 go.byte)))) (Let "$s" (Var "buf")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 132 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 66))) (Val #(W64 132))))))
+  (App (App (Val (GoInstruction (FuncResolve ValidScalar []))) (Val #())) (Var "$a0"))) (Val #false))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
+/-- PublicKey derives the compressed point for a nonzero scalar.
+
+    go: encoding.go:22:6 -/
+noncomputable def PublicKey.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "secret"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 67 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 67 go.byte)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "secret" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (Var "secret"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "secret"))
+  (App (App (Val (GoInstruction (FuncResolve parseScalar []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "d" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve point.ty go!"compressed"))) (Let "$a0" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (MethodResolve point.ty go!"mul"))) (App (App (Val (GoInstruction (FuncResolve basePoint []))) (Val #())) (Val #()))) (Var "$a0")))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 67 go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals scalar.ty))) (Pair (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "d")) (App (Val (GoInstruction (CompositeLiteral scalar.ty))) (LiteralValue [])))))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.ArrayType 67 go.byte)))) (LiteralValue []))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 67 go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "d") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))
+
+/-- Key returns the normalized aggregate x coordinate.
+
+    go: encoding.go:32:23 -/
+noncomputable def SigningGroup.Key.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "g"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "g" (App (Val (GoInstruction (GoAlloc SigningGroup.ty))) (Var "g"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (StructFieldRef SigningGroup.ty go!"pk"))) (Var "g")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "$res0"))))))
+
+/-- Bytes returns the private scalar and its chain code.
+
+    go: encoding.go:37:22 -/
+noncomputable def PrivateNode.Bytes.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "n"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 64 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 64 go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "n" (App (Val (GoInstruction (GoAlloc PrivateNode.ty))) (Var "n"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType scalar.ty) go!"bytes"))) (App (Val (GoInstruction (StructFieldRef PrivateNode.ty go!"key"))) (Var "n"))) (Val #()))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 64 go.byte)))) (App (Val (GoInstruction (StructFieldRef PrivateNode.ty go!"chain"))) (Var "n")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 64 go.byte)))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 64 go.byte)))) (Var "$res1"))))))))
+
+/-- Bytes preserves the parent parity needed for normal derivation.
+
+    go: encoding.go:42:21 -/
+noncomputable def PublicNode.Bytes.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "n"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 67 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 67 go.byte)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 64 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 64 go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "n" (App (Val (GoInstruction (GoAlloc PublicNode.ty))) (Var "n"))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType point.ty) go!"compressed"))) (App (Val (GoInstruction (StructFieldRef PublicNode.ty go!"key"))) (Var "n"))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "k" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 67 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 67 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (Var "k"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 64 go.byte)))) (App (Val (GoInstruction (StructFieldRef PublicNode.ty go!"chain"))) (Var "n")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 64 go.byte)))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 67 go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 67 go.byte)))) (Pair (Var "k") (Var "$r0")))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 64 go.byte)))) (Var "$res1"))))))))
+
+/-- Bind keeps the aggregate weights and fixes the message for one session.
+
+    go: encoding.go:48:23 -/
+noncomputable def SigningGroup.Bind.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "g"
+  (Lam "msg"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc SigningGroup.ty))) (App (Val (GoInstruction (GoZeroVal SigningGroup.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "g" (App (Val (GoInstruction (GoAlloc SigningGroup.ty))) (Var "g"))
+  (Let "msg" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "msg"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "msg"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad SigningGroup.ty))) (Var "g"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore SigningGroup.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (StructFieldRef SigningGroup.ty go!"message"))) (Var "g")) (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad SigningGroup.ty))) (Var "$res0"))))))
+
 /-- go: expand.go:20:6 -/
 noncomputable def frame.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dst"
@@ -3634,7 +3874,10 @@ class PrivateNode.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   set_chain : ∀ (x : PrivateNode) (y : (GoArray w8 64)), go.IsGoStepPureDetTagged under (StructFieldSet PrivateNode.underlying go!"chain") (PairV #x #y) (Val #(({ x with chain' := y } : PrivateNode)))
   method_set : go.MethodSetIs PrivateNode.ty [(go!"Bytes", (some (go.signature.Signature [] false [(go.GoType.ArrayType 66 go.byte), (go.GoType.ArrayType 64 go.byte)]))), (go!"Public", (some (go.signature.Signature [] false [PublicNode.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType PrivateNode.ty) [(go!"Bytes", (some (go.signature.Signature [] false [(go.GoType.ArrayType 66 go.byte), (go.GoType.ArrayType 64 go.byte)]))), (go!"Public", (some (go.signature.Signature [] false [PublicNode.ty])))]
+  Bytes_unfold : MethodUnfold PrivateNode.ty go!"Bytes" PrivateNode.Bytes.impl
   Public_unfold : MethodUnfold PrivateNode.ty go!"Public" PrivateNode.Public.impl
+  ptr_Bytes_unfold : MethodUnfold (go.GoType.PointerType PrivateNode.ty) go!"Bytes" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve PrivateNode.ty go!"Bytes"))) (App (Val (GoInstruction (GoLoad PrivateNode.ty))) (Var "$r"))))
   ptr_Public_unfold : MethodUnfold (go.GoType.PointerType PrivateNode.ty) go!"Public" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve PrivateNode.ty go!"Public"))) (App (Val (GoInstruction (GoLoad PrivateNode.ty))) (Var "$r"))))
 
@@ -3646,7 +3889,9 @@ attribute [instance] PrivateNode.TypeAssumptions.type_repr
   PrivateNode.TypeAssumptions.set_chain
   PrivateNode.TypeAssumptions.method_set
   PrivateNode.TypeAssumptions.ptr_method_set
+  PrivateNode.TypeAssumptions.Bytes_unfold
   PrivateNode.TypeAssumptions.Public_unfold
+  PrivateNode.TypeAssumptions.ptr_Bytes_unfold
   PrivateNode.TypeAssumptions.ptr_Public_unfold
 
 structure point [GooseExts] where
@@ -3767,6 +4012,9 @@ class PublicNode.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   set_chain : ∀ (x : PublicNode) (y : (GoArray w8 64)), go.IsGoStepPureDetTagged under (StructFieldSet PublicNode.underlying go!"chain") (PairV #x #y) (Val #(({ x with chain' := y } : PublicNode)))
   method_set : go.MethodSetIs PublicNode.ty [(go!"Bytes", (some (go.signature.Signature [] false [(go.GoType.ArrayType 67 go.byte), (go.GoType.ArrayType 64 go.byte)])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType PublicNode.ty) [(go!"Bytes", (some (go.signature.Signature [] false [(go.GoType.ArrayType 67 go.byte), (go.GoType.ArrayType 64 go.byte)])))]
+  Bytes_unfold : MethodUnfold PublicNode.ty go!"Bytes" PublicNode.Bytes.impl
+  ptr_Bytes_unfold : MethodUnfold (go.GoType.PointerType PublicNode.ty) go!"Bytes" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve PublicNode.ty go!"Bytes"))) (App (Val (GoInstruction (GoLoad PublicNode.ty))) (Var "$r"))))
 
 attribute [instance] PublicNode.TypeAssumptions.type_repr
   PublicNode.TypeAssumptions.underlying
@@ -3776,6 +4024,8 @@ attribute [instance] PublicNode.TypeAssumptions.type_repr
   PublicNode.TypeAssumptions.set_chain
   PublicNode.TypeAssumptions.method_set
   PublicNode.TypeAssumptions.ptr_method_set
+  PublicNode.TypeAssumptions.Bytes_unfold
+  PublicNode.TypeAssumptions.ptr_Bytes_unfold
 
 structure SigningGroup [GooseExts] where
   mk ::
@@ -3824,11 +4074,17 @@ class SigningGroup.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   set_message : ∀ (x : SigningGroup) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet SigningGroup.underlying go!"message") (PairV #x #y) (Val #(({ x with message' := y } : SigningGroup)))
   method_set : go.MethodSetIs SigningGroup.ty [(go!"Bind", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [SigningGroup.ty]))), (go!"Combine", (some (go.signature.Signature [(go.GoType.SliceType PublicNonce.ty), (go.GoType.SliceType (go.GoType.ArrayType 66 go.byte))] false [(go.GoType.ArrayType 132 go.byte), go.bool]))), (go!"Key", (some (go.signature.Signature [] false [(go.GoType.ArrayType 66 go.byte)]))), (go!"Start", (some (go.signature.Signature [go.int, (go.GoType.ArrayType 66 go.byte), (go.GoType.ArrayType 32 go.byte)] false [PublicNonce.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType PublicNonce.ty)] false [(go.GoType.ArrayType 66 go.byte), go.bool])), go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.checkPartial", (some (go.signature.Signature [go.int, PublicNonce.ty, scalar.ty, round.ty] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.session", (some (go.signature.Signature [(go.GoType.SliceType PublicNonce.ty)] false [round.ty, go.bool])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType SigningGroup.ty) [(go!"Bind", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [SigningGroup.ty]))), (go!"Combine", (some (go.signature.Signature [(go.GoType.SliceType PublicNonce.ty), (go.GoType.SliceType (go.GoType.ArrayType 66 go.byte))] false [(go.GoType.ArrayType 132 go.byte), go.bool]))), (go!"Key", (some (go.signature.Signature [] false [(go.GoType.ArrayType 66 go.byte)]))), (go!"Start", (some (go.signature.Signature [go.int, (go.GoType.ArrayType 66 go.byte), (go.GoType.ArrayType 32 go.byte)] false [PublicNonce.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType PublicNonce.ty)] false [(go.GoType.ArrayType 66 go.byte), go.bool])), go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.checkPartial", (some (go.signature.Signature [go.int, PublicNonce.ty, scalar.ty, round.ty] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.session", (some (go.signature.Signature [(go.GoType.SliceType PublicNonce.ty)] false [round.ty, go.bool])))]
+  Bind_unfold : MethodUnfold SigningGroup.ty go!"Bind" SigningGroup.Bind.impl
   Combine_unfold : MethodUnfold SigningGroup.ty go!"Combine" SigningGroup.Combine.impl
+  Key_unfold : MethodUnfold SigningGroup.ty go!"Key" SigningGroup.Key.impl
   checkPartial_unfold : MethodUnfold SigningGroup.ty go!"checkPartial" SigningGroup.checkPartial.impl
   session_unfold : MethodUnfold SigningGroup.ty go!"session" SigningGroup.session.impl
+  ptr_Bind_unfold : MethodUnfold (go.GoType.PointerType SigningGroup.ty) go!"Bind" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve SigningGroup.ty go!"Bind"))) (App (Val (GoInstruction (GoLoad SigningGroup.ty))) (Var "$r"))))
   ptr_Combine_unfold : MethodUnfold (go.GoType.PointerType SigningGroup.ty) go!"Combine" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve SigningGroup.ty go!"Combine"))) (App (Val (GoInstruction (GoLoad SigningGroup.ty))) (Var "$r"))))
+  ptr_Key_unfold : MethodUnfold (go.GoType.PointerType SigningGroup.ty) go!"Key" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve SigningGroup.ty go!"Key"))) (App (Val (GoInstruction (GoLoad SigningGroup.ty))) (Var "$r"))))
   ptr_checkPartial_unfold : MethodUnfold (go.GoType.PointerType SigningGroup.ty) go!"checkPartial" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve SigningGroup.ty go!"checkPartial"))) (App (Val (GoInstruction (GoLoad SigningGroup.ty))) (Var "$r"))))
   ptr_session_unfold : MethodUnfold (go.GoType.PointerType SigningGroup.ty) go!"session" (LamV "$r"
@@ -3850,10 +4106,14 @@ attribute [instance] SigningGroup.TypeAssumptions.type_repr
   SigningGroup.TypeAssumptions.set_message
   SigningGroup.TypeAssumptions.method_set
   SigningGroup.TypeAssumptions.ptr_method_set
+  SigningGroup.TypeAssumptions.Bind_unfold
   SigningGroup.TypeAssumptions.Combine_unfold
+  SigningGroup.TypeAssumptions.Key_unfold
   SigningGroup.TypeAssumptions.checkPartial_unfold
   SigningGroup.TypeAssumptions.session_unfold
+  SigningGroup.TypeAssumptions.ptr_Bind_unfold
   SigningGroup.TypeAssumptions.ptr_Combine_unfold
+  SigningGroup.TypeAssumptions.ptr_Key_unfold
   SigningGroup.TypeAssumptions.ptr_checkPartial_unfold
   SigningGroup.TypeAssumptions.ptr_session_unfold
 
@@ -3961,6 +4221,10 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   round_instance : round.TypeAssumptions
   point_instance : point.TypeAssumptions
   scalar_instance : scalar.TypeAssumptions
+  ValidScalar_unfold : FuncUnfold ValidScalar [] ValidScalar.impl
+  ValidPoint_unfold : FuncUnfold ValidPoint [] ValidPoint.impl
+  ValidSignature_unfold : FuncUnfold ValidSignature [] ValidSignature.impl
+  PublicKey_unfold : FuncUnfold PublicKey [] PublicKey.impl
   frame_unfold : FuncUnfold frame [] frame.impl
   reduceWide_unfold : FuncUnfold reduceWide [] reduceWide.impl
   decode_unfold : FuncUnfold decode [] decode.impl
@@ -3991,6 +4255,10 @@ attribute [instance] Assumptions.profile_instance
   Assumptions.round_instance
   Assumptions.point_instance
   Assumptions.scalar_instance
+  Assumptions.ValidScalar_unfold
+  Assumptions.ValidPoint_unfold
+  Assumptions.ValidSignature_unfold
+  Assumptions.PublicKey_unfold
   Assumptions.frame_unfold
   Assumptions.reduceWide_unfold
   Assumptions.decode_unfold
