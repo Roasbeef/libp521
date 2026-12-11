@@ -56,7 +56,9 @@ for the assumptions and input ranges behind the entries below.
 - `basePoint` has [`wp_basePoint`](../../../lean-goose/Parameters.lean).
 - `curveB` has [`wp_curveB`](../../../lean-goose/Parameters.lean).
 - `point.isInfinity` has [`wp_isInfinity`](../../../lean-goose/Parameters.lean) conditional on array equality.
-- Translated with proof open — `point.neg`, `point.choose`, `field.triple`, `point.add`, `point.double`, `lookup`, `point.mul`, `point.affine`, `point.equal`, `lift`, `point.compressed`, `parsePoint`.
+- `point.neg` has [`wp_point_neg`](../../../lean-goose/PointOps.lean).
+- `field.triple` has [`wp_field_triple`](../../../lean-goose/PointOps.lean).
+- Translated with proof open — `point.choose`, `point.add`, `point.double`, `lookup`, `point.mul`, `point.affine`, `point.equal`, `lift`, `point.compressed`, `parsePoint`.
 
 ### [product_generated.go](../../../internal/curve/product_generated.go)
 
@@ -68,7 +70,12 @@ for the assumptions and input ranges behind the entries below.
 - `order` has [`wp_order`](../../../lean-goose/Parameters.lean).
 - `chooseWord` has [`wp_chooseWord`](../../../lean-goose/Correction.lean).
 - `scalar.bit` has [`wp_scalar_bit`](../../../lean-goose/ScalarBit.lean).
-- Translated with proof open — `scalar.bytes`, `parseScalar`, `scalar.minus`, `scalar.choose`, `scalar.add`, `scalar.neg`, `scalar.mul`.
+- `scalar.minus` has [`wp_scalar_minus`](../../../lean-goose/ScalarOps.lean).
+- `scalar.choose` has [`wp_scalar_choose`](../../../lean-goose/ScalarOps.lean).
+- `scalar.add` has [`wp_scalar_add`](../../../lean-goose/ScalarOps.lean).
+- `scalar.neg` has [`wp_scalar_neg`](../../../lean-goose/ScalarOps.lean).
+- `scalar.mul` has [`wp_scalar_mul`](../../../lean-goose/ScalarMul.lean).
+- Translated with proof open — `scalar.bytes`, `parseScalar`.
 
 ### [schnorr.go](../../../internal/curve/schnorr.go)
 

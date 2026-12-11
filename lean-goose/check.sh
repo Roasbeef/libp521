@@ -39,7 +39,8 @@ for pkg in $packages; do
     compile "Code/$pkg"
     compile "GeneratedProof/$pkg"
 done
-for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd FieldSub SignedDigit KeyBytes ChainCode SignatureBytes Audit; do
+for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd FieldSub \
+        PointOps ScalarOps ScalarMul SignedDigit KeyBytes ChainCode SignatureBytes Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

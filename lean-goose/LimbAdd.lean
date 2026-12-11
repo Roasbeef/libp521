@@ -226,8 +226,9 @@ def scalarNeg (xs : List w64) :=
   let d := (sub orderWords.arr xs (W64 0)).1
   scalarAdd d (List.replicate 9 (W64 0))
 
-theorem scalar_neg (xs : List w64) (len : xs.length = 9) (hx : valOf xs < n) :
-    (scalarNeg xs).length = 9 ∧ valOf (scalarNeg xs) = (n-valOf xs)%n := by
+theorem from_order (xs : List w64) (len : xs.length = 9) (hx : valOf xs < n) :
+    let d := (sub orderWords.arr xs (W64 0)).1
+    d.length = 9 ∧ valOf d = n-valOf xs := by
   have size : orderWords.arr.length = 9 := rfl
   have order : valOf orderWords.arr = n := parameter_values.2.1
   obtain ⟨hlen,heq⟩ := sub_eq orderWords.arr xs (W64 0) (size.trans len.symm) (by decide)
@@ -238,6 +239,11 @@ theorem scalar_neg (xs : List w64) (len : xs.length = 9) (hx : valOf xs < n) :
   have value : valOf (sub orderWords.arr xs (W64 0)).1 = n-valOf xs := by
     unfold W at hb heq
     omega
+  exact ⟨hlen,value⟩
+
+theorem scalar_neg (xs : List w64) (len : xs.length = 9) (hx : valOf xs < n) :
+    (scalarNeg xs).length = 9 ∧ valOf (scalarNeg xs) = (n-valOf xs)%n := by
+  obtain ⟨hlen,value⟩ := from_order xs len hx
   have ans := scalar_add _ (List.replicate 9 (W64 0)) hlen (by simp)
     (by rw [value,zeros]; omega)
   rw [value,zeros,Nat.add_zero] at ans

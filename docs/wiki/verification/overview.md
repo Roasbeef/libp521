@@ -130,8 +130,27 @@ expressions as the translated standard library calls.
 x < p and y < p. The proof follows eight full-word complements and the
 top-word XOR, then invokes the addition theorem with p − y as its second
 operand. When y = 0, that operand is exactly p.
-[LimbAdd.lean](../../../lean-goose/LimbAdd.lean) also checks the word
-models of scalar addition and negation. Their Go loops remain open.
+
+[PointOps.lean](../../../lean-goose/PointOps.lean) composes these two
+proofs. Tripling calls the adder twice and returns 3x mod p for x < p.
+Point negation leaves X and Z intact and computes (p − Y) mod p for
+a canonical Y. The separate [coordinate proof](../../../lean/Coordinates.lean)
+explains why that transformation negates a represented point.
+
+[ScalarOps.lean](../../../lean-goose/ScalarOps.lean) follows the nine
+iterations of each Go loop. Subtraction returns the exact difference
+words and borrow from [the word model](../../../lean-goose/LimbAdd.lean).
+Selection returns one complete operand when its control word is zero
+or one. Addition is correct for a sum below 2n, which also covers the
+last step of negation. Negating zero gives the intermediate n. Adding
+zero then reduces it to canonical zero.
+
+[ScalarMul.lean](../../../lean-goose/ScalarMul.lean) proves that the Go
+method returns ab mod n for canonical scalars. With j bits left, the
+accumulator represents a · ⌊b / 2ʲ⌋ mod n. Each iteration doubles that
+value and uses the next bit to select whether to add a. At j = 0 the
+signed Go index is −1, so the loop exits before another array read.
+Scalar parsing and serialization have separate proof obligations.
 
 The [infinity test](../../../lean-goose/Parameters.lean) proves the
 translated method returns the result of comparing Z with the zero array.
@@ -170,11 +189,11 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 17 have audited proofs under the
+methods. Of the 95 translated bodies, 24 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 77 have no refinement theorem yet. Another 20 remain
+premise, and 70 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
-we still need to relate the array loops to the arithmetic, and the
+we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
 ## Replay
