@@ -23,6 +23,15 @@ checks these examples across different algorithms. It leaves the
 universal group law, rejection behavior and fault handling to separate
 proofs and tests.
 
+[CheckDrafts.lean](../../../lean/CheckDrafts.lean) runs the
+[inline algorithms](../../../lean/Drafts.lean) on valid and invalid
+inputs. It checks watch-only derivation against a neutered child,
+parses both envelope kinds, verifies single and batched signatures
+and compares the public MuSig2 computations with the two-secret oracle.
+[CheckExamples.lean](../../../lean/CheckExamples.lean) compares the
+displayed definitions and proofs with their Lean sources. Run
+`cd lean && lake build Proofs` to check the mathlib proofs as well.
+
 ## Batch verification
 
 Run `go test -run TestBatchLeanVectors ./schnorr`. Pair `public` with

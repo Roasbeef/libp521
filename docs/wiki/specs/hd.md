@@ -25,6 +25,16 @@ function and a provisional binary format for exporting a node.
 
 ## Specification
 
+Each algorithm gives the byte or group operations first, then the Lean
+definition. The excerpts share [Spec.lean](../../../lean/Spec.lean) and
+[Drafts.lean](../../../lean/Drafts.lean) in namespace `P521.Spec`.
+Read `none` as failure. Use `shake` for the profile. The code uses
+`be width value` for fixed-width integers, `num` for decoding, `base k`
+for $kG$, `times k P` for $kP$ and `plus` for point sums. All points
+passed to these last two operations are affine or infinity. Run
+`lean/check.sh` to replay the examples. The [proofs](#proofs) are
+collapsed at the end.
+
 ### Curve and byte strings
 
 Use secp521r1 from [SEC 2 §2.6.1](https://www.secg.org/sec2-v2.pdf),
@@ -51,12 +61,35 @@ S(d) encodes 0 ≤ d < n in 66 bytes, including leading zeros. A secret
 must also be nonzero. X(P) encodes a finite point's x coordinate in 66
 bytes. C(P) prefixes X(P) with hex 02 for even y and 03 for odd y.
 
-To lift x with a given parity, reject x ≥ p. Compute u = x³ − 3x + b
-modulo p and y = u^(2^519) modulo p. Reject if y² mod p differs from
-u. If necessary replace y by −y mod p to match the requested parity.
+To lift $x$ with parity $j \in \{0,1\}$, require $x<p$. Compute
+$u$, $r$ and $y$ below, then check $y^2\bmod p=u$ and $y\bmod 2=j$.
 Reject an impossible parity, any unknown prefix or wrong input length.
 Reject infinity wherever a point encoding is required. Never reduce a
 received encoding to make it fit.
+
+$$
+\begin{aligned}
+u&=(x^3-3x+b)\bmod p, & r&=u^{2^{519}}\bmod p,\\
+y&=\begin{cases}r&r\bmod 2=j\\-r\bmod p&\text{otherwise}\end{cases}
+\end{aligned}
+$$
+
+```lean
+def liftX (raw : Bytes) (parity : Nat) : Option J := do
+  let x := num raw
+  guard (raw.size = 66 ∧ x < p)
+  let u := sub (x^3 + coeffB) (3*x)
+  let r := (List.range 519).foldl (fun y _ => y*y%p) u
+  let y := if r%2 = parity then r else sub 0 r
+  guard (y*y%p = u ∧ y%2 = parity)
+  return ⟨x,y,1⟩
+
+def unpack (raw : Bytes) : Option J := do
+  guard (raw.size = 67)
+  let tag := raw[0]!.toNat
+  guard (tag = 2 ∨ tag = 3)
+  liftX (raw.extract 1 67) (tag%2)
+```
 
 ### Expanding the hash output
 
@@ -66,10 +99,22 @@ is ASCII without a terminator. The operator || concatenates bytes. Frame
 each field separately, even an empty field. Reject lengths that do not
 fit U64.
 
-    F(x) = U64(len(x)) || x
-    T = F("libp521/v1") || F("SHAKE256") || F(tag) || U64(L)
-        || F(input₁) || ... || F(inputₘ)
-    D(L,tag,input₁,...,inputₘ) = SHAKE256(T, 8·L output bits)
+$$
+\begin{aligned}
+F(x)&=\mathrm{U64}(|x|)\parallel x,\\
+T&=F(\text{libp521/v1})\parallel F(\text{SHAKE256})\parallel F(t)\\
+ &\quad\parallel\mathrm{U64}(L)\parallel F(x_1)\parallel\cdots\parallel F(x_m),\\
+D(L,t,\mathbf{x})&=\mathrm{SHAKE256}(T,8L).
+\end{aligned}
+$$
+
+```lean
+def frame (a : Bytes) := be 8 a.size ++ a
+
+def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
+  let header := frame (text "libp521/v1") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
+```
 
 Absorb T once and squeeze exactly L bytes. The length is also in T,
 so calling D twice for shorter outputs changes the transcript. A
@@ -84,22 +129,12 @@ Use a single 162-byte expansion for each root or child. The half-open
 ranges below count from zero. Retain all 64 chain-code bytes, including
 any leading zeros.
 
-    B = D(162,tag,inputs...)
-    t = INT(B[0:98]) mod n
-    c = B[98:162]
-    Split(tag,inputs...) = (t,c)
-
-The Lean examples below are excerpts from the executable
-[Spec.lean](../../../lean/Spec.lean) in namespace P521.Spec. They
-illustrate successful inputs. The rejection rules in this proposal
-also apply. In the excerpts, `be size x` writes a fixed-width integer,
-`num` reads it, `base d` computes dG, and `shake` selects SHAKE256.
-
-```lean
-def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v1") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
-  s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
-```
+$$
+\begin{aligned}
+B&=D(162,t,\mathbf{x}),\\
+\mathrm{Split}(t,\mathbf{x})&=(\mathrm{INT}(B[0:98])\bmod n,\ B[98:162]).
+\end{aligned}
+$$
 
 ```lean
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
@@ -113,7 +148,17 @@ Choose a seed of 32 through 64 bytes from a cryptographic random source.
 The input is the raw seed, without mnemonic text or hex encoding.
 Reject lengths outside that interval. Compute
 
-    (d,c) = Split("hd/master",seed)
+$$
+(d,c)=\mathrm{Split}(\text{hd/master},\mathrm{seed}).
+$$
+
+```lean
+def master (s : Profile) (seed : Bytes) : Option (Nat × Bytes) := do
+  guard (32 ≤ seed.size ∧ seed.size ≤ 64)
+  let (d,c) := split s "hd/master" [seed]
+  guard (d ≠ 0)
+  return (d,c)
+```
 
 Fail if d = 0. Otherwise the extended private root is m = (d,c).
 For a newly generated wallet, a caller may start again with a fresh seed.
@@ -121,11 +166,23 @@ Restoring an existing seed must report failure without changing the seed.
 
 ### Neutering and key extraction
 
-N((d,c)) = (dG,c). Call N(m) the public root M. Neutering an already
+Call $N(m)$ the public root $M$. Neutering an already
 public node returns the same public data. Preserve the depth, parent
 fingerprint and child number. Extract a signing secret only from a
 private node. Extract a verification key from either node using the full
 point. Converting to x-only form belongs at the signature boundary.
+
+$$
+N(d,c)=(dG,c),\qquad N(P,c)=(P,c).
+$$
+
+```lean
+def compressed (k : Nat) : Bytes :=
+  let q := base k
+  #[2+(q.y%2).toUInt8] ++ be 66 q.x
+
+def neuter (node : Nat × Bytes) := (compressed node.1, node.2)
+```
 
 ### Private child derivation, CKDpriv
 
@@ -133,18 +190,16 @@ Given a valid private node (d,c) and a U32 child index i, use exactly one
 of the following transcripts. Indices below 2³¹ are normal. The high bit
 selects hardened derivation and remains set in U32(i).
 
-    if i < 2³¹:
-        (t,c′) = Split("hd/normal",c,C(dG),U32(i))
-    else:
-        (t,c′) = Split("hd/hardened",c,S(d),U32(i))
-    d′ = (d+t) mod n
-    fail if d′ = 0
-    return (d′,c′)
-
-There is no 00 prefix on S(d) inside the hardened transcript. The tag
-distinguishes these two cases. The padding byte used for storage below
-is outside the scalar. A zero tweak is valid. A wide input at least n
-is reduced before addition. Never substitute another index on failure.
+$$
+\begin{aligned}
+I&=\mathrm{U32}(i),\\
+(t,c')&=\begin{cases}
+\mathrm{Split}(\text{hd/normal},c,C(dG),I)&i<2^{31}\\
+\mathrm{Split}(\text{hd/hardened},c,S(d),I)&i\ge 2^{31},
+\end{cases}\\
+d'&=(d+t)\bmod n.\quad\text{Reject if } d'=0.
+\end{aligned}
+$$
 
 ```lean
 def child (s : Profile) (parent : Nat × Bytes) (i : Nat) : Nat × Bytes :=
@@ -153,22 +208,54 @@ def child (s : Profile) (parent : Nat × Bytes) (i : Nat) : Nat × Bytes :=
   let label := if hard then "hd/hardened" else "hd/normal"
   let (t,c) := split s label [parent.2,data,be 4 i]
   ((parent.1+t)%n,c)
+
+def privateChild (s : Profile) (node : Nat × Bytes) (i : Nat) :
+    Option (Nat × Bytes) := do
+  guard (i < 2^32)
+  let out := child s node i
+  guard (out.1 ≠ 0)
+  return out
 ```
+
+There is no 00 prefix on S(d) inside the hardened transcript. The tag
+distinguishes these two cases. The padding byte used for storage below
+is outside the scalar. A zero tweak is valid. A wide input at least n
+is reduced before addition. Never substitute another index on failure.
 
 ### Public child derivation, CKDpub
 
 Given (P,c), validate P and reject i ≥ 2³¹ before expansion. Compute
 
-    (t,c′) = Split("hd/normal",c,C(P),U32(i))
-    P′ = P+tG
-    fail if P′ = O
-    return (P′,c′)
+$$
+\begin{aligned}
+(t,c')&=\mathrm{Split}(\text{hd/normal},c,C(P),\mathrm{U32}(i)),\\
+P'&=P+tG.\quad\text{Reject if }P'=\mathcal O.
+\end{aligned}
+$$
+
+```lean
+def publicChild (s : Profile) (node : Bytes × Bytes) (i : Nat) :
+    Option (Bytes × Bytes) := do
+  guard (i < 2^31)
+  let q ← unpack node.1
+  let (t,c) := split s "hd/normal" [node.2,node.1,be 4 i]
+  let r := plus [q,base t]
+  guard (r.z ≠ 0)
+  return (pack r,c)
+```
 
 A private parent can derive a public child by applying N after CKDpriv,
 including for a hardened index. A public parent cannot recover a private
-child. For normal i, N(CKDpriv(m,i)) = CKDpub(N(m),i). The transcript
-and chain code agree, and (d+t)G = dG+tG. A zero private result and an
-infinite public result describe the same failure.
+child. For a normal index $i$, both paths use the same transcript
+and chain code, so $N(\mathrm{CKDpriv}(m,i))=\mathrm{CKDpub}(N(m),i)$.
+
+**Public derivation theorem.** For a common tweak, the private and
+public operations give the same point. This includes a zero result
+on the private side paired with infinity on the public side.
+
+$$
+((d+t)\bmod n)G=dG+tG.
+$$
 
 ### Paths and wallet branches
 
@@ -183,14 +270,36 @@ M and derive 7'. A wallet could reserve m/a'/0/j for receiving and
 m/a'/1/j for change, with a the account number. This is an example
 layout. No Bitcoin address or script policy is assigned by this draft.
 
+$$
+M_0=M,\qquad M_j=\mathrm{CKD}(M_{j-1},i_j).
+$$
+
+```lean
+def walk {α : Type} (step : α → Nat → Option α) (root : α) :
+    List Nat → Except Nat α
+  | [] => .ok root
+  | i :: rest => match step root i with
+    | none => .error i
+    | some next => walk step next rest
+```
+
 ### Key identifiers and parent fingerprints
 
-For either kind of node obtain P, then compute ID(P) = D(32,"hd/id",C(P)).
-The fingerprint is ID(P)[0:4]. It identifies a candidate parent by
+For either kind of node obtain $P$. The fingerprint is the first four
+bytes of the 32-byte identifier. It identifies a candidate parent by
 public key only. It omits the chain code. Collisions are possible, so
 match the full expected node or rederive the child before trusting a
 claimed relationship. A fingerprint is neither an address nor proof of
 origin.
+
+$$
+\mathrm{fp}(P)=D(32,\text{hd/id},C(P))[0:4].
+$$
+
+```lean
+def fingerprint (s : Profile) (key : Bytes) :=
+  (derive s 32 "hd/id" [key]).extract 0 4
+```
 
 ### Provisional binary extended keys
 
@@ -222,6 +331,39 @@ possible. For private data check the padding byte and 1 ≤ d < n. For
 public data decode the compressed point above. Preserve the profile for
 all descendants. A public node can have a hardened child number if it
 was neutered after derivation. Protect private exports like the seed.
+
+$$
+\begin{aligned}
+A&=\text{P521}\parallel\mathtt{01}\parallel\mathtt{01}\parallel\mathrm{kind}\parallel\mathrm{depth},\\
+E&=A\parallel F_{\mathrm{parent}}\parallel\mathrm{U32}(i)\parallel c\parallel K,\\
+K&=\begin{cases}\mathtt{00}\parallel S(d)&\mathrm{kind}=0\\C(P)&\mathrm{kind}=1.\end{cases}
+\end{aligned}
+$$
+
+```lean
+def readNode (raw : Bytes) : Option (Nat × Bytes × Nat × Bytes × Bytes) := do
+  guard (raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[1,1])
+  let kind := raw[6]!
+  let depth := raw[7]!.toNat
+  let parent := raw.extract 8 12
+  let i := num (raw.extract 12 16)
+  guard (depth ≠ 0 ∨ (parent = be 4 0 ∧ i = 0))
+  let key := raw.extract 80 147
+  if kind = 0 then
+    guard (key[0]! = 0 ∧ 0 < num key ∧ num key < n)
+  else
+    guard (kind = 1)
+    let _ ← unpack key
+  return (depth,parent,i,raw.extract 16 80,key)
+
+def writeNode (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) :
+    Option Bytes := do
+  guard (depth < 256 ∧ parent.size = 4 ∧ i < 2^32 ∧ chain.size = 64 ∧ key.size = 67)
+  let kind : UInt8 := if key[0]! = 0 then 0 else 1
+  let raw := text "P521" ++ #[1,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
+  let _ ← readNode raw
+  return raw
+```
 
 ### Worked example
 
@@ -293,3 +435,56 @@ envelope. The exported package has no import, export or path parser.
 the same tweak. It does not prove the Go transcript construction.
 Replay the master, hardened and normal nodes with
 `go test -run TestOracle .` and the [vector instructions](vectors.md).
+
+## Proofs
+
+Each block comes from the linked Lean module. The group statements
+apply to mathematical points. They do not establish that the Go or
+executable Lean byte decoders implement those points.
+
+<details>
+<summary>Why lifting a valid coordinate recovers the requested point</summary>
+
+[Coordinates.lean](../../../lean/Coordinates.lean)
+
+```lean
+theorem root_check (x : K) :
+    (x^(2^519 : Nat))^2 = x ↔ ∃ y : K, y^2 = x := by
+  constructor
+  · exact fun h => ⟨_,h⟩
+  · rintro ⟨y,rfl⟩
+    rw [← pow_mul, ← pow_mul, show 2 * (2^519 * 2) = modulus+1 by decide,
+      pow_succ, ZMod.pow_card, sq]
+```
+
+[Coordinates.lean](../../../lean/Coordinates.lean)
+
+```lean
+theorem lift_recovers {x y : K} (h : curve.Nonsingular x y) :
+    let r := (x^3-3*x+curve.a₆)^(2^519 : Nat)
+    (if r.val % 2 = y.val % 2 then r else -r) = y := by
+  have hy : y ≠ 0 := by
+    intro e
+    exact no_vertical_tangent h (by simp [e])
+  have sqr := (root_check _).mpr ⟨y,cubic h⟩
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp (sqr.trans (cubic h).symm) with e | e
+  · dsimp only
+    rw [e,ite_eq_left rfl]
+  · dsimp only
+    rw [e,parity_flip y hy,neg_neg,ite_eq_right (by omega)]
+```
+
+</details>
+
+<details>
+<summary>Agreement of public and private derivation</summary>
+
+[Group.lean](../../../lean/Group.lean)
+
+```lean
+theorem public_derivation (d t : Nat) :
+    ((d+t)%n) • generator = d • generator + t • generator :=
+  hd_agreement generator generator_annihilated d t
+```
+
+</details>

@@ -9,6 +9,14 @@ costs and wallet interoperability. The HD draft proposes a binary envelope. Its 
 size and text encoding remain open. The MuSig2 draft still needs a nonce lifecycle suitable for
 wallets that can crash or restore state.
 
+## Should a P2MR script preserve parity?
+
+The [Schnorr draft](specs/schnorr.md#do-we-still-want-x-only-keys-and-nonces)
+compares the cost of revealing a compressed key with the cost of
+normalizing secrets and nonces. P-521 also has room for a parity bit
+in 66 bytes. The [MuSig2 draft](specs/musig2.md#should-the-aggregate-preserve-parity)
+traces the impact on each signer and the shared challenge.
+
 ## What do the proofs cover?
 
 See the [proof inventory](verification/overview.md). A proof about an

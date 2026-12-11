@@ -29,7 +29,12 @@ decisions, unresolved questions, executable examples and proof limits.
 | [P521-MuSig2](docs/wiki/specs/musig2.md) | BIP 327 | Fix the roster and message before publishing nonce pairs. |
 
 Each proposal includes the curve constants, SHAKE256 expansion,
-worked examples and inline Lean excerpts. [P521-HD](docs/wiki/specs/hd.md)
+typeset algorithms and [executable Lean](lean/Drafts.lean). Each draft
+ends with expandable proofs of the main identities. The
+[Schnorr](docs/wiki/specs/schnorr.md#do-we-still-want-x-only-keys-and-nonces)
+and [MuSig2](docs/wiki/specs/musig2.md#should-the-aggregate-preserve-parity)
+drafts ask whether a P2MR leaf should preserve point parity. The current
+profile still uses x-only verification keys. [P521-HD](docs/wiki/specs/hd.md)
 also describes a provisional binary envelope. The [bip32 implementation](bip32/extendedkey.go)
 keeps splitting, master generation, neutering and derivation in one file.
 Export is currently illustrated by the [HD vectors](testdata/hd.txt).

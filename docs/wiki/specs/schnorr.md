@@ -23,6 +23,16 @@ bytes must reach both the nonce and challenge calculations.
 
 ## Specification
 
+Each algorithm gives the byte or group operations first, then the Lean
+definition. The excerpts share [Spec.lean](../../../lean/Spec.lean) and
+[Drafts.lean](../../../lean/Drafts.lean) in namespace `P521.Spec`.
+Read `none` as failure. Use `shake` for the profile. The code uses
+`be width value` for fixed-width integers, `num` for decoding, `base k`
+for $kG$, `times k P` for $kP$ and `plus` for point sums. All points
+passed to these last two operations are affine or infinity. Run
+`lean/check.sh` to replay the examples. The [proofs](#proofs) are
+collapsed at the end.
+
 ### Curve and byte strings
 
 Use secp521r1 from [SEC 2 §2.6.1](https://www.secg.org/sec2-v2.pdf),
@@ -49,12 +59,35 @@ S(d) encodes 0 ≤ d < n in 66 bytes, including leading zeros. A secret
 must also be nonzero. X(P) encodes a finite point's x coordinate in 66
 bytes. C(P) prefixes X(P) with hex 02 for even y and 03 for odd y.
 
-To lift x with a given parity, reject x ≥ p. Compute u = x³ − 3x + b
-modulo p and y = u^(2^519) modulo p. Reject if y² mod p differs from
-u. If necessary replace y by −y mod p to match the requested parity.
+To lift $x$ with parity $j \in \{0,1\}$, require $x<p$. Compute
+$u$, $r$ and $y$ below, then check $y^2\bmod p=u$ and $y\bmod 2=j$.
 Reject an impossible parity, any unknown prefix or wrong input length.
 Reject infinity wherever a point encoding is required. Never reduce a
 received encoding to make it fit.
+
+$$
+\begin{aligned}
+u&=(x^3-3x+b)\bmod p, & r&=u^{2^{519}}\bmod p,\\
+y&=\begin{cases}r&r\bmod 2=j\\-r\bmod p&\text{otherwise}\end{cases}
+\end{aligned}
+$$
+
+```lean
+def liftX (raw : Bytes) (parity : Nat) : Option J := do
+  let x := num raw
+  guard (raw.size = 66 ∧ x < p)
+  let u := sub (x^3 + coeffB) (3*x)
+  let r := (List.range 519).foldl (fun y _ => y*y%p) u
+  let y := if r%2 = parity then r else sub 0 r
+  guard (y*y%p = u ∧ y%2 = parity)
+  return ⟨x,y,1⟩
+
+def unpack (raw : Bytes) : Option J := do
+  guard (raw.size = 67)
+  let tag := raw[0]!.toNat
+  guard (tag = 2 ∨ tag = 3)
+  liftX (raw.extract 1 67) (tag%2)
+```
 
 ### Expanding the hash output
 
@@ -64,10 +97,22 @@ is ASCII without a terminator. The operator || concatenates bytes. Frame
 each field separately, even an empty field. Reject lengths that do not
 fit U64.
 
-    F(x) = U64(len(x)) || x
-    T = F("libp521/v1") || F("SHAKE256") || F(tag) || U64(L)
-        || F(input₁) || ... || F(inputₘ)
-    D(L,tag,input₁,...,inputₘ) = SHAKE256(T, 8·L output bits)
+$$
+\begin{aligned}
+F(x)&=\mathrm{U64}(|x|)\parallel x,\\
+T&=F(\text{libp521/v1})\parallel F(\text{SHAKE256})\parallel F(t)\\
+ &\quad\parallel\mathrm{U64}(L)\parallel F(x_1)\parallel\cdots\parallel F(x_m),\\
+D(L,t,\mathbf{x})&=\mathrm{SHAKE256}(T,8L).
+\end{aligned}
+$$
+
+```lean
+def frame (a : Bytes) := be 8 a.size ++ a
+
+def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
+  let header := frame (text "libp521/v1") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
+```
 
 Absorb T once and squeeze exactly L bytes. The length is also in T,
 so calling D twice for shorter outputs changes the transcript. A
@@ -76,21 +121,14 @@ single SHA512 digest only supplies 512 bits. We reduce 98 bytes
 distance from uniform is at most n/2⁷⁸⁴ < 2⁻²⁶³. Expansion does not
 increase the entropy of a seed.
 
-For scalar hashes use H(tag,...) = INT(D(98,tag,...)) mod n. The
-reduction applies only to locally expanded bytes. The profile is fixed
+For scalar hashes, reduce only locally expanded bytes. The profile is fixed
 for every step of the protocol.
 
-The Lean examples below are excerpts from the executable
-[Spec.lean](../../../lean/Spec.lean) in namespace P521.Spec. They
-illustrate successful inputs. The rejection rules in this proposal
-also apply. In the excerpts, `be size x` writes a fixed-width integer,
-`num` reads it, `base d` computes dG, and `shake` selects SHAKE256.
+$$
+H(t,\mathbf{x})=\mathrm{INT}(D(98,t,\mathbf{x}))\bmod n.
+$$
 
 ```lean
-def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v1") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
-  s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
-
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
   num (derive s 98 label parts) % n
 ```
@@ -98,11 +136,21 @@ def hash (s : Profile) (label : String) (parts : List Bytes) :=
 ### Public key generation
 
 Take a 66-byte secret encoding sk. Reject an incorrect length or an
-integer d outside [1,n). Compute P = dG and return pk = X(P).
-There are two secret representatives d and n−d for the same public key.
+integer $d_0$ outside $[1,n)$. Return the x coordinate of the point.
+There are two secret representatives $d_0$ and $n-d_0$ for the same public key.
 Both sign with the representative whose public point has even y.
 A verifier recovers that point by lifting INT(pk) with even parity.
 A compressed key has an extra byte and cannot be supplied as pk.
+
+$$
+d_0=\mathrm{INT}(sk),\quad 1\le d_0<n,\quad P_0=d_0G,\quad pk=X(P_0).
+$$
+
+```lean
+def publicX (sk : Bytes) : Option Bytes := do
+  guard (sk.size = 66 ∧ 0 < num sk ∧ num sk < n)
+  return be 66 (base (num sk)).x
+```
 
 ### Default signing algorithm
 
@@ -111,31 +159,28 @@ aux. Reject invalid input lengths. Applications that omit aux in the Go
 API select 32 zero bytes. No implicit message prehash, text encoding or
 padding is applied. XOR below operates on two 66-byte strings.
 
-    d₀ = INT(sk)
-    fail unless 1 ≤ d₀ < n
-    P = d₀G
-    d = d₀ if y(P) is even, otherwise n−d₀
-    pk = X(P)
-    t = S(d) XOR D(66,"schnorr/aux",aux)
-    k₀ = H("schnorr/nonce",t,pk,m)
-    fail if k₀ = 0
-    R = k₀G
-    k = k₀ if y(R) is even, otherwise n−k₀
-    r = X(R)
-    e = H("schnorr/challenge",r,pk,m)
-    z = (k + e·d) mod n
-    sig = r || S(z)
-    fail unless Verify(pk,m,sig) accepts
-    return sig
+1. Validate the key as above. For a finite point $A$, let $\epsilon(A)$
+   be $1$ for even $y(A)$ and $-1$ otherwise. Normalize the secret
+   and derive the nonce candidate.
 
-The mask consumes 528 output bits. Each scalar hash consumes 784.
-Do not substitute the prefix of one longer squeeze for the auxiliary
-mask. The two tags and output lengths are part of their inputs.
+$$
+\begin{aligned}
+d&=\epsilon(P_0)d_0\bmod n,\quad P=dG,\\
+t&=S(d)\oplus D(66,\text{schnorr/aux},aux),\\
+k_0&=H(\text{schnorr/nonce},t,pk,m).
+\end{aligned}
+$$
 
-The following example computes the successful signing path. Here
-`signed` uses the original y coordinate to choose the scalar. Its
-reduction also maps a zero input to zero. The signer must still reject
-a zero secret or nonce before returning any bytes.
+2. Reject $k_0=0$. Normalize the nonce, compute the challenge and
+   return the signature only if verification succeeds.
+
+$$
+\begin{aligned}
+R_0&=k_0G, & k&=\epsilon(R_0)k_0\bmod n,\quad R=kG,\\
+r&=X(R), & e&=H(\text{schnorr/challenge},r,pk,m),\\
+z&=(k+ed)\bmod n, & \sigma&=r\parallel S(z).
+\end{aligned}
+$$
 
 ```lean
 def signed (d parity : Nat) := if parity % 2 = 0 then d else (n-d)%n
@@ -153,7 +198,26 @@ def schnorr (s : Profile) (d : Nat) (msg aux : Bytes) : Bytes :=
   let rx := be 66 r.x
   let e := hash s "schnorr/challenge" [rx,pk,msg]
   rx ++ be 66 (response (signed k r.y) e a)
+
+def signChecked (s : Profile) (sk m aux : Bytes) : Option Bytes := do
+  let pk ← publicX sk
+  guard (aux.size = 32)
+  let d := num sk
+  let a := signed d (base d).y
+  let masked := (be 66 a).zipWith (· ^^^ ·) (derive s 66 "schnorr/aux" [aux])
+  guard (hash s "schnorr/nonce" [masked,pk,m] ≠ 0)
+  let sig := schnorr s d m aux
+  guard (verify s pk m sig)
+  return sig
 ```
+
+The mask consumes 528 output bits. Each scalar hash consumes 784.
+Do not substitute the prefix of one longer squeeze for the auxiliary
+mask. The two tags and output lengths are part of their inputs.
+
+The successful path is `schnorr`. The wrapper `signChecked` enforces
+the rejection rules and calls `verify` below. It repeats the nonce
+calculation to keep the original vector oracle independent.
 
 ### Verification
 
@@ -161,15 +225,45 @@ Verify(pk,m,sig) returns false on any decoding failure. All offsets
 start at zero. A signature is a raw concatenation with no DER wrapper,
 recovery byte or hash-type suffix.
 
-    require len(pk) = 66 and len(sig) = 132
-    P = lift(INT(pk),even)
-    r = sig[0:66]
-    z = INT(sig[66:132])
-    reject if INT(r) ≥ p or z ≥ n
-    e = H("schnorr/challenge",r,pk,m)
-    Q = zG − eP
-    reject if Q = O or y(Q) is odd
-    accept exactly when X(Q) = r
+1. Require $|pk|=66$ and $|\sigma|=132$. Let $r=\sigma[0:66]$ and
+   $z=\mathrm{INT}(\sigma[66:132])$. Reject $\mathrm{INT}(r)\ge p$
+   or $z\ge n$.
+2. Lift the key to even parity, then reconstruct the nonce.
+
+$$
+\begin{aligned}
+P&=\mathrm{lift}(pk,0),&e&=H(\text{schnorr/challenge},r,pk,m),\\
+Q&=zG-eP.
+\end{aligned}
+$$
+
+3. Accept exactly when $Q\ne\mathcal O$, $y(Q)$ is even and $X(Q)=r$.
+   The shared parser also lifts $r$ for the batch algorithm. A failed
+   lift cannot satisfy the single-signature check.
+
+```lean
+structure Equation where
+  key : J
+  nonce : J
+  z : Nat
+  e : Nat
+
+def equation (s : Profile) (pk m sig : Bytes) : Option Equation := do
+  guard (sig.size = 132)
+  let key ← liftX pk 0
+  let r := sig.extract 0 66
+  let nonce ← liftX r 0
+  let z := num (sig.extract 66 132)
+  guard (z < n)
+  return ⟨key,nonce,z,hash s "schnorr/challenge" [r,pk,m]⟩
+
+def verify (s : Profile) (pk m sig : Bytes) : Bool :=
+  match equation s pk m sig with
+  | none => false
+  | some t =>
+    let q := plus [base t.z,times (n-t.e) t.key]
+    q.z != 0 && q.y % 2 == 0 && q.x == t.nonce.x
+```
 
 A zero response is permitted. Test infinity before extracting affine
 coordinates. Parsing a pair of in-range integers alone never establishes
@@ -182,6 +276,12 @@ Likewise kG has even y and x coordinate INT(r). The order of G is n,
 so reducing z does not change zG. Substitution gives
 zG − ePₑ = kG + e(dG) − ePₑ = kG. Rejecting odd y disambiguates
 the other lift of the same x coordinate.
+
+**Response theorem.** For every normalized secret and nonce,
+
+$$
+((k+ed)\bmod n)G-e(dG)=kG.
+$$
 
 ### Worked example
 
@@ -213,14 +313,43 @@ Verify, compute P and e as above and set R = lift(INT(r),even). Reject
 the entire batch if either lift fails. The even lift encodes the same
 parity condition that Verify checks on the reconstructed point.
 
-    a[0] = 1
-    for i = 1 through count − 1:
-        b = read exactly 66 fresh independent random bytes
-        b[0] = b[0] AND 0x01
-        a[i] = INT(b)
-        fail with an error unless 1 ≤ a[i] < n
-    s = (Σ a[i] z[i]) mod n
-    accept exactly when sG = Σ (a[i] R[i] + ((a[i] e[i]) mod n) P[i])
+Set $a_0=1$. For each remaining item read exactly 66 fresh bytes
+$b_i$. Keep the low 521 bits and report an error for a short read or
+an out-of-range result. Do not resample.
+
+$$
+a_i=\mathrm{INT}(b_i)\bmod 2^{521},\qquad 1\le a_i<n.
+$$
+
+Accept if and only if
+
+$$
+\left(\sum_i a_i z_i\bmod n\right)G
+=\sum_i\left(a_i R_i+((a_i e_i)\bmod n)P_i\right).
+$$
+
+```lean
+def coefficient (b : Bytes) : Option Nat := do
+  guard (b.size = 66)
+  let a := num b % 2^521
+  guard (0 < a ∧ a < n)
+  return a
+
+def batch (s : Profile) (items : List (Bytes × Bytes × Bytes))
+    (draws : List Bytes) : Option Bool := do
+  if items.isEmpty then return false
+  let some eqs := items.mapM (fun (k,m,sig) => equation s k m sig) | return false
+  let weights ← (draws.take (eqs.length-1)).mapM coefficient
+  guard (weights.length+1 = eqs.length)
+  let pairs := (1 :: weights).zip eqs
+  let lhs := base ((pairs.map fun (a,t) => a*t.z).sum % n)
+  let rhs := plus (pairs.flatMap fun (a,t) => [times a t.nonce,times (a*t.e) t.key])
+  return lhs.z == rhs.z && (lhs.z == 0 || (lhs.x == rhs.x && lhs.y == rhs.y))
+```
+
+Here `draws` models the reader as a list of byte strings.
+`none` signals a sampling error. `some false` rejects the batch.
+For a singleton the same equation with weight one consumes no bytes.
 
 Use a cryptographic random source independent of the submitter.
 A missing source or failed read is an error. Never substitute a fixed
@@ -241,6 +370,14 @@ therefore at most 1/(n − 1) given successful independent uniform draws.
 completeness and uniqueness of a cancelling coefficient. The probability
 argument assumes the sampling conditions above. See the
 [Go example and benchmarks](../implementation/batch.md).
+
+**Batch theorems.** Every list of valid equations satisfies the
+weighted check. If $E\ne\mathcal O$ and $W$ is fixed, there is at
+most one canonical weight that cancels the residual.
+
+$$
+aE+W=bE+W=\mathcal O,\quad 0\le a,b<n\quad\Longrightarrow\quad a=b.
+$$
 
 ## Rationale
 
@@ -270,6 +407,34 @@ The group equation alone gives no side-channel guarantee.
 
 ## Open questions
 
+### Do we still want x-only keys and nonces?
+
+[BIP 360](https://bips.dev/360/) proposes a P2MR output that commits
+to a script tree. There is no output key or key-path spend. A public
+key in a revealed leaf still costs witness bytes. Does saving one byte
+there justify making every signer track which secret represents the
+even lift, especially when HD derivation already uses full points?
+
+| Candidate | Key bytes | Signature bytes | Sign adjustments |
+|---|---:|---:|---|
+| Current $X(P),X(R)$ | 66 | 132 | Secret and nonce |
+| $C(P),X(R)$ | 67 | 132 | Nonce only |
+| $C(P),C(R)$ | 67 | 133 | Neither |
+| Pack parity into both encodings | 66 | 132 | Neither |
+
+A 521-bit coordinate leaves seven unused bits in 66 bytes. Could a
+new profile reserve one for parity and require the other six to be
+zero? That would save the prefix byte at the cost of a new decoder.
+Full points still require curve validation. The verifier would check
+the specified parity instead of requiring an even lift.
+
+Any change must bind the chosen key and nonce encodings in the
+challenge. It also needs distinct profile separation, batch rules,
+[MuSig2 transcripts](musig2.md#should-the-aggregate-preserve-parity)
+and new vectors. The current profile rejects noncanonical coordinates.
+
+### Other decisions
+
 * Should deployments require fresh auxiliary randomness or retain the
   deterministic default for reproducible signing?
 * Should public challenges use SHAKE256 even if secret nonce derivation
@@ -285,3 +450,133 @@ the group identities. [lift_recovers](../../../lean/Coordinates.lean)
 checks parity recovery for a valid point. These statements assume the
 inputs to the equations. Replay the [vectors](vectors.md) and run
 `go test -run TestOracle .` to check the public signature bytes.
+
+## Proofs
+
+Each block comes from the linked Lean module. The group statements
+apply to mathematical points. They do not establish that the Go or
+executable Lean byte decoders implement those points.
+
+<details>
+<summary>Why lifting a valid coordinate recovers the requested point</summary>
+
+[Coordinates.lean](../../../lean/Coordinates.lean)
+
+```lean
+theorem root_check (x : K) :
+    (x^(2^519 : Nat))^2 = x ↔ ∃ y : K, y^2 = x := by
+  constructor
+  · exact fun h => ⟨_,h⟩
+  · rintro ⟨y,rfl⟩
+    rw [← pow_mul, ← pow_mul, show 2 * (2^519 * 2) = modulus+1 by decide,
+      pow_succ, ZMod.pow_card, sq]
+```
+
+[Coordinates.lean](../../../lean/Coordinates.lean)
+
+```lean
+theorem lift_recovers {x y : K} (h : curve.Nonsingular x y) :
+    let r := (x^3-3*x+curve.a₆)^(2^519 : Nat)
+    (if r.val % 2 = y.val % 2 then r else -r) = y := by
+  have hy : y ≠ 0 := by
+    intro e
+    exact no_vertical_tangent h (by simp [e])
+  have sqr := (root_check _).mpr ⟨y,cubic h⟩
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp (sqr.trans (cubic h).symm) with e | e
+  · dsimp only
+    rw [e,ite_eq_left rfl]
+  · dsimp only
+    rw [e,parity_flip y hy,neg_neg,ite_eq_right (by omega)]
+```
+
+</details>
+
+<details>
+<summary>Secret and nonce normalization</summary>
+
+[Group.lean](../../../lean/Group.lean)
+
+```lean
+theorem normalize_key (d y : Nat) (h : d < n) :
+    signed d y • generator =
+      if y % 2 = 0 then d • generator else -(d • generator) := by
+  unfold signed
+  split
+  · rfl
+  · rw [reduce_action generator generator_annihilated]
+    apply eq_neg_of_add_eq_zero_left
+    rw [← add_smul, Nat.sub_add_cancel h.le, generator_annihilated]
+```
+
+</details>
+
+<details>
+<summary>Recovering the signing nonce</summary>
+
+[Group.lean](../../../lean/Group.lean)
+
+```lean
+theorem schnorr_response (k e d : Nat) :
+    response k e d • generator - e • (d • generator) = k • generator :=
+  schnorr_equation generator generator_annihilated k e d
+```
+
+</details>
+
+<details>
+<summary>Batch residuals and completeness</summary>
+
+[Batch.lean](../../../lean/Batch.lean)
+
+```lean
+theorem aggregate (xs : List Item) :
+    ((xs.map left).sum%n) • generator - (xs.map right).sum =
+      (xs.map (fun s => s.weight • residual s)).sum := by
+  rw [reduce_action generator generator_annihilated]
+  induction xs with
+  | nil => simp
+  | cons s xs ih =>
+    simp only [List.map_cons,List.sum_cons,add_smul]
+    rw [← weighted s, ← ih,add_sub_add_comm]
+```
+
+[Batch.lean](../../../lean/Batch.lean)
+
+```lean
+theorem complete (xs : List Item) (h : ∀ s ∈ xs, valid s) :
+    ((xs.map left).sum%n) • generator = (xs.map right).sum := by
+  rw [← sub_eq_zero,aggregate]
+  induction xs with
+  | nil => rfl
+  | cons s xs ih =>
+    rw [List.map_cons,List.sum_cons,ih (fun a ha => h a (by simp [ha]))]
+    have hs := h s (by simp)
+    simp [residual,show s.response • generator = _ from hs]
+```
+
+</details>
+
+<details>
+<summary>Uniqueness of the cancelling weight</summary>
+
+[Batch.lean](../../../lean/Batch.lean)
+
+```lean
+theorem unique_weight (e rest : curve.Point) (he : e ≠ 0)
+    {a b : Nat} (ha : a < n) (hb : b < n)
+    (ea : a • e + rest = 0) (eb : b • e + rest = 0) : a = b := by
+  let _ : Fact n.Prime := ⟨prime_n⟩
+  have order : addOrderOf e = n := addOrderOf_eq_prime (all_killed e) he
+  have aux (u v : Nat) (hu : u < n) (huv : u • e = v • e) : u ≤ v := by
+    by_contra! h
+    have hz : (u-v) • e = 0 := by
+      apply add_right_cancel (b := v • e)
+      rw [← add_smul,Nat.sub_add_cancel h.le,zero_add,huv]
+    have hd := addOrderOf_dvd_iff_nsmul_eq_zero.mpr hz
+    rw [order] at hd
+    exact Nat.not_dvd_of_pos_of_lt (Nat.sub_pos_of_lt h) (lt_of_le_of_lt (Nat.sub_le _ _) hu) hd
+  have eq := add_right_cancel (ea.trans eb.symm)
+  exact Nat.le_antisymm (aux a b ha eq) (aux b a hb eq.symm)
+```
+
+</details>

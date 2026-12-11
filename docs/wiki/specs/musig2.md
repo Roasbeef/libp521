@@ -25,6 +25,16 @@ signers cannot publish nonce pairs before learning what they will sign.
 
 ## Specification
 
+Each algorithm gives the byte or group operations first, then the Lean
+definition. The excerpts share [Spec.lean](../../../lean/Spec.lean) and
+[Drafts.lean](../../../lean/Drafts.lean) in namespace `P521.Spec`.
+Read `none` as failure. Use `shake` for the profile. The code uses
+`be width value` for fixed-width integers, `num` for decoding, `base k`
+for $kG$, `times k P` for $kP$ and `plus` for point sums. All points
+passed to these last two operations are affine or infinity. Run
+`lean/check.sh` to replay the examples. The [proofs](#proofs) are
+collapsed at the end.
+
 ### Curve and byte strings
 
 Use secp521r1 from [SEC 2 §2.6.1](https://www.secg.org/sec2-v2.pdf),
@@ -51,12 +61,35 @@ S(d) encodes 0 ≤ d < n in 66 bytes, including leading zeros. A secret
 must also be nonzero. X(P) encodes a finite point's x coordinate in 66
 bytes. C(P) prefixes X(P) with hex 02 for even y and 03 for odd y.
 
-To lift x with a given parity, reject x ≥ p. Compute u = x³ − 3x + b
-modulo p and y = u^(2^519) modulo p. Reject if y² mod p differs from
-u. If necessary replace y by −y mod p to match the requested parity.
+To lift $x$ with parity $j \in \{0,1\}$, require $x<p$. Compute
+$u$, $r$ and $y$ below, then check $y^2\bmod p=u$ and $y\bmod 2=j$.
 Reject an impossible parity, any unknown prefix or wrong input length.
 Reject infinity wherever a point encoding is required. Never reduce a
 received encoding to make it fit.
+
+$$
+\begin{aligned}
+u&=(x^3-3x+b)\bmod p, & r&=u^{2^{519}}\bmod p,\\
+y&=\begin{cases}r&r\bmod 2=j\\-r\bmod p&\text{otherwise}\end{cases}
+\end{aligned}
+$$
+
+```lean
+def liftX (raw : Bytes) (parity : Nat) : Option J := do
+  let x := num raw
+  guard (raw.size = 66 ∧ x < p)
+  let u := sub (x^3 + coeffB) (3*x)
+  let r := (List.range 519).foldl (fun y _ => y*y%p) u
+  let y := if r%2 = parity then r else sub 0 r
+  guard (y*y%p = u ∧ y%2 = parity)
+  return ⟨x,y,1⟩
+
+def unpack (raw : Bytes) : Option J := do
+  guard (raw.size = 67)
+  let tag := raw[0]!.toNat
+  guard (tag = 2 ∨ tag = 3)
+  liftX (raw.extract 1 67) (tag%2)
+```
 
 ### Expanding the hash output
 
@@ -66,10 +99,22 @@ is ASCII without a terminator. The operator || concatenates bytes. Frame
 each field separately, even an empty field. Reject lengths that do not
 fit U64.
 
-    F(x) = U64(len(x)) || x
-    T = F("libp521/v1") || F("SHAKE256") || F(tag) || U64(L)
-        || F(input₁) || ... || F(inputₘ)
-    D(L,tag,input₁,...,inputₘ) = SHAKE256(T, 8·L output bits)
+$$
+\begin{aligned}
+F(x)&=\mathrm{U64}(|x|)\parallel x,\\
+T&=F(\text{libp521/v1})\parallel F(\text{SHAKE256})\parallel F(t)\\
+ &\quad\parallel\mathrm{U64}(L)\parallel F(x_1)\parallel\cdots\parallel F(x_m),\\
+D(L,t,\mathbf{x})&=\mathrm{SHAKE256}(T,8L).
+\end{aligned}
+$$
+
+```lean
+def frame (a : Bytes) := be 8 a.size ++ a
+
+def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
+  let header := frame (text "libp521/v1") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
+```
 
 Absorb T once and squeeze exactly L bytes. The length is also in T,
 so calling D twice for shorter outputs changes the transcript. A
@@ -78,9 +123,17 @@ single SHA512 digest only supplies 512 bits. We reduce 98 bytes
 distance from uniform is at most n/2⁷⁸⁴ < 2⁻²⁶³. Expansion does not
 increase the entropy of a seed.
 
-For scalar hashes use H(tag,...) = INT(D(98,tag,...)) mod n. The
-reduction applies only to locally expanded bytes. The profile is fixed
+For scalar hashes, reduce only locally expanded bytes. The profile is fixed
 for every step of the protocol.
+
+$$
+H(t,\mathbf{x})=\mathrm{INT}(D(98,t,\mathbf{x}))\bmod n.
+$$
+
+```lean
+def hash (s : Profile) (label : String) (parts : List Bytes) :=
+  num (derive s 98 label parts) % n
+```
 
 ### Inputs and ordering
 
@@ -92,15 +145,57 @@ at one. All signers must agree on the same message bytes, list order
 and profile. Reject failed point decodings. Use full points even when
 two signers have the same x coordinate and opposite parity.
 
+For sorted rosters compare complete byte strings, including the
+parity prefix. Reject duplicates in either ordering.
+
+$$
+C(P_1)<_{\mathrm{lex}}\cdots<_{\mathrm{lex}} C(P_{\ell}).
+$$
+
+```lean
+def ordered (keys : List Bytes) (sort : Bool) :=
+  if sort then keys.mergeSort (fun a b => decide (a.toList ≤ b.toList)) else keys
+```
+
 ### Roster
 
-Take two or more distinct compressed points Pᵢ in signer order. Compute
-L = D(64,"musig/list",C(P₁) || ... || C(Pₘ)). The second signer has
-coefficient one. Every other signer has coefficient
-H("musig/weight",L,C(Pᵢ)). Reject zero coefficients. Compute Q = Σ aᵢPᵢ.
-Reject infinity. If Q has odd y, negate Q and every coefficient. Use the
-adjusted coefficients below. Each signer verifies that its own dᵢG is
-the point at its index.
+Let $\ell$ count signers and $m$ denote the message. Indices start at one. Lean uses
+zero-based positions, so the second signer has index `1`.
+
+$$
+\begin{aligned}
+L&=D(64,\text{musig/list},C(P_1)\parallel\cdots\parallel C(P_{\ell})),\\
+w_i&=\begin{cases}1&i=2\\H(\text{musig/weight},L,C(P_i))&i\ne2,\end{cases}\\
+Q_0&=\sum_i w_iP_i.
+\end{aligned}
+$$
+
+Reject any zero weight or infinite aggregate. Let $\epsilon(A)$ be
+$1$ for even $y(A)$ and $-1$ otherwise. Each signer checks its own
+point at its assigned position before generating nonces.
+
+$$
+Q=\epsilon(Q_0)Q_0,\qquad a_i=\epsilon(Q_0)w_i\bmod n.
+$$
+
+```lean
+structure Roster where
+  keys : List Bytes
+  weights : List Nat
+  digest : Bytes
+  pk : Bytes
+
+def roster (s : Profile) (keys : List Bytes) : Option Roster := do
+  guard (2 ≤ keys.length ∧ keys.eraseDups = keys)
+  let points ← keys.mapM unpack
+  let l := derive s 64 "musig/list" [keys.foldl (· ++ ·) #[]]
+  let weights := keys.zipIdx.map fun (key,i) =>
+    if i = 1 then 1 else hash s "musig/weight" [l,key]
+  guard (!weights.contains 0)
+  let q := plus (List.zipWith times weights points)
+  guard (q.z ≠ 0)
+  return ⟨keys,weights.map (signed · q.y),l,be 66 q.x⟩
+```
 
 The list hash takes the entire concatenation as **one** framed input.
 Each weight hash takes L and C(Pᵢ) as **two** framed inputs. Negating
@@ -112,8 +207,33 @@ that started at one. The individual compressed points stay unchanged.
 Each invocation requires 32 fresh unpredictable bytes fᵢ. Never reuse
 this input with the same key. For j in {1,2}, compute
 
-    kᵢⱼ = H(tagⱼ,fᵢ,S(dᵢ),C(Pᵢ),L,X(Q),message)
-    Rᵢⱼ = kᵢⱼ G
+$$
+\begin{aligned}
+k_{ij}&=H(\mathrm{tag}_j,f_i,S(d_i),C(P_i),L,X(Q),m),\\
+R_{ij}&=k_{ij}G,\qquad N_i=C(R_{i1})\parallel C(R_{i2}).
+\end{aligned}
+$$
+
+```lean
+structure Secrets where
+  first : Nat
+  second : Nat
+  pair : Bytes
+  message : Bytes
+  group : Roster
+  position : Nat
+
+def start (s : Profile) (g : Roster) (i d : Nat) (m fresh : Bytes) :
+    Option Secrets := do
+  guard (0 < d ∧ d < n ∧ fresh.size = 32)
+  let key ← g.keys[i]?
+  guard (compressed d = key)
+  let nonce := fun tag => hash s tag [fresh,be 66 d,key,g.digest,g.pk,m]
+  let a := nonce "musig/nonce1"
+  let b := nonce "musig/nonce2"
+  guard (a ≠ 0 ∧ b ≠ 0)
+  return ⟨a,b,compressed a ++ compressed b,m,g,i⟩
+```
 
 The tags are "musig/nonce1" and "musig/nonce2". Abort on zero. Publish
 C(Rᵢ₁) || C(Rᵢ₂). Keep both scalars private. The Go caller supplies the
@@ -125,17 +245,62 @@ with repeated randomness.
 
 Consume the nonce state before validating the roster of nonce pairs.
 Reject the wrong count, malformed points or a substituted local pair.
-Compute U = Σ Rᵢ₁ and V = Σ Rᵢ₂. Reject infinity for either sum.
 
-    b = H("musig/binding",C(U),C(V),X(Q),message)
-    T = U + bV
+Reject infinite $U$, $V$ or $T$ before encoding them.
 
-Reject infinite T. Let h be 1 if T has even y and -1 otherwise.
-Set R = hT and e = H("schnorr/challenge",X(R),X(Q),message).
-Each signer returns S(zᵢ) only after checking the following equation.
+$$
+\begin{aligned}
+U&=\sum_i R_{i1}, &V&=\sum_i R_{i2},\\
+b&=H(\text{musig/binding},C(U),C(V),X(Q),m), &T&=U+bV,\\
+h&=\epsilon(T), &R&=hT,\\
+e&=H(\text{schnorr/challenge},X(R),X(Q),m).
+\end{aligned}
+$$
 
-    zᵢ = h(kᵢ₁ + b kᵢ₂) + e aᵢ dᵢ   mod n
-    zᵢ G = h(Rᵢ₁ + b Rᵢ₂) + e aᵢ Pᵢ
+```lean
+structure Round where
+  pairs : List (J × J)
+  binding : Nat
+  nonce : J
+  challenge : Nat
+
+def prepare (s : Profile) (g : Roster) (m : Bytes) (raw : List Bytes) :
+    Option Round := do
+  guard (raw.length = g.keys.length ∧ raw.eraseDups = raw)
+  let pairs ← raw.mapM fun pair => do
+    guard (pair.size = 134)
+    return (← unpack (pair.extract 0 67), ← unpack (pair.extract 67 134))
+  let u := plus (pairs.map Prod.fst)
+  let v := plus (pairs.map Prod.snd)
+  guard (u.z ≠ 0 ∧ v.z ≠ 0)
+  let b := hash s "musig/binding" [pack u,pack v,g.pk,m]
+  let t := plus [u,times b v]
+  guard (t.z ≠ 0)
+  let e := hash s "schnorr/challenge" [be 66 t.x,g.pk,m]
+  return ⟨pairs,b,t,e⟩
+```
+
+Return a share only after checking the equation below. The Lean round
+keeps $T$ in `nonce` so a signer can recover its original parity.
+
+$$
+z_i=\big(h(k_{i1}+bk_{i2})+ea_id_i\big)\bmod n.
+$$
+
+```lean
+def share (s : Profile) (state : Secrets) (d : Nat) (m : Bytes)
+    (raw : List Bytes) : Option Bytes := do
+  let i := state.position
+  let g := state.group
+  guard (m = state.message ∧ raw[i]? = some state.pair)
+  guard (0 < d ∧ d < n ∧ g.keys[i]? = some (compressed d))
+  let r ← prepare s g m raw
+  let k := (state.first + r.binding*state.second)%n
+  let a ← g.weights[i]?
+  let z := be 66 (response (signed k r.nonce.y) r.challenge (a*d))
+  let _ ← checkShare g r i z
+  return z
+```
 
 ### Partial verification and combination
 
@@ -146,13 +311,44 @@ above using the two original commitments from that position. Zero is a
 permitted share if the equation holds. Reject any failure. A peer share
 must never replace the local share.
 
-After all shares pass, compute
+$$
+z_iG\stackrel{?}{=}h(R_{i1}+bR_{i2})+ea_iP_i.
+$$
 
-    z = (Σ zᵢ) mod n
-    sig = X(R) || S(z)
-    Q′ = lift(INT(X(Q)),even)
-    e′ = H("schnorr/challenge",sig[0:66],X(Q),message)
-    W = zG − e′Q′
+```lean
+def checkShare (g : Roster) (r : Round) (i : Nat) (raw : Bytes) : Option Nat := do
+  let z := num raw
+  guard (raw.size = 66 ∧ z < n)
+  let (u,v) ← r.pairs[i]?
+  let key ← unpack (← g.keys[i]?)
+  let a ← g.weights[i]?
+  let h := signed 1 r.nonce.y
+  let diff := plus [times h u,times (h*r.binding) v,times (r.challenge*a) key,base ((n-z)%n)]
+  guard (diff.z = 0)
+  return z
+```
+
+After every share passes, sum the responses and run
+[Schnorr verification](schnorr.md#verification) on the final bytes.
+
+$$
+\begin{aligned}
+z&=\left(\sum_i z_i\right)\bmod n, &\sigma&=X(R)\parallel S(z),\\
+Q'&=\mathrm{lift}(X(Q),0), &e'&=H(\text{schnorr/challenge},X(R),X(Q),m),\\
+W&=zG-e'Q'.
+\end{aligned}
+$$
+
+```lean
+def combine (s : Profile) (g : Roster) (m : Bytes) (pairs shares : List Bytes) :
+    Option Bytes := do
+  guard (shares.length = g.keys.length)
+  let r ← prepare s g m pairs
+  let zs ← shares.zipIdx.mapM fun (z,i) => checkShare g r i z
+  let sig := be 66 r.nonce.x ++ be 66 (zs.sum%n)
+  guard (verify s g.pk m sig)
+  return sig
+```
 
 Reject unless W is finite, y(W) is even and X(W) equals the first
 66 signature bytes. Return the 132-byte signature only on success.
@@ -163,6 +359,13 @@ same lift and final equation with the received bytes.
 
 [Go](../../../internal/curve/musig.go) · [Lean two-party oracle](../../../lean/Spec.lean) ·
 [Vectors](vectors.md)
+
+**Aggregation theorem.** Write $A_i=a_iP_i$ and
+$B_i=h(R_{i1}+bR_{i2})$. For any list of verified shares,
+
+$$
+\left(\sum_i z_i\bmod n\right)G-e\sum_i A_i=\sum_i B_i.
+$$
 
 ### Registration and failure
 
@@ -179,22 +382,47 @@ different message length must agree on a digest outside the Go session.
 The first Sign attempt consumes the pair even on message mismatch.
 Registration errors before signing do not themselves call Sign.
 
-## Worked two-party example
+**Local slot theorem.** Register each peer pair before signing.
+For both nonce pairs and responses, insert the local contribution
+$u$ at zero-based position $i$ in the list of peer values $V$.
+Only assemble a complete list. The local slot always contains $u$.
 
-The Lean examples below are excerpts from the executable
-[Spec.lean](../../../lean/Spec.lean) in namespace P521.Spec. They
-illustrate successful inputs. The rejection rules in this proposal
-also apply. In the excerpts, `be size x` writes a fixed-width integer,
-`num` reads it, `base d` computes dG, and `shake` selects SHAKE256.
+$$
+A=V[0:i]\parallel[u]\parallel V[i:],\qquad A[i]=u.
+$$
 
 ```lean
-def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v1") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
-  s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
+def register (state : Secrets) (peers : List Bytes) (pair : Bytes) :
+    Option (List Bytes) := do
+  guard (peers.length + 1 < state.group.keys.length)
+  guard (pair.size = 134 ∧ pair ≠ state.pair ∧ pair ∉ peers)
+  let _ ← unpack (pair.extract 0 67)
+  let _ ← unpack (pair.extract 67 134)
+  return peers ++ [pair]
 
-def hash (s : Profile) (label : String) (parts : List Bytes) :=
-  num (derive s 98 label parts) % n
+def assemble (count i : Nat) (own : Bytes) (peers : List Bytes) :
+    Option (List Bytes) :=
+  if i < count ∧ peers.length + 1 = count then
+    some (peers.take i ++ [own] ++ peers.drop i)
+  else none
 ```
+
+**Consumption theorem.** Thread the returned state into the next
+attempt. Even when validation fails, the returned state is empty.
+This pure transition cannot enforce erasure or prevent a caller
+from copying the old state.
+
+$$
+\mathrm{Attempt}(s,d,m,\mathbf N)=(\varnothing,\mathrm{result}).
+$$
+
+```lean
+def attempt (s : Profile) (state : Option Secrets) (d : Nat)
+    (m : Bytes) (pairs : List Bytes) : Option Secrets × Option Bytes :=
+  (none, state.bind fun t => share s t d m pairs)
+```
+
+## Worked two-party example
 
 The oracle below knows both private scalars d and f. It can compute
 the aggregate point as (w·d + f)G before normalizing parity. Likewise
@@ -281,6 +509,32 @@ abort and start a new one with fresh randomness.
 
 ## Open questions
 
+### Should the aggregate preserve parity?
+
+Under [P2MR](https://bips.dev/360/) the output commits to the script
+tree. A leaf can specify the aggregate key format independently of
+the output size. We already exchange compressed participant keys and
+two compressed nonces per signer. Should we preserve parity through
+aggregation too?
+
+* With $C(Q_0)$, keep $a_i=w_i$ even when the aggregate has odd y.
+  This removes the aggregate sign adjustment from every share and
+  its verification. An x-only final nonce still requires $h$.
+* With $C(T)$ as well, use $h=1$ and commit to the actual nonce
+  parity in the final signature. The verifier must check that parity.
+* A [packed encoding](schnorr.md#do-we-still-want-x-only-keys-and-nonces)
+  could carry both signs with the current byte counts. Would avoiding
+  another wire format be worth two extra witness bytes for a leaf
+  containing one key and a spend revealing one signature?
+
+The roster hash already includes parity. A new profile must also
+bind the full aggregate key in nonce derivation, binding and challenge
+hashes, and commit to the chosen final nonce encoding in the challenge.
+Compare odd-key and odd-nonce cases across independent signers before
+changing the shared Schnorr verifier. No alternative is enabled here.
+
+### Other decisions
+
 * How should a hardware signer persist nonce consumption across crashes,
   backups and concurrent requests?
 * Should an application commit to the sorted roster or preserve an
@@ -299,3 +553,97 @@ valid share equations given adjusted nonces and keys. It leaves generation,
 message binding and single use to separate proofs. Run
 `go test -run 'TestSessionVectors|TestThreeSigners' .` for the
 [two-party transcript](vectors.md) and three-party state transitions.
+
+## Proofs
+
+Each block comes from the linked Lean module. The group statements
+apply to mathematical points. They do not establish that the Go or
+executable Lean byte decoders implement those points.
+
+<details>
+<summary>Why lifting a valid coordinate recovers the requested point</summary>
+
+[Coordinates.lean](../../../lean/Coordinates.lean)
+
+```lean
+theorem root_check (x : K) :
+    (x^(2^519 : Nat))^2 = x ↔ ∃ y : K, y^2 = x := by
+  constructor
+  · exact fun h => ⟨_,h⟩
+  · rintro ⟨y,rfl⟩
+    rw [← pow_mul, ← pow_mul, show 2 * (2^519 * 2) = modulus+1 by decide,
+      pow_succ, ZMod.pow_card, sq]
+```
+
+[Coordinates.lean](../../../lean/Coordinates.lean)
+
+```lean
+theorem lift_recovers {x y : K} (h : curve.Nonsingular x y) :
+    let r := (x^3-3*x+curve.a₆)^(2^519 : Nat)
+    (if r.val % 2 = y.val % 2 then r else -r) = y := by
+  have hy : y ≠ 0 := by
+    intro e
+    exact no_vertical_tangent h (by simp [e])
+  have sqr := (root_check _).mpr ⟨y,cubic h⟩
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp (sqr.trans (cubic h).symm) with e | e
+  · dsimp only
+    rw [e,ite_eq_left rfl]
+  · dsimp only
+    rw [e,parity_flip y hy,neg_neg,ite_eq_right (by omega)]
+```
+
+</details>
+
+<details>
+<summary>All verified shares aggregate</summary>
+
+[Coordinates.lean](../../../lean/Coordinates.lean)
+
+```lean
+theorem aggregate_verified (xs : List Share) (e : Nat)
+    (valid : ∀ s ∈ xs, s.z • generator = s.nonce + e • s.key) :
+    ((xs.map Share.z).sum % n) • generator - e • (xs.map Share.key).sum =
+      (xs.map Share.nonce).sum := by
+  rw [reduce_action generator generator_annihilated,sub_eq_iff_eq_add]
+  induction xs with
+  | nil => simp
+  | cons s xs ih =>
+    simp only [List.map_cons,List.sum_cons,add_smul]
+    rw [valid s (by simp),ih (fun a ha => valid a (by simp [ha])),add_add_add_comm,nsmul_add]
+```
+
+</details>
+
+<details>
+<summary>Peers cannot overwrite the local slot</summary>
+
+[Drafts.lean](../../../lean/Drafts.lean)
+
+```lean
+theorem local_slot (count i : Nat) (own : Bytes) (peers xs : List Bytes)
+    (h : assemble count i own peers = some xs) : xs[i]? = some own := by
+  by_cases ok : i < count ∧ peers.length + 1 = count
+  · simp [assemble,ok] at h
+    subst xs
+    obtain ⟨hi,hlen⟩ := ok
+    have len : (peers.take i).length = i := by simp; omega
+    rw [List.getElem?_append_right (by omega), len, Nat.sub_self]
+    rfl
+  · simp [assemble,ok] at h
+```
+
+</details>
+
+<details>
+<summary>A signing attempt consumes the state</summary>
+
+[Drafts.lean](../../../lean/Drafts.lean)
+
+```lean
+theorem consumed (s : Profile) (state : Option Secrets) (d : Nat)
+    (m : Bytes) (pairs : List Bytes) :
+    (attempt s state d m pairs).1 = none := by
+  rfl
+```
+
+</details>

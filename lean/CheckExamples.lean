@@ -1,15 +1,26 @@
--- Check each Lean block against the source compiled by the vector replay.
+-- Keep every displayed definition and collapsed proof tied to its source.
 def main : IO Unit := do
-  let source ← IO.FS.readFile "Spec.lean"
-  for name in ["hd", "schnorr", "musig2"] do
+  let sources ← ["Spec", "Drafts", "Group", "Coordinates", "Batch"].mapM fun name =>
+    IO.FS.readFile s!"{name}.lean"
+  for (name,required) in [
+      ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",
+              "fingerprint","readNode","writeNode","public_derivation"]),
+      ("schnorr", ["hash","publicX","schnorr","signChecked","equation","verify","coefficient",
+                   "batch","normalize_key","schnorr_response","aggregate","complete","unique_weight"]),
+      ("musig2", ["hash","ordered","register","assemble","local_slot","roster","start","prepare",
+                  "share","checkShare","combine","attempt",
+                  "musigPair","aggregate_verified","consumed"])] do
     let path := "../docs/wiki/specs/" ++ name ++ ".md"
     let page ← IO.FS.readFile path
-    let blocks := (page.splitOn "```lean\n").drop 1
-    if blocks.isEmpty then
-      throw <| IO.userError s!"{path}: missing Lean examples"
-    for block in blocks do
+    let mut displayed := ""
+    for block in (page.splitOn "```lean\n").drop 1 do
       match block.splitOn "\n```" with
       | code :: _ :: _ =>
-        unless !code.isEmpty && source.contains ("\n" ++ code ++ "\n") do
-          throw <| IO.userError s!"{path}: example differs from Spec.lean"
+        for excerpt in code.splitOn "\n\n" do
+          unless !excerpt.isEmpty && sources.any (·.contains ("\n" ++ excerpt ++ "\n\n")) do
+            throw <| IO.userError s!"{path}: excerpt differs from source: {excerpt.take 60}"
+        displayed := displayed ++ "\n" ++ code
       | _ => throw <| IO.userError s!"{path}: unclosed Lean block"
+    for decl in ["liftX","unpack","frame","derive","root_check","lift_recovers"] ++ required do
+      unless ["def ", "theorem "].any (fun k => displayed.contains ("\n" ++ k ++ decl ++ " ")) do
+        throw <| IO.userError s!"{path}: missing {decl}"
