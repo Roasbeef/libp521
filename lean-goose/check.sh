@@ -4,6 +4,7 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 perennial=$(CDPATH='' cd -- "${1:?supply the pinned Perennial checkout}" && pwd)
 rev=4b18a8f4bb14e57a2eec31007f881afa45711f2e
+(cd "$root/internal/curve" && go run gen.go -check)
 cd "$perennial"
 if [ "$(git rev-parse HEAD)" != "$rev" ] || ! git diff --quiet HEAD -- .; then
     echo "Expected Perennial at $rev with unchanged tracked files." >&2
