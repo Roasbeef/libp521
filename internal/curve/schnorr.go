@@ -2,7 +2,7 @@ package curve
 
 // evenKey returns the scalar for the even lift of x(dG).
 func evenKey(d scalar) (scalar, [66]byte) {
-	x, y := basePoint().mul(d).affine()
+	x, y := mulBase(d).affine()
 	return d.choose(d.neg(), y[0]&1), x.bytes()
 }
 
@@ -62,7 +62,7 @@ func (s profile) Verify(pk [66]byte, msg []byte, sig [132]byte) bool {
 		return false
 	}
 
-	q := basePoint().mul(z).add(p.mul(s.challenge(r, pk, msg)).neg())
+	q := mulBase(z).add(p.mul(s.challenge(r, pk, msg)).neg())
 	if q.isInfinity() {
 		return false
 	}

@@ -50,6 +50,7 @@ func TestStandardLibrary(t *testing.T) {
 			}
 		}
 		check(p, elliptic.MarshalCompressed(c, x, y))
+		check(mulBase(a), elliptic.MarshalCompressed(c, x, y))
 		xx, yy := c.Add(x, y, u, v)
 		check(p.add(q), elliptic.MarshalCompressed(c, xx, yy))
 		check(g.mul(a.add(b)), elliptic.MarshalCompressed(c, xx, yy))
@@ -86,7 +87,7 @@ func BenchmarkAffine(b *testing.B) {
 	})
 	b.Run("ScalarBaseMult", func(b *testing.B) {
 		for b.Loop() {
-			g.mul(k).affine()
+			mulBase(k).affine()
 		}
 	})
 	b.Run("ScalarMult", func(b *testing.B) {

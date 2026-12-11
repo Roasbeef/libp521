@@ -33,7 +33,7 @@ func (s profile) Master(seed []byte) (PrivateNode, bool) {
 }
 
 func (n PrivateNode) Public() PublicNode {
-	return PublicNode{basePoint().mul(n.key), n.chain}
+	return PublicNode{mulBase(n.key), n.chain}
 }
 
 // Both normal derivation paths commit to the same compressed parent.
@@ -80,7 +80,7 @@ func (s profile) PublicChild(n PublicNode, i uint32) (PublicNode, bool) {
 		return PublicNode{}, false
 	}
 
-	p := n.key.add(basePoint().mul(t))
+	p := n.key.add(mulBase(t))
 	if p.isInfinity() {
 		return PublicNode{}, false
 	}

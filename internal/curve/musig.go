@@ -114,7 +114,7 @@ func (g SigningGroup) checkPartial(i int, n PublicNonce, z scalar, t round) bool
 
 	r := a.add(c.mul(t.b))
 	r = r.choose(r.neg(), t.odd)
-	return basePoint().mul(z).equal(r.add(p.mul(t.e.mul(g.weights[i]))))
+	return mulBase(z).equal(r.add(p.mul(t.e.mul(g.weights[i]))))
 }
 
 // Start requires 32 fresh unpredictable bytes per call. The returned
@@ -127,7 +127,7 @@ func (g SigningGroup) Start(i int, secret [66]byte,
 		return PublicNonce{}, nil, false
 	}
 
-	pk, valid := basePoint().mul(d).compressed()
+	pk, valid := mulBase(d).compressed()
 	if !valid || pk != g.keys[i] {
 		return PublicNonce{}, nil, false
 	}
@@ -138,8 +138,8 @@ func (g SigningGroup) Start(i int, secret [66]byte,
 	k2 := g.suite.hashScalar("musig/nonce2",
 		fresh[:], secret[:], pk[:], g.list[:], g.pk[:], g.message,
 	)
-	a, first := basePoint().mul(k1).compressed()
-	c, second := basePoint().mul(k2).compressed()
+	a, first := mulBase(k1).compressed()
+	c, second := mulBase(k2).compressed()
 	if !first || !second {
 		return PublicNonce{}, nil, false
 	}

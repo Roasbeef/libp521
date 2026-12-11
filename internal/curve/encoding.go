@@ -25,7 +25,7 @@ func PublicKey(secret [66]byte) ([67]byte, bool) {
 		return [67]byte{}, false
 	}
 
-	return basePoint().mul(d).compressed()
+	return mulBase(d).compressed()
 }
 
 // Key returns the normalized aggregate x coordinate.
