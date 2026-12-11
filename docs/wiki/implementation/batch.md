@@ -1,0 +1,53 @@
+# Checking several Schnorr signatures
+
+Pass a slice of [BatchItem](../../../schnorr/batch.go) values and a
+fresh cryptographic random source. A final MuSig2 signature works here
+with its aggregate key. A partial signature has a different equation.
+
+```go
+items := []schnorr.BatchItem{
+    {PubKey: alice, Message: first, Signature: sigA},
+    {PubKey: group, Message: second, Signature: sigB},
+}
+ok, err := schnorr.BatchVerify(items, rand.Reader)
+```
+
+Here the caller imports `crypto/rand`. The library accepts an
+`io.Reader` and keeps its dependency graph free of `math/big`.
+An error means verification could not finish. A false result without
+an error rejects the batch. To find which entries failed, call
+`item.Signature.Verify(item.Message, item.PubKey)` on each one.
+
+An empty batch fails. A singleton uses individual verification.
+A nil message denotes the empty byte string. Missing keys or signatures
+fail before sampling. For larger well-formed batches the reader supplies
+66 bytes per additional item. Never let a peer supply the randomness or
+reuse a deterministic test stream. For a deterministic decision, use
+individual verification.
+
+## Why the weights matter
+
+Take two copies of a valid signature and change the responses to z + 1
+and z − 1 modulo n. Each fails alone. With both weights set to one,
+the two changes cancel. With weights one and two, the residual is −G.
+Run `go test ./schnorr -run TestBatchCancellation` to see both cases.
+The [draft](../specs/schnorr.md#randomized-batch-verification) gives the
+sampling rule and the bound on false acceptance.
+
+## How the verifier shares work
+
+The verifier fixes each challenge and lifts both points before the
+first read. It combines the responses into one generator multiplication.
+For the other side, [the curve package](../../../internal/curve/batch.go)
+groups points by four-bit scalar digits. A running sum from bucket 15
+down to 1 counts each point as many times as its digit. All points share
+the four doublings between windows. Bucket access depends on the digits.
+Use this variable-time code only for public verification.
+
+Run `go test ./schnorr -run '^$' -bench Batch -benchmem -count 5`.
+Each pair checks the same signatures. The weighted case reads from
+memory, so it excludes the cost of generating random bytes. An initial
+[short run](../../raw/batch-m4-max.txt) on an M4 Max took 3.12 ms
+for two signatures versus 1.94 ms individually. With 32 signatures the
+times were 18.12 ms and 30.82 ms. Measure your own workload before
+choosing a batch size.

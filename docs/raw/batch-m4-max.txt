@@ -1,0 +1,14 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkBatch/weighted/2-16         	      76	   3118748 ns/op	    4384 B/op	      20 allocs/op
+BenchmarkBatch/individual/2-16       	     123	   1938819 ns/op	    1856 B/op	      16 allocs/op
+BenchmarkBatch/weighted/8-16         	      37	   6451783 ns/op	   18288 B/op	      74 allocs/op
+BenchmarkBatch/individual/8-16       	      30	   7753140 ns/op	    7424 B/op	      64 allocs/op
+BenchmarkBatch/weighted/32-16        	      13	  18119000 ns/op	   71344 B/op	     290 allocs/op
+BenchmarkBatch/individual/32-16      	       7	  30821786 ns/op	   29696 B/op	     256 allocs/op
+BenchmarkBatch/weighted/128-16       	       4	  60714114 ns/op	  285872 B/op	    1154 allocs/op
+BenchmarkBatch/individual/128-16     	       2	 124341562 ns/op	  118784 B/op	    1024 allocs/op
+PASS
+ok  	github.com/roasbeef/libp521/schnorr	2.343s

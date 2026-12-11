@@ -3,7 +3,7 @@
 Run `./lean/check.sh` from the root. It checks the Lean files, runs
 [Vectors.lean](../../../lean/Vectors.lean) and compares stdout with
 [the checked-in examples](../../../testdata/shake256.txt). Then run
-`go test -run TestLeanVectors ./internal/curve` to compare the Go outputs at each step.
+`go test -run TestLeanVectors ./internal/curve ./bip32` to compare the Go outputs at each step.
 Each line contains a label, one space and lowercase hex.
 
 | Draft | Inputs | Outputs |
@@ -23,6 +23,14 @@ checks these examples across different algorithms. It leaves the
 universal group law, rejection behavior and fault handling to separate
 proofs and tests.
 
+## Batch verification
+
+Run `go test -run TestBatchLeanVectors ./schnorr`. Pair `public` with
+`signature` and `aggregate` with `combined` in that order. Both sign
+`libp521`. With weights 1 and 2^520 + 2, the batch passes. Flipping
+the low bit of the first message byte in either row alone must fail.
+These weights exercise the high window and are for tests only.
+
 ## Public signing session
 
 The [second transcript](../../../testdata/session.txt) uses secrets 3
@@ -31,4 +39,18 @@ inputs encoding 8 and 9, all big-endian. Run
 `go test -run TestSessionVectors .` to compare the aggregate key,
 two public nonce pairs, two encoded shares and final signature through
 the [public API](../implementation/packages.md). The replay script
-regenerates both transcripts.
+regenerates every transcript.
+
+## Derivation transcripts and node encodings
+
+[hd.txt](../../../testdata/hd.txt) records six fields at each node on
+m/7'/42. The input is the exact framed byte string before SHAKE256.
+The stream contains all 162 bytes returned by one squeeze. The scalar
+is the reduced prefix, so at a child it is the tweak. The id is the
+32-byte public key identifier. The private and public fields are the
+147-byte provisional envelopes. See [P521-HD](hd.md) for the offsets.
+
+Run `go test -run TestHDTranscript ./bip32` to reconstruct these records
+from the Go derivation path. The [Lean replay](../../../lean/check.sh)
+also checks that each inline Lean example in the three proposals occurs
+in the compiled [specification](../../../lean/Spec.lean).

@@ -93,14 +93,24 @@ The [executable examples](../specs/vectors.md) cover successful
 transcripts under the SHAKE256 profile. They use a Jacobian oracle.
 We haven't proved that oracle or the Keccak permutation correct.
 
+[Batch.lean](../../../lean/Batch.lean) proves that valid equations pass
+the weighted check and that at most one weight can cancel a given
+nonzero residual with all other terms fixed. The proof starts with
+points and scalars. The Goose snapshot includes equation preparation,
+weighted summation and the bucket loop. Their Go refinement proofs and
+the random reader model remain open.
+
 ## Which Go functions have proofs?
 
 [Goose](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean)
-translates 70 of the 72 functions and methods in `internal/curve`. The profile
+translates 68 of the 70 functions and methods in `internal/curve`. The profile
 constructor that selects Go's SHAKE256 and the MuSig2 signer constructor
 that owns the atomic consumption flag are outside the snapshot.
-The snapshot includes the eight adapters in [encoding.go](../../../internal/curve/encoding.go)
-while the [exported packages](../implementation/packages.md) remain outside it.
+The [bip32 translation](../../../lean-goose/Code/github_com/roasbeef/libp521/bip32.lean)
+covers eight of ten functions and methods. It includes expansion splitting,
+master generation, child derivation and neutering. ECPrivKey and ECPubKey
+call the public key package and remain outside the translation, along with
+the public signing packages.
 
 | Perennial proof | What it establishes under the Go semantics and package assumptions |
 |---|---|
@@ -121,7 +131,7 @@ the array bound and reads that word through the Go memory model.
 It then connects the shift and mask to the full little-endian integer.
 Callers still have to establish the index bound.
 
-The remaining 59 translated bodies need refinement proofs. In particular
+The remaining 62 translated bodies need refinement proofs. In particular
 we still need to relate the array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

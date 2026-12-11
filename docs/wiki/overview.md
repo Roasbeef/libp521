@@ -30,3 +30,5 @@ The [benchmarks](implementation/benchmarks.md) record the baseline.
 through the three protocols.
 
 [BIP-style proposals](concepts/protocols.md) · [Go package guide](implementation/packages.md)
+
+[Checking a batch of Schnorr signatures](implementation/batch.md)

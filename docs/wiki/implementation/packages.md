@@ -10,7 +10,8 @@ The exported packages handle key ownership, wire formats and call order.
 ## From seed to signature
 
 1. [bip32.NewMaster](../../../bip32/extendedkey.go) takes a 32 to 64 byte
-   seed. Derive hardened children before calling Neuter. For a normal
+   seed. The same file specifies the 98-byte reduction input, 64-byte
+   chain code and tags for all three HD operations. Derive hardened children before calling Neuter. For a normal
    index, either path produces the same compressed point and chain code.
 2. Use ECPrivKey for signing and ECPubKey for verification. Keep the
    parity byte through derivation and MuSig2 key aggregation.
@@ -18,6 +19,9 @@ The exported packages handle key ownership, wire formats and call order.
    bytes. CustomNonce supplies 32 auxiliary bytes. The default is all
    zeros. SerializePubKey drops the parity byte, and ParsePubKey recovers
    the even lift. A signature contains two 66-byte integers.
+
+For several signatures, [BatchVerify](batch.md) takes the same typed
+keys and signatures and a caller-supplied source of randomness.
 
 ## Signing together
 

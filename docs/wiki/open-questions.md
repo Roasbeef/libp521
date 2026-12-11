@@ -5,8 +5,8 @@
 Compare [SHAKE256 and HKDF-SHA512](specs/expansion.md) for each purpose.
 The current profile generates reproducible vectors. A final choice needs
 review of the key derivation assumptions, domain separation, implementation
-costs and wallet interoperability. The HD draft still needs an extended
-key format. The MuSig2 draft still needs a nonce lifecycle suitable for
+costs and wallet interoperability. The HD draft proposes a binary envelope. Its fingerprint
+size and text encoding remain open. The MuSig2 draft still needs a nonce lifecycle suitable for
 wallets that can crash or restore state.
 
 ## What do the proofs cover?

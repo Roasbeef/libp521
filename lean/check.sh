@@ -8,9 +8,12 @@ export LEAN_PATH="$out"
 for unit in Field Shake Spec Arithmetic; do
     lean -DwarningAsError=true -o "$out/$unit.olean" "$unit.lean"
 done
+lean -DwarningAsError=true --run CheckExamples.lean
 lean -DwarningAsError=true --run Vectors.lean > "$out/shake256.txt"
 cmp "$out/shake256.txt" ../testdata/shake256.txt
 lean -DwarningAsError=true --run Vectors.lean session > "$out/session.txt"
 cmp "$out/session.txt" ../testdata/session.txt
+lean -DwarningAsError=true --run Vectors.lean hd > "$out/hd.txt"
+cmp "$out/hd.txt" ../testdata/hd.txt
 lean -DwarningAsError=true --run GenerateOrder.lean > "$out/Order.lean"
 cmp "$out/Order.lean" Order.lean

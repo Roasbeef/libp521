@@ -14,7 +14,8 @@ Start with the [wiki](docs/wiki/overview.md). Follow a
 [field product](docs/wiki/implementation/field.md) into
 [projective addition](docs/wiki/implementation/points.md), or compare
 [the affine benchmarks](docs/wiki/implementation/benchmarks.md) with
-Go's standard library.
+Go's standard library. To verify several signatures at once, see the
+[Schnorr batch guide](docs/wiki/implementation/batch.md).
 
 ## Proposed Bitcoin protocols
 
@@ -26,6 +27,12 @@ decisions, unresolved questions, executable examples and proof limits.
 | [P521-HD](docs/wiki/specs/hd.md) | BIP 32 | Split 162 bytes into a wide tweak input and a chain code. Preserve parent parity. |
 | [P521-Schnorr](docs/wiki/specs/schnorr.md) | BIP 340 | Use even lifts, 66-byte public keys and 132-byte signatures. |
 | [P521-MuSig2](docs/wiki/specs/musig2.md) | BIP 327 | Fix the roster and message before publishing nonce pairs. |
+
+Each proposal includes the curve constants, SHAKE256 expansion,
+worked examples and inline Lean excerpts. [P521-HD](docs/wiki/specs/hd.md)
+also describes a provisional binary envelope. The [bip32 implementation](bip32/extendedkey.go)
+keeps splitting, master generation, neutering and derivation in one file.
+Export is currently illustrated by the [HD vectors](testdata/hd.txt).
 
 The [shared profile](docs/wiki/specs/expansion.md) specifies the exact
 SHAKE256 transcripts and the questions a future HKDF-SHA512 profile
