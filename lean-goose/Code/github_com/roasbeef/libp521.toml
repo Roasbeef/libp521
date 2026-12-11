@@ -1,0 +1,2 @@
+translate = ["PrivateKey", "PublicKey", "PrivKeyBytesLen", "PubKeyBytesLenCompressed", "ParsePrivateKey", "NewPrivateKey", "PrivKeyFromBytes", "PrivateKey.*", "ParsePubKey", "PublicKey.*"]
+imports = ["errors", "io", "github.com/roasbeef/libp521/internal/curve"]

@@ -14,26 +14,32 @@ cmp lean-toolchain "$root/lean/lean-toolchain"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 go build -o "$out/" ./goose/cmd/goose ./goose/cmd/proofgen
-lake build Perennial.Proof.math.bits.Mul64 Perennial.Proof.encoding.binary.Base Perennial.Proof.errors.Base
+lake build Perennial.Proof.math.bits.Mul64 Perennial.Proof.encoding.binary.Base Perennial.Proof.errors.Base Perennial.Proof.io.Base
 deps=$(lake env printenv LEAN_PATH)
 export LEAN_PATH="$out:$deps"
 base=github_com/roasbeef/libp521
-pkg=$base/internal/curve
-hd=$base/bip32
+packages="$base/internal/curve $base $base/bip32 $base/schnorr"
 translate() {
     "$out/$1" -out "$out/$2" -configdir "$root/lean-goose/Code" \
-        -dir "$root" -lean-root github.com/roasbeef/libp521= ./internal/curve ./bip32
-    cmp "$root/lean-goose/$2/$pkg.lean" "$out/$2/$pkg.lean"
-    cmp "$root/lean-goose/$2/$hd.lean" "$out/$2/$hd.lean"
+        -dir "$root" -lean-root github.com/roasbeef/libp521= ./internal/curve . ./bip32 ./schnorr
+    for pkg in $packages; do
+        cmp "$root/lean-goose/$2/$pkg.lean" "$out/$2/$pkg.lean"
+    done
 }
 translate goose Code
 translate proofgen GeneratedProof
 for name in Field Shake Spec; do
     lean -DwarningAsError=true --root="$root/lean" -o "$out/$name.olean" "$root/lean/$name.lean"
 done
-for name in "Code/$pkg" "GeneratedProof/$pkg" "Code/$hd" "GeneratedProof/$hd" \
-        Correction Mac Parameters ScalarBit SignedDigit ChainCode Audit; do
+compile() {
     lean -DwarningAsError=true --root="$root/lean-goose" \
-        -o "$out/$name.olean" "$root/lean-goose/$name.lean"
+        -o "$out/$1.olean" "$root/lean-goose/$1.lean"
+}
+for pkg in $packages; do
+    compile "Code/$pkg"
+    compile "GeneratedProof/$pkg"
+done
+for name in Correction Mac Parameters ScalarBit SignedDigit KeyBytes ChainCode SignatureBytes Audit; do
+    compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

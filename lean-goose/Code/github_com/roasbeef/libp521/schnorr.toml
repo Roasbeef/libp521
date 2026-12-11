@@ -1,0 +1,2 @@
+translate = ["*"]
+imports = ["errors", "io", "github.com/roasbeef/libp521", "github.com/roasbeef/libp521/internal/curve"]

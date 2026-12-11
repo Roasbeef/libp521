@@ -7,7 +7,9 @@ outside this count. Package initialization, including the construction
 and lifetime of the generator table, still needs a separate proof.
 
 The [replay procedure](overview.md#replay) regenerates the
-[curve](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean)
+[curve](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean),
+[root key](../../../lean-goose/Code/github_com/roasbeef/libp521.lean),
+[Schnorr](../../../lean-goose/Code/github_com/roasbeef/libp521/schnorr.lean)
 and [HD](../../../lean-goose/Code/github_com/roasbeef/libp521/bip32.lean)
 snapshots. The [axiom audit](../../../lean-goose/Audit.lean) checks
 the named theorems. It cannot discharge hypotheses in their statements.
@@ -74,25 +76,27 @@ for the assumptions and input ranges behind the entries below.
 
 ### [extendedkey.go](../../../bip32/extendedkey.go)
 
-- Translated with proof open — `split`, `privateKey`, `NewMaster`, `ExtendedKey.IsPrivate`, `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`.
 - `ExtendedKey.ChainCode` has [`wp_chainCode_nil` and `wp_chainCode`](../../../lean-goose/ChainCode.lean).
-- Outside the translation — `ExtendedKey.ECPrivKey`, `ExtendedKey.ECPubKey`.
+- Translated with proof open — `split`, `privateKey`, `NewMaster`, `ExtendedKey.IsPrivate`, `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`, `ExtendedKey.ECPrivKey`, `ExtendedKey.ECPubKey`.
 
 ## Root key package
 
 ### [keys.go](../../../keys.go)
 
-- Outside the translation — `ParsePrivateKey`, `NewPrivateKey`, `PrivKeyFromBytes`, `PrivateKey.PubKey`, `PrivateKey.Serialize`, `ParsePubKey`, `PublicKey.SerializeCompressed`, `PublicKey.IsEqual`.
+- `PrivateKey.Serialize` has [`wp_private_bytes`](../../../lean-goose/KeyBytes.lean).
+- `PublicKey.SerializeCompressed` has [`wp_public_bytes`](../../../lean-goose/KeyBytes.lean).
+- Translated with proof open — `ParsePrivateKey`, `NewPrivateKey`, `PrivKeyFromBytes`, `PrivateKey.PubKey`, `ParsePubKey`, `PublicKey.IsEqual`.
 
 ## schnorr
 
 ### [batch.go](../../../schnorr/batch.go)
 
-- Outside the translation — `BatchVerify`.
+- Translated with proof open — `BatchVerify`.
 
 ### [signature.go](../../../schnorr/signature.go)
 
-- Outside the translation — `ParsePubKey`, `SerializePubKey`, `ParseSignature`, `Signature.Serialize`, `Signature.IsEqual`, `Signature.Verify`, `CustomNonce`, `Sign`.
+- `Signature.Serialize` has [`wp_signature_bytes`](../../../lean-goose/SignatureBytes.lean).
+- Translated with proof open — `ParsePubKey`, `SerializePubKey`, `ParseSignature`, `Signature.IsEqual`, `Signature.Verify`, `CustomNonce`, `Sign`.
 
 ## schnorr/musig2
 

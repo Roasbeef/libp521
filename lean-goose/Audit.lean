@@ -1,10 +1,12 @@
 import SignedDigit
 import ChainCode
+import SignatureBytes
 import Lean
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``Perennial.wp_chainCode_nil, ``Perennial.wp_chainCode,
+  for name in [``Perennial.wp_private_bytes, ``Perennial.wp_public_bytes,
+      ``Perennial.wp_signature_bytes, ``Perennial.wp_chainCode_nil, ``Perennial.wp_chainCode,
       ``Perennial.wp_signedDigit, ``Perennial.wp_scalar_bit,
       ``Perennial.parameter_values, ``Perennial.wp_group_key, ``Perennial.wp_isInfinity, ``Perennial.wp_prime, ``Perennial.wp_order,
       ``Perennial.wp_infinity, ``Perennial.wp_curveB, ``Perennial.wp_basePoint,

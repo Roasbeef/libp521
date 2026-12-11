@@ -3,6 +3,7 @@ module
 
 public import Perennial.Code.encoding.binary
 public import Perennial.Code.errors
+public import Code.github_com.roasbeef.libp521
 public import Code.github_com.roasbeef.libp521.internal.curve
 public import Perennial.Golang.Defn
 
@@ -567,8 +568,105 @@ noncomputable def ExtendedKey.ChainCode.impl [GooseExts] [GoGlobalContext] : val
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
+/-- ECPrivKey extracts the private scalar when available.
+
+    go: extendedkey.go:150:23 -/
+noncomputable def ExtendedKey.ECPrivKey.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "k"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "k" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ExtendedKey.ty)))) (Var "k"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$s" (App (Val (GoInstruction (StructFieldRef ExtendedKey.ty go!"key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ExtendedKey.ty)))) (Var "k")))
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 67 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 1))) (Val #(W64 67)))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.ParsePrivateKey []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ExtendedKey.ty) go!"IsPrivate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ExtendedKey.ty)))) (Var "k"))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"private key unavailable"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- ECPubKey returns the full public point, including its parity.
+
+    go: extendedkey.go:159:23 -/
+noncomputable def ExtendedKey.ECPubKey.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "k"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "k" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ExtendedKey.ty)))) (Var "k"))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ExtendedKey.ty) go!"publicKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ExtendedKey.ty)))) (Var "k"))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 67 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 67 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$s" (Var "p")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 67 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 67)))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.ParsePubKey []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"invalid parent key"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 67 go.byte)))) (Pair (Var "p") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
 noncomputable instance info' : PkgInfo pkg_id.github_com.roasbeef.libp521.bip32 where
-  pkgImportedPkgs := [pkg_id.encoding.binary, pkg_id.errors, pkg_id.github_com.roasbeef.libp521.internal.curve]
+  pkgImportedPkgs := [pkg_id.encoding.binary, pkg_id.errors, pkg_id.github_com.roasbeef.libp521, pkg_id.github_com.roasbeef.libp521.internal.curve]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -578,10 +676,13 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val exceptionDo)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (Val _root_.Perennial.encoding.binary.initialize') (Val #())))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.roasbeef.libp521.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.roasbeef.libp521.internal.curve.initialize') (Val #()))))))))
 
@@ -615,9 +716,11 @@ class ExtendedKey.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   get_chain : ∀ (x : ExtendedKey), go.IsGoStepPureDetTagged under (StructFieldGet ExtendedKey.underlying go!"chain") #x (Val #(x.chain'))
   set_chain : ∀ (x : ExtendedKey) (y : (GoArray w8 64)), go.IsGoStepPureDetTagged under (StructFieldSet ExtendedKey.underlying go!"chain") (PairV #x #y) (Val #(({ x with chain' := y } : ExtendedKey)))
   method_set : go.MethodSetIs ExtendedKey.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ExtendedKey.ty) [(go!"ChainCode", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Derive", (some (go.signature.Signature [go.uint32] false [(go.GoType.PointerType ExtendedKey.ty), go.error]))), (go!"ECPrivKey", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"github.com/roasbeef/libp521.PrivateKey" [])), go.error]))), (go!"ECPubKey", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"github.com/roasbeef/libp521.PublicKey" [])), go.error]))), (go!"IsPrivate", (some (go.signature.Signature [] false [go.bool]))), (go!"Neuter", (some (go.signature.Signature [] false [(go.GoType.PointerType ExtendedKey.ty), go.error]))), (go!"github.com/roasbeef/libp521/bip32.publicKey", (some (go.signature.Signature [] false [(go.GoType.ArrayType 67 go.byte), go.bool])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ExtendedKey.ty) [(go!"ChainCode", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Derive", (some (go.signature.Signature [go.uint32] false [(go.GoType.PointerType ExtendedKey.ty), go.error]))), (go!"ECPrivKey", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty), go.error]))), (go!"ECPubKey", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty), go.error]))), (go!"IsPrivate", (some (go.signature.Signature [] false [go.bool]))), (go!"Neuter", (some (go.signature.Signature [] false [(go.GoType.PointerType ExtendedKey.ty), go.error]))), (go!"github.com/roasbeef/libp521/bip32.publicKey", (some (go.signature.Signature [] false [(go.GoType.ArrayType 67 go.byte), go.bool])))]
   ptr_ChainCode_unfold : MethodUnfold (go.GoType.PointerType ExtendedKey.ty) go!"ChainCode" ExtendedKey.ChainCode.impl
   ptr_Derive_unfold : MethodUnfold (go.GoType.PointerType ExtendedKey.ty) go!"Derive" ExtendedKey.Derive.impl
+  ptr_ECPrivKey_unfold : MethodUnfold (go.GoType.PointerType ExtendedKey.ty) go!"ECPrivKey" ExtendedKey.ECPrivKey.impl
+  ptr_ECPubKey_unfold : MethodUnfold (go.GoType.PointerType ExtendedKey.ty) go!"ECPubKey" ExtendedKey.ECPubKey.impl
   ptr_IsPrivate_unfold : MethodUnfold (go.GoType.PointerType ExtendedKey.ty) go!"IsPrivate" ExtendedKey.IsPrivate.impl
   ptr_Neuter_unfold : MethodUnfold (go.GoType.PointerType ExtendedKey.ty) go!"Neuter" ExtendedKey.Neuter.impl
   ptr_publicKey_unfold : MethodUnfold (go.GoType.PointerType ExtendedKey.ty) go!"publicKey" ExtendedKey.publicKey.impl
@@ -632,6 +735,8 @@ attribute [instance] ExtendedKey.TypeAssumptions.type_repr
   ExtendedKey.TypeAssumptions.ptr_method_set
   ExtendedKey.TypeAssumptions.ptr_ChainCode_unfold
   ExtendedKey.TypeAssumptions.ptr_Derive_unfold
+  ExtendedKey.TypeAssumptions.ptr_ECPrivKey_unfold
+  ExtendedKey.TypeAssumptions.ptr_ECPubKey_unfold
   ExtendedKey.TypeAssumptions.ptr_IsPrivate_unfold
   ExtendedKey.TypeAssumptions.ptr_Neuter_unfold
   ExtendedKey.TypeAssumptions.ptr_publicKey_unfold
@@ -643,6 +748,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewMaster_unfold : FuncUnfold NewMaster [] NewMaster.impl
   import_binary_Assumption : _root_.Perennial.encoding.binary.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_p521_Assumption : _root_.Perennial.github_com.roasbeef.libp521.Assumptions
   import_curve_Assumption : _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Assumptions
 
 attribute [instance] Assumptions.ExtendedKey_instance
@@ -651,6 +757,7 @@ attribute [instance] Assumptions.ExtendedKey_instance
   Assumptions.NewMaster_unfold
   Assumptions.import_binary_Assumption
   Assumptions.import_errors_Assumption
+  Assumptions.import_p521_Assumption
   Assumptions.import_curve_Assumption
 
 end github_com.roasbeef.libp521.bip32

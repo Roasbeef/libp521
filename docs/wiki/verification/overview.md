@@ -108,11 +108,13 @@ the random reader model remain open.
 translates 68 of the 70 functions and methods in `internal/curve`. The profile
 constructor that selects Go's SHAKE256 and the MuSig2 signer constructor
 that owns the atomic consumption flag are outside the snapshot.
-The [bip32 translation](../../../lean-goose/Code/github_com/roasbeef/libp521/bip32.lean)
-covers eight of ten functions and methods. It includes expansion splitting,
-master generation, child derivation and neutering. ECPrivKey and ECPubKey
-call the public key package and remain outside the translation, along with
-the public signing packages.
+The [root keys](../../../lean-goose/Code/github_com/roasbeef/libp521.lean),
+[bip32](../../../lean-goose/Code/github_com/roasbeef/libp521/bip32.lean)
+and [schnorr](../../../lean-goose/Code/github_com/roasbeef/libp521/schnorr.lean)
+snapshots contain all 8, 10 and 9 named functions and methods respectively.
+The public MuSig2 package is outside the translation. A call to an
+untranslated function such as `ShakeProfile` still needs a specification
+and justification even when the caller has a snapshot.
 
 | Perennial proof | What it establishes under the Go semantics and package assumptions |
 |---|---|
@@ -149,10 +151,17 @@ retains the key and receives full ownership of a separate 64-byte
 slice containing the stored chain code. This proves the copy contract.
 The derivation of those bytes remains open.
 
+The [key](../../../lean-goose/KeyBytes.lean) and
+[signature](../../../lean-goose/SignatureBytes.lean) serialization proofs
+give the caller full ownership of the stored bytes with length and
+capacity 66, 67 and 132 for private keys, compressed keys and signatures
+respectively. These value receivers also serialize zero values. The
+proofs say nothing about whether a parser accepts those bytes.
+
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 76 translated bodies, 12 have audited proofs under the
+methods. Of the 95 translated bodies, 15 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 63 have no refinement theorem yet. Another 39 remain
+premise, and 79 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

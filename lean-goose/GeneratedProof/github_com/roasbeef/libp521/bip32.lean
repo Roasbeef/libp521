@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.encoding.binary
 public import Perennial.GeneratedProof.errors
+public import GeneratedProof.github_com.roasbeef.libp521
 public import GeneratedProof.github_com.roasbeef.libp521.internal.curve
 public import Perennial.Golang.Theory
 public import Code.github_com.roasbeef.libp521.bip32

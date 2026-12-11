@@ -1,4 +1,4 @@
-import Correction
+import KeyBytes
 import Perennial.Proof.errors.Base
 import GeneratedProof.github_com.roasbeef.libp521.bip32
 
@@ -24,16 +24,6 @@ theorem wp_chainCode_nil :
   wp_auto
   wp_end
 
-omit package_sem in
-private theorem owned_chain (p : Loc) (a : GoArray w8 64) :
-    (typedPointsto p a (DFrac.own 1) : IProp GF) ⊢
-      slice.mk p (W64 64) (W64 64) ↦* a.arr := by
-  obtain ⟨xs⟩ := a
-  iintro H
-  ihave %hlen := array_len _ _ _ _ $$ H
-  iapply slice_array p 64 (array.mk 64 xs) (by simp only; omega)
-  iexact H
-
 -- Keep the original key at the caller's fraction and give the caller
 -- full ownership of the returned array. The separating conjunction
 -- rules out a slice into the original key.
@@ -57,7 +47,7 @@ theorem wp_chainCode (l : Loc) (k : ExtendedKey) (dq : DFrac) :
     iframe
   isplitl [chain]
   · rw [show W64 64 - W64 0 = W64 64 from rfl]
-    iapply owned_chain chain_ptr k.chain'
+    iapply owned_bytes chain_ptr 64 k.chain' (by decide)
     iexact chain
   ipureintro
   exact ⟨rfl,rfl⟩

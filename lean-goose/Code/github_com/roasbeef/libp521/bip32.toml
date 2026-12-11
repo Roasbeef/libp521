@@ -1,2 +1,2 @@
-translate = ["ExtendedKey", "HardenedKeyStart", "split", "privateKey", "NewMaster", "ExtendedKey.IsPrivate", "ExtendedKey.publicKey", "ExtendedKey.Neuter", "ExtendedKey.Derive", "ExtendedKey.ChainCode"]
-imports = ["encoding/binary", "errors", "github.com/roasbeef/libp521/internal/curve"]
+translate = ["ExtendedKey", "HardenedKeyStart", "split", "privateKey", "NewMaster", "ExtendedKey.IsPrivate", "ExtendedKey.publicKey", "ExtendedKey.Neuter", "ExtendedKey.Derive", "ExtendedKey.ChainCode", "ExtendedKey.ECPrivKey", "ExtendedKey.ECPubKey"]
+imports = ["github.com/roasbeef/libp521", "encoding/binary", "errors", "github.com/roasbeef/libp521/internal/curve"]
