@@ -35,8 +35,12 @@ the increment sets bit 521 and leaves zero below it.
 
 ## From the product to the code
 
-In [field.go](../../../internal/curve/field.go), `mul` adds one row at a time. At column
-j of row i, `mac` adds x[i] · y[j], the old word at i+j, and the carry.
+The [generator](../../../internal/curve/gen.go) expands the fixed loop
+bounds in [the reference code](../../../internal/curve/product_test.go).
+The [generated multiplier](../../../internal/curve/product_generated.go)
+adds one row at a time. At column j of row i,
+[mac](../../../internal/curve/field.go) adds x[i] · y[j], the old word
+at i+j, and the carry.
 Set W = 2⁶⁴. The largest sum is (W - 1)² + 2(W - 1) = W² - 1, so the
 high word fits in the next carry. No previous row reached i+9. We can
 store the last carry there directly.
@@ -57,3 +61,16 @@ multiplication by x append 01. The resulting exponent is
 4(2⁵¹⁹ - 1) + 1 = p - 2. For nonzero x, Fermat's little theorem gives
 x · x^(p-2) = 1 mod p. The Go function maps zero to zero. A caller that
 requires an inverse has to exclude zero.
+
+
+## Reproducing the field code
+
+Run `go generate ./internal/curve` from the root. For a read-only check,
+run `(cd internal/curve && go run gen.go -check)`. The Goose replay runs
+this check before translating the generated Go. The generator emits the
+same carry and borrow chains for add and reduce. In reduce, the adder
+takes the high word directly from the two adjacent product words.
+
+TestProducts checks the expanded schedules against the loops for
+boundary values and reproducible random inputs. These comparisons
+provide regression coverage. The Go bodies still need refinement proofs.

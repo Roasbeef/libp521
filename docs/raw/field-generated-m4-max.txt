@@ -1,0 +1,26 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkMul-16           	 3358861	       109.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMul-16           	 3313936	       106.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMul-16           	 3435184	       109.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMul-16           	 3050343	       129.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMul-16           	 2788317	       129.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquare-16        	 3533565	       105.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquare-16        	 3046927	       110.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquare-16        	 3499652	       100.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquare-16        	 3766560	        99.26 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquare-16        	 3479992	       103.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquareLoop-16    	 2191159	       162.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquareLoop-16    	 2066440	       168.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquareLoop-16    	 2218851	       153.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquareLoop-16    	 2549570	       141.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquareLoop-16    	 2718591	       128.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMulLoop-16       	 2840619	       125.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMulLoop-16       	 3129286	       115.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMulLoop-16       	 2820060	       130.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMulLoop-16       	 2801947	       127.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMulLoop-16       	 2864574	       125.3 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/roasbeef/libp521/internal/curve	7.516s

@@ -102,3 +102,19 @@ security properties or comparable timing behavior.
 The [raw samples](../../raw/three-curves-m4-max.txt) show substantial
 host variation. For example, Go's fixed-base samples span 212 to 441 µs.
 Repeat close comparisons on an idle host before drawing conclusions.
+
+## Expanding the field loops
+
+The [paired run](../../raw/field-generated-m4-max.txt) compares the
+[generated code](field.md) and its loop references in one test binary.
+Both start at the same field element and feed each result into the next
+iteration. Five samples gave the following medians on the M4 Max.
+
+| Operation | Loop ns/op | Generated ns/op |
+|---|---:|---:|
+| Multiply | 125.3 | 109.8 |
+| Square | 153.1 | 103.9 |
+
+Both versions reported zero allocations. The multiply ranges overlap,
+so repeat that comparison before relying on its margin. Run
+`go test -run '^$' -bench 'Benchmark(Mul|Square)' -count=5 -benchtime=300ms -benchmem ./internal/curve`.
