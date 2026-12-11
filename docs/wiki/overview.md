@@ -1,0 +1,30 @@
+---
+title: Overview
+type: overview
+updated: 2026-12-11
+sources: [docs/wiki/sources/references.md]
+---
+
+# libp521
+
+What changes when we move Bitcoin's elliptic curve operations to
+[secp521r1](curves/secp521r1.md)? Start with a public key. Its x coordinate
+takes 66 bytes. The top seven bits have to be zero. Even then, one value
+doesn't fit the field. Accepting that value and reducing it to zero would
+give zero two encodings.
+
+The same width comes up again when we derive a private key. Here we need
+a scalar, and the upper bound changes. The [protocol notes](concepts/protocols.md)
+walk through how that distinction affects Schnorr, HD wallets and MuSig2.
+
+We follow the [Finney wiki](https://github.com/Roasbeef/finneycurves/tree/main/docs/wiki)
+in keeping the derivation, code and proof obligations together. The
+[references](sources/references.md) distinguish the proposed Bitcoin use
+from the existing standards.
+
+Follow [one field product](implementation/field.md) through the reduction
+and then [check the proof obligations](verification/overview.md).
+
+The [benchmarks](implementation/benchmarks.md) record the baseline.
+[Open questions](open-questions.md) track the work from field arithmetic
+through the three protocols.

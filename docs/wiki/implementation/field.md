@@ -1,0 +1,59 @@
+---
+title: Reducing a field product
+type: implementation
+updated: 2026-12-11
+sources: [docs/wiki/curves/secp521r1.md]
+---
+
+# Reducing a field product
+
+Write B = 2⁵²¹. A [field element](../curves/secp521r1.md) lies in
+[0, B - 1). On a 64-bit machine we can store the low 512 bits in eight
+words. That leaves nine bits in the last word. We'll number the words
+from the least significant end.
+
+Multiply two such elements. The product x fits in 1042 bits, so we can
+split it into two 521-bit pieces.
+
+    lo = x % B
+    hi = x / B
+    x  = lo + hi + hi * (B - 1)
+
+The last term vanishes modulo p. In the word array the split runs through
+word 8. Its low nine bits finish lo. The remaining 55 bits start hi, so
+the low nine bits of word 9 complete the first word of hi.
+
+How many times do we need to subtract p? Since x < p² < pB, hi < p.
+The low half can equal p. Thus lo + hi < 2p, and one subtraction suffices.
+
+There's a convenient way to detect that subtraction. Add 1 to the sum
+and inspect bit 521. If set, the low 521 bits already hold the sum minus
+p. Otherwise undo the increment. As an example, when lo = p and hi = 0,
+the increment sets bit 521 and leaves zero below it.
+
+[Proof obligations](../verification/overview.md) · [Overview](../overview.md)
+
+## From the product to the code
+
+In [field.go](../../../field.go), `mul` adds one row at a time. At column
+j of row i, `mac` adds x[i] · y[j], the old word at i+j, and the carry.
+Set W = 2⁶⁴. The largest sum is (W - 1)² + 2(W - 1) = W² - 1, so the
+high word fits in the next carry. No previous row reached i+9. We can
+store the last carry there directly.
+
+For a square, x[i] · x[j] occurs twice whenever i and j differ. We compute
+the 36 terms above the diagonal, double the sum, then add nine squares.
+That saves 36 word multiplications. The extra carry chains also cost time,
+so we [measure both paths](benchmarks.md).
+
+## Inversion
+
+If z = x^(2ᵏ - 1), squaring z k times and multiplying by the old z gives
+x^(2²ᵏ - 1). Each iteration doubles the length of the run of ones in the
+exponent. We save the powers for runs of two and four along the way.
+
+After 512 ones, append four, two and one. Two more squarings and one
+multiplication by x append 01. The resulting exponent is
+4(2⁵¹⁹ - 1) + 1 = p - 2. For nonzero x, Fermat's little theorem gives
+x · x^(p-2) = 1 mod p. The Go function maps zero to zero. A caller that
+requires an inverse has to exclude zero.
