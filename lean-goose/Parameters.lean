@@ -102,5 +102,24 @@ theorem wp_infinity :
   wp_auto
   wp_end
 
+-- Reading the cached x coordinate preserves the exact 66 wire bytes.
+theorem wp_group_key (g : SigningGroup) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
+      (App (Val (g @!! SigningGroup.ty @!! go!"Key")) (Val #()))
+    {{ RET #(g.pk'); True }} := by
+  wp_start
+  wp_auto
+  wp_end
+
+-- Perennial supplies word equality. Array equality is an explicit premise.
+theorem wp_isInfinity (p : point) [go.IsStrictlyComparable field.ty field] :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
+      (App (Val (p @!! point.ty @!! go!"isInfinity")) (Val #()))
+    {{ RET #(decide (p.z' = zero_val field)); True }} := by
+  haveI := go.tagged_steps _ _ _ _ (go.is_strictly_comparable (t := field.ty) (V := field) p.z' (zero_val field))
+  wp_start
+  wp_auto
+  wp_end
+
 end
 end Perennial
