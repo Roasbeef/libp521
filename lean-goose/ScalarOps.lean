@@ -21,14 +21,14 @@ private theorem minus_done (a b : List w64) (ha : a.length = 9) (hb : b.length =
   obtain ⟨b0,b1,b2,b3,b4,b5,b6,b7,b8,rfl⟩ := nine b hb
   rfl
 
-private def choosePrefix (a b : List w64) (bit : w64) : Nat → List w64
+def choosePrefix (a b : List w64) (bit : w64) : Nat → List w64
   | 0 => List.replicate 9 (zero_val w64)
   | j+1 =>
     let x := a[j]?.getD (W64 0)
     let y := b[j]?.getD (W64 0)
     (choosePrefix a b bit j).set j (if bit = 0 then x else y)
 
-private theorem choose_done (a b : List w64) (bit : w64)
+theorem choose_done (a b : List w64) (bit : w64)
     (ha : a.length = 9) (hb : b.length = 9) :
     choosePrefix a b bit 9 = if bit = 0 then a else b := by
   obtain ⟨a0,a1,a2,a3,a4,a5,a6,a7,a8,rfl⟩ := nine a ha

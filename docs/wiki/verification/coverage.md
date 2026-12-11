@@ -59,7 +59,8 @@ for the assumptions and input ranges behind the entries below.
 - `point.isInfinity` has [`wp_isInfinity`](../../../lean-goose/Parameters.lean) conditional on array equality.
 - `point.neg` has [`wp_point_neg`](../../../lean-goose/PointOps.lean).
 - `field.triple` has [`wp_field_triple`](../../../lean-goose/PointOps.lean).
-- Translated with proof open — `point.choose`, `point.add`, `point.double`, `lookup`, `point.mul`, `point.affine`, `point.equal`, `lift`, `point.compressed`, `parsePoint`.
+- `point.choose` has [`wp_point_choose`](../../../lean-goose/PointChoose.lean).
+- Translated with proof open — `point.add`, `point.double`, `lookup`, `point.mul`, `point.affine`, `point.equal`, `lift`, `point.compressed`, `parsePoint`.
 
 ### [product_generated.go](../../../internal/curve/product_generated.go)
 
