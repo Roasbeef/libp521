@@ -74,7 +74,8 @@ for the assumptions and input ranges behind the entries below.
 
 ### [extendedkey.go](../../../bip32/extendedkey.go)
 
-- Translated with proof open — `split`, `privateKey`, `NewMaster`, `ExtendedKey.IsPrivate`, `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`, `ExtendedKey.ChainCode`.
+- Translated with proof open — `split`, `privateKey`, `NewMaster`, `ExtendedKey.IsPrivate`, `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`.
+- `ExtendedKey.ChainCode` has [`wp_chainCode_nil` and `wp_chainCode`](../../../lean-goose/ChainCode.lean).
 - Outside the translation — `ExtendedKey.ECPrivKey`, `ExtendedKey.ECPubKey`.
 
 ## Root key package

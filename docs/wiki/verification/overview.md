@@ -142,10 +142,17 @@ magnitude and carry use the same [definitions](../../../lean/Spec.lean)
 as the [generator recurrence](../../../lean/FixedBase.lean).
 The caller still needs to establish its loop invariant and table contents.
 
+The [chain code proofs](../../../lean-goose/ChainCode.lean) cover the
+nil receiver and a caller holding a share of an extended key.
+`ChainCode` returns nil in the first case. In the second, the caller
+retains the key and receives full ownership of a separate 64-byte
+slice containing the stored chain code. This proves the copy contract.
+The derivation of those bytes remains open.
+
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 76 translated bodies, 11 have audited proofs under the
+methods. Of the 76 translated bodies, 12 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 64 have no refinement theorem yet. Another 39 remain
+premise, and 63 have no refinement theorem yet. Another 39 remain
 outside the translation. In particular
 we still need to relate the array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
