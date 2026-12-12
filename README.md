@@ -45,7 +45,7 @@ the signing flow.
 
 | Area | Established | Remaining boundary |
 |---|---|---|
-| Curve and Go bodies | Lean proves P-521 arithmetic, point operations and protocol models. Goose translates all 128 named library functions and methods. The [inventory](docs/wiki/verification/coverage.md) records 58 audited body proofs under their stated input and semantics assumptions, with 57 conditional results. | The 13 new adaptor functions have no Goose proofs yet. Array equality, slice conversion, SHAKE256 callback and caller I/O premises remain for other bodies. A complete end-to-end Go refinement is not yet proved. |
+| Curve and Go bodies | Lean proves P-521 arithmetic, point operations and protocol models. Goose translates all 131 named library functions and methods. The [inventory](docs/wiki/verification/coverage.md) records 61 audited body proofs under their stated input and semantics assumptions, with 57 conditional results. | The 13 new adaptor functions have no Goose proofs yet. Array equality, slice conversion, SHAKE256 callback and caller I/O premises remain for other bodies. A complete end-to-end Go refinement is not yet proved. |
 | [Schnorr](lean-vcv/SchnorrEnd.lean) | A bounded, adaptive byte-level EUF-CMA experiment reduces a fresh-message forgery to P-521 discrete log in the ideal-XOF model. It accounts for nonce masking, x-only normalization and wide-draw bias. | Concrete SHAKE256 security and a runtime bound for the reduction. |
 | [HD](lean-vcv/TreeExposure.lean) | Adaptive paths below hardened children of one master have a bound for seed guesses, wide-draw bias and P-521 discrete-log recovery. | General related-key exposure across arbitrary trees and remaining implementation premises. |
 | [MuSig2](lean-vcv/MuSigLive.lean) | The signer and verifier share a challenge table. Lean [recovers the draft game](lean-vcv/MuSigProfile.lean) for a fixed profile, [separates the freshness rules](lean-vcv/MuSigScope.lean) and [bounds aggregate extraction](lean-vcv/MuSigWide.lean) for reduced random challenges. | [Malicious cosigners](https://github.com/Roasbeef/libp521/issues/3). The signer still knows its secret. Simulate it and raw XOF queries, bound roster collisions and isolate the honest signer's scalar. |
@@ -80,6 +80,14 @@ The current generator table adds about 360 KiB and a measured 4.28 ms
 to package initialization. Run `./bench/compare.sh` for a fresh
 comparison. The [raw samples and method](docs/wiki/implementation/benchmarks.md)
 cover earlier iterations and host variation.
+
+We also compared the [Montgomery scalar arithmetic](internal/curve/mont.go)
+with the bit loops at `ef8fadc` on an M4 Max. Multiplying two scalars
+modulo the group order went from 32.8 µs to 240 ns. Internal Schnorr
+signing took 11.7% less time and weighted verification of 32 signatures
+took 19.9% less. The result for a single verification was inconclusive.
+These [six paired runs](docs/wiki/implementation/benchmarks.md#scalar-arithmetic-modulo-the-group-order)
+measure a different operation from multiplying a point by a scalar.
 
 ## Reproduce the checks
 
