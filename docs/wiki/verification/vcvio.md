@@ -584,6 +584,47 @@ the Go constructor and child XOF remains outside this experiment.
 It assumes a fresh master draw and excludes seed search and correlated
 queries to the master address. It makes no claim about concrete SHAKE256.
 
+### Follow the parent bytes into Derive
+
+The [serialized experiment](../../../lean-vcv/SiblingWire.lean) starts
+with the optional result of `NewMaster`. On rejection it returns
+`false`. On success it gives the public setup the xpub, keeping the
+66-byte private key and the chain code for each hardened request.
+For a new index, look at the order of the fields in `childBytes`.
+
+```lean
+def childBytes (sp : Profile) (parent : HD.Wire) (i : Index) : Option HD.Wire :=
+  let (t,c) := split sp "hd/hardened" [parent.2,parent.1,be 4 i.val]
+  let b := be 66 ((num parent.1 + num (be 66 t)) % n)
+  if b = Array.replicate 66 (0 : UInt8) then none else some (b,c)
+```
+
+**Try it.** Suppose the parent scalar is $d$ and the reduced tweak
+is $n-d$. Does the caller learn the new chain code? What happens on
+a second request for the same index?
+
+<details><summary>Follow a rejected child through the cache</summary>
+
+The 66-byte sum encodes zero. The reply is `none`, which carries no
+chain code. The cache entry is `some none`, so the second request
+returns the same rejection without consuming another draw. An
+unvisited index has cache entry `none`.
+
+</details>
+
+[`child_trace`](../../../lean-vcv/SiblingWire.lean) constructs the
+same relation that [`private_child_trace`](../../../lean-goose/HDWire.lean)
+produces from the Go child result. `child_reply` proves that **any**
+matching trace decodes to the draft's reply. That gives equality of
+the two handlers, including the table carried into the next step.
+
+[`wire_hardened`](../../../lean-vcv/SiblingWire.lean) transfers the
+same bound to this experiment. Its constructor premise asks for a
+trace at each prefix. `master_runs` supplies that family by programming
+the master address separately for each prefix. The sibling experiment
+still gets its table from the public setup. This construction does
+not join those tables into a single oracle.
+
 ### What changes for a normal child?
 
 Now change `m/7'` to `m/7`. The xpub and index suffice to compute the
@@ -797,6 +838,7 @@ open P521.Spec
 #print axioms Security.MuSig.fresh_success
 #print axioms HDOracle.Multi.master_wire_gap
 #print axioms HDOracle.Multi.master_hardened
+#print axioms HDOracle.Multi.wire_hardened
 #print axioms Security.MuSig.adaptive_transcript
 #print axioms Security.MuSig.ShareFork.success_le_dlog
 #print axioms Security.MuSig.TranscriptFork.recorded_wins

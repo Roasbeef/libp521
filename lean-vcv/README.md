@@ -174,6 +174,13 @@ replacement of repeated answers.
   additional `drawEpsilon + 1/n` for the whole sibling experiment.
   Rejection returns false. The model excludes seed search and
   correlated probes at the master address.
+* [SiblingWire](SiblingWire.lean) starts the exposure game with the
+  serialized constructor result. `child_trace` establishes the shared
+  private derivation relation and `child_reply` identifies the decoded
+  result of every such trace. `wire_hardened` preserves the bound for
+  this game. `master_runs` provides the required traces with a separate
+  programmed profile for each fresh prefix. The sibling setup gets
+  its own table.
 
 [SchnorrRoute](SchnorrRoute.lean) routes the real public auxiliary and
 key-bound challenge addresses to typed cells in a bounded random XOF.
