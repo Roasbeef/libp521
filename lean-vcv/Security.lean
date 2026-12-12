@@ -36,6 +36,7 @@ import MuSigSession
 import MuSigReplayTrace
 import MuSigReach
 import MuSigHistory
+import MuSigForgery
 import NormalizedSchnorr
 import SchnorrOracle
 import MuSigOracle
@@ -181,6 +182,13 @@ run_cmd do
       ``P521.Spec.Security.MuSig.session_checked,
       ``P521.Spec.Security.MuSig.Pending.roster,
       ``P521.Spec.Security.MuSig.session_authorized,
+      ``P521.Spec.Security.MuSig.Released.checked,
+      ``P521.Spec.Security.MuSig.Target.Wins.ordered,
+      ``P521.Spec.Security.MuSig.released_not_win,
+      ``P521.Spec.Security.MuSig.session_not_win,
+      ``P521.Spec.Security.MuSig.Target.Wins.equation,
+      ``P521.Spec.Security.MuSig.Forgery.aggregate_le_ordered,
+      ``P521.Spec.Security.MuSig.Forgery.nonce_gap,
       ``P521.Spec.Security.MuSig.empty_transcript,
       ``P521.Spec.Security.MuSig.ShareRow.equation,
       ``P521.Spec.Security.MuSig.ShareRow.same_binding,

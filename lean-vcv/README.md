@@ -166,6 +166,15 @@ replacement of repeated answers.
   when the signer key and public nonce pair match. `success_le_dlog`
   bounds the three-row event for a public-key-only adversary. It
   takes the roster and round as inputs.
+* [MuSigForgery](MuSigForgery.lean) defines the interactive aggregate
+  forgery event after the opponent chooses other keys and receives
+  honest nonce pairs and partial shares. A release is recorded at
+  Finish, so preprocessing does not bind the message early. The
+  theorem `aggregate_le_ordered` relates the two freshness scopes,
+  `Target.Wins.equation` parses a winning signature into the Schnorr
+  group equation, and `Forgery.nonce_gap` charges at most
+  `s*(s-1)/2^256` for changing nonce cache hits. A malicious-cosigner
+  unforgeability reduction remains open.
 * [MuSigTranscript](MuSigTranscript.lean) reconstructs those inputs
   from the ordered public bytes. `Transcript.read_iff` characterizes
   successful reads, including the final signature comparison and

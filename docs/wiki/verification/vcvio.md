@@ -1397,6 +1397,41 @@ the public key. The solver reads public bytes. It never receives the
 private session witnesses. Producing such transcripts from an
 interaction with honest signers remains a separate proof obligation.
 
+### What counts as a fresh MuSig2 forgery?
+
+The [signing experiment](../../../lean-vcv/MuSigForgery.lean) gives an
+opponent the honest signer's compressed public key. It can choose the
+other keys, start sessions, publish nonce pairs before choosing a
+message, ask the signer for partial signatures and probe the nonce
+oracle. It finally returns only an ordered key list, a message and
+one 132-byte signature. The experiment reconstructs the roster and
+checks that signature with the shared Schnorr verifier. Every `Begin`
+command must use a roster produced by the draft constructor.
+
+A successful local share counts as a release for the message supplied
+to `Finish`. That matters when `Begin` had no message. `Released.checked`
+recovers the live handle and checked share from the public history.
+`session_not_win` shows that a later signature on the same keys and
+message fails the freshness test even if the signer never received
+the other participants' shares.
+Freshness excludes every released share on the same scope and message,
+regardless of whether its bytes match the final signature.
+
+The model keeps two freshness scopes. The ordered scope compares the
+exact key list. The aggregate scope compares its x-only aggregate key.
+`aggregate_le_ordered` proves that aggregate-scope forgeries are also
+ordered-scope forgeries for either nonce game. The converse would need
+an assumption about different rosters producing the same aggregate
+key. The draft has not chosen a final scope.
+
+`Target.Wins.equation` extracts the canonical Schnorr group equation
+from a winning output. `Forgery.nonce_gap` then bounds the change in
+winning probability when the nonce game resamples on cache hits. For
+$s$ commands from an empty cache, the loss is at most
+$s(s-1)/2^{256}$. This result still needs a reduction from a fresh
+aggregate signature to a concrete hardness game under malicious
+cosigners.
+
 ## Replay and check the boundary
 
 From `lean-vcv`, compare the two HD theorems. Look for the sibling
