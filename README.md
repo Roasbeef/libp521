@@ -28,6 +28,10 @@ decisions, unresolved questions, executable examples and proof limits.
 | [P521-Schnorr](docs/wiki/specs/schnorr.md) | BIP 340 | Use even lifts, 66-byte public keys and 132-byte signatures. |
 | [P521-MuSig2](docs/wiki/specs/musig2.md) | BIP 327 | Fix the roster, exchange nonces and bind the message at NonceGen or Sign. |
 
+One signature and one x-only verification key total 198 bytes for
+both Schnorr and MuSig2. Carrying the 67-byte compressed key instead
+would bring the total to 199 bytes, before script or witness framing.
+
 Each proposal includes the curve constants, SHAKE256 expansion,
 typeset algorithms and [executable Lean](lean/Drafts.lean). Each draft
 ends with expandable proofs of the main identities. The
@@ -135,3 +139,8 @@ The signing proofs cover [Schnorr key normalization](lean-goose/EvenKey.lean),
 [signature encoding](lean-goose/Signature.lean). The MuSig2 proof
 takes the session coefficients and parity bit as inputs. Deriving
 them from the transcript remains open.
+
+The [HD split](lean-goose/Split.lean) and [hash-to-scalar](lean-goose/HashScalar.lean)
+proofs depend on the expansion callback and Go slice-to-array
+conversion. The [verification inventory](docs/wiki/verification/coverage.md)
+tracks this conversion separately from array equality.

@@ -37,7 +37,8 @@ for the assumptions and input ranges behind the entries below.
 - `AddScalars` has [`wp_AddScalars`](../../../lean-goose/ParseScalar.lean) conditional on array equality.
 - `PublicKey` has [`wp_PublicKey`](../../../lean-goose/PublicKey.lean) conditional on field and scalar array equality after curve initialization.
 - `SigningGroup.Bind` has [`wp_bind_message`](../../../lean-goose/BindMessage.lean) for a readable message slice.
-- Translated with proof open — `ValidPoint`, `ValidSignature`, `AddGenerator`.
+- `ValidPoint` and `ValidSignature` have [`wp_ValidPoint` and `wp_ValidSignature`](../../../lean-goose/ParsePoint.lean) conditional on array equality and slice conversion.
+- Translated with proof open — `AddGenerator`.
 - `ReduceWide` has [`wp_ReduceWide`](../../../lean-goose/Encode.lean).
 
 ### [expand.go](../../../internal/curve/expand.go)
@@ -45,7 +46,7 @@ for the assumptions and input ranges behind the entries below.
 - `reduceWide` has [`wp_reduceWide`](../../../lean-goose/Wide.lean).
 - `frame` has [`wp_frame`](../../../lean-goose/Frame.lean) for a destination with owned capacity and a separately readable field.
 - `Profile.Expand` has [`wp_expand`](../../../lean-goose/Expand.lean) for a nonnegative output size, conditional on the expansion callback contract.
-- Translated with proof open — `Profile.hashScalar`.
+- `Profile.hashScalar` has [`wp_hashScalar`](../../../lean-goose/HashScalar.lean) conditional on the expansion callback and slice conversion.
 - Outside the translation — `ShakeProfile`.
 
 ### [field.go](../../../internal/curve/field.go)
@@ -82,7 +83,7 @@ for the assumptions and input ranges behind the entries below.
 - `point.equal` has [`wp_point_equal`](../../../lean-goose/PointEqual.lean) conditional on array equality.
 - `lift` has [`wp_lift`](../../../lean-goose/Lift.lean) conditional on array equality.
 - `point.compressed` has [`wp_compressed`](../../../lean-goose/Compressed.lean) conditional on array equality.
-- Translated with proof open — `parsePoint`.
+- `parsePoint` has [`wp_parsePoint`](../../../lean-goose/ParsePoint.lean) conditional on field equality and slice conversion.
 
 ### [product_generated.go](../../../internal/curve/product_generated.go)
 
@@ -118,7 +119,8 @@ for the assumptions and input ranges behind the entries below.
 - `ExtendedKey.IsPrivate` has [`wp_isPrivate`](../../../lean-goose/NodeKind.lean) conditional on Go equality for `[67]byte`, with separate proofs for nil receivers.
 - `privateKey` has [`wp_privateKey_zero` and `wp_privateKey`](../../../lean-goose/PrivateNode.lean) conditional on Go equality for `[66]byte`. The same file proves `wp_isPrivate_constructed` under the `[67]byte` premise.
 - `NewMaster` remains open for valid lengths. [`wp_newMaster_bad_length`](../../../lean-goose/PrivateNode.lean) covers both length errors.
-- Translated with proof open — `split`, `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`, `ExtendedKey.ECPrivKey`, `ExtendedKey.ECPubKey`.
+- `split` has [`wp_split`](../../../lean-goose/Split.lean) conditional on the expansion callback and slice conversion.
+- Translated with proof open — `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`, `ExtendedKey.ECPrivKey`, `ExtendedKey.ECPubKey`.
 
 ## Root key package
 
@@ -140,7 +142,8 @@ for the assumptions and input ranges behind the entries below.
 
 - `Signature.Serialize` has [`wp_signature_bytes`](../../../lean-goose/SignatureBytes.lean).
 - `Signature.IsEqual` has [`wp_signature_equal`](../../../lean-goose/KeyMethods.lean) conditional on Go equality for `[132]byte`, with separate proofs for nil receivers and arguments.
-- Translated with proof open — `ParsePubKey`, `SerializePubKey`, `ParseSignature`, `Signature.Verify`, `CustomNonce`, `Sign`.
+- `SerializePubKey` has [`wp_serialize_x_nil` and `wp_serialize_x`](../../../lean-goose/XOnly.lean) for nil and readable keys.
+- Translated with proof open — `ParsePubKey`, `ParseSignature`, `Signature.Verify`, `CustomNonce`, `Sign`.
 
 ## schnorr/musig2
 

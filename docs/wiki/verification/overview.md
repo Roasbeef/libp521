@@ -426,6 +426,29 @@ requested number of bytes. Under that assumption, `wp_expand` gives
 [`Spec.derive`](../../../lean/Spec.lean). The callback contract for
 Go's SHAKE256 remains open.
 
+The [slice conversion premise](../../../lean-goose/HashScalar.lean)
+`SliceArraySpec` covers a Go expression such as `[98]byte(stream)`
+when the input has exactly the required length. It requires the
+resulting array to contain those bytes in order and the source to
+remain readable. This operation has its own translated `Convert`
+instruction. Earlier proofs about slicing an array, calling `copy`
+or comparing two arrays do not discharge it.
+
+With that premise and the expansion contract, `wp_hashScalar`
+connects all 98 output bytes to [`Spec.hash`](../../../lean/Spec.lean).
+The [HD split proof](../../../lean-goose/Split.lean) instead follows
+one 162-byte request. It establishes the two slice bounds, reduces
+only the first 98 bytes and returns the final 64 unchanged.
+
+[Point parsing and signature validation](../../../lean-goose/ParsePoint.lean)
+require the 66-byte conversion plus array equality. A compressed
+point needs tag 2 or 3, a canonical x and a successful square root
+check. The signature validator only checks the ranges of the two
+integers. It skips the response when the first coordinate fails.
+[X-only serialization](../../../lean-goose/XOnly.lean) needs neither
+premise. It returns nil for a nil key or zero prefix, otherwise the
+66 bytes following the prefix.
+
 The [message binding proof](../../../lean-goose/BindMessage.lean)
 covers `SigningGroup.Bind` for any message, including an empty slice.
 The result preserves the profile, roster, coefficients, list digest
@@ -477,9 +500,11 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 47 have audited proofs under the
-stated input and semantics assumptions. Fourteen more depend on array
-equality and one on the expansion callback. The remaining 33 translated
+methods. Of the 95 translated bodies, 48 have audited proofs under the
+stated input and semantics assumptions. Twenty have conditional results.
+Fourteen need array equality alone and one needs the expansion callback
+alone. Three need both array equality and slice conversion. Two need
+both the callback and slice conversion. The remaining 27 translated
 bodies lack a proof for all inputs. Another 20 remain outside the
 translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the

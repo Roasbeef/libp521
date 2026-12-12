@@ -44,7 +44,8 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         PointOps Element PointAdd ScalarOps PointChoose Lookup BuildRows PointMul \
         ScalarMul Wide Encode Decode DecodeValue DecodeLoop ParseScalar PointEqual Lift \
         SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes \
-        KeyInit KeyMethods NodeKind PrivateNode Frame Expand BindMessage Partial EvenKey Signature Audit; do
+        KeyInit KeyMethods NodeKind PrivateNode Frame Expand BindMessage Partial EvenKey Signature \
+        XOnly HashScalar Split ParsePoint Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."
