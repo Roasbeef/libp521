@@ -1,3 +1,4 @@
+import RowModel
 import Response
 import Batch
 
@@ -79,18 +80,12 @@ theorem acceptance_requires_points (sp : Profile) (pk m r s : Bytes)
   have small : u.val < p := modulus_eq ▸ u.val_lt
   rw [← enc,Triple.num_be _ _ (lt_trans small (by decide))]
 
-def liftable (bs : Bytes) :=
-  let x := num bs
-  let rhs := (((x*x%p + p - 3)%p*x)%p + coeffB)%p
-  let y := rhs^(2^519)%p
-  x < p ∧ y*y%p = rhs
-
 theorem liftable_iff (bs : Bytes) : liftable bs ↔ ∃ q, evenPoint bs q := by
   have lift := (Triple.lift_correct (num bs) 0).1
   simp only [Nat.zero_le,true_and] at lift
   unfold liftable
   dsimp only
-  rw [lift]
+  simp only [lift]
   constructor
   · rintro ⟨y,hx,h,even⟩
     refine ⟨.some _ _ h,_,y,h,rfl,?_,even⟩

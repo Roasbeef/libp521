@@ -896,8 +896,16 @@ with the two even points, decoded response and same challenge is valid
 exactly when `Triple.accepts` holds. The proof uses uniqueness of the
 even lift. Encoding the decoded nonce coordinate at the original
 66-byte width also recovers its leading zeros. `prepare_rejects`
-covers an out-of-range response or failure of either lift. Relating
-each stored Go equation to those mathematical inputs remains open.
+covers an out-of-range response or failure of either lift.
+
+[`prepareRow_exact`](../../../lean-goose/RowWire.lean) maps the
+result of Go row preparation to [`Batch.prepare`](../../../lean/RowModel.lean).
+For a 66-byte nonce coordinate,
+[`prepare_exact`](../../../lean/RowExact.lean) identifies both
+projective points and bounds both scalars on success. It gives the
+individual verification equivalence for any later weight. A missing
+row rules out individual acceptance. These two proofs run in the
+separate Goose and mathlib builds.
 
 The [weighted check](../../../lean-goose/WeightedRows.lean) consumes
 prepared rows and 66-byte coefficients. It requires fewer than

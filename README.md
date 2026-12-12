@@ -163,6 +163,9 @@ bound and both even point lifts before deriving the challenge.
 The [row equivalence proof](lean/BatchInput.lean) relates a prepared
 equation to individual verification and shows why a failed lift
 or out-of-range response rules out acceptance.
+The [Go row proof](lean-goose/RowWire.lean) and the
+[curve proof](lean/RowExact.lean) use the same
+[preparation function](lean/RowModel.lean) for both outcomes.
 The [bucket proof](lean-goose/MultiScalar.lean) follows the four-bit
 digits through all 131 windows of the projective sum. For terms
 representing curve points with scalars below the order, the
