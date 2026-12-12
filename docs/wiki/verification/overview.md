@@ -449,6 +449,33 @@ integers. It skips the response when the first coordinate fails.
 premise. It returns nil for a nil key or zero prefix, otherwise the
 66 bytes following the prefix.
 
+The [public parser proofs](../../../lean-goose/ParseKeys.lean) split
+each API at the first length check. An incorrect length returns a nil
+pointer and the corresponding error text without reading the bytes.
+At the expected length the proofs preserve the caller's share and
+track the copied array into a fresh key or signature on success.
+These paths assume the relevant slice conversions and array equality.
+
+* A private key represents an integer strictly between zero and $n$.
+  The `bytes_zero` lemma relates the all-zero array test to the
+  big-endian integer, including leading zero bytes.
+* A compressed key must pass the prefix and lift checks. The x-only
+  parser supplies prefix 2 and delegates to that same parser.
+* A signature must have $r < p$ and $s < n$. This check alone says
+  nothing about the message or the signature equation.
+
+The [key pair wrapper](../../../lean-goose/KeyPair.lean) returns two
+nil pointers for a rejected input. For an accepted input, the proof
+connects the owned private key to the compressed output of fixed-base
+multiplication. Excluding infinity still uses the separate group result.
+
+The [Schnorr challenge proof](../../../lean-goose/Challenge.lean)
+follows the variadic call to `hashScalar`. Its three slice headers
+refer to the 66-byte nonce coordinate, 66-byte verification key and
+message in that order. The proof requires full ownership of the message
+bytes and returns it unchanged. It depends on the expansion callback
+and the 98-byte slice conversion.
+
 The [message binding proof](../../../lean-goose/BindMessage.lean)
 covers `SigningGroup.Bind` for any message, including an empty slice.
 The result preserves the profile, roster, coefficients, list digest
@@ -501,10 +528,10 @@ proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 95 translated bodies, 48 have audited proofs under the
-stated input and semantics assumptions. Twenty have conditional results.
+stated input and semantics assumptions. Twenty-six have conditional results.
 Fourteen need array equality alone and one needs the expansion callback
-alone. Three need both array equality and slice conversion. Two need
-both the callback and slice conversion. The remaining 27 translated
+alone. Eight need both array equality and slice conversion. Three need
+both the callback and slice conversion. The remaining 21 translated
 bodies lack a proof for all inputs. Another 20 remain outside the
 translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the

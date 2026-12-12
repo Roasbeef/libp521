@@ -144,3 +144,9 @@ The [HD split](lean-goose/Split.lean) and [hash-to-scalar](lean-goose/HashScalar
 proofs depend on the expansion callback and Go slice-to-array
 conversion. The [verification inventory](docs/wiki/verification/coverage.md)
 tracks this conversion separately from array equality.
+
+The [key and signature parsers](lean-goose/ParseKeys.lean) reject
+wrong lengths before reading any bytes. The remaining checks depend
+on array equality and slice conversion. The [Schnorr challenge](lean-goose/Challenge.lean)
+proof follows the nonce coordinate, public key and message through
+the same hash-to-scalar contract.

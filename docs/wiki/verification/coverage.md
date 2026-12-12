@@ -109,7 +109,8 @@ for the assumptions and input ranges behind the entries below.
 
 - `evenKey` has [`wp_evenKey`](../../../lean-goose/EvenKey.lean) for canonical scalars after curve initialization.
 - `signature` has [`wp_signature`](../../../lean-goose/Signature.lean) for a 66-byte coordinate and nine response words.
-- Translated with proof open — `Profile.challenge`, `Profile.Sign`, `Profile.Verify`.
+- `Profile.challenge` has [`wp_challenge`](../../../lean-goose/Challenge.lean) conditional on expansion and slice conversion.
+- Translated with proof open — `Profile.Sign`, `Profile.Verify`.
 
 ## bip32
 
@@ -130,7 +131,9 @@ for the assumptions and input ranges behind the entries below.
 - `PublicKey.SerializeCompressed` has [`wp_public_bytes`](../../../lean-goose/KeyBytes.lean).
 - `PrivateKey.PubKey` has [`wp_pubKey`](../../../lean-goose/KeyMethods.lean) conditional on Go equality for field and scalar arrays, with separate proofs for nil receivers.
 - `PublicKey.IsEqual` has [`wp_public_equal`](../../../lean-goose/KeyMethods.lean) conditional on Go equality for `[67]byte`, with separate proofs for nil receivers and arguments.
-- Translated with proof open — `ParsePrivateKey`, `NewPrivateKey`, `PrivKeyFromBytes`, `ParsePubKey`.
+- `ParsePrivateKey` and `ParsePubKey` have [`wp_parsePrivate` and `wp_parsePublic`](../../../lean-goose/ParseKeys.lean). Both require array equality and slice conversion at the expected length. The separate length error proofs need neither.
+- `PrivKeyFromBytes` has [`wp_key_pair_length` and `wp_key_pair`](../../../lean-goose/KeyPair.lean). The latter uses the initialized table, array equality and slice conversion.
+- Translated with proof open — `NewPrivateKey`.
 
 ## schnorr
 
@@ -143,7 +146,8 @@ for the assumptions and input ranges behind the entries below.
 - `Signature.Serialize` has [`wp_signature_bytes`](../../../lean-goose/SignatureBytes.lean).
 - `Signature.IsEqual` has [`wp_signature_equal`](../../../lean-goose/KeyMethods.lean) conditional on Go equality for `[132]byte`, with separate proofs for nil receivers and arguments.
 - `SerializePubKey` has [`wp_serialize_x_nil` and `wp_serialize_x`](../../../lean-goose/XOnly.lean) for nil and readable keys.
-- Translated with proof open — `ParsePubKey`, `ParseSignature`, `Signature.Verify`, `CustomNonce`, `Sign`.
+- `ParsePubKey` and `ParseSignature` have [`wp_parseX` and `wp_parseSignature`](../../../lean-goose/ParseKeys.lean) conditional on array equality and slice conversion. The separate length error proofs need neither.
+- Translated with proof open — `Signature.Verify`, `CustomNonce`, `Sign`.
 
 ## schnorr/musig2
 

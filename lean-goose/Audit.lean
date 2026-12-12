@@ -17,6 +17,8 @@ import Signature
 import XOnly
 import Split
 import ParsePoint
+import Challenge
+import KeyPair
 import Lean
 
 open Lean Elab Command in
@@ -49,6 +51,12 @@ run_cmd do
       ``Perennial.wp_serialize_x_nil, ``Perennial.wp_serialize_x,
       ``Perennial.wp_hashScalar, ``Perennial.wp_split, ``Perennial.wp_parsePoint,
       ``Perennial.wp_ValidPoint, ``Perennial.wp_ValidSignature,
+      ``Perennial.wp_challenge, ``Perennial.bytes_zero,
+      ``Perennial.wp_parsePrivate_length, ``Perennial.wp_parsePrivate,
+      ``Perennial.wp_parsePublic_length, ``Perennial.wp_parsePublic,
+      ``Perennial.wp_parseX_length, ``Perennial.wp_parseX,
+      ``Perennial.wp_parseSignature_length, ``Perennial.wp_parseSignature,
+      ``Perennial.wp_key_pair_length, ``Perennial.wp_key_pair,
       ``Perennial.wp_partial, ``Perennial.wp_evenKey, ``Perennial.wp_signature,
       ``Perennial.wp_expand, ``Perennial.wp_bind_message,
       ``Perennial.frame_bytes, ``Perennial.wp_frame,
