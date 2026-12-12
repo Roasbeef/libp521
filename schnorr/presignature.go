@@ -98,6 +98,27 @@ func (p *PreSignature) Adapt(secret *p521.PrivateKey) (*Signature, error) {
 	return &Signature{data: sig}, nil
 }
 
+// AdaptVerified completes the pre-signature like Adapt, but first requires
+// that the secret multiplies G to the adaptor point, and returns the
+// signature only if Verify accepts it for the message and public key.
+func (p *PreSignature) AdaptVerified(secret *p521.PrivateKey, msg []byte,
+	pub, adaptor *p521.PublicKey) (*Signature, error) {
+
+	x := SerializePubKey(pub)
+	if p == nil || secret == nil || x == nil || adaptor == nil {
+		return nil, errors.New("missing completion input")
+	}
+
+	sig, ok := curve.ShakeProfile().AdaptVerified([66]byte(x), msg,
+		[67]byte(adaptor.SerializeCompressed()), p.data,
+		[66]byte(secret.Serialize()))
+	if !ok {
+		return nil, errors.New("completed signature does not verify")
+	}
+
+	return &Signature{data: sig}, nil
+}
+
 // Extract recovers the adaptor secret from the pre-signature and the
 // signature completed from it. It fails unless the recovered scalar
 // multiplies G to the given adaptor point.

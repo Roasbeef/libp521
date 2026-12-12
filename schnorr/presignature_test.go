@@ -260,3 +260,58 @@ func TestParsePreSignature(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestAdaptVerified checks the self-verifying completion through the API.
+func TestAdaptVerified(t *testing.T) {
+	priv, pub := adaptorKeys(t, 3)
+	msg := []byte("commitment")
+	parities := map[byte]bool{}
+	for _, v := range []byte{2, 5, 7, 11, 254} {
+		secret, adaptor := adaptorKeys(t, v)
+		pre, err := PreSign(priv, msg, adaptor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parities[pre.Serialize()[0]] = true
+
+		sig, err := pre.AdaptVerified(secret, msg, pub, adaptor)
+		want, _ := pre.Adapt(secret)
+		if err != nil || !sig.IsEqual(want) || !sig.Verify(msg, pub) {
+			t.Fatal("checked completion")
+		}
+	}
+	if !parities[2] || !parities[3] {
+		t.Fatal("missing a nonce parity")
+	}
+
+	secret, adaptor := adaptorKeys(t, 7)
+	wrongSecret, wrongAdaptor := adaptorKeys(t, 8)
+	_, pub5 := adaptorKeys(t, 5)
+	pre, err := PreSign(priv, msg, adaptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tampered := pre.Serialize()
+	tampered[100] ^= 1
+	bad, err := ParsePreSignature(tampered)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var none *PreSignature
+	for name, f := range map[string]func() (*Signature, error){
+		"wrong secret":  func() (*Signature, error) { return pre.AdaptVerified(wrongSecret, msg, pub, adaptor) },
+		"wrong point":   func() (*Signature, error) { return pre.AdaptVerified(secret, msg, pub, wrongAdaptor) },
+		"wrong key":     func() (*Signature, error) { return pre.AdaptVerified(secret, msg, pub5, adaptor) },
+		"wrong message": func() (*Signature, error) { return pre.AdaptVerified(secret, nil, pub, adaptor) },
+		"tampered":      func() (*Signature, error) { return bad.AdaptVerified(secret, msg, pub, adaptor) },
+		"nil pre":       func() (*Signature, error) { return none.AdaptVerified(secret, msg, pub, adaptor) },
+		"nil secret":    func() (*Signature, error) { return pre.AdaptVerified(nil, msg, pub, adaptor) },
+		"nil key":       func() (*Signature, error) { return pre.AdaptVerified(secret, msg, nil, adaptor) },
+		"nil point":     func() (*Signature, error) { return pre.AdaptVerified(secret, msg, pub, nil) },
+	} {
+		if sig, err := f(); err == nil || sig != nil {
+			t.Fatal(name)
+		}
+	}
+}
