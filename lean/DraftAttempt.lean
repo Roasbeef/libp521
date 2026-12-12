@@ -50,6 +50,11 @@ private theorem pair_at (sp : Profile) (g : Roster) (m : Bytes) (pairs : List By
     simp
   simp [la,lc,first,second,guard,unpack_compressed a ha.2 ha.1.ne',unpack_compressed c hc.2 hc.1.ne']
 
+private theorem accepted {p : Prop} [Decidable p] {x : Unit}
+    (h : (guard p : Option Unit) = some x) : p := by
+  by_contra bad
+  simp [guard,bad] at h
+
 private theorem started (sp : Profile) (g : Roster) (i d : Nat) (bound : Option Bytes)
     (fresh : Bytes) (t : Secrets) (ok : start sp g i d bound fresh = some t) :
     (0 < d ∧ d < n) ∧ g.keys[i]? = some (compressed d) ∧
@@ -61,9 +66,6 @@ private theorem started (sp : Profile) (g : Roster) (i d : Nat) (bound : Option 
   obtain ⟨k,key,rest⟩ := Option.bind_eq_some_iff.mp rest
   obtain ⟨_,eq,rest⟩ := Option.bind_eq_some_iff.mp rest
   obtain ⟨_,nonzero,value⟩ := Option.bind_eq_some_iff.mp rest
-  have accepted {p : Prop} [Decidable p] {x : Unit} (h : (guard p : Option Unit) = some x) : p := by
-    by_contra bad
-    simp [guard,bad] at h
   have secret := accepted hd
   rw [← Option.some.inj value]
   have same := accepted eq
@@ -103,11 +105,60 @@ theorem attempt_finish (sp : Profile) (g : Roster) (i d : Nat) (bound : Option B
     Triple.finish_exact _ _ _ _ _ _ _ _ hd.2 ha.2 hc.2 data.2 (by omega) trace]
   simp only [signed,Nat.mod_mod]
 
+private theorem roster_lengths (sp : Profile) (keys : List Bytes) (g : Roster)
+    (made : roster sp keys = some g) : g.weights.length = g.keys.length := by
+  unfold roster at made
+  obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp made
+  obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp rest
+  obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp rest
+  obtain ⟨_,_,result⟩ := Option.bind_eq_some_iff.mp rest
+  rw [← Option.some.inj result]
+  simp
+
+-- Once Start succeeds on a constructed roster, there is a weight
+-- for this signer. The local check cannot introduce a new failure.
+theorem attempt_success (sp : Profile) (keys : List Bytes) (g : Roster) (i d : Nat)
+    (bound : Option Bytes) (fresh m : Bytes) (t : Secrets) (pairs : List Bytes)
+    (made : roster sp keys = some g) (ok : start sp g i d bound fresh = some t) :
+    (attempt sp (some t) d m pairs).2.isSome ↔
+      (bound = none ∨ bound = some m) ∧ pairs[i]? = some t.pair ∧
+      (prepare sp g m pairs).isSome := by
+  obtain ⟨_,key,_,_,_,group,msg,pos⟩ := started sp g i d bound fresh t ok
+  constructor
+  · intro good
+    obtain ⟨z,h⟩ := Option.isSome_iff_exists.mp good
+    change share sp t d m pairs = some z at h
+    unfold share at h
+    simp only [pos,group,msg] at h
+    obtain ⟨_,hm,rest⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨_,slot,rest⟩ := Option.bind_eq_some_iff.mp rest
+    obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp rest
+    obtain ⟨r,prep,_⟩ := Option.bind_eq_some_iff.mp rest
+    exact ⟨accepted hm,accepted slot,Option.isSome_iff_exists.mpr ⟨r,prep⟩⟩
+  · rintro ⟨matchesMsg,slot,valid⟩
+    obtain ⟨r,prep⟩ := Option.isSome_iff_exists.mp valid
+    have idx : i < g.weights.length := by
+      rw [roster_lengths sp keys g made]
+      exact List.getElem?_eq_some_iff.mp key |>.choose
+    rw [attempt_exact sp g i d bound fresh m t pairs r g.weights[i] ok matchesMsg slot
+      prep (List.getElem?_eq_getElem idx)]
+    rfl
+
+theorem assembled_success (sp : Profile) (keys : List Bytes) (g : Roster) (i d : Nat)
+    (bound : Option Bytes) (fresh m : Bytes) (t : Secrets) (peers pairs : List Bytes)
+    (made : roster sp keys = some g) (ok : start sp g i d bound fresh = some t)
+    (full : assemble g.keys.length i t.pair peers = some pairs) :
+    (attempt sp (some t) d m pairs).2.isSome ↔
+      (bound = none ∨ bound = some m) ∧ (prepare sp g m pairs).isSome := by
+  rw [attempt_success sp keys g i d bound fresh m t pairs made ok,
+    and_iff_right (local_slot _ _ _ _ _ full)]
+
 end P521.Spec
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.attempt_exact, ``P521.Spec.attempt_finish] do
+  for name in [``P521.Spec.attempt_exact, ``P521.Spec.attempt_finish,
+      ``P521.Spec.attempt_success, ``P521.Spec.assembled_success] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

@@ -916,6 +916,55 @@ theorem attempt_finish (sp : Profile) (g : Roster) (i d : Nat) (bound : Option B
 </details>
 
 <details>
+<summary>When can signing fail after a successful start?</summary>
+
+For a roster built by the draft, every signer has a weight. Once
+`assemble` puts the local pair in its slot, signing succeeds exactly
+when the message respects the binding and `prepare` succeeds. The
+[proof](../../../lean/DraftAttempt.lean) derives the local check
+from the response equation.
+
+```lean
+theorem attempt_success (sp : Profile) (keys : List Bytes) (g : Roster) (i d : Nat)
+    (bound : Option Bytes) (fresh m : Bytes) (t : Secrets) (pairs : List Bytes)
+    (made : roster sp keys = some g) (ok : start sp g i d bound fresh = some t) :
+    (attempt sp (some t) d m pairs).2.isSome ↔
+      (bound = none ∨ bound = some m) ∧ pairs[i]? = some t.pair ∧
+      (prepare sp g m pairs).isSome := by
+  obtain ⟨_,key,_,_,_,group,msg,pos⟩ := started sp g i d bound fresh t ok
+  constructor
+  · intro good
+    obtain ⟨z,h⟩ := Option.isSome_iff_exists.mp good
+    change share sp t d m pairs = some z at h
+    unfold share at h
+    simp only [pos,group,msg] at h
+    obtain ⟨_,hm,rest⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨_,slot,rest⟩ := Option.bind_eq_some_iff.mp rest
+    obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp rest
+    obtain ⟨r,prep,_⟩ := Option.bind_eq_some_iff.mp rest
+    exact ⟨accepted hm,accepted slot,Option.isSome_iff_exists.mpr ⟨r,prep⟩⟩
+  · rintro ⟨matchesMsg,slot,valid⟩
+    obtain ⟨r,prep⟩ := Option.isSome_iff_exists.mp valid
+    have idx : i < g.weights.length := by
+      rw [roster_lengths sp keys g made]
+      exact List.getElem?_eq_some_iff.mp key |>.choose
+    rw [attempt_exact sp g i d bound fresh m t pairs r g.weights[i] ok matchesMsg slot
+      prep (List.getElem?_eq_getElem idx)]
+    rfl
+
+theorem assembled_success (sp : Profile) (keys : List Bytes) (g : Roster) (i d : Nat)
+    (bound : Option Bytes) (fresh m : Bytes) (t : Secrets) (peers pairs : List Bytes)
+    (made : roster sp keys = some g) (ok : start sp g i d bound fresh = some t)
+    (full : assemble g.keys.length i t.pair peers = some pairs) :
+    (attempt sp (some t) d m pairs).2.isSome ↔
+      (bound = none ∨ bound = some m) ∧ (prepare sp g m pairs).isSome := by
+  rw [attempt_success sp keys g i d bound fresh m t pairs made ok,
+    and_iff_right (local_slot _ _ _ _ _ full)]
+```
+
+</details>
+
+<details>
 <summary>Why the local response matches its slot in a checked round</summary>
 
 [SessionRound.lean](../../../lean/SessionRound.lean) fixes the signer

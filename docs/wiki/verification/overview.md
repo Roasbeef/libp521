@@ -1233,7 +1233,13 @@ and weight lookup must succeed. The proof recovers the local nonce
 points from the serialized pair and shows that the computed response
 passes `checkShare`. Given a callback trace with those same scalar
 inputs, `attempt_finish` derives the same output bytes. `start_finish`
-uses the same nonce scalars across both traces. Relating the
+uses the same nonce scalars across both traces.
+
+For a constructed roster and successful start, `attempt_success`
+gives an equivalence. The message must match any prior binding, the
+local pair must occupy its slot, and preparation must succeed.
+`assembled_success` uses the completed roster to discharge the slot
+check. Neither theorem assumes successful self-verification. Relating the
 whole public session to those inputs is a separate obligation.
 
 [`checked_share_points`](../../../lean-goose/ShareWire.lean) recovers

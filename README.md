@@ -321,6 +321,7 @@ message modes. The [draft](lean/DraftStart.lean) recovers the same
 nonce pair or rejects a zero scalar for a matched signer.
 The [local signing proof](lean/DraftAttempt.lean) matches the draft
 response to a callback trace with the same secrets and round values.
+It also characterizes signing failure after successful draft setup.
 For a checked round with matching start and finish traces, the
 [slot proof](lean/SessionRound.lean) identifies the callback output
 with the response bytes at the local signer's index.
