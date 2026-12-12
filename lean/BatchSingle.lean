@@ -71,6 +71,30 @@ private theorem count_failures (items : List WireItem) (rows : List WeightedRow)
       rw [rest.mpr few,add_zero,term,h]
       simp
 
+theorem ordered_facts (items : List WireItem) (draws : List Bytes)
+    (rows : List WeightedRow) (weights : List Nat)
+    (trace : orderedDraws items draws rows weights) :
+    List.Forall₂ (inputRow shake) items rows ∧
+    (∀ r ∈ rows, represented r ∧ r.2 < n) ∧
+    (∀ r ∈ rows, 0 < r.2 ∧ r.2 < n) := by
+  obtain ⟨len,position,_,sampled,order,bounds⟩ := trace
+  have inputs : List.Forall₂ (inputRow shake) items rows :=
+    List.forall₂_iff_get.mpr ⟨len,position⟩
+  have ready : ∀ r ∈ rows, represented r ∧ r.2 < n := by
+    intro row hr
+    refine ⟨?_,bounds row hr⟩
+    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem hr
+    obtain ⟨r,s,_,_,width,_,eq⟩ := position i (by omega) hi
+    exact (prepared_valid shake _ _ r s width _ _ eq).1
+  refine ⟨inputs,ready,?_⟩
+  intro row hr
+  refine ⟨?_,bounds row hr⟩
+  have mem : row.2 ∈ rows.map Prod.snd := List.mem_map_of_mem hr
+  rw [← order] at mem
+  rcases List.mem_cons.mp mem with one | later
+  · rw [one]; decide
+  exact positive _ _ sampled _ later
+
 -- After parsing and sampling succeed, one bad signature cannot
 -- cancel with any of the valid signatures, wherever it appears.
 theorem single_failure {α : Type} (scalar : α → Nat) (point : α → Triple)
@@ -82,30 +106,15 @@ theorem single_failure {α : Type} (scalar : α → Nat) (point : α → Triple)
     batch shake items draws = some ok ∧
       (ok = true ↔ (items.map passes).count false = 0) := by
   refine ⟨ordered_result _ _ _ _ _ _ _ _ trace check,?_⟩
-  obtain ⟨len,position,_,sampled,order,bounds⟩ := trace
-  have inputs : List.Forall₂ (inputRow shake) items rows :=
-    List.forall₂_iff_get.mpr ⟨len,position⟩
-  have ready : ∀ r ∈ rows, represented r ∧ r.2 < n := by
-    intro row hr
-    refine ⟨?_,bounds row hr⟩
-    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem hr
-    obtain ⟨r,s,_,_,width,_,eq⟩ := position i (by omega) hi
-    exact (prepared_valid shake _ _ r s width _ _ eq).1
+  obtain ⟨inputs,ready,bounds⟩ := ordered_facts _ _ _ _ trace
   rw [weighted_exact scalar point ts rows ok ready check]
-  apply count_failures _ _ inputs _ few
-  intro row hr
-  refine ⟨?_,bounds row hr⟩
-  have mem : row.2 ∈ rows.map Prod.snd := List.mem_map_of_mem hr
-  rw [← order] at mem
-  rcases List.mem_cons.mp mem with one | later
-  · rw [one]; decide
-  exact positive _ _ sampled _ later
+  exact count_failures _ _ inputs bounds few
 
 end P521.Spec.Batch
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.Batch.single_failure] do
+  for name in [``P521.Spec.Batch.ordered_facts, ``P521.Spec.Batch.single_failure] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

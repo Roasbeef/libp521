@@ -1152,6 +1152,18 @@ the weighted result therefore agrees with checking every item, even
 when several signatures are identical. This argument needs no
 probability assumption and makes no claim about multiple failures.
 
+For several failures, [`ordered_bound`](../../../lean/BatchBound.lean)
+uses the actual rows and shows that the observed boolean is the
+cancellation test at the recorded weights. It counts assignments
+of the remaining coefficients with the first weight fixed at one.
+If a sampled position has a nonzero residual, overwrite its weight
+with any legal value. An accepting assignment can be recovered from
+the other positions by uniqueness, and the overwritten position
+stores the extra value. This injection gives the factor of $n-1$.
+When only the first residual is nonzero there are no accepting
+assignments. Converting the count to a probability requires an
+independent uniform reader conditioned on successful sampling.
+
 The [draft cases](../../../lean/BatchCases.lean) distinguish a malformed
 equation anywhere in the list from a sampling error. For nonempty
 parsed inputs, `draw_failure` characterizes the latter by a short list

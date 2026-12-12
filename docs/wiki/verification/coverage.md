@@ -41,6 +41,7 @@ shared definitions. The body count stays the same.
 | Schnorr signing | [`signResult_trace`](../../../lean-goose/SignWire.lean) | [`signTrace_exact`](../../../lean/SignExact.lean) |
 | Batch preparation | [`prepareRow_exact`](../../../lean-goose/RowWire.lean) | [`prepare_exact`](../../../lean/RowExact.lean) |
 | Ordered batch inputs | [`ordered_batch`](../../../lean-goose/BatchOrder.lean) | [`ordered_result`](../../../lean/DraftBatch.lean) |
+| Invalid batch, successful sampling | [`ordered_batch`](../../../lean-goose/BatchOrder.lean) | [`ordered_bound`](../../../lean/BatchBound.lean) |
 | At most one failed signature | [`ordered_batch`](../../../lean-goose/BatchOrder.lean) | [`single_failure`](../../../lean/BatchSingle.lean) |
 | Completed batch draws | [`successful_batch`](../../../lean-goose/WeightWire.lean) | [`prepared_batch_exact`](../../../lean/WeightExact.lean) |
 | Session construction | [`context_roster`](../../../lean-goose/ContextRoster.lean) | [`new_round_roster`](../../../lean-goose/OpenRound.lean) |

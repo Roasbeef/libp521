@@ -193,8 +193,10 @@ from the Go result. The [draft case analysis](lean/BatchCases.lean)
 covers empty and singleton batches, malformed equations and failed
 coefficient sampling. Both builds check the [same transcript](lean/BatchDraws.lean).
 [One failing signature](lean/BatchSingle.lean) forces rejection in
-any position after successful parsing and sampling. The distribution
-of draws remains open.
+any position after successful parsing and sampling.
+The [counting proof](lean/BatchBound.lean) bounds the fraction of
+legal coefficient assignments that can accept a fixed invalid batch
+by $1/(n-1)$. Uniform independent sampling remains a caller assumption.
 
 The [HD split](lean-goose/Split.lean) and [hash-to-scalar](lean-goose/HashScalar.lean)
 proofs depend on the expansion callback and Go slice-to-array

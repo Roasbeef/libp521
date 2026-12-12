@@ -434,6 +434,18 @@ Since Eᵢ has prime order n, at most one of the n − 1 possible values
 can give O. For any fixed invalid batch, the chance of acceptance is
 therefore at most 1/(n − 1) given successful independent uniform draws.
 
+For $k$ sampled positions let $W=\{1,\ldots,n-1\}^k$.
+Let $A$ contain exactly those assignments in $W$ that accept this
+fixed invalid batch. The [counting proof](../../../lean/BatchBound.lean)
+establishes
+
+$$
+(n-1)|A|\le |W|.
+$$
+
+It counts legal coefficient values. The reader must still supply
+independent uniform bytes for the probability bound above.
+
 [Batch.lean](../../../lean/Batch.lean) proves the residual identity,
 completeness and uniqueness of a cancelling coefficient. The probability
 argument assumes the sampling conditions above. See the
@@ -733,24 +745,93 @@ theorem single_failure {α : Type} (scalar : α → Nat) (point : α → Triple)
     batch shake items draws = some ok ∧
       (ok = true ↔ (items.map passes).count false = 0) := by
   refine ⟨ordered_result _ _ _ _ _ _ _ _ trace check,?_⟩
-  obtain ⟨len,position,_,sampled,order,bounds⟩ := trace
-  have inputs : List.Forall₂ (inputRow shake) items rows :=
-    List.forall₂_iff_get.mpr ⟨len,position⟩
-  have ready : ∀ r ∈ rows, represented r ∧ r.2 < n := by
-    intro row hr
-    refine ⟨?_,bounds row hr⟩
-    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem hr
-    obtain ⟨r,s,_,_,width,_,eq⟩ := position i (by omega) hi
-    exact (prepared_valid shake _ _ r s width _ _ eq).1
+  obtain ⟨inputs,ready,bounds⟩ := ordered_facts _ _ _ _ trace
   rw [weighted_exact scalar point ts rows ok ready check]
-  apply count_failures _ _ inputs _ few
-  intro row hr
-  refine ⟨?_,bounds row hr⟩
-  have mem : row.2 ∈ rows.map Prod.snd := List.mem_map_of_mem hr
-  rw [← order] at mem
-  rcases List.mem_cons.mp mem with one | later
-  · rw [one]; decide
-  exact positive _ _ sampled _ later
+  exact count_failures _ _ inputs bounds few
+```
+
+</details>
+
+<details>
+<summary>Counting accepting assignments for a fixed invalid batch</summary>
+
+`Draw` indexes the nonzero scalars starting at zero. Its successor
+is the coefficient used in the equation. The first residual is
+separate because its weight is always one.
+
+```lean
+abbrev Draw := Fin (n-1)
+
+def cancels {k : Nat} (first : curve.Point) (errors : Fin k → curve.Point)
+    (weights : Fin k → Draw) :=
+  first + ∑ i, (weights i).val.succ • errors i = 0
+
+theorem cancellation_bound {k : Nat} (first : curve.Point) (errors : Fin k → curve.Point)
+    (invalid : first ≠ 0 ∨ ∃ i, errors i ≠ 0) :
+    Nat.card {w : Fin k → Draw // cancels first errors w} * (n-1) ≤
+      Nat.card (Fin k → Draw) := by
+  classical
+  by_cases later : ∃ i, errors i ≠ 0
+  · obtain ⟨i,bad⟩ := later
+    let A := {w : Fin k → Draw // cancels first errors w}
+    let put := fun p : A × Draw => Function.update p.1.val i p.2
+    have inj : Function.Injective put := by
+      rintro ⟨a,x⟩ ⟨b,y⟩ eq
+      change Function.update a.val i x = Function.update b.val i y at eq
+      apply Prod.ext
+      · apply Subtype.ext
+        apply restore first errors i bad _ _ a.property b.property
+        intro j ne
+        simpa only [Function.update_of_ne ne] using congrFun eq j
+      · simpa only [Function.update_self] using congrFun eq i
+    have count := Nat.card_le_card_of_injective put inj
+    rw [Nat.card_prod,Nat.card_fin] at count
+    exact count
+  have bad := invalid.resolve_right later
+  push Not at later
+  have empty : IsEmpty {w : Fin k → Draw // cancels first errors w} := by
+    refine ⟨fun w => bad ?_⟩
+    simpa [cancels,later] using w.property
+  simp
+
+theorem ordered_bound {α : Type} (scalar : α → Nat) (point : α → Triple)
+    (ts : List α) (ok : Bool) (items : List WireItem) (draws : List Bytes)
+    (head : WeightedRow) (tail : List WeightedRow) (weights : List Nat)
+    (trace : orderedDraws items draws (head :: tail) weights)
+    (check : weightedCheck scalar point ts (head :: tail) ok)
+    (bad : ∃ item ∈ items, passes item = false) :
+    let first := residual (interpret head)
+    let rows := tail.map interpret
+    let errors := fun i => residual (rows.get i)
+    (∃ w : Fin rows.length → Draw,
+      (∀ i, (rows.get i).weight = (w i).val.succ) ∧
+      (ok = true ↔ cancels first errors w)) ∧
+    Nat.card {w : Fin rows.length → Draw // cancels first errors w} * (n-1) ≤
+      Nat.card (Fin rows.length → Draw) := by
+  intro first rows errors
+  obtain ⟨inputs,ready,bounds⟩ := ordered_facts _ _ _ _ trace
+  constructor
+  · have legal (i : Fin rows.length) :
+        0 < (rows.get i).weight ∧ (rows.get i).weight < n := by
+      obtain ⟨row,mem,eq⟩ := List.mem_map.mp (show rows.get i ∈ tail.map interpret from
+        List.get_mem rows i)
+      rw [← eq]
+      exact bounds row (List.mem_cons_of_mem _ mem)
+    let w : Fin rows.length → Draw := fun i =>
+      ⟨(rows.get i).weight - 1,by have := legal i; omega⟩
+    have order (i) : (rows.get i).weight = (w i).val.succ := by
+      exact (Nat.succ_pred_eq_of_pos (legal i).1).symm
+    have unit : (interpret head).weight = 1 :=
+      (List.cons.inj trace.2.2.2.2.1).1.symm
+    refine ⟨w,order,?_⟩
+    rw [weighted_exact scalar point ts _ _ ready check]
+    exact (cancels_iff _ rows w unit order).symm
+  apply cancellation_bound
+  obtain ⟨row,mem,nz⟩ := failed_row items _ inputs bad
+  rcases List.mem_cons.mp mem with rfl | later
+  · exact Or.inl nz
+  obtain ⟨i,eq⟩ := List.mem_iff_get.mp later
+  exact Or.inr ⟨i,by unfold errors; rw [eq]; exact nz⟩
 ```
 
 </details>
