@@ -81,7 +81,7 @@ private theorem run_result (sp : Profile) (s : Session) (c : Cache) (clean : Cle
     · simp [cached,b]
   exact (fixed f tf).trans (fixed t fun _ _ h => h).symm
 
-private theorem invalid (sp : Profile) (s : Session) (bad : ¬s.valid) :
+theorem invalid_start (sp : Profile) (s : Session) (bad : ¬s.valid) :
     start sp s.group s.index s.secret s.message s.fresh = none := by
   unfold start
   by_cases h : 0 < s.secret ∧ s.secret < n ∧ s.fresh.size = 32
@@ -137,7 +137,7 @@ private theorem replay_one (sp : Profile) (d : Nat) (cmd : Command) (st : State)
         rw [eq_of_mem_support_pure _ reach]
         refine ⟨clean,fun _ _ h => h,?_⟩
         intro f _ _
-        simp only [replayStep,invalid (cached sp f) _ bad]
+        simp only [replayStep,invalid_start (cached sp f) _ bad]
 
 def replayPlay (sp : Profile) (d : Nat) (strategy : Strategy) :
     Nat → List Reply → State → List Reply × State

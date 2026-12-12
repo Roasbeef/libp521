@@ -138,6 +138,17 @@ replacement of repeated answers.
   start on a constructed roster, `rejected_finish_iff` characterizes a
   rejected draft attempt and the resulting spent slot. These trace
   implications hold separately for each expansion profile.
+* [MuSigSupport](MuSigSupport.lean) proves the converse for profiles
+  that return 98 bytes on every request for that width. From an
+  empty state, a public history is possible exactly when it has a
+  consistent replay.
+  [MuSigReach](MuSigReach.lean) uses the SHAKE256 length theorem to
+  realize a traced local pair and share in the cached game. The two
+  commands must match the trace. The proof assumes that all existing
+  cache entries agree with SHAKE256. The same condition permits a
+  failed start or a rejection after a successful start on a
+  constructed roster.
+  These are support results and give no distributional equivalence.
 * [MuSigHistory](MuSigHistory.lean) reconstructs the public handle
   list for a fixed strategy. Every successful share in either nonce
   game has a matching start, with no intervening finish on that

@@ -1089,6 +1089,71 @@ proves the numerator is $sq+s(s-1)$.
 
 </details>
 
+### Does every replay occur in the game?
+
+Suppose we already have a table and a seed list that reproduce a
+history $H$. Could the lazy oracle have sampled those answers?
+For a profile that returns exactly 98 bytes for every input when
+asked for 98,
+[`support_iff_replays`](../../../lean-vcv/MuSigSupport.lean)
+proves both directions from an empty state.
+
+$$
+H\in\mathrm{supp}(\mathrm{transcript}_{\mathrm{cached}})
+\iff \mathrm{Replays}(H).
+$$
+
+```lean
+theorem support_iff_replays (sp : Profile) (wide : FullWidth sp) (d : Nat)
+    (a : Strategy) (steps : Nat) (h : List Reply) :
+    h ∈ support (transcript run sp d a steps [] ⟨∅,[],[]⟩) ↔ Replays sp d a steps h := by
+```
+
+Read the forward direction as the replay proof above. For the reverse
+direction, start with an empty cache. On each miss, choose the exact
+98 bytes dictated by the replay. Every block can occur, including
+one with leading zeros. On a hit, [`Agrees`](../../../lean-vcv/MuSigSupport.lean)
+ensures the stored answer is already the one we need. This argument
+also works when a probe and a signer read the same address.
+
+**Try it.** Probe the same address twice. The public handle checks
+accept any two probe answers. Can different answers occur in the
+cached game?
+
+<details><summary>Use the equivalence to prove the answers agree</summary>
+
+```sh
+lake env lean --stdin <<'EOF'
+import Security
+open P521 P521.Spec P521.Spec.Security.MuSig OracleComp
+
+def probeTwice : Strategy := fun _ => .probe none .first []
+
+example (d : Nat) (x y : Bytes)
+    (ok : [.answer y, .answer x] ∈
+      support (transcript run shake d probeTwice 2 [] ⟨∅,[],[]⟩)) :
+    x = y := by
+  rw [support_iff_replays shake shake_full] at ok
+  obtain ⟨f,us,_,len,h⟩ := ok
+  obtain ⟨u,v,rfl⟩ := List.length_eq_two.mp len
+  simp only [replayPublic,probeTwice,replayStep,List.cons.injEq,Reply.answer.injEq] at h
+  exact h.2.1.symm.trans h.1
+EOF
+```
+
+The rewrite replaces the probability experiment with a replay.
+Both commands now read from the same fixed table. The final line
+uses the two equalities with that table entry. The history is
+newest first, so the first equality in `h` describes the second
+answer.
+
+</details>
+
+With fresh resampling, [`fresh_outside`](../../../lean-vcv/MuSigSupport.lean)
+bounds the probability of a history outside the cached game's
+support by the same prior-hit budget. Membership alone gives no
+useful lower bound on the probability of any one history.
+
 ### Where do the Go traces enter?
 
 Take a local signer at roster position $i=1$ with no earlier
@@ -1119,9 +1184,25 @@ and preparation of the round. A failure leaves the new slot spent.
 
 The Go and VCVio proofs meet at deterministic draft operations.
 The [public Go session proof](../../../lean-goose/SessionCalls.lean#L50-L57)
-specializes the shared trace to SHAKE256. An ideal run uses a
-profile built from its own sampled cache. Replaying both kinds of trace
-doesn't establish that they have the same distribution.
+specializes the shared trace to SHAKE256. [`shake_size`](../../../lean/HDWidth.lean)
+supplies the output length required by the support proof.
+
+Now fix a successful trace. The strategy must ask for its start,
+then immediately finish the new handle with the same message and
+pair list as the trace. [`session_support`](../../../lean-vcv/MuSigReach.lean)
+proves that the game can return the exact public pair and local
+share together. With a fixed tape it uses the trace's actual
+32-byte seed, consumes the handle and preserves earlier handles.
+The game models the two local commands. The trace also contains
+peer shares and a final signature, which the game doesn't generate.
+
+The proof assumes that every existing cache entry agrees with
+SHAKE256. An empty cache satisfies this condition. An unrelated
+entry might never be read, so agreement everywhere is sufficient
+and may be stronger than needed. With a supplied state the conclusion
+covers the two new commands only. It doesn't establish that the
+game generated the earlier history or that the two profiles have
+the same distribution.
 
 ### Which session produced this share?
 
@@ -1342,6 +1423,11 @@ open P521.Spec
 #print axioms Security.MuSig.adaptive_transcript
 #print axioms Security.MuSig.play_replay
 #print axioms Security.MuSig.fresh_replay_bound
+#print axioms Security.MuSig.support_iff_replays
+#print axioms Security.MuSig.fresh_outside
+#print axioms Security.MuSig.session_support
+#print axioms Security.MuSig.start_rejection_support
+#print axioms Security.MuSig.finish_rejection_support
 #print axioms Security.MuSig.session_replay
 #print axioms Security.MuSig.rejected_finish_iff
 #print axioms Security.MuSig.transcript_authorized

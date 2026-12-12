@@ -23,7 +23,9 @@ session through the ideal-oracle security proofs. The
 forger with bounded signing and XOF queries in terms of the probability
 of solving a P-521 discrete logarithm. The
 [MuSig2 nonce game](lean-vcv/MuSigReplay.lean) replays an adaptive
-session history against one fixed table. The
+session history against one fixed table. The [support proof](docs/wiki/verification/vcvio.md#does-every-replay-occur-in-the-game)
+shows when the game can produce the exact pair and local share
+from a Go session trace. The
 [handle history](docs/wiki/verification/vcvio.md#which-session-produced-this-share)
 links each successful local share to the pair issued for its session.
 The [public transcript proof](lean-vcv/MuSigSession.lean) follows a selected signer

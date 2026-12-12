@@ -34,6 +34,7 @@ import MuSigShare
 import MuSigTranscript
 import MuSigSession
 import MuSigReplayTrace
+import MuSigReach
 import MuSigHistory
 import NormalizedSchnorr
 import SchnorrOracle
@@ -157,6 +158,20 @@ run_cmd do
       ``P521.Spec.Security.MuSig.rejected_start,
       ``P521.Spec.Security.MuSig.rejected_finish_iff,
       ``P521.Spec.Security.MuSig.session_replay,
+      ``P521.Spec.Security.MuSig.invalid_start,
+      ``P521.Spec.Security.MuSig.agrees_empty,
+      ``P521.Spec.Security.MuSig.step_support,
+      ``P521.Spec.Security.MuSig.play_support,
+      ``P521.Spec.Security.MuSig.replay_support,
+      ``P521.Spec.Security.MuSig.support_iff_replays,
+      ``P521.Spec.Security.MuSig.fresh_outside,
+      ``P521.Spec.Security.MuSig.cached_empty,
+      ``P521.Spec.Security.MuSig.shake_full,
+      ``P521.Spec.Security.MuSig.shake_replay,
+      ``P521.Spec.Security.MuSig.pair_support,
+      ``P521.Spec.Security.MuSig.session_support,
+      ``P521.Spec.Security.MuSig.start_rejection_support,
+      ``P521.Spec.Security.MuSig.finish_rejection_support,
       ``P521.Spec.Security.MuSig.Issued.accepts,
       ``P521.Spec.Security.MuSig.play_handles,
       ``P521.Spec.Security.MuSig.transcript_authorized,

@@ -752,6 +752,15 @@ seed draws and length fields that fit the framing. The experiment
 keeps the binding and challenge hashes fixed. Unforgeability against
 malicious co-signers remains open.
 
+For the SHAKE256 profile the [converse](../verification/vcvio.md#does-every-replay-occur-in-the-game)
+also holds. A consistent replay from an empty state gives a possible
+history in the cached game. [`session_support`](../../../lean-vcv/MuSigReach.lean)
+realizes the local pair and share from a successful session trace
+for matching consecutive start and finish commands. When the game
+resumes, the proof assumes all existing cache entries agree with
+SHAKE256. This says nothing about the relative probabilities of
+those histories.
+
 The [public history proof](../verification/vcvio.md#which-session-produced-this-share)
 checks each successful share against the roster slot, message
 policy and pair from its own NonceGen call. A failed signing attempt
