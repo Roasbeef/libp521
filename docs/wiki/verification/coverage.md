@@ -33,6 +33,7 @@ shared definitions. The body count stays the same.
 | HD master with a fresh independent prefix | [Constructor trace](../../../lean-goose/MasterWire.lean) | [`master_wire_gap`](../../../lean-vcv/MasterExposure.lean) bounds tests of the encoded result, including rejection. |
 | Derive calls | [`wp_private_step` and `wp_public_step`](../../../lean-goose/ChildCalls.lean) | [`private_ready` and `public_ready`](../../../lean/HDWidth.lean) |
 | Hardened sibling replies | [Private child trace](../../../lean-goose/HDWire.lean) | [`child_reply` and `wire_hardened`](../../../lean-vcv/SiblingWire.lean) include rejection in the serialized sibling game. |
+| Paths below an exposed hardened child | [Private steps](../../../lean-goose/ChildCalls.lean) | [`walkLog_trace` and `shared_tree`](../../../lean-vcv/TreeExposure.lean) connect a traced suffix to the logged walk and bound the ideal experiment under one master. |
 | Private child | [`private_child_trace`](../../../lean-goose/HDWire.lean) | [`privateTrace_exact`](../../../lean/HDExact.lean) |
 | Watch-only account key | [`wp_neuter`](../../../lean-goose/NodePublic.lean) and [`normal_input`](../../../lean-goose/HDWire.lean) | [`account_key` and `watch_account`](../../../lean/AccountKey.lean) |
 | Normal branch after a private prefix | [Private and public traces](../../../lean-goose/ChildCalls.lean) | [`account_branches`](../../../lean/AccountPath.lean) |

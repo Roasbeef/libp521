@@ -9,6 +9,7 @@ import MasterExposure
 import SiblingWire
 import MasterGuess
 import MasterShared
+import TreeExposure
 import FreshDraw
 import HardenedWide
 import SchnorrPhysical
@@ -174,6 +175,18 @@ run_cmd do
       ``P521.Spec.HDOracle.Multi.master_change,
       ``P521.Spec.HDOracle.Multi.master_gap_shared,
       ``P521.Spec.HDOracle.Multi.shared_hardened,
+      ``P521.Spec.HDOracle.Multi.other_label,
+      ``P521.Spec.HDOracle.Multi.guesses_cons,
+      ``P521.Spec.HDOracle.Multi.ProbeBudget.guesses_le,
+      ``P521.Spec.HDOracle.Multi.shared_of_guesses,
+      ``P521.Spec.HDOracle.Multi.walkLog_result,
+      ``P521.Spec.HDOracle.Multi.walkLog_length,
+      ``P521.Spec.HDOracle.Multi.play_descend,
+      ``P521.Spec.HDOracle.Multi.walkLog_trace,
+      ``P521.Spec.HDOracle.Multi.walkLog_guesses,
+      ``P521.Spec.HDOracle.Multi.Tree.guess_bound,
+      ``P521.Spec.HDOracle.Multi.tree_budget,
+      ``P521.Spec.HDOracle.Multi.shared_tree,
       ``P521.Spec.HDOracle.Multi.master_runs,
       ``P521.Spec.HDOracle.Multi.wire_hardened,
       ``P521.Spec.HDOracle.Multi.master_hardened,

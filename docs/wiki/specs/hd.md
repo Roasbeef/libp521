@@ -756,6 +756,15 @@ each reference run, [`shared_hardened`](../../../lean-vcv/MasterShared.lean)
 adds at most $q/256^w$ to the bound. The allowed length range alone
 doesn't imply that a seed is uniform.
 
+The caller may also choose [paths below those children](../verification/vcvio.md#which-reads-count-as-seed-guesses)
+after seeing prior replies. In [`shared_tree`](../../../lean-vcv/TreeExposure.lean),
+$k$ counts distinct hardened first indices and $q$ bounds explicit
+probes. Once the caller knows a child's private key and chain code,
+it can derive any normal or hardened descendant. The proof keeps
+these reads in the transcript. Their labels exclude a master query,
+so they add nothing to the seed-guessing term. The first edge must
+still be hardened.
+
 For a valid seed length, [`master_reject`](../../../lean-vcv/MasterExposure.lean)
 gives the exact rejection probability $(Q+1)/M$ under the same
 independent-prefix assumption, where $Q=\lfloor M/n\rfloor$.

@@ -18,7 +18,7 @@ how we get bytes from a hash. Here's what we want to know in each case.
 | Draft | What changed | What the proof measures |
 | --- | --- | --- |
 | [Schnorr](../specs/schnorr.md) | Wide draws, x-only points and a masked secret in the nonce input | Forging a signature on a new message, including the cost of changing the draw distribution |
-| [HD derivation](../specs/hd.md) | A 98-byte tweak input followed by a 64-byte chain code | Distinguishing up to $k$ hardened siblings from simulated children |
+| [HD derivation](../specs/hd.md) | A 98-byte tweak input followed by a 64-byte chain code | Distinguishing real and simulated children after a hardened first step |
 | [MuSig2](../specs/musig2.md) | Two wide nonce draws, with or without a message at nonce creation | Handle consumption, prior nonce queries and what repeated shares imply |
 
 The [Go inventory](coverage.md) asks whether the implementation computes
@@ -32,7 +32,15 @@ Start with the [two reads](#run-a-two-query-experiment), then try
 [deriving a child](#follow-a-hardened-hd-exposure) or
 [preparing a nonce](#follow-a-musig2-session). Pause at each question
 before opening the answer. The Lean excerpts come from the linked
-modules. To try the examples locally, run this from the repository root.
+modules. If you already know VCVio, jump straight to a runnable proof.
+
+| Try changing | Predict what happens |
+| --- | --- |
+| [The number of signing calls](#where-the-wide-reduction-costs-probability) | How much does a repeated message cost? |
+| [The paths below a hardened child](#which-reads-count-as-seed-guesses) | Which reads can guess the seed? |
+| [The handle bound](#can-a-retry-produce-a-share) | Can a failed signing attempt leave a usable nonce? |
+
+To run the examples locally, start at the repository root.
 
 ```sh
 cd lean-vcv
@@ -698,6 +706,115 @@ caller supplies the rest of the table and stream tails. Interpreting
 them as an ideal XOF requires consistent random streams. A length
 check alone cannot establish seed entropy.
 
+### Which reads count as seed guesses?
+
+Ask for `m/7'/1/2'`, then `m/7'/1/3'`. Both requests start with
+the same hardened child. Suppose every step succeeds. How many
+distinct first children, descendant reads and explicit probes
+does this take?
+
+The [path strategy](../../../lean-vcv/TreeExposure.lean) has three
+commands. In `derive`, the first index must be hardened. The remaining
+path can mix normal and hardened indices. An empty path asks for
+the first child itself.
+
+```lean
+inductive Tree where
+  | done (bit : Bool)
+  | ask (msg : Bytes) (len : Nat) (next : Bytes → Tree)
+  | derive (i : Index) (path : List Nat) (next : Option Node → Tree)
+```
+
+<details><summary>Trace the two requests through the cache</summary>
+
+| Request | First child | Reads below that child |
+| --- | --- | --- |
+| `m/7'/1/2'` | Draw and cache `m/7'` | `1`, then `2'` |
+| `m/7'/1/3'` | Reuse `m/7'` | `1` again, then `3'` |
+
+One sibling draw, four descendant reads, zero explicit probes.
+The second read for `1` gets the same bytes. If the first child
+was rejected, both requests would return `none` with no descendant
+reads. A zero child further down the path stops that walk after
+logging the read that produced it.
+
+[`Tree.compile`](../../../lean-vcv/TreeExposure.lean) translates the
+first step into a sibling request and the rest into raw queries.
+The continuation sees only the final result.
+
+```lean
+  | .derive i path next => .reveal i fun parent =>
+      descend id parent path fun out => compile id (next out)
+```
+
+</details>
+
+Here is the distinction that matters for the bound. Let $L$ be the
+full probe log and $G(L)$ the entries that could be master addresses.
+If we log a path's reads to get $L'$, then
+
+$$
+G(L')=G(L),\qquad |L'|\leq |L|+|\mathrm{path}|.
+$$
+
+The [first equality](../../../lean-vcv/TreeExposure.lean) follows
+from the labels. Neither `hd/normal` nor `hd/hardened` can equal
+`hd/master`. The [length bound](../../../lean-vcv/Descendant.lean)
+allows the walk to stop early.
+
+```lean
+theorem walkLog_guesses (s : Profile) (parent : Option Node) (path : List Nat)
+    (log : List Bytes) :
+    guesses s (walkLog s parent path log).2 = guesses s log := by
+```
+
+**Try it.** Check the explicit probe budget for the two requests
+below. Then replace `.done true`
+with `.ask #[] 1 fun _ => .done true`. Which number in the proof
+has to change?
+
+```sh
+lake env lean --stdin <<'EOF'
+import Security
+open P521.Spec.HDOracle.Multi
+
+def cousins : Tree :=
+  let i : Index := ⟨2^31 + 7, by decide⟩
+  .derive i [1, 2^31 + 2] fun _ =>
+    .derive i [1, 2^31 + 3] fun _ => .done true
+
+example : cousins.Fits 0 := by
+  simp [cousins, Tree.Fits]
+EOF
+```
+
+<details><summary>Check the budget and follow it into the theorem</summary>
+
+Change `Fits 0` to `Fits 1`. The strategy charges every explicit
+`ask`, even one with an empty address. The proof allows us to use
+that conservative count for $q$. The first-child budget stays $k=1$.
+
+[`play_descend`](../../../lean-vcv/Descendant.lean) proves that
+running the compiled suffix gives the same reply and log as
+walking the draft's private derivation steps. The cache and sibling
+tape pass through unchanged. [`walkLog_trace`](../../../lean-vcv/TreeExposure.lean)
+identifies the corresponding serialized output for a valid starting
+node and in-range indices, given the private-step traces.
+
+[`shared_tree`](../../../lean-vcv/TreeExposure.lean) now uses the
+same bound as `shared_hardened`. In our original example the term
+$q/256^w$ vanishes. The solver still sees all four descendant
+reads. Filtering the log inside the game could let a later sibling
+request overwrite an answer the strategy already saw.
+
+The example checks the command budget. The theorem quantifies over
+all strategies that meet it, including ones that choose the next
+path from the previous reply. It protects one master with a hardened
+first edge. It makes no claim that descendants of an exposed private
+key remain secret.
+
+</details>
+
 ### What changes for a normal child?
 
 Now change `m/7'` to `m/7`. The xpub and index suffice to compute the
@@ -750,6 +867,54 @@ applies the induction hypothesis to the remaining commands.
     obtain ⟨⟨reply, st'⟩, reached, mem⟩ := mem_support_bind_peel _ _ reach
     exact ih _ _ (step_preserves_spent _ _ _ _ _ _ gone _ reached) mem
 ```
+
+</details>
+
+### Can a retry produce a share?
+
+For an allocated handle $h$, write $S'=S.\mathrm{consume}(h)$.
+We want to prove that for **any** message $m$ and pair list $P$,
+
+$$
+\Pr[\mathrm{finish}(S',h,m,P)\text{ rejects}]=1.
+$$
+
+Lean gives a stronger conclusion. The entire computation equals
+`pure` of the rejection and the next state. Try to prove the example
+using just [these two lemmas](../../../lean-vcv/MuSigInteractive.lean).
+
+```lean
+theorem consume_spent (st : State) (h : Nat) (bound : h < st.handles.length) :
+    (st.consume h).spent h := List.getElem?_set_self bound
+
+theorem finish_rejected_spent (nonce : NonceAlgorithm) (sp : Profile) (secret : Nat)
+    (st : State) (h : Nat) (m : Bytes) (pairs : List Bytes) (gone : st.spent h) :
+    step nonce sp secret (.finish h m pairs) st = pure (.rejected, st.consume h) := by
+```
+
+<details><summary>Compose the two lemmas and run the proof</summary>
+
+```sh
+lake env lean --stdin <<'EOF'
+import Security
+open P521 P521.Spec P521.Spec.Security.MuSig
+
+example (nonce : NonceAlgorithm) (sp : Profile) (d : Nat)
+    (st : State) (h : Nat) (m : Bytes) (pairs : List Bytes)
+    (allocated : h < st.handles.length) :
+    step nonce sp d (.finish h m pairs) (st.consume h) =
+      pure (.rejected, (st.consume h).consume h) := by
+  apply finish_rejected_spent
+  exact consume_spent st h allocated
+EOF
+```
+
+Read the tactics backwards. The goal after `apply` is
+`(st.consume h).spent h`. The second line supplies exactly that
+fact. Try removing the `allocated` hypothesis and the final argument
+to `consume_spent`. Lean still needs a proof that the index is in
+range. An immediate `finish` at an out-of-range index also rejects,
+but there was no slot to clear. A later `begin` could allocate it.
 
 </details>
 
@@ -913,6 +1078,8 @@ open P521.Spec
 #print axioms HDOracle.Multi.master_hardened
 #print axioms HDOracle.Multi.wire_hardened
 #print axioms HDOracle.Multi.shared_hardened
+#print axioms HDOracle.Multi.walkLog_trace
+#print axioms HDOracle.Multi.shared_tree
 #print axioms Security.MuSig.adaptive_transcript
 #print axioms Security.MuSig.ShareFork.success_le_dlog
 #print axioms Security.MuSig.TranscriptFork.recorded_wins

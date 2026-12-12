@@ -25,9 +25,11 @@ of solving a P-521 discrete logarithm. The
 [MuSig2 replay](lean-vcv/MuSigSession.lean) follows a selected signer
 from a successful session trace to the share equation used in the
 [three-transcript reduction](lean-vcv/MuSigTranscript.lean). The
-[HD experiment](lean-vcv/SiblingWire.lean) starts from the serialized
-master result and accounts for repeated requests and rejected children
-under one parent.
+[HD experiment](lean-vcv/TreeExposure.lean) follows paths that start
+with a hardened child of one master. Try [two paths with a shared
+prefix](docs/wiki/verification/vcvio.md#which-reads-count-as-seed-guesses)
+or [prove a MuSig2 retry fails](docs/wiki/verification/vcvio.md#can-a-retry-produce-a-share)
+in Lean.
 
 ## Proposed Bitcoin protocols
 

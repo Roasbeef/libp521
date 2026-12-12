@@ -188,6 +188,15 @@ replacement of repeated answers.
   `q / 256^w` for this change. `opening_trace` identifies the parent
   on the programmed table. `shared_hardened` includes this loss in
   the discrete-log reduction.
+* [Descendant](Descendant.lean) compiles a private suffix into raw
+  reads. `play_descend` preserves the result and the complete log.
+  [TreeExposure](TreeExposure.lean) lets the caller pick successive
+  paths based on earlier replies. `shared_tree` charges one sibling
+  draw per distinct hardened first index and counts explicit probes
+  in the seed-guessing bound. Later steps use either derivation label,
+  so they can't read the master address. The solver still sees them.
+  Try the [two paths](../docs/wiki/verification/vcvio.md#which-reads-count-as-seed-guesses)
+  that start at the same child.
 
 [SchnorrRoute](SchnorrRoute.lean) routes the real public auxiliary and
 key-bound challenge addresses to typed cells in a bounded random XOF.

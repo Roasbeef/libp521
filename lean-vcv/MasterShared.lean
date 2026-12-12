@@ -18,14 +18,16 @@ set_option exponentiation.threshold 2048
 
 def masterAddr (s : Profile) (seed : Bytes) := query s "hd/master" [seed]
 
-private theorem distinct (s : Profile) (seed : Bytes) (xs : List Bytes) :
-    query s "hd/hardened" xs ≠ masterAddr s seed := by
+theorem other_label (s : Profile) (seed : Bytes) (label : String) (xs : List Bytes)
+    (size : (text label).size < 2^64) (ne : label ≠ "hd/master") :
+    query s label xs ≠ masterAddr s seed := by
   intro h
-  have eq := (Security.domain_inj
-    (by decide : (text "hd/hardened").size < 2^64)
-    (by decide : (text "hd/master").size < 2^64)
+  exact ne (Security.domain_inj size (by decide : (text "hd/master").size < 2^64)
     (by decide : 162 < 2^64) (by decide : 162 < 2^64) h).1
-  contradiction
+
+private theorem distinct (s : Profile) (seed : Bytes) (xs : List Bytes) :
+    query s "hd/hardened" xs ≠ masterAddr s seed :=
+  other_label s seed _ xs (by decide) (by decide)
 
 private theorem commute (s : Profile) (a b : Bytes) (r t : Stream) (ne : a ≠ b) :
     program (program s b t) a r = program (program s a r) b t := by
@@ -164,19 +166,39 @@ theorem reference_eq (cc : Block 64) (setup : PublicSetup) (k : Nat) :
   intro x
   cases masterBytes cc x <;> simp only [wireExperiment,bind_assoc,pure_bind,reference,Opening.replay]
 
+-- Filter only for the seed-guessing argument. The sibling game still
+-- checks every logged address before it programs a new child.
+def guesses (s : Profile) (log : List Bytes) : List Bytes := by
+  classical
+  exact log.filter fun m => decide (∃ seed, m = masterAddr s seed)
+
+theorem guesses_cons (s : Profile) (log : List Bytes) (m : Bytes)
+    (miss : ∀ seed, m ≠ masterAddr s seed) :
+    guesses s (m :: log) = guesses s log := by
+  classical
+  simp [guesses,miss]
+
+def guessCount : Option Opening → Nat
+  | none => 0
+  | some o => (guesses o.setup.table (reference (some o)).2).length
+
 private theorem changed (w : Nat) (cc : Block 64) (o : Option Opening) :
     Pr{let z ← $ᵗ SeedDraw w}[shared (be w z.val) cc o ≠ (reference o).1] ≤
-      ((reference o).2.length : ℝ≥0∞) / (256^w : Nat) := by
+      (guessCount o : ℝ≥0∞) / (256^w : Nat) := by
+  classical
   cases o with
   | none => simp [shared,reference]
   | some o =>
-    refine le_trans ?_ (guess_bound o.setup.table w (reference (some o)).2)
+    refine le_trans ?_ (guess_bound o.setup.table w (guesses o.setup.table (reference (some o)).2))
     apply prEvent_mono
     intro z diff
     by_contra miss
     have h := until_probe o.parent o.setup.tail (be w z.val)
       (masterStream o.setup.table (be w z.val) cc o.x) o.setup.strategy
-      o.setup.table [] (fun _ => none) o.coins miss
+      o.setup.table [] (fun _ => none) o.coins (by
+        intro hit
+        apply miss
+        exact List.mem_filter.mpr ⟨hit,decide_eq_true (Exists.intro (be w z.val) rfl)⟩)
     exact diff (congrArg Prod.fst h.2)
 
 def coupledMaster (w : Nat) (cc : Block 64) (setup : PublicSetup) (k : Nat) :
@@ -188,8 +210,19 @@ def coupledMaster (w : Nat) (cc : Block 64) (setup : PublicSetup) (k : Nat) :
 def ProbeBudget (cc : Block 64) (setup : PublicSetup) (k q : Nat) : Prop :=
   ∀ o ∈ support (openings cc setup k), (reference o).2.length ≤ q
 
-theorem master_change (w : Nat) (cc : Block 64) (setup : PublicSetup) (k q : Nat)
-    (budget : ProbeBudget cc setup k q) :
+def GuessBudget (cc : Block 64) (setup : PublicSetup) (k q : Nat) : Prop :=
+  ∀ o ∈ support (openings cc setup k), guessCount o ≤ q
+
+theorem ProbeBudget.guesses_le {cc : Block 64} {setup : PublicSetup} {k q : Nat}
+    (h : ProbeBudget cc setup k q) : GuessBudget cc setup k q := by
+  intro o ho
+  refine le_trans ?_ (h o ho)
+  cases o with
+  | none => exact Nat.zero_le _
+  | some o => exact List.length_filter_le _ _
+
+private theorem change_of_guesses (w : Nat) (cc : Block 64) (setup : PublicSetup) (k q : Nat)
+    (budget : GuessBudget cc setup k q) :
     Pr{let b ← coupledMaster w cc setup k}[b.1 ≠ b.2] ≤ (q : ℝ≥0∞) / (256^w : Nat) := by
   unfold coupledMaster
   apply prEvent_bind_le_of_forall_le_of_support
@@ -199,8 +232,13 @@ theorem master_change (w : Nat) (cc : Block 64) (setup : PublicSetup) (k q : Nat
   have := budget o ho
   gcongr
 
-theorem master_gap_shared (w : Nat) (cc : Block 64) (setup : PublicSetup) (k q : Nat)
+theorem master_change (w : Nat) (cc : Block 64) (setup : PublicSetup) (k q : Nat)
     (budget : ProbeBudget cc setup k q) :
+    Pr{let b ← coupledMaster w cc setup k}[b.1 ≠ b.2] ≤ (q : ℝ≥0∞) / (256^w : Nat) :=
+  change_of_guesses w cc setup k q budget.guesses_le
+
+private theorem gap_of_guesses (w : Nat) (cc : Block 64) (setup : PublicSetup) (k q : Nat)
+    (budget : GuessBudget cc setup k q) :
     ENNReal.absDiff Pr{let b ← coupledMaster w cc setup k}[b.1 = true]
       Pr{let b ← ($ᵗ Wide) >>= fun x => wireExperiment setup k (masterBytes cc x)}[b = true] ≤
         (q : ℝ≥0∞) / (256^w : Nat) := by
@@ -213,7 +251,7 @@ theorem master_gap_shared (w : Nat) (cc : Block 64) (setup : PublicSetup) (k q :
       (fun o => by
         simp only [map_eq_bind_pure_comp,Function.comp_def,OracleComp.prEvent_bind_const])
     simpa only [coupledMaster,prEvent_norm] using fixed
-  have bound := master_change w cc setup k q budget
+  have bound := change_of_guesses w cc setup k q budget
   rw [← eq,ENNReal.absDiff_le_iff]
   constructor
   · refine le_trans ?_ (add_le_add le_rfl bound)
@@ -225,13 +263,20 @@ theorem master_gap_shared (w : Nat) (cc : Block 64) (setup : PublicSetup) (k q :
     intro b hb same
     exact (Classical.not_not.mp same).trans hb
 
+theorem master_gap_shared (w : Nat) (cc : Block 64) (setup : PublicSetup) (k q : Nat)
+    (budget : ProbeBudget cc setup k q) :
+    ENNReal.absDiff Pr{let b ← coupledMaster w cc setup k}[b.1 = true]
+      Pr{let b ← ($ᵗ Wide) >>= fun x => wireExperiment setup k (masterBytes cc x)}[b = true] ≤
+        (q : ℝ≥0∞) / (256^w : Nat) :=
+  gap_of_guesses w cc setup k q budget.guesses_le
+
 local instance : SampleableType Scalar := SampleableType.ofFintype _
 
 /-- The seed is uniform and independent of the fresh master prefix,
-    fixed chain code and public setup. The log counts raw probes only. -/
-theorem shared_hardened (w : Nat) (length : 32 ≤ w ∧ w ≤ 64)
+    fixed chain code and public setup. Only possible master queries count here. -/
+theorem shared_of_guesses (w : Nat) (length : 32 ≤ w ∧ w ≤ 64)
     (cc : Block 64) (setup : PublicSetup) (k q : Nat)
-    (budget : ProbeBudget cc setup k q) :
+    (budget : GuessBudget cc setup k q) :
     let sim := parents >>= fun d => simulate (compressed d.val,cc.val) setup k
     ENNReal.absDiff Pr{let b ← coupledMaster w cc setup k}[b.1 = true]
       Pr{let b ← sim}[b.1 = true] ≤
@@ -243,9 +288,20 @@ theorem shared_hardened (w : Nat) (length : 32 ≤ w ∧ w ≤ 64)
   -- witnesses its wire theorem. The coupled game samples all seeds.
   have valid : 32 ≤ (be w 0).size ∧ (be w 0).size ≤ 64 := by simpa [be] using length
   exact (ENNReal.absDiff_triangle _ _ _).trans (add_le_add
-    (master_gap_shared w cc setup k q budget)
+    (gap_of_guesses w cc setup k q budget)
     (wire_hardened (be w 0) cc valid (masterBytes cc)
       (master_runs shake _ cc valid) setup k))
+
+theorem shared_hardened (w : Nat) (length : 32 ≤ w ∧ w ≤ 64)
+    (cc : Block 64) (setup : PublicSetup) (k q : Nat)
+    (budget : ProbeBudget cc setup k q) :
+    let sim := parents >>= fun d => simulate (compressed d.val,cc.val) setup k
+    ENNReal.absDiff Pr{let b ← coupledMaster w cc setup k}[b.1 = true]
+      Pr{let b ← sim}[b.1 = true] ≤
+      (q : ℝ≥0∞) / (256^w : Nat) +
+      ((Security.drawEpsilon + 1 / (n : ℝ≥0∞)) + ((k : ℝ≥0∞) * prefixLoss +
+        Pr{let ok ← dlogExperiment generator (solver cc.val setup k)}[ok = true])) :=
+  shared_of_guesses w length cc setup k q budget.guesses_le
 
 end
 end P521.Spec.HDOracle.Multi
