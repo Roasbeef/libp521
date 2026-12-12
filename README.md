@@ -118,3 +118,6 @@ The [key method proofs](lean-goose/KeyMethods.lean) follow
 `PrivateKey.PubKey` into the curve package and cover public key and
 signature equality. Those comparisons and the [HD key type check](lean-goose/NodeKind.lean)
 still assume Go equality for fixed-size byte arrays.
+The [HD constructor proof](lean-goose/PrivateNode.lean) covers the
+zero scalar error and the layout of a private node. For `NewMaster`,
+the proof currently covers only invalid seed lengths.

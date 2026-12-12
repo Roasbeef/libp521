@@ -299,6 +299,20 @@ for `[67]byte` and `[132]byte`, respectively. The
 assumption to distinguish an all-zero key from a private key with a
 zero prefix.
 
+The [HD constructor](../../../lean-goose/PrivateNode.lean) checks
+whether all 66 input bytes are zero. Under the corresponding Go
+equality premise, zero returns a nil node and the specified error.
+Otherwise the copy leaves the prefix byte zero, writes the input into
+the remaining 66 bytes and preserves the chain code. The resulting
+node passes `IsPrivate` under the 67-byte equality premise. A nonzero
+input can still exceed the group order. The caller must supply a
+reduced scalar.
+
+For `NewMaster`, a seed shorter than 32 bytes or longer than 64 bytes
+returns a nil node and the specified seed length error. This proof
+needs no array equality. Expansion and splitting for accepted seed
+lengths remain open.
+
 The [infinity test](../../../lean-goose/Parameters.lean) proves the
 translated method returns the result of comparing Z with the zero array.
 It assumes `go.IsStrictlyComparable field.ty field`, the Go equality rule
@@ -391,8 +405,8 @@ proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 95 translated bodies, 42 have audited proofs under the
-stated input and semantics assumptions. Thirteen more depend on array
-equality, and 40 have no refinement theorem yet. Another 20 remain
+stated input and semantics assumptions. Fourteen more depend on array
+equality, and 39 still lack a proof for all inputs. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

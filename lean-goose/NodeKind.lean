@@ -18,7 +18,7 @@ theorem wp_isPrivate_nil :
   wp_end
 
 -- This tests the representation tag and excludes the zero value.
--- Canonical scalar validation belongs to the node constructor.
+-- The derivation code reduces the scalar before constructing a node.
 theorem wp_isPrivate (l : Loc) (k : ExtendedKey) (dq : DFrac)
     [go.IsStrictlyComparable (go.ArrayType 67 go.byte) (GoArray w8 67)] :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.bip32 ∗ l ↦{dq} k }}

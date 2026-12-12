@@ -8,7 +8,7 @@ import ScalarMul
 import ParseScalar
 import Initialize
 import KeyMethods
-import NodeKind
+import PrivateNode
 import Lean
 
 open Lean Elab Command in
@@ -35,6 +35,8 @@ run_cmd do
       ``Perennial.wp_public_equal_nil, ``Perennial.wp_public_equal_other_nil, ``Perennial.wp_public_equal,
       ``Perennial.wp_signature_equal_nil, ``Perennial.wp_signature_equal_other_nil,
       ``Perennial.wp_signature_equal, ``Perennial.wp_isPrivate_nil, ``Perennial.wp_isPrivate,
+      ``Perennial.wp_newMaster_bad_length, ``Perennial.wp_privateKey_zero,
+      ``Perennial.wp_privateKey, ``Perennial.wp_isPrivate_constructed,
       ``Perennial.wp_private_bytes, ``Perennial.wp_public_bytes,
       ``Perennial.wp_signature_bytes, ``Perennial.wp_chainCode_nil, ``Perennial.wp_chainCode,
       ``Perennial.wp_signedDigit, ``Perennial.wp_scalar_bit,

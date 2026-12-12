@@ -110,7 +110,9 @@ for the assumptions and input ranges behind the entries below.
 
 - `ExtendedKey.ChainCode` has [`wp_chainCode_nil` and `wp_chainCode`](../../../lean-goose/ChainCode.lean).
 - `ExtendedKey.IsPrivate` has [`wp_isPrivate`](../../../lean-goose/NodeKind.lean) conditional on Go equality for `[67]byte`, with separate proofs for nil receivers.
-- Translated with proof open — `split`, `privateKey`, `NewMaster`, `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`, `ExtendedKey.ECPrivKey`, `ExtendedKey.ECPubKey`.
+- `privateKey` has [`wp_privateKey_zero` and `wp_privateKey`](../../../lean-goose/PrivateNode.lean) conditional on Go equality for `[66]byte`. The same file proves `wp_isPrivate_constructed` under the `[67]byte` premise.
+- `NewMaster` remains open for valid lengths. [`wp_newMaster_bad_length`](../../../lean-goose/PrivateNode.lean) covers both length errors.
+- Translated with proof open — `split`, `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`, `ExtendedKey.ECPrivKey`, `ExtendedKey.ECPubKey`.
 
 ## Root key package
 
