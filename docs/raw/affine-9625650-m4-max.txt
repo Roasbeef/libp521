@@ -1,0 +1,111 @@
+go version go1.27.3 darwin/arm64
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkAffine/Add-16         	   12782	     28065 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Double-16      	   13100	     27469 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarBaseMult-16         	    2222	    162519 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarMult-16             	     511	    703033 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bench
+cpu: Apple M4 Max
+BenchmarkP521/Add-16     	   12640	     28368 ns/op	    1248 B/op	      15 allocs/op
+BenchmarkP521/Double-16  	   13191	     27303 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/ScalarBaseMult-16         	    1989	    184327 ns/op	     696 B/op	       9 allocs/op
+BenchmarkP521/ScalarMult-16             	     568	    637081 ns/op	     840 B/op	      10 allocs/op
+BenchmarkSecp256k1/Add-16               	   45950	      7743 ns/op	     576 B/op	      12 allocs/op
+BenchmarkSecp256k1/Double-16            	   48238	      7606 ns/op	     384 B/op	       8 allocs/op
+BenchmarkSecp256k1/ScalarBaseMult-16    	   18294	     19600 ns/op	     192 B/op	       4 allocs/op
+BenchmarkSecp256k1/ScalarMult-16        	    5428	     70104 ns/op	     384 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkAffine/Add-16         	   12966	     27764 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Double-16      	   13099	     27514 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarBaseMult-16         	    2193	    163858 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarMult-16             	     506	    710157 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bench
+cpu: Apple M4 Max
+BenchmarkP521/Add-16     	   12726	     28241 ns/op	    1248 B/op	      15 allocs/op
+BenchmarkP521/Double-16  	   13202	     27270 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/ScalarBaseMult-16         	    1988	    181339 ns/op	     696 B/op	       9 allocs/op
+BenchmarkP521/ScalarMult-16             	     574	    625355 ns/op	     840 B/op	      10 allocs/op
+BenchmarkSecp256k1/Add-16               	   46228	      7740 ns/op	     576 B/op	      12 allocs/op
+BenchmarkSecp256k1/Double-16            	   47490	      7665 ns/op	     384 B/op	       8 allocs/op
+BenchmarkSecp256k1/ScalarBaseMult-16    	   18363	     19731 ns/op	     192 B/op	       4 allocs/op
+BenchmarkSecp256k1/ScalarMult-16        	    5295	     70441 ns/op	     384 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkAffine/Add-16         	   12901	     27882 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Double-16      	   13095	     27510 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarBaseMult-16         	    2217	    162469 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarMult-16             	     512	    706586 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bench
+cpu: Apple M4 Max
+BenchmarkP521/Add-16     	   12856	     28024 ns/op	    1248 B/op	      15 allocs/op
+BenchmarkP521/Double-16  	   13117	     27401 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/ScalarBaseMult-16         	    2014	    181321 ns/op	     696 B/op	       9 allocs/op
+BenchmarkP521/ScalarMult-16             	     573	    628899 ns/op	     840 B/op	      10 allocs/op
+BenchmarkSecp256k1/Add-16               	   46430	      7751 ns/op	     576 B/op	      12 allocs/op
+BenchmarkSecp256k1/Double-16            	   47092	      7632 ns/op	     384 B/op	       8 allocs/op
+BenchmarkSecp256k1/ScalarBaseMult-16    	   18456	     19472 ns/op	     192 B/op	       4 allocs/op
+BenchmarkSecp256k1/ScalarMult-16        	    5125	     70004 ns/op	     384 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkAffine/Add-16         	   12958	     27760 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Double-16      	   13088	     27519 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarBaseMult-16         	    2230	    162904 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarMult-16             	     507	    709466 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bench
+cpu: Apple M4 Max
+BenchmarkP521/Add-16     	   12706	     28299 ns/op	    1248 B/op	      15 allocs/op
+BenchmarkP521/Double-16  	   13122	     27384 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/ScalarBaseMult-16         	    1987	    181420 ns/op	     696 B/op	       9 allocs/op
+BenchmarkP521/ScalarMult-16             	     574	    626926 ns/op	     840 B/op	      10 allocs/op
+BenchmarkSecp256k1/Add-16               	   46468	      7792 ns/op	     576 B/op	      12 allocs/op
+BenchmarkSecp256k1/Double-16            	   46452	      7763 ns/op	     384 B/op	       8 allocs/op
+BenchmarkSecp256k1/ScalarBaseMult-16    	   17827	     19990 ns/op	     192 B/op	       4 allocs/op
+BenchmarkSecp256k1/ScalarMult-16        	    5106	     70504 ns/op	     384 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkAffine/Add-16         	   12871	     27984 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/Double-16      	   12987	     27740 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarBaseMult-16         	    2239	    162602 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAffine/ScalarMult-16             	     511	    705303 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bench
+cpu: Apple M4 Max
+BenchmarkP521/Add-16     	   12860	     27985 ns/op	    1248 B/op	      15 allocs/op
+BenchmarkP521/Double-16  	   13225	     27211 ns/op	     840 B/op	      10 allocs/op
+BenchmarkP521/ScalarBaseMult-16         	    1980	    181041 ns/op	     696 B/op	       9 allocs/op
+BenchmarkP521/ScalarMult-16             	     574	    630084 ns/op	     840 B/op	      10 allocs/op
+BenchmarkSecp256k1/Add-16               	   45184	      7926 ns/op	     576 B/op	      12 allocs/op
+BenchmarkSecp256k1/Double-16            	   46141	      7731 ns/op	     384 B/op	       8 allocs/op
+BenchmarkSecp256k1/ScalarBaseMult-16    	   18240	     19815 ns/op	     192 B/op	       4 allocs/op
+BenchmarkSecp256k1/ScalarMult-16        	    5067	     70148 ns/op	     384 B/op	       8 allocs/op
+PASS

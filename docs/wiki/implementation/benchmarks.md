@@ -171,3 +171,24 @@ With the table ready, kG took about 9% less time than Go P-521 in
 this run. All four local operations reported zero timed allocations.
 Doubling and variable-base multiplication still missed the target.
 Absolute times differ across runs, so compare within the same run.
+
+## Affine comparison at 9625650
+
+We ran `./bench/compare.sh` after the Lean builds finished on the
+Apple M4 Max with Go 1.27.3, darwin/arm64. Each entry is the median
+of [five interleaved samples](../../raw/affine-9625650-m4-max.txt).
+The generator table was already initialized.
+
+| Operation | libp521 ns/op | Go P-521 ns/op | btcec secp256k1 ns/op |
+|---|---:|---:|---:|
+| G + P | 27,882 | 28,241 | 7,751 |
+| 2P | 27,514 | 27,303 | 7,665 |
+| kG | 162,602 | 181,339 | 19,731 |
+| kP | 706,586 | 628,899 | 70,148 |
+
+All four libp521 operations reported zero timed allocations.
+Fixed-base multiplication took 10.3% less time than Go P-521.
+Variable-base multiplication took 12.4% more and remains the largest
+gap. Addition and doubling were within 1.3% of Go P-521. The sample
+ranges overlap for addition. Compare implementations within this run
+since host load varies across runs.

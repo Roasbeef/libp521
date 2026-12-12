@@ -53,7 +53,9 @@ We aim to beat Go's `elliptic.P521()` on affine addition, doubling,
 fixed-base and variable-base multiplication. Run `./bench/compare.sh`
 for five interleaved samples and a separate btcec secp256k1 comparison.
 [Measurements and methodology](docs/wiki/implementation/benchmarks.md)
-track the gap. The [point operations](docs/wiki/implementation/points.md)
+track the gap. In the [M4 Max run](docs/wiki/implementation/benchmarks.md#affine-comparison-at-9625650),
+fixed-base multiplication took 10.3% less time than Go P-521 and
+variable-base multiplication took 12.4% more. The [point operations](docs/wiki/implementation/points.md)
 use four-bit windows for arbitrary points and a precomputed signed
 five-bit table for G. The table occupies about 360 KiB and is built at
 package initialization. The isolated benchmark module requires Go
