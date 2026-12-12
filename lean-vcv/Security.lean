@@ -42,6 +42,7 @@ import MuSigFork
 import MuSigLive
 import MuSigProfile
 import MuSigWide
+import MuSigRawLive
 import NormalizedSchnorr
 import SchnorrOracle
 import MuSigOracle
@@ -222,6 +223,25 @@ run_cmd do
       ``P521.Spec.Security.MuSig.Live.wide_gap,
       ``P521.Spec.Security.MuSig.Live.wide_live_bound,
       ``P521.Spec.Security.MuSig.Live.averaged_bound,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.route_address,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.route_sound,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.address_injective,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.adapter_cost,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Aligned.other,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Aligned.put,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.compiled_check,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.byte_gap,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.byte_bound,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.ask_prefix,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.signing_read,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.verification_read,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.submit_cost,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.raw_live_bound,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.submit_view,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.view_fixed,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.raw_trial,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.other_domain,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.raw_averaged_bound,
       ``P521.Spec.Security.MuSig.empty_transcript,
       ``P521.Spec.Security.MuSig.ShareRow.equation,
       ``P521.Spec.Security.MuSig.ShareRow.same_binding,
