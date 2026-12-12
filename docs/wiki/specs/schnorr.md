@@ -734,3 +734,62 @@ theorem unique_weight (e rest : curve.Point) (he : e ≠ 0)
 ```
 
 </details>
+
+<details>
+<summary>Comparing the draft and projective batch equations</summary>
+
+[DraftBatch.lean](../../../lean/DraftBatch.lean) requires the same
+rows in the same order and successful sampling of matching weights.
+The result concerns those weights. Randomness quality remains a
+separate assumption.
+
+```lean
+theorem batch_agrees {α : Type} (scalar : α → Nat) (point : α → Triple)
+    (ts : List α) (ok : Bool) (items : List (Bytes × Bytes × Bytes))
+    (draws : List Bytes) (weights : List Nat) (rows : List WeightedRow)
+    (inputs : List.Forall₂ (inputRow shake) items rows)
+    (sampled : (draws.take (rows.length-1)).mapM coefficient = some weights)
+    (order : 1 :: weights = rows.map Prod.snd)
+    (bounds : ∀ r ∈ rows, r.2 < n)
+    (check : weightedCheck scalar point ts rows ok) :
+    batch shake items draws = some ok := by
+  have ready : ∀ row ∈ rows, row.2 < n ∧
+      ∃ pk m r s, prepare shake pk m r s = some row.1 ∧ r.size = 66 := by
+    intro row hr
+    have present : ∃ item, inputRow shake item row := by
+      clear check bounds order sampled
+      induction inputs with
+      | nil => contradiction
+      | cons one _ ih =>
+        rcases List.mem_cons.mp hr with rfl | tail
+        · exact ⟨_,one⟩
+        exact ih tail
+    obtain ⟨item,h⟩ := present
+    obtain ⟨r,s,_,_,width,_,eq⟩ := h
+    exact ⟨bounds _ hr,_,_,r,s,eq,width⟩
+  have accepted := prepared_batch_exact scalar point ts rows ok check ready
+  have nonempty : items.isEmpty = false := by
+    have len := inputs.length_eq
+    have count := congrArg List.length order
+    simp only [List.length_map,List.length_cons] at count
+    cases items <;> simp_all only [List.length_nil,List.isEmpty_cons]
+    omega
+  have parsed : items.mapM (fun (k,m,sig) => equation shake k m sig) =
+      some (rows.map (draftRow ∘ Prod.fst)) := by
+    clear accepted check ready bounds order sampled nonempty
+    induction inputs with
+    | nil => rfl
+    | @cons item row items rows one _ ih =>
+      obtain ⟨r,s,wire,w,hr,hs,prepared⟩ := one
+      rcases item with ⟨pk,m,sig⟩
+      dsimp only at wire w prepared
+      subst sig
+      rw [List.mapM_cons,ih]
+      simp only [draft_prepare shake pk m r s w hr hs,prepared]
+      rfl
+  rw [batch_result shake items draws weights rows nonempty parsed sampled order]
+  congr 1
+  exact Bool.eq_iff_iff.mpr (by rw [decide_eq_true_eq,accepted])
+```
+
+</details>

@@ -1047,6 +1047,15 @@ exactly when the weighted residuals sum to zero. Goose and mathlib
 check the two implications in separate builds. A zero sum alone
 does not establish that every signature is valid.
 
+[`draft_prepare`](../../../lean/DraftBatch.lean) identifies each
+fixed-width draft equation with the affine version of the shared
+preparation result, including rejection. For a completed sample,
+`batch_agrees` compares the executable draft with the projective
+check. It requires a position-by-position match between inputs and
+rows, with the first weight set to one and the remaining weights
+in draw order. The membership conclusion of `successful_batch`
+alone is insufficient to supply that ordering.
+
 ### When batch verification reads randomness
 
 The [public proofs](../../../lean-goose/PublicBatch.lean) separate
