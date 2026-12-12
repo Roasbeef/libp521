@@ -230,6 +230,9 @@ share through parsing, verification and addition, then checks
 the final Schnorr verification on the serialized sum. For a common
 challenge and matching aggregate points, the [group proof](lean/AggregateCheck.lean)
 shows that checked shares yield an accepted Schnorr signature.
+The [round acceptance theorem](lean/KeySum.lean) derives those
+aggregate points from the participants and checks the two compressed
+nonce sums used in the binding hash.
 The [public collection proof](lean-goose/CombineSig.lean) tracks
 each peer slot and shows that a rejected last share leaves the
 round full without changing the cached signature.

@@ -984,6 +984,21 @@ the response after each addition. The resulting pair of 66-byte halves
 satisfies `Triple.accepts` for either nonce parity. The theorem does
 not establish that a particular Go session supplies those inputs.
 
+[`round_accepted`](../../../lean/KeySum.lean) derives the aggregate
+points from the individual triples. The sum of the unadjusted key
+terms determines the sign of every weight. Negating each term negates
+their sum, so the adjusted key has even $y$ and keeps the original
+$x$. Both nonce columns are summed before applying the binding
+coefficient. The proof checks the compressed encodings of those two
+sums, uses them in the binding hash, and derives the challenge from
+the final nonce, aggregate key and message.
+
+The theorem assumes the raw coefficients are below $n$, the stored
+weights have the prescribed sign, and the key and nonce sums pass
+the infinity checks. Each share must pass its projective equation
+with matching point representations. Deriving these inputs from the
+Go roster hash, peer messages and session state remains open.
+
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of
 zero or an already full round yields an error before any store. With
