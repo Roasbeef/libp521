@@ -220,7 +220,9 @@ the ordered list digest and signed weights through key aggregation.
 The [partial signature check](lean-goose/CheckPartial.lean) covers
 invalid point encodings and the projective verification equation for
 an in-range signer with canonical scalars and a parity bit. It assumes
-field equality and 66-byte slice conversion.
+field equality and 66-byte slice conversion. Given matching key and
+nonce points, the [share proof](lean/ShareCheck.lean) shows why
+the signer’s response satisfies the partial verification equation.
 The [combination proof](lean-goose/Combine.lean) follows each
 share through parsing, verification and addition, then checks
 the final Schnorr verification on the serialized sum.

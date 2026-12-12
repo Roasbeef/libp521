@@ -935,8 +935,16 @@ The sign applies to both nonce points. The weight already accounts
 for the aggregate key sign. The theorem requires canonical scalars,
 a one-bit sign, the initialized table, field equality and 66-byte
 slice conversion. It proves the two projective cross-product tests
-on the formula model. Relating those tests to group equality for
-every reachable point remains open.
+on the formula model.
+
+The [share proof](../../../lean/ShareCheck.lean) starts with three
+triples representing the key and the two nonce points.
+`share_check_correct` relates the cross products to group equality.
+`share_accepted` then substitutes the response from the scalar formula
+and proves acceptance for either parity. A zero response is allowed.
+These results assume that the points correspond to the signer's
+scalars. Connecting those assumptions to the public session and its
+received nonce pairs remains open.
 
 ### How Go combines the shares
 
