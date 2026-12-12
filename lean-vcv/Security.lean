@@ -1,3 +1,4 @@
+import HardenedWide
 import SchnorrPhysical
 import SchnorrFrontendSplice
 import SchnorrWireBudget
@@ -31,6 +32,11 @@ import P521WideChallenge
 open Lean Elab Command in
 run_cmd do
   for name in [
+      ``P521.Spec.HDOracle.prefix_gap,
+      ``P521.Spec.HDOracle.wide_step,
+      ``P521.Spec.HDOracle.adaptive_wide_advantage,
+      ``P521.Spec.HDOracle.hardened_162,
+      ``P521.Spec.HDOracle.prefixLoss_lt,
       ``P521.Spec.SchnorrAdapter.canonical_law,
       ``P521.Spec.SchnorrAdapter.canonical_of_law,
       ``P521.Spec.SchnorrAdapter.rolePrivate_view_nonce,

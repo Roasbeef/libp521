@@ -121,7 +121,13 @@ replacement of repeated answers.
   [HardenedExtraction](../lean/HardenedExtraction.lean) bounds the
   separate full-prefix distribution gap by less than 2^-264 and proves
   exact parent-key recovery if a *normal* child's scalar is exposed with
-  the parent xpub. Multiple hardened exposures are not covered.
+  the parent xpub. [HardenedWide](HardenedWide.lean) combines the two
+  bounds for a fresh 98-byte prefix and an independent 64-byte chain
+  code. `hardened_162` charges the simulator's recovery probability plus
+  `(256^98 % n) / 256^98`, strictly below `2^-264` for the statistical
+  term. A previously queried address retains its answer. The caller
+  supplies the rest of the table and stream tail. Multiple hardened
+  exposures are outside this game.
 
 [SchnorrRoute](SchnorrRoute.lean) routes the real public auxiliary and
 key-bound challenge addresses to typed cells in a bounded random XOF.
