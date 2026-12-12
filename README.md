@@ -101,5 +101,6 @@ still need to carry this initialization fact through their own proofs.
 
 The [field decoding model](lean-goose/DecodeValue.lean) proves that
 the nine limbs preserve the input integer and that the range checks
-accept exactly the integers below $p$. The Go decoding loop and the
-semantics of Go array equality remain open.
+accept exactly the integers below $p$. The [Go loop proof](lean-goose/DecodeLoop.lean)
+and [scalar parsing and addition proofs](lean-goose/ParseScalar.lean)
+still depend on the Go semantics of nine-word array equality.

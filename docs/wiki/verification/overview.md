@@ -244,8 +244,19 @@ Why does `decode` compare the high limb with 511 and then check for
 equality with the prime? The first check rules out every value at
 least $2^{521}$. That leaves exactly one out-of-range value,
 $p=2^{521}-1$. The theorem `canonical_words` proves this equivalence
-for Lean arrays. Connecting the Go loop to the model and establishing
-the Go array equality rule remain separate obligations.
+for Lean arrays. The [Go loop proof](../../../lean-goose/DecodeLoop.lean)
+tracks which limbs have been filled and restores ownership of the
+entire slice after each read. Both rejection branches return a zero
+array and `false`.
+
+The [scalar parser](../../../lean-goose/ParseScalar.lean) subtracts
+the group order $n$ from the decoded integer. A borrow means the
+input was below $n$. This accepts zero and rejects the entire interval
+$[n,p)$ that passed field decoding. The `AddScalars` proof follows both
+parses through the Go method calls. If either fails, the caller gets
+66 zero bytes and `false`. Otherwise it gets the big-endian encoding
+of the sum modulo $n$ and `true`. These results all depend on the
+same array equality rule as the infinity test.
 
 The [infinity test](../../../lean-goose/Parameters.lean) proves the
 translated method returns the result of comparing Z with the zero array.
@@ -334,8 +345,8 @@ proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 95 translated bodies, 42 have audited proofs under the
-stated input and semantics assumptions. One more depends on array
-equality, and 52 have no refinement theorem yet. Another 20 remain
+stated input and semantics assumptions. Five more depend on array
+equality, and 48 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

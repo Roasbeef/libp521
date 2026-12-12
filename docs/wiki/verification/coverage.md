@@ -32,7 +32,9 @@ for the assumptions and input ranges behind the entries below.
 ### [encoding.go](../../../internal/curve/encoding.go)
 
 - `SigningGroup.Key` has [`wp_group_key`](../../../lean-goose/Parameters.lean).
-- Translated with proof open — `ValidScalar`, `ValidPoint`, `ValidSignature`, `PublicKey`, `SigningGroup.Bind`, `AddScalars`, `AddGenerator`.
+- `ValidScalar` has [`wp_ValidScalar`](../../../lean-goose/ParseScalar.lean) conditional on array equality.
+- `AddScalars` has [`wp_AddScalars`](../../../lean-goose/ParseScalar.lean) conditional on array equality.
+- Translated with proof open — `ValidPoint`, `ValidSignature`, `PublicKey`, `SigningGroup.Bind`, `AddGenerator`.
 - `ReduceWide` has [`wp_ReduceWide`](../../../lean-goose/Encode.lean).
 
 ### [expand.go](../../../internal/curve/expand.go)
@@ -50,7 +52,7 @@ for the assumptions and input ranges behind the entries below.
 - `field.squares` has [`wp_field_squares`](../../../lean-goose/Squares.lean).
 - `field.inverse` has [`wp_field_inverse`](../../../lean-goose/Inverse.lean).
 - `field.bytes` has [`wp_field_bytes`](../../../lean-goose/Encode.lean).
-- `decode` has a [limb model and range criterion](../../../lean-goose/DecodeValue.lean). The translated body and Go array equality rule remain open.
+- `decode` has [`wp_decode`](../../../lean-goose/DecodeLoop.lean) conditional on array equality.
 
 ### [musig.go](../../../internal/curve/musig.go)
 
@@ -91,7 +93,7 @@ for the assumptions and input ranges behind the entries below.
 - `scalar.neg` has [`wp_scalar_neg`](../../../lean-goose/ScalarOps.lean).
 - `scalar.mul` has [`wp_scalar_mul`](../../../lean-goose/ScalarMul.lean).
 - `scalar.bytes` has [`wp_scalar_bytes`](../../../lean-goose/Encode.lean).
-- Translated with proof open — `parseScalar`.
+- `parseScalar` has [`wp_parseScalar`](../../../lean-goose/ParseScalar.lean) conditional on array equality.
 
 ### [schnorr.go](../../../internal/curve/schnorr.go)
 
