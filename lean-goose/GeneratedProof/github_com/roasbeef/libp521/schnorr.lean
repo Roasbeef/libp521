@@ -94,6 +94,46 @@ noncomputable instance BatchItem_access_store_Signature (l : Loc) (v : github_co
 end def_
 end BatchItem
 
+namespace PreSignature
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.roasbeef.libp521.schnorr.Assumptions]
+
+noncomputable instance PreSignature_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.roasbeef.libp521.schnorr.PreSignature where
+  typedPointstoDef l v dq := iprop(
+    "data" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.PreSignature go!"data" l) v.data' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance PreSignature_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.roasbeef.libp521.schnorr.PreSignature github_com.roasbeef.libp521.schnorr.PreSignature.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance PreSignature_access_load_data (l : Loc) (v : github_com.roasbeef.libp521.schnorr.PreSignature) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.PreSignature go!"data" l) v.data' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.PreSignature go!"data" l) v.data' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance PreSignature_access_store_data (l : Loc) (v : github_com.roasbeef.libp521.schnorr.PreSignature) (data' : (GoArray w8 133)) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.PreSignature go!"data" l) v.data' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.PreSignature go!"data" l) data' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with data' := data' } : github_com.roasbeef.libp521.schnorr.PreSignature) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end PreSignature
+
 namespace Signature
 section def_
 

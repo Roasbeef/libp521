@@ -29,6 +29,11 @@ noncomputable def BatchItem.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] BatchItem.ty
 
+noncomputable def PreSignature.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/roasbeef/libp521/schnorr.PreSignature" [])
+
+attribute [irreducible] PreSignature.ty
+
 noncomputable def Signature.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"github.com/roasbeef/libp521/schnorr.Signature" [])
 
@@ -44,6 +49,9 @@ noncomputable def SignOption.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] SignOption.ty
 
+@[reducible] noncomputable def PreSignatureSize [GooseExts] [GoGlobalContext] : val :=
+  #(133 : Int)
+
 @[reducible] noncomputable def PubKeyBytesLen [GooseExts] [GoGlobalContext] : val :=
   #(66 : Int)
 
@@ -52,6 +60,12 @@ attribute [irreducible] SignOption.ty
 
 noncomputable def BatchVerify [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/schnorr.BatchVerify"
+
+noncomputable def ParsePreSignature [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/schnorr.ParsePreSignature"
+
+noncomputable def PreSign [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/schnorr.PreSign"
 
 noncomputable def ParsePubKey [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/schnorr.ParsePubKey"
@@ -299,6 +313,395 @@ noncomputable def BatchVerify.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #())))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- ParsePreSignature requires a finite compressed point and a response
+    below the group order.
+
+    go: presignature.go:25:6 -/
+noncomputable def ParsePreSignature.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PreSignature.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType PreSignature.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 133 go.byte)))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")))
+  (Let "pre" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 133 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 133 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc PreSignature.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 133 go.byte)))) (Var "pre"))
+  (App (Val (GoInstruction (CompositeLiteral PreSignature.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"data")) (ElementExpression (go.GoType.ArrayType 133 go.byte) (Var "$v0")))]))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType PreSignature.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 67 go.byte)))) (Let "$s" (Var "pre")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 133 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 67))))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.ValidPoint []))) (Val #())) (Var "$a0")))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 66 go.byte)))) (Let "$s" (Var "pre")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 133 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 67))) (Val #(W64 133))))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.ValidScalar []))) (Val #())) (Var "$a0")))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PreSignature.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"noncanonical pre-signature"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType PreSignature.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 133 go.byte)))) (Pair (Var "pre") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val PreSignatureSize))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PreSignature.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"invalid pre-signature length"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType PreSignature.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PreSignature.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
+
+/-- Serialize returns a copy of the wire pre-signature.
+
+    go: presignature.go:41:23 -/
+noncomputable def PreSignature.Serialize.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "p"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "p" (App (Val (GoInstruction (GoAlloc PreSignature.ty))) (Var "p"))
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (StructFieldRef PreSignature.ty go!"data"))) (Var "p"))
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 133 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 133)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- PreSign creates a pre-signature on the exact message bytes under the
+    adaptor point T. Anyone who knows t with T = tG can complete it, and the
+    completed signature then reveals t. The nonce derivation binds T, so
+    pre-signatures under different adaptor points never share a nonce
+    derivation. CustomNonce works as it does for Sign.
+
+    go: presignature.go:50:6 -/
+noncomputable def PreSign.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "key"
+  (Lam "msg"
+  (Lam "adaptor"
+  (Lam "opts"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PreSignature.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType PreSignature.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType SignOption.ty)))) (Var "opts"))
+  (Let "adaptor" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "adaptor"))
+  (Let "msg" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "msg"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "key"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "o" (App (Val (GoInstruction (GoAlloc signOptions.ty))) (App (Val (GoInstruction (GoZeroVal signOptions.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 66 go.byte)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty) go!"Serialize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "key"))) (Val #())))
+  (Let "d" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 67 go.byte)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty) go!"SerializeCompressed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "adaptor"))) (Val #())))
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 67 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 67 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "d"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "msg"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 32 go.byte)))) (App (Val (GoInstruction (StructFieldRef signOptions.ty go!"aux"))) (Var "o")))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (Var "t"))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Profile.ty go!"PreSign"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.ShakeProfile []))) (Val #())) (Val #()))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "pre" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 133 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 133 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc PreSignature.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 133 go.byte)))) (Var "pre"))
+  (App (Val (GoInstruction (CompositeLiteral PreSignature.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"data")) (ElementExpression (go.GoType.ArrayType 133 go.byte) (Var "$v0")))]))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType PreSignature.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PreSignature.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"unable to pre-sign message"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType PreSignature.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 133 go.byte)))) (Pair (Var "pre") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 67 go.byte)))) (Pair (Var "t") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "d") (Var "$r0")))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType SignOption.ty)))) (Var "opts"))
+  (Let "opt" (App (Val (GoInstruction (GoAlloc SignOption.ty))) (App (Val (GoInstruction (GoZeroVal SignOption.ty))) (Val #())))
+  (App (App (Val (slice.forRange SignOption.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Var "o")
+  (App (App (Val (GoInstruction (GoLoad SignOption.ty))) (Var "opt")) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore SignOption.ty))) (Pair (Var "opt") (Var "$value"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "key")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "adaptor")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PreSignature.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"missing private key or adaptor point"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType PreSignature.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PreSignature.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
+
+/-- Verify checks the pre-signature against the even lift of the public key
+    and the adaptor point. Passing this check is what lets the holder of the
+    adaptor secret complete it into a signature that Verify accepts.
+
+    go: presignature.go:75:24 -/
+noncomputable def PreSignature.Verify.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "p"
+  (Lam "msg"
+  (Lam "pub"
+  (Lam "adaptor"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PreSignature.ty)))) (Var "p"))
+  (Let "adaptor" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "adaptor"))
+  (Let "pub" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "pub"))
+  (Let "msg" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "msg"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "pub"))
+  (App (App (Val (GoInstruction (FuncResolve SerializePubKey []))) (Val #())) (Var "$a0")))
+  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 67 go.byte)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty) go!"SerializeCompressed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "adaptor"))) (Val #())))
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 67 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 67 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "x")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "msg"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (Var "t"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 133 go.byte)))) (App (Val (GoInstruction (StructFieldRef PreSignature.ty go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PreSignature.ty)))) (Var "p"))))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Profile.ty go!"PreVerify"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.ShakeProfile []))) (Val #())) (Val #()))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 67 go.byte)))) (Pair (Var "t") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType PreSignature.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PreSignature.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PreSignature.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "adaptor")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "x") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))))
+
+/-- Adapt completes the pre-signature with the adaptor secret t. The result
+    is valid only if t matches the adaptor point the pre-signature was
+    verified against. Check it with Verify before relying on it.
+
+    go: presignature.go:88:24 -/
+noncomputable def PreSignature.Adapt.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "p"
+  (Lam "secret"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Signature.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Signature.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PreSignature.ty)))) (Var "p"))
+  (Let "secret" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "secret"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 133 go.byte)))) (App (Val (GoInstruction (StructFieldRef PreSignature.ty go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PreSignature.ty)))) (Var "p"))))
+  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 66 go.byte)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty) go!"Serialize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "secret"))) (Val #())))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Adapt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "sig" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 132 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 132 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Signature.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 132 go.byte)))) (Var "sig"))
+  (App (Val (GoInstruction (CompositeLiteral Signature.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"data")) (ElementExpression (go.GoType.ArrayType 132 go.byte) (Var "$v0")))]))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Signature.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Signature.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"unable to adapt pre-signature"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Signature.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 132 go.byte)))) (Pair (Var "sig") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType PreSignature.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PreSignature.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PreSignature.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "secret")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Signature.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"missing pre-signature or adaptor secret"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Signature.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Signature.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- Extract recovers the adaptor secret from the pre-signature and the
+    signature completed from it. It fails unless the recovered scalar
+    multiplies G to the given adaptor point.
+
+    go: presignature.go:104:24 -/
+noncomputable def PreSignature.Extract.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "p"
+  (Lam "sig"
+  (Lam "adaptor"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PreSignature.ty)))) (Var "p"))
+  (Let "adaptor" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "adaptor"))
+  (Let "sig" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Signature.ty)))) (Var "sig"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 67 go.byte)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty) go!"SerializeCompressed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "adaptor"))) (Val #())))
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 67 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 67 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 133 go.byte)))) (App (Val (GoInstruction (StructFieldRef PreSignature.ty go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PreSignature.ty)))) (Var "p"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 132 go.byte)))) (App (Val (GoInstruction (StructFieldRef Signature.ty go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Signature.ty)))) (Var "sig"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (Var "t"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Extract []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "secret" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$s" (Var "secret")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 66 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66)))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.ParsePrivateKey []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"signature does not reveal the adaptor secret"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "secret") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 67 go.byte)))) (Pair (Var "t") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType PreSignature.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PreSignature.ty)))) (Var "p")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PreSignature.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Signature.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Signature.ty)))) (Var "sig")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Signature.ty)))) (Val UntypedNil))))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Var "adaptor")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"missing extraction input"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
 /-- ParsePubKey lifts the x coordinate to the point with even y.
 
@@ -693,6 +1096,52 @@ attribute [instance] BatchItem.TypeAssumptions.type_repr
   BatchItem.TypeAssumptions.method_set
   BatchItem.TypeAssumptions.ptr_method_set
 
+structure PreSignature [GooseExts] where
+  mk ::
+  data' : (GoArray w8 133)
+
+noncomputable instance PreSignature.zero_val [GooseExts] : ZeroVal PreSignature :=
+  ⟨PreSignature.mk zeroValDef⟩
+
+@[reducible] noncomputable def PreSignature.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"data" (go.GoType.ArrayType 133 go.byte))]
+
+@[irreducible] noncomputable def PreSignature.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  PreSignature.fieldsUnsealed
+
+noncomputable instance equals_unfold_PreSignature [GooseExts] [GoGlobalContext] :
+    EqualsUnfold PreSignature.fields PreSignature.fieldsUnsealed :=
+  ⟨by unfold PreSignature.fields; rfl⟩
+
+@[reducible] noncomputable def PreSignature.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType PreSignature.fields)
+
+class PreSignature.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying PreSignature.underlying PreSignature
+  underlying : go.UnderlyingDirectedEq PreSignature.ty PreSignature.underlying
+  get_data : ∀ (x : PreSignature), go.IsGoStepPureDetTagged under (StructFieldGet PreSignature.underlying go!"data") #x (Val #(x.data'))
+  set_data : ∀ (x : PreSignature) (y : (GoArray w8 133)), go.IsGoStepPureDetTagged under (StructFieldSet PreSignature.underlying go!"data") (PairV #x #y) (Val #(({ x with data' := y } : PreSignature)))
+  method_set : go.MethodSetIs PreSignature.ty [(go!"Serialize", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType PreSignature.ty) [(go!"Adapt", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)] false [(go.GoType.PointerType Signature.ty), go.error]))), (go!"Extract", (some (go.signature.Signature [(go.GoType.PointerType Signature.ty), (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)] false [(go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty), go.error]))), (go!"Serialize", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Verify", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty), (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)] false [go.bool])))]
+  Serialize_unfold : MethodUnfold PreSignature.ty go!"Serialize" PreSignature.Serialize.impl
+  ptr_Adapt_unfold : MethodUnfold (go.GoType.PointerType PreSignature.ty) go!"Adapt" PreSignature.Adapt.impl
+  ptr_Extract_unfold : MethodUnfold (go.GoType.PointerType PreSignature.ty) go!"Extract" PreSignature.Extract.impl
+  ptr_Serialize_unfold : MethodUnfold (go.GoType.PointerType PreSignature.ty) go!"Serialize" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve PreSignature.ty go!"Serialize"))) (App (Val (GoInstruction (GoLoad PreSignature.ty))) (Var "$r"))))
+  ptr_Verify_unfold : MethodUnfold (go.GoType.PointerType PreSignature.ty) go!"Verify" PreSignature.Verify.impl
+
+attribute [instance] PreSignature.TypeAssumptions.type_repr
+  PreSignature.TypeAssumptions.underlying
+  PreSignature.TypeAssumptions.get_data
+  PreSignature.TypeAssumptions.set_data
+  PreSignature.TypeAssumptions.method_set
+  PreSignature.TypeAssumptions.ptr_method_set
+  PreSignature.TypeAssumptions.Serialize_unfold
+  PreSignature.TypeAssumptions.ptr_Adapt_unfold
+  PreSignature.TypeAssumptions.ptr_Extract_unfold
+  PreSignature.TypeAssumptions.ptr_Serialize_unfold
+  PreSignature.TypeAssumptions.ptr_Verify_unfold
+
 structure Signature [GooseExts] where
   mk ::
   data' : (GoArray w8 132)
@@ -788,10 +1237,13 @@ attribute [instance] SignOption.TypeAssumptions.underlying
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   BatchItem_instance : BatchItem.TypeAssumptions
+  PreSignature_instance : PreSignature.TypeAssumptions
   Signature_instance : Signature.TypeAssumptions
   signOptions_instance : signOptions.TypeAssumptions
   SignOption_instance : SignOption.TypeAssumptions
   BatchVerify_unfold : FuncUnfold BatchVerify [] BatchVerify.impl
+  ParsePreSignature_unfold : FuncUnfold ParsePreSignature [] ParsePreSignature.impl
+  PreSign_unfold : FuncUnfold PreSign [] PreSign.impl
   ParsePubKey_unfold : FuncUnfold ParsePubKey [] ParsePubKey.impl
   SerializePubKey_unfold : FuncUnfold SerializePubKey [] SerializePubKey.impl
   ParseSignature_unfold : FuncUnfold ParseSignature [] ParseSignature.impl
@@ -803,10 +1255,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_curve_Assumption : _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Assumptions
 
 attribute [instance] Assumptions.BatchItem_instance
+  Assumptions.PreSignature_instance
   Assumptions.Signature_instance
   Assumptions.signOptions_instance
   Assumptions.SignOption_instance
   Assumptions.BatchVerify_unfold
+  Assumptions.ParsePreSignature_unfold
+  Assumptions.PreSign_unfold
   Assumptions.ParsePubKey_unfold
   Assumptions.SerializePubKey_unfold
   Assumptions.ParseSignature_unfold
