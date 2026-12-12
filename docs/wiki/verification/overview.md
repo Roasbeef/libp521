@@ -697,6 +697,24 @@ slice conversion. It proves the two projective cross-product tests
 on the formula model. Relating those tests to group equality for
 every reachable point remains open.
 
+### How Go combines the shares
+
+[`wp_combine`](../../../lean-goose/Combine.lean) starts with the
+round proof. A successful round supplies two reduced scalars,
+a parity bit and a 66-byte x coordinate. The share count must
+match the key count. Before iteration $j$, every earlier share
+has passed the scalar parser and the equation for its own signer,
+and the accumulator holds their sum modulo $n$.
+
+Once the loop finishes, Go serializes the x coordinate and the
+sum. The proof follows the final call to `Verify` on these exact
+bytes. A failure at any stage returns 132 zero bytes and false.
+
+This theorem assumes one canonical weight per key, fixed-width
+array values, the initialized generator table and the expansion,
+array equality and slice conversion premises of its callees.
+Deriving the weights in `Profile.Group` remains separate.
+
 ### How the signing closure checks for reuse
 
 The [early rejection proof](../../../lean-goose/Start.lean) follows
@@ -769,11 +787,11 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Thirty-eight have conditional results.
+stated input and semantics assumptions. Thirty-nine have conditional results.
 Fourteen need array equality alone and one needs the expansion callback
 alone. Fifteen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Four need all three.
-One requires the signing closure contract. The remaining 19 translated
+both the callback and slice conversion. Five need all three.
+One requires the signing closure contract. The remaining 18 translated
 bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

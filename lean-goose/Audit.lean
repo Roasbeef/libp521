@@ -34,6 +34,7 @@ import Start
 import NonceGen
 import CheckPartial
 import SigningRound
+import Combine
 import Register
 import Lean
 
@@ -46,6 +47,7 @@ run_cmd do
       ``Perennial.wp_start_rejected,
       ``Perennial.wp_start_nonces, ``Perennial.wp_checkPartial,
       ``Perennial.wp_readPoint, ``Perennial.wp_session,
+      ``Perennial.round_canonical, ``Perennial.wp_combine,
       ``Perennial.wp_musig_init, ``Perennial.wp_sign_consumed,
       ``Perennial.wp_sign_incomplete, ``Perennial.wp_sign_ready,
       ``Perennial.wp_customNonce, ``Perennial.wp_known_signers,
