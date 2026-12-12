@@ -61,7 +61,8 @@ for the assumptions and input ranges behind the entries below.
 
 ### [musig.go](../../../internal/curve/musig.go)
 
-- Translated with proof open — `Profile.Group`, `SigningGroup.session`, `SigningGroup.checkPartial`, `partial`, `SigningGroup.Combine`.
+- `partial` has [`wp_partial`](../../../lean-goose/Partial.lean) for canonical scalar inputs and a parity bit.
+- Translated with proof open — `Profile.Group`, `SigningGroup.session`, `SigningGroup.checkPartial`, `SigningGroup.Combine`.
 - Outside the translation — `SigningGroup.Start`.
 
 ### [point.go](../../../internal/curve/point.go)
@@ -105,7 +106,9 @@ for the assumptions and input ranges behind the entries below.
 
 ### [schnorr.go](../../../internal/curve/schnorr.go)
 
-- Translated with proof open — `evenKey`, `Profile.challenge`, `signature`, `Profile.Sign`, `Profile.Verify`.
+- `evenKey` has [`wp_evenKey`](../../../lean-goose/EvenKey.lean) for canonical scalars after curve initialization.
+- `signature` has [`wp_signature`](../../../lean-goose/Signature.lean) for a 66-byte coordinate and nine response words.
+- Translated with proof open — `Profile.challenge`, `Profile.Sign`, `Profile.Verify`.
 
 ## bip32
 

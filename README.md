@@ -129,3 +129,9 @@ every field through the Go loop. Its result depends on the supplied
 primitive producing the specified bytes and length. The
 [MuSig2 message copy](lean-goose/BindMessage.lean) preserves the
 caller’s input and replaces only the group’s message slice.
+
+The signing proofs cover [Schnorr key normalization](lean-goose/EvenKey.lean),
+[MuSig2 response arithmetic](lean-goose/Partial.lean) and
+[signature encoding](lean-goose/Signature.lean). The MuSig2 proof
+takes the session coefficients and parity bit as inputs. Deriving
+them from the transcript remains open.

@@ -11,6 +11,9 @@ import KeyMethods
 import PrivateNode
 import Expand
 import BindMessage
+import Partial
+import EvenKey
+import Signature
 import Lean
 
 open Lean Elab Command in
@@ -40,6 +43,7 @@ run_cmd do
       ``Perennial.wp_newMaster_bad_length, ``Perennial.wp_privateKey_zero,
       ``Perennial.wp_privateKey, ``Perennial.wp_isPrivate_constructed,
       ``Perennial.be_word, ``Perennial.wp_append64, ``Perennial.wp_global_append64,
+      ``Perennial.wp_partial, ``Perennial.wp_evenKey, ``Perennial.wp_signature,
       ``Perennial.wp_expand, ``Perennial.wp_bind_message,
       ``Perennial.frame_bytes, ``Perennial.wp_frame,
       ``Perennial.wp_private_bytes, ``Perennial.wp_public_bytes,

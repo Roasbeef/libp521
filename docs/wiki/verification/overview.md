@@ -434,6 +434,34 @@ ownership of the copied bytes. This statement covers the copy itself.
 The timing of that call and the single use of nonce pairs still need
 session proofs.
 
+The [Schnorr normalization proof](../../../lean-goose/EvenKey.lean)
+starts with a canonical scalar and the initialized generator table.
+It follows fixed-base multiplication and affine conversion. The low
+bit of the affine y coordinate selects the original scalar for even y
+and its negation modulo $n$ for odd y. The x coordinate is encoded in
+66 bytes. The byte calculation includes zero. Interpreting the result
+as an even lift requires a nonzero scalar and the separate
+[group argument](../../../lean/PointBridge.lean).
+
+The [MuSig2 response proof](../../../lean-goose/Partial.lean) takes
+canonical nonce scalars $k_1,k_2$, secret $d$, adjusted weight $a$,
+binding coefficient $b$, challenge $e$ and parity bit $u$. Put
+$k=(k_1+b k_2)\bmod n$. The returned scalar is canonical and equals
+
+$$
+s_i=((-1)^u k + e a d)\bmod n.
+$$
+
+The adjusted weight already accounts for aggregate key parity.
+Only the nonce term changes sign here. Deriving the session values
+from the roster, nonce pairs and message remains open.
+
+The [signature encoding proof](../../../lean-goose/Signature.lean)
+splits the 132-byte destination into equal halves and tracks both
+copies. The first half preserves the supplied coordinate bytes.
+The second contains the low 66 bytes of the response in big-endian
+order. Validating either input belongs to the caller.
+
 The [chain code proofs](../../../lean-goose/ChainCode.lean) cover the
 nil receiver and a caller holding a share of an extended key.
 `ChainCode` returns nil in the first case. In the second, the caller
@@ -449,11 +477,11 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 44 have audited proofs under the
+methods. Of the 95 translated bodies, 47 have audited proofs under the
 stated input and semantics assumptions. Fourteen more depend on array
-equality and one on the expansion callback. Another 36 still lack a
-proof for all inputs. Another 20 remain
-outside the translation. In particular
+equality and one on the expansion callback. The remaining 33 translated
+bodies lack a proof for all inputs. Another 20 remain outside the
+translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
