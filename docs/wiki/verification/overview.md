@@ -113,7 +113,7 @@ of the batch right-hand side in the abstract group. The
 [Go equation proof](#how-the-verifier-prepares-a-batch-row) covers
 each input before weighting. The [Go bucket loop](../../../lean-goose/MultiScalar.lean)
 has a separate proof over projective coordinates. Connecting this
-loop to the abstract group, weighting the rows and sampling the
+loop to the abstract group and sampling the
 coefficients remain open.
 
 ## Which Go functions have proofs?
@@ -722,7 +722,16 @@ step returns a zero equation and false. On success, `RowEncodes`
 relates both points, $s$ and the challenge computed from $r$, the key
 and the message to the returned Go struct. Both outcomes preserve
 the message slice. This step assumes field equality, slice conversion
-and the 98-byte expansion contract. The weighted sum remains open.
+and the 98-byte expansion contract. The
+[weighted check](../../../lean-goose/WeightedRows.lean) consumes
+prepared rows and 66-byte coefficients. It requires fewer than
+$2^{62}$ rows so the doubled capacity fits a signed Go integer.
+An empty batch, mismatched lengths or a coefficient outside
+$[1,n)$ yields false. For every accepted prefix the scalar sum
+contains $a_i s_i$ modulo $n$ for each row. The term list contains
+the corresponding nonce with weight $a_i$ and public key with weight
+$a_i e_i \bmod n$. The final comparison uses both projective cross
+products. This proof assumes field and scalar array equality.
 
 [`wp_multiScalar`](../../../lean-goose/MultiScalar.lean) follows
 all 131 windows for canonical terms. The outer loop reads a four-bit
@@ -925,14 +934,14 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Fifty-two have conditional results.
-Sixteen need array equality alone and one needs the expansion callback
+stated input and semantics assumptions. Fifty-three have conditional results.
+Seventeen need array equality alone and one needs the expansion callback
 alone. Seventeen need both array equality and slice conversion. Three need
 both the callback and slice conversion. Eleven need all three.
 One requires the callback resources from `Start`. Three depend on caller I/O
 contracts. Of those, decoding also needs field equality and key
 generation needs array equality and slice conversion. The remaining
-five translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
+four translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
 ## Replay

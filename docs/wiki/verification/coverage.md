@@ -33,7 +33,7 @@ for the assumptions and input ranges behind the entries below.
 
 - `Profile.PrepareEquation` has [`wp_prepareEquation`](../../../lean-goose/Prepare.lean) under field equality, slice conversion and expansion.
 - `multiScalarNonConst` has [`wp_multiScalar`](../../../lean-goose/MultiScalar.lean) for canonical terms under field equality.
-- Translated with proof open — `CheckBatchNonConst`.
+- [`wp_checkBatch`](../../../lean-goose/WeightedRows.lean) covers `CheckBatchNonConst` for prepared equations and 66-byte weights under array equality and the allocation bound.
 
 ### [encoding.go](../../../internal/curve/encoding.go)
 
