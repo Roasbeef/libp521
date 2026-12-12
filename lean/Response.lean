@@ -1,4 +1,5 @@
 import PointBridge
+import SignTrace
 
 namespace P521.Spec.Triple
 
@@ -61,12 +62,6 @@ theorem be_num (bs : Bytes) : be bs.size (num bs) = bs := by
     omega
 
 open WeierstrassCurve.Affine
-
--- EvenResult in the Go proof returns these two values after one
--- multiplication and a conditional scalar negation.
-def evenEncoding (d a : Nat) (pk : Bytes) : Prop :=
-  let q := accumulate d 105
-  a = signed d (q.y*q.z^(p-2)%p) ∧ pk = be 66 (q.x*q.z^(p-2)%p)
 
 theorem even_correct (d a : Nat) (pk : Bytes) (small : d < n) (nz : d ≠ 0)
     (enc : evenEncoding d a pk) :

@@ -149,6 +149,10 @@ The [Schnorr signing proof](lean-goose/Sign.lean) follows the XOR
 loop, nonce derivation, response and final verification. The
 [response theorem](lean/Response.lean) proves that the verifier
 accepts the two encoded halves for a valid secret and nonzero nonce.
+The [wire proof](lean-goose/SignWire.lean) relates the candidate bytes
+to a [shared signing predicate](lean/SignTrace.lean). The
+[exact result](lean/SignExact.lean) identifies successful output with
+the executable Schnorr specification and characterizes signing errors.
 The [public wrapper](lean-goose/SignPublic.lean) handles an empty option
 list and repeated `CustomNonce` options. The reader, expansion, array
 equality and slice conversion assumptions are listed in the

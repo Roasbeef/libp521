@@ -830,9 +830,23 @@ scalar generates the even point with the original $x$ coordinate.
 fits the chosen width. Thus the verifier recovers both coordinates
 and the response scalar from their 66-byte encodings.
 `response_accepted` applies the group equation to those bytes. It
-covers every message and expansion profile. Connecting the Go
-`EvenResult` values and the split of its candidate signature to these
-inputs remains a separate step.
+covers every message and expansion profile.
+
+[`signResult_trace`](../../../lean-goose/SignWire.lean) takes the
+`signResult` postcondition shared by the public and internal proofs.
+Each `EvenResult` supplies the corresponding scalar and x bytes. The
+proof splits the exact candidate at byte 66 and applies the verifier
+equivalence to those halves. The [shared predicate](../../../lean/SignTrace.lean)
+keeps both outcomes of the self-check, including the error path.
+
+[`signTrace_exact`](../../../lean/SignExact.lean) shows that the
+computed response always passes that check in the model. For a
+non-nil signing key, a failure occurs exactly when the secret is
+zero or at least $n$, or the nonce reduces to zero. On success the
+two 66-byte halves satisfy `Triple.accepts` and concatenate to the
+bytes returned by `Spec.schnorr`. Goose and mathlib check these
+implications separately against the same predicate. The theorem
+makes no claim about a hardware fault during signing.
 
 [`wp_sign_public`](../../../lean-goose/SignPublic.lean) handles a
 list of options satisfying the [`CustomNonce` contract](../../../lean-goose/CustomNonce.lean).

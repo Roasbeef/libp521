@@ -34,6 +34,7 @@ import ContextKeys
 import PartialIO
 import NewPrivateKey
 import SignPublic
+import SignWire
 import Roster
 import NewSession
 import NewContext
@@ -70,7 +71,7 @@ run_cmd do
       ``Perennial.wp_sign_relation, ``Perennial.wp_sign_from_start,
       ``Perennial.wp_new_private_nil, ``Perennial.wp_new_private,
       ``Perennial.evenCanonical, ``Perennial.wp_profile_sign,
-      ``Perennial.wp_sign_nil_key, ``Perennial.wp_sign_public,
+      ``Perennial.wp_sign_nil_key, ``Perennial.wp_sign_public, ``Perennial.signResult_trace,
       ``Perennial.roster_from_session,
       ``Perennial.NonceRoster.register_wire,
       ``Perennial.NonceRoster.full,
