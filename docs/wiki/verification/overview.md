@@ -61,8 +61,10 @@ concludes its order is exactly n. The group proofs establish the bit
 loop invariant, parity normalization, public derivation and response
 equations for Schnorr and a pair of MuSig2 signers. They take the
 challenge and adjusted scalars as inputs. The Go proofs below track their
-computation in the formula model. The link between the two models
-remains open.
+computation in the formula model. The [Schnorr proof](../../../lean/Response.lean)
+relates the encoded response to the verifier. The [HD proof](../../../lean/HDPoint.lean)
+covers the two child calculations for a common tweak. Relating the
+complete MuSig2 transcript to the group equation remains open.
 
 [Projective](../../../lean/Projective.lean) establishes polynomial
 identities for the complete addition formula. [Complete](../../../lean/Complete.lean)
@@ -598,8 +600,16 @@ For each split, the proof tracks the tweak and child chain code and
 returns ownership of the parent unchanged. It follows private addition
 through zero rejection and public addition through compression failure.
 The statements assume expansion, array equality and slice conversion.
-Identifying the coordinate formulas with the abstract group operations
-in `Spec.child` remains a separate obligation.
+
+The [point proof](../../../lean/HDPoint.lean) starts with a nonzero
+parent scalar below $n$ and a common tweak $t < n$. It encodes the
+parent coordinate in 66 bytes and lifts it using the original parity.
+`child_agreement` shows that adding $tG$ produces exactly the same
+compressed bytes as multiplying the generator by $(d+t) \bmod n$.
+A missing encoding corresponds exactly to a zero child scalar. The
+theorem permits $t=0$ and starts after the split. Connecting the full
+Go transcript and chain code to the Jacobian oracle in `Spec.child`
+remains open.
 
 The [key](../../../lean-goose/KeyBytes.lean) and
 [signature](../../../lean-goose/SignatureBytes.lean) serialization proofs

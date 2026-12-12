@@ -187,7 +187,11 @@ The [master key proof](lean-goose/Master.lean) follows the seed through
 expansion and splitting. The [HD accessor proofs](lean-goose/NodePublic.lean)
 cover neutering and extraction of both key types. The [child proofs](lean-goose/Derive.lean)
 follow both normal and hardened derivation through the split, key
-addition and rejection paths. The [inventory](docs/wiki/verification/coverage.md)
+addition and rejection paths. For a valid parent and the same tweak,
+the [point proof](lean/HDPoint.lean) shows that the public child
+matches the compressed point of the private child. A zero private
+child corresponds to infinity on the public path.
+The [inventory](docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.
 
 Goose now [translates all 115 named library functions and methods](docs/wiki/verification/coverage.md).
