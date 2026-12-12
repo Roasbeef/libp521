@@ -35,6 +35,85 @@ theorem equal_correct (a b : Triple) {q r : curve.Point}
   rw [same,same]
   exact cross_products ha hb
 
+-- A solution of the cubic has nonzero y. The no-root certificate
+-- rules out the only way the two choices of sign could coincide.
+private theorem of_cubic (x y : K) (h : y^2 = x^3-3*x+curve.a₆) :
+    curve.Nonsingular x y := by
+  rw [WeierstrassCurve.Affine.nonsingular_iff,WeierstrassCurve.Affine.equation_iff]
+  constructor
+  · simpa [curve,sub_eq_add_neg] using h
+  right
+  simp only [curve,zero_mul,sub_zero]
+  intro same
+  have twice : 2*y = 0 := by rw [two_mul]; exact eq_neg_iff_add_eq_zero.mp same
+  rw [(mul_eq_zero.mp twice).resolve_left (by decide)] at h
+  apply no_root x
+  linear_combination -h
+
+-- Work with the natural residues returned by the Go field operations.
+-- The parity bit chooses exactly one root, even if the first candidate
+-- from repeated squaring has the other parity.
+theorem lift_correct (x bit : Nat) :
+    let rhs := (((x*x%p + p - 3)%p*x)%p + coeffB)%p
+    let y := rhs^(2^519)%p
+    let chosen := if y%2 = bit then y else (p-y)%p
+    ((x < p ∧ bit ≤ 1 ∧ y*y%p = rhs) ↔
+      ∃ v : K, x < p ∧ curve.Nonsingular x v ∧ v.val%2 = bit) ∧
+    (∀ v : K, curve.Nonsingular x v → v.val%2 = bit → chosen = v.val) := by
+  intro rhs y chosen
+  have cast : (rhs : K) = (x : K)^3 - 3*x + curve.a₆ := by
+    change (↑(add (mul (minus (mul x x) 3) x) coeffB) : K) = _
+    rw [add,cast_mod,Nat.cast_add,mul,cast_mod,Nat.cast_mul,cast_sub _ _ (by decide),
+      mul,cast_mod,Nat.cast_mul,Nat.cast_ofNat]
+    change _ = _ - _ + (coeffB : K)
+    ring
+  have yr : (y : K) = ((x : K)^3 - 3*x + curve.a₆)^(2^519 : Nat) := by
+    unfold y
+    rw [cast_mod,Nat.cast_pow,cast]
+  have check : y*y%p = rhs ↔ (y : K)^2 = (x : K)^3 - 3*x + curve.a₆ := by
+    rw [← cast,sq]
+    constructor
+    · intro h
+      simpa only [cast_mod,Nat.cast_mul] using congrArg (fun m : Nat => (m : K)) h
+    · intro h
+      have lt : rhs < p := Nat.mod_lt _ (by decide)
+      simpa only [← Nat.cast_mul,ZMod.val_natCast,modulus_eq,Nat.mod_eq_of_lt lt]
+        using congrArg ZMod.val h
+  have yval : (y : K).val = y := by
+    rw [ZMod.val_natCast,modulus_eq,Nat.mod_eq_of_lt (show y < p from Nat.mod_lt _ (by decide))]
+  constructor
+  · constructor
+    · rintro ⟨hx,hb,hs⟩
+      have h := of_cubic _ _ (check.mp hs)
+      by_cases parity : y%2 = bit
+      · exact ⟨y,hx,h,by rwa [yval]⟩
+      have nz : (y : K) ≠ 0 := fun e => no_vertical_tangent h (by rw [e,neg_zero])
+      refine ⟨-(y : K),hx,of_cubic _ _ (by rw [neg_sq]; exact check.mp hs),?_⟩
+      rw [parity_flip _ nz,yval]
+      omega
+    · rintro ⟨v,hx,h,parity⟩
+      refine ⟨hx,by omega,check.mpr ?_⟩
+      rw [yr]
+      exact (root_check _).mpr ⟨v,cubic h⟩
+  · intro v h parity
+    have recovers := lift_recovers h
+    dsimp only at recovers
+    rw [← yr,yval,parity] at recovers
+    unfold chosen
+    by_cases same : y%2 = bit
+    · rw [ite_eq_left same] at recovers ⊢
+      exact yval.symm.trans (congrArg ZMod.val recovers)
+    · rw [ite_eq_right same] at recovers ⊢
+      refine Eq.trans ?_ (congrArg ZMod.val recovers)
+      have nz : (y : K) ≠ 0 := by
+        intro zero
+        rw [zero,neg_zero] at recovers
+        exact no_vertical_tangent h (by rw [← recovers,neg_zero])
+      let _ : NeZero (y : K) := ⟨nz⟩
+      rw [ZMod.val_neg_of_ne_zero,yval,modulus_eq]
+      have pos : y ≠ 0 := fun e => nz (by rw [e,Nat.cast_zero])
+      exact Nat.mod_eq_of_lt (Nat.sub_lt (by decide : 0 < p) (Nat.pos_of_ne_zero pos))
+
 theorem sum_correct (a b : Triple) {q r : curve.Point}
     (ha : represents a.coords q) (hb : represents b.coords r) :
     represents (a.sum b).coords (q+r) := by
@@ -157,7 +236,7 @@ end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.Triple.equal_correct, ``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
+  for name in [``P521.Spec.Triple.lift_correct, ``P521.Spec.Triple.equal_correct, ``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
       ``P521.Spec.Triple.mul_correct, ``P521.Spec.Triple.signedRow_correct,
       ``P521.Spec.Triple.generatorPower_correct, ``P521.Spec.Triple.mulBase_correct] do
     let deps ← liftCoreM (collectAxioms name)

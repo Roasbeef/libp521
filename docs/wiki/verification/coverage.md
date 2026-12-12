@@ -74,7 +74,8 @@ for the assumptions and input ranges behind the entries below.
 - `lookup` has [`wp_lookup`](../../../lean-goose/Lookup.lean).
 - `point.mul` has [`wp_point_mul`](../../../lean-goose/PointMul.lean).
 - `point.equal` has [`wp_point_equal`](../../../lean-goose/PointEqual.lean) conditional on array equality.
-- Translated with proof open — `lift`, `point.compressed`, `parsePoint`.
+- `lift` has [`wp_lift`](../../../lean-goose/Lift.lean) conditional on array equality.
+- Translated with proof open — `point.compressed`, `parsePoint`.
 
 ### [product_generated.go](../../../internal/curve/product_generated.go)
 

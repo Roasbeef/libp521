@@ -104,3 +104,7 @@ the nine limbs preserve the input integer and that the range checks
 accept exactly the integers below $p$. The [Go loop proof](lean-goose/DecodeLoop.lean)
 and [scalar parsing and addition proofs](lean-goose/ParseScalar.lean)
 still depend on the Go semantics of nine-word array equality.
+
+The [point lifting proof](lean-goose/Lift.lean) uses the same equality
+assumption. Its [group theorem](lean/PointBridge.lean) characterizes
+which x coordinates and parity bits yield a finite P-521 point.

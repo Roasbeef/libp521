@@ -258,6 +258,22 @@ parses through the Go method calls. If either fails, the caller gets
 of the sum modulo $n$ and `true`. These results all depend on the
 same array equality rule as the infinity test.
 
+The [lift proof](../../../lean-goose/Lift.lean) starts with a 66-byte
+x coordinate and a separate parity byte. It checks field decoding,
+rejects parity above one, and follows the calculation of
+$u = (x^2-3)x+b$ and $y = u^{2^{519}}$ in the field. If $y^2$ differs
+from $u$, the function returns the zero triple and `false`. Otherwise
+the low bit of the first word selects $y$ or $-y$.
+
+[Triple.lift_correct](../../../lean/PointBridge.lean) interprets those
+same natural-number expressions over the P-521 field. Acceptance is
+equivalent to the existence of a finite curve point with the requested
+x coordinate and parity. For every such point the selected integer is
+its canonical y coordinate. The Goose and mathlib builds check these
+statements separately. The Go side assumes array equality. The
+67-byte parser still needs a proof of prefix handling and conversion
+from a slice to a fixed-size array.
+
 The [infinity test](../../../lean-goose/Parameters.lean) proves the
 translated method returns the result of comparing Z with the zero array.
 It assumes `go.IsStrictlyComparable field.ty field`, the Go equality rule
@@ -345,8 +361,8 @@ proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 95 translated bodies, 42 have audited proofs under the
-stated input and semantics assumptions. Six more depend on array
-equality, and 47 have no refinement theorem yet. Another 20 remain
+stated input and semantics assumptions. Seven more depend on array
+equality, and 46 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
