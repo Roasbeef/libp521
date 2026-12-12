@@ -657,6 +657,26 @@ message. The contract requires the same bytes back on both outcomes.
 This lets `wp_sign_ready` return the roster for the combination step.
 Proving the contract for the actual callback remains open.
 
+### How Go checks one partial signature
+
+[`wp_checkPartial`](../../../lean-goose/CheckPartial.lean) follows
+`SigningGroup.checkPartial` for a signer whose index selects both a
+key and a weight. Go parses the key and both public nonce points
+before testing the three success flags. If any parse fails, the
+result is false. Otherwise, for nonce points $A$ and $C$, binding
+coefficient $b$, challenge $e$ and signer weight $w$, Go compares
+
+```math
+zG = (-1)^{\mathrm{odd}}(A + bC) + (ew \bmod n)P.
+```
+
+The sign applies to both nonce points. The weight already accounts
+for the aggregate key sign. The theorem requires canonical scalars,
+a one-bit sign, the initialized table, field equality and 66-byte
+slice conversion. It proves the two projective cross-product tests
+on the formula model. Relating those tests to group equality for
+every reachable point remains open.
+
 ### How the signing closure checks for reuse
 
 The [early rejection proof](../../../lean-goose/Start.lean) follows
@@ -729,11 +749,11 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Thirty-six have conditional results.
+stated input and semantics assumptions. Thirty-seven have conditional results.
 Fourteen need array equality alone and one needs the expansion callback
-alone. Fourteen need both array equality and slice conversion. Three need
+alone. Fifteen need both array equality and slice conversion. Three need
 both the callback and slice conversion. Three need all three.
-One requires the signing closure contract. The remaining 21 translated
+One requires the signing closure contract. The remaining 20 translated
 bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
