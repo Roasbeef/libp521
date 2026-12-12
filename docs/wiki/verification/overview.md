@@ -1355,6 +1355,16 @@ signature bytes in `combinedInputs`.
 draft returns those bytes. The two builds check the shared predicate
 separately. These results cover successful rounds.
 
+[`local_slot_result`](../../../lean/SessionRound.lean) takes the
+ordered inputs and checked round, plus start and finish traces for
+one signer. The nonce pair must occupy that signer's slot and the
+message must respect the binding. The theorem derives the roster,
+replays nonce aggregation and compares the local response with the
+share used in the combined signature. Both pass the same equation.
+Since the generator has order $n$, two canonical responses that pass
+that equation have identical bytes. This argument assumes matching
+traces. It does not construct them from a sequence of public calls.
+
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of
 zero or an already full round yields an error before any store. With
