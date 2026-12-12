@@ -75,7 +75,7 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes \
         KeyInit KeyMethods NodeKind PrivateNode Frame Expand BindMessage Partial EvenKey Signature \
         XOnly HashScalar Split ParsePoint Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master \
-        CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume NonceGuard Start NonceGen CheckPartial \
+        CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume NonceGuard Start NonceGen CheckPartial SigningRound \
         SearchCode Search Register Audit; do
     compile "$name"
 done

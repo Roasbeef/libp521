@@ -657,6 +657,26 @@ message. The contract requires the same bytes back on both outcomes.
 This lets `wp_sign_ready` return the roster for the combination step.
 Proving the contract for the actual callback remains open.
 
+### How Go builds the signing round
+
+[`wp_session`](../../../lean-goose/SigningRound.lean) follows the
+two sums in `SigningGroup.session`. The nonce count must match the
+key count. After $j$ iterations each accumulator represents one
+column of the first $j$ nonce pairs. If either point fails to parse,
+the entire list fails, regardless of the remaining entries.
+
+Call the two sums $A$ and $C$. Both must be finite. Go hashes their
+compressed encodings, the aggregate key and the message under
+`musig/binding` to obtain $b$. It then rejects an infinite $A+bC$.
+For a finite point the theorem relates the returned round to $b$,
+the affine x coordinate, the low bit of the affine y coordinate
+and the Schnorr challenge. It preserves the nonce and message bytes.
+
+The proof requires two 67-byte arrays per nonce, the expansion
+contract, field equality and slice conversion at 66 and 98 bytes.
+It models the projective formulas. It does not establish that a
+particular calling session has collected the right nonce roster.
+
 ### How Go checks one partial signature
 
 [`wp_checkPartial`](../../../lean-goose/CheckPartial.lean) follows
@@ -749,11 +769,11 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Thirty-seven have conditional results.
+stated input and semantics assumptions. Thirty-eight have conditional results.
 Fourteen need array equality alone and one needs the expansion callback
 alone. Fifteen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Three need all three.
-One requires the signing closure contract. The remaining 20 translated
+both the callback and slice conversion. Four need all three.
+One requires the signing closure contract. The remaining 19 translated
 bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

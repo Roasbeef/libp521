@@ -67,7 +67,8 @@ for the assumptions and input ranges behind the entries below.
 
 - `partial` has [`wp_partial`](../../../lean-goose/Partial.lean) for canonical scalar inputs and a parity bit.
 - `SigningGroup.checkPartial` has [`wp_checkPartial`](../../../lean-goose/CheckPartial.lean) for an index present in both rosters, canonical scalars and a parity bit. Parsing depends on array equality and 66-byte slice conversion.
-- Translated with proof open — `Profile.Group`, `SigningGroup.session`, `SigningGroup.Combine`.
+- `SigningGroup.session` has [`wp_session`](../../../lean-goose/SigningRound.lean) for fixed-width nonce pairs, conditional on expansion, field equality and 66-byte and 98-byte slice conversion.
+- Translated with proof open — `Profile.Group`, `SigningGroup.Combine`.
 - `SigningGroup.Start` remains open. [`wp_start_rejected`](../../../lean-goose/Start.lean) covers invalid scalars, invalid indices and roster key mismatches under array equality. [`wp_start_nonces`](../../../lean-goose/NonceGen.lean) covers both transcripts, compression failure and the returned nonce pair for matching signers under the expansion, equality and slice conversion premises. The callback body remains open. The [atomic exchange proofs](../../../lean-goose/NonceGuard.lean) cover the flag operation separately. They add no library bodies to the count.
 
 ### [point.go](../../../internal/curve/point.go)
