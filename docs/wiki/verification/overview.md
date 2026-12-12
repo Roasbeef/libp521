@@ -87,7 +87,8 @@ for the carry into the next row. A separate mask lemma includes the
 sixteenth positive multiple. Neither statement establishes that the
 Go initializer populated the table or that the compiled lookup reads
 the intended addresses. Goose translates the initializer and helpers.
-The package initialization predicate currently tracks no table contents.
+The [initializer proof](../../../lean-goose/Initialize.lean) tracks
+the generator table separately from the imported packages.
 
 The [executable examples](../specs/vectors.md) cover successful
 transcripts under the SHAKE256 profile. They use a Jacobian oracle.
@@ -257,13 +258,27 @@ caller supplies one row and retains ownership after the lookup.
 to `buildRows` returns an owned 105-row table. Each row contains the
 first sixteen positive multiples of its base. Doubling the last slot
 produces the next base. [`generatorPower_correct`](../../../lean/PointBridge.lean)
-shows that row $i$ starts at $32^i G$. The proof starts with the
-package initialization predicate. Relating this result to the global
-`generatorRows` during initialization and preserving it for concurrent
-readers remain open.
+shows that row $i$ starts at $32^i G$.
 
-[MulBase.lean](../../../lean-goose/MulBase.lean) assumes exclusive
-ownership of the global pointer and a table satisfying `built ts 105`.
+[Initialize.lean](../../../lean-goose/Initialize.lean) proves the
+translated curve initializer with Perennial's linked `math/bits` and
+`encoding/binary` initializers. The arithmetic proofs use a package
+predicate containing only those imports. Once both imports finish,
+`wp_curve_init` constructs that predicate and calls `wp_buildRows`.
+It stores the returned pointer in `generatorRows` and converts exclusive
+ownership of the pointer and table into persistent read permissions.
+A later call to the initializer recovers the same predicate, `curveReady`.
+
+The theorem assumes Perennial's initialization token and a package map
+that assigns `curveReady` to the curve package and satisfies both imports'
+initialization contracts. The ordinary arithmetic predicate alone does
+not authorize table reads. The existing `GetIsPkgInitProp` instance
+for the curve names the weaker predicate. Callers that use `mulBase`
+must adapt their package map to carry `curveReady` through their own
+initializers. Those proofs remain open.
+
+[MulBase.lean](../../../lean-goose/MulBase.lean) uses a share of the
+global pointer and a table satisfying `built ts 105`.
 Each iteration reads one row, adds the selected signed multiple and
 restores ownership. The postcondition gives back both the pointer and
 the table. [`mulBase_correct`](../../../lean/PointBridge.lean) interprets
@@ -274,9 +289,8 @@ $$
 R_i + (\lfloor k/32^i \rfloor + c_i) (32^i G) = kG.
 $$
 
-At $i=105$ the quotient and carry vanish. We count the Go theorem
-separately until initialization and shared access discharge its global
-table premise.
+At $i=105$ the quotient and carry vanish. The theorem `wp_mulBase_ready`
+uses the persistent table established by `wp_curve_init`.
 
 The [chain code proofs](../../../lean-goose/ChainCode.lean) cover the
 nil receiver and a caller holding a share of an extended key.
@@ -293,10 +307,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 38 have audited proofs under the
-stated input and semantics assumptions. Two more depend on array
-equality or the global generator table, and 55 have no refinement
-theorem yet. Another 20 remain
+methods. Of the 95 translated bodies, 39 have audited proofs under the
+stated input and semantics assumptions. One more depends on array
+equality, and 55 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

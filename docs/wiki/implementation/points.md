@@ -100,8 +100,10 @@ the nonce points and the public tweak in child derivation.
 
 The [builder proof](../../../lean-goose/BuildRows.lean) checks all
 105 rows on return. The [lookup proof](../../../lean-goose/Lookup.lean)
-assumes the caller supplies one of these rows. We still need to connect
-that assumption to the global table and its lifetime.
+takes a read-only share of a row. The [initializer](../../../lean-goose/Initialize.lean)
+stores the table pointer and makes both the pointer and all its rows
+available for repeated reads. [MulBase.lean](../../../lean-goose/MulBase.lean)
+uses that share to select and add one signed point per row.
 
 Starting at the low end of the scalar, take five bits d and a carry c
 from the preceding row. Set s = ⌊d/16⌋. The signed digit is d+c−32s,

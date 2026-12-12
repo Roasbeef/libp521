@@ -44,10 +44,10 @@ set_option maxRecDepth 10000
 -- Both helpers recover the length from ownership. This keeps the
 -- index proof independent of the values stored by earlier steps.
 omit package_sem in
-theorem readArrayWord (n : Nat) (l : Loc) (i : Int) (xs : List w64) (hi : 0 ≤ i ∧ i < n) :
-    {{ (typedPointsto l (array.mk n xs) (DFrac.own 1) : IProp GF) }}
+theorem readArrayShare (dq : DFrac) (n : Nat) (l : Loc) (i : Int) (xs : List w64) (hi : 0 ≤ i ∧ i < n) :
+    {{ (typedPointsto l (array.mk n xs) dq : IProp GF) }}
       (App (Val (GoInstruction (GoLoad go.uint64))) (Val #(arrayIndexRef w64 i l)))
-    {{ RET #(xs[i.toNat]?.getD (W64 0)); l ↦ array.mk n xs }} := by
+    {{ RET #(xs[i.toNat]?.getD (W64 0)); l ↦{dq} array.mk n xs }} := by
   wp_start as H
   ihave %hlen := array_len _ _ _ _ $$ H
   have h : i.toNat < xs.length := by omega
@@ -58,6 +58,9 @@ theorem readArrayWord (n : Nat) (l : Loc) (i : Int) (xs : List w64) (hi : 0 ≤ 
   simp only [List.getElem?_eq_getElem h,Option.getD_some,List.set_getElem_self]
   iapply HΦ
   iexact Hr
+
+omit package_sem in
+abbrev readArrayWord := @readArrayShare _ _ _ _ hlc GF _ _ (DFrac.own 1)
 
 omit package_sem in
 abbrev readWord := @readArrayWord _ _ _ _ hlc GF _ _ 9

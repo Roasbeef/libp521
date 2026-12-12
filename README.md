@@ -95,5 +95,6 @@ through a shared model of the three output coordinates. The
 [variable-base multiplication proof](lean-goose/PointMul.lean)
 uses both operations to build the table and process all 521 bits.
 The [fixed-base loop](lean-goose/MulBase.lean) returns coordinates
-representing $kG$ for a 521-bit scalar given ownership of the initialized
-table. Package initialization and shared table access remain open.
+representing $kG$ for a 521-bit scalar. The [curve initializer proof](lean-goose/Initialize.lean)
+establishes the immutable table that the loop reads. Downstream packages
+still need to carry this initialization fact through their own proofs.

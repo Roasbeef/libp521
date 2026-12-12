@@ -60,7 +60,7 @@ def identityPoint := point.mk (zero_val field)
 -- Use the surrounding Iris names for the table, entry and destination.
 -- Each invocation expands into the proof of its own translated body.
 set_option hygiene false in
-local macro "scanRow" : tactic =>
+local macro "scanRow " frac:term : tactic =>
   `(tactic| (
       have idx : sint.Z (W64 ↑i) = (i : Int) := by word
       have range : 0 ≤ sint.Z (W64 ↑i) ∧ sint.Z (W64 ↑i) < 16 := by word
@@ -80,7 +80,7 @@ local macro "scanRow" : tactic =>
       rw [ite_eq_left range]
       wp_auto
       rw [ite_eq_left jr]
-      wp_apply readWord _ _ _ jr $$ qx as qx
+      wp_apply readArrayShare $frac 9 _ _ _ jr $$ qx as qx
       wp_apply wp_chooseWord _ _ _ hbit
       rw [ite_eq_left jr]
       wp_apply writeWord _ _ _ _ jr $$ x as x
@@ -89,7 +89,7 @@ local macro "scanRow" : tactic =>
       rw [ite_eq_left range]
       wp_auto
       rw [ite_eq_left jr]
-      wp_apply readWord _ _ _ jr $$ qy as qy
+      wp_apply readArrayShare $frac 9 _ _ _ jr $$ qy as qy
       wp_apply wp_chooseWord _ _ _ hbit
       rw [ite_eq_left jr]
       wp_apply writeWord _ _ _ _ jr $$ y as y
@@ -98,11 +98,11 @@ local macro "scanRow" : tactic =>
       rw [ite_eq_left range]
       wp_auto
       rw [ite_eq_left jr]
-      wp_apply readWord _ _ _ jr $$ qz as qz
+      wp_apply readArrayShare $frac 9 _ _ _ jr $$ qz as qz
       wp_apply wp_chooseWord _ _ _ hbit
       rw [ite_eq_left jr]
       wp_apply writeWord _ _ _ _ jr $$ z as z
-      ihave entry : (arrayIndexRef point (sint.Z (W64 ↑i)) l ↦ b) $$ [qx qy qz]
+      ihave entry : (arrayIndexRef point (sint.Z (W64 ↑i)) l ↦{$frac} b) $$ [qx qy qz]
       · iapply typedPointsto_combine _ _ _ he
         simp only [TypedPointsto.typedPointstoDef]
         iframe
@@ -170,7 +170,7 @@ theorem wp_lookup (l : Loc) (t : List point) (d : w64)
       decide
     wp_for HJ
     wp_if_destruct
-    · scanRow
+    · scanRow (DFrac.own 1)
     · have done : j = 9 := by word
       subst j
       have ha : pointWidth a := by
@@ -210,13 +210,13 @@ def baseSelected (t : List point) (d i : Nat) :=
 
 -- Magnitude d selects slot d-1 here. After the scan the final loop
 -- conditionally negates Y, leaving X and Z untouched.
-theorem wp_lookupBase (l : Loc) (t : List point) (d sign : w64)
+theorem wp_lookupBase (dq : DFrac) (l : Loc) (t : List point) (d sign : w64)
     (ht : t.length = 16) (hw : ∀ p ∈ t, pointWidth p ∧ Limbs.valOf p.y'.arr < P521.p)
     (hd : d.toNat ≤ 16) (hs : sign = 0 ∨ sign = 1) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
-       l ↦ array.mk 16 t }}
+       l ↦{dq} array.mk 16 t }}
       (App (App (App (Val (@! lookupBase)) (Val #l)) (Val #d)) (Val #sign))
-    {{ (r : point), RET #r; l ↦ array.mk 16 t ∗
+    {{ (r : point), RET #r; l ↦{dq} array.mk 16 t ∗
         ⌜let a := baseSelected t d.toNat 16;
           r.x' = a.x' ∧ r.z' = a.z' ∧ Encodes r.y'
             (if sign = 0 then Limbs.valOf a.y'.arr else (P521.p-Limbs.valOf a.y'.arr)%P521.p)⌝ }} := by
@@ -257,7 +257,7 @@ theorem wp_lookupBase (l : Loc) (t : List point) (d sign : w64)
       decide
     wp_for HJ
     wp_if_destruct
-    · scanRow
+    · scanRow dq
     · have done : j = 9 := by word
       subst j
       have ha : pointWidth a := by
@@ -346,13 +346,13 @@ def baseRow (t : List point) (a : P521.Spec.Triple) :=
   t.length = 16 ∧ ∀ i, i < 16 →
     PointEncodes (t[i]?.getD identityPoint) (a.row (i+1))
 
-theorem wp_signed_row (l : Loc) (t : List point) (a : P521.Spec.Triple)
+theorem wp_signed_row (dq : DFrac) (l : Loc) (t : List point) (a : P521.Spec.Triple)
     (d sign : w64) (ht : baseRow t a)
     (hd : d.toNat ≤ 16) (hs : sign = 0 ∨ sign = 1) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
-       l ↦ array.mk 16 t }}
+       l ↦{dq} array.mk 16 t }}
       (App (App (App (Val (@! lookupBase)) (Val #l)) (Val #d)) (Val #sign))
-    {{ (r : point), RET #r; l ↦ array.mk 16 t ∗
+    {{ (r : point), RET #r; l ↦{dq} array.mk 16 t ∗
         ⌜PointEncodes r (a.signedRow d.toNat sign.toNat)⌝ }} := by
   have widths : ∀ q ∈ t, pointWidth q ∧ Limbs.valOf q.y'.arr < P521.p := by
     intro q h
@@ -371,10 +371,10 @@ theorem wp_signed_row (l : Loc) (t : List point) (a : P521.Spec.Triple)
         ⟨rfl,by exact (by decide : 0 < P521.p),rfl⟩⟩
   wp_start_folded
   ihave pre : (isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
-      l ↦ array.mk 16 t) $$ [Hpre]
+      l ↦{dq} array.mk 16 t) $$ [Hpre]
   · iframe
     iexact Hpkg
-  wp_apply wp_lookupBase l t d sign ht.1 widths hd hs $$ pre as %r ⟨table,%out⟩
+  wp_apply wp_lookupBase dq l t d sign ht.1 widths hd hs $$ pre as %r ⟨table,%out⟩
   iapply HΦ
   iframe
   ipureintro

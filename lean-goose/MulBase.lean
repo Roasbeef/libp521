@@ -14,14 +14,14 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
 
--- The caller owns the global pointer and the table returned by buildRows.
+-- The caller supplies a share of the global pointer and its table.
 -- Each iteration borrows a single row and restores it before advancing.
-theorem wp_mulBase (l : Loc) (ts : List (GoArray point 16))
+theorem wp_mulBase (dq : DFrac) (l : Loc) (ts : List (GoArray point 16))
     (xs : List w64) (hx : xs.length = 9) (ht : built ts 105) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
-        globalAddr generatorRows ↦ l ∗ l ↦ array.mk 105 ts }}
+        globalAddr generatorRows ↦{dq} l ∗ l ↦{dq} array.mk 105 ts }}
       (App (Val (@! mulBase)) (Val #(array.mk 9 xs)))
-    {{ (r : point), RET #r; globalAddr generatorRows ↦ l ∗ l ↦ array.mk 105 ts ∗
+    {{ (r : point), RET #r; globalAddr generatorRows ↦{dq} l ∗ l ↦{dq} array.mk 105 ts ∗
         ⌜PointEncodes r (Triple.accumulate (decodeWords (array.mk 9 xs)) 105)⌝ }} := by
   wp_start
   wp_auto
@@ -78,17 +78,17 @@ theorem wp_mulBase (l : Loc) (ts : List (GoArray point 16))
       rcases h with h|h <;> rw [h] <;> decide
     let loc := arrayIndexRef (GoArray point 16) (i : Int) l
     ihave pre : (isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
-        loc ↦ array.mk 16 ts[i].arr) $$ [row]
+        loc ↦{dq} array.mk 16 ts[i].arr) $$ [row]
     · iframe
       iexact Hpkg
     wp_auto
-    wp_apply wp_signed_row loc _ _ d sign hr (by omega) hs $$ pre as %u ⟨row,%hu⟩
+    wp_apply wp_signed_row dq loc _ _ d sign hr (by omega) hs $$ pre as %u ⟨row,%hu⟩
     wp_method_call
     wp_auto
     wp_apply wp_point_add _ _ _ _ hq hu as %v %hv
 
     -- Restore the original array value before closing the loop.
-    ihave original : (loc ↦ ts[i]) $$ [row]
+    ihave original : (loc ↦{dq} ts[i]) $$ [row]
     · iexact row
     ispecialize back $$ original
     simp only [Int.toNat_natCast,List.set_getElem_self]
