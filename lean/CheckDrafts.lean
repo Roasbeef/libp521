@@ -1,4 +1,4 @@
-import Drafts
+import Adaptor
 
 open P521 P521.Spec
 
@@ -60,7 +60,27 @@ def checkSession : Option Bool := do
     [g.pk,a.pair,b.pair,x,y,sig] ==
       (musigPair shake 3 5 m (be 32 8) (be 32 9)).map Prod.snd
 
+def checkAdaptor : Option Bool := do
+  let m := text "libp521"
+  let pk ← publicX (be 66 3)
+  let tp := compressed 7
+  let pre ← preSign shake (be 66 3) m (be 32 4) tp
+  let sig ← adapt pre (be 66 7)
+  let odd := pre.set! 0 ((5 : UInt8) - pre[0]!)
+  let wrong := (adapt pre (be 66 8)).getD #[]
+  let a := signed 3 (base 3).y
+  let masked := (be 66 a).zipWith (· ^^^ ·) (derive shake 66 "schnorr/aux" [be 32 4])
+  return verify shake pk m sig && extract pre sig tp == some (be 66 7) &&
+    !preVerify shake pk #[] tp pre && !preVerify shake pk m (compressed 8) pre &&
+    !preVerify shake pk m tp odd && !preVerify shake pk m tp (pre.push 0) &&
+    !verify shake pk m wrong && extract pre wrong tp == none &&
+    extract pre sig (compressed 8) == none && adapt pre (be 66 0) == none &&
+    adapt pre (be 66 n) == none && (preSign shake (be 66 3) m (be 32 4) #[4]).isNone &&
+    preSign shake (be 66 3) m (be 32 4) (compressed 5) != some pre &&
+    adaptorNonce shake a pk tp m (be 32 4) != hash shake "schnorr/nonce" [masked,pk,m]
+
 def main : IO Unit := do
-  for (name,result) in [("HD",checkHD),("Schnorr",checkSchnorr),("MuSig2",checkSession)] do
+  for (name,result) in [("HD",checkHD),("Schnorr",checkSchnorr),("MuSig2",checkSession),
+      ("adaptor",checkAdaptor)] do
     unless result == some true do throw <| IO.userError s!"{name} draft replay failed"
     IO.println s!"Checked {name} draft."
