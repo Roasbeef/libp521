@@ -419,6 +419,17 @@ rejects the zero scalar encoding and preserves the seed. This path
 requires the callback contract, 64- and 98-byte conversions and equality
 for the 66-byte scalar encoding.
 
+[`wp_master_trace`](../../../lean-goose/MasterWire.lean) recovers
+the length from the seed slice and handles both error cases and
+success in one rule. This combined rule carries the assumptions of
+the valid-length branch. [`master_exact`](../../../lean/MasterExact.lean)
+shows that the same trace yields the draft's `master` result.
+It uses the scalar bound from wide reduction to show that testing
+66 zero bytes agrees with testing the decoded integer for zero.
+`master_path` starts a private walk from the returned bytes. It
+requires a trace for each attempted child and 32-bit indices.
+The empty path returns the original scalar encoding and chain code.
+
 The [HD accessors](../../../lean-goose/NodePublic.lean) keep the
 parent intact. A zero prefix sends the scalar through `PublicKey`.
 Other prefixes pass through as stored. `Neuter` copies the chain code

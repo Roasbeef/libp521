@@ -214,7 +214,11 @@ selects the SHAKE256 profile and returns the internal decision for
 non-nil inputs with a nonzero key tag.
 
 The [master key proof](lean-goose/Master.lean) follows the seed through
-expansion and splitting. The [HD accessor proofs](lean-goose/NodePublic.lean)
+expansion and splitting. The [constructor trace](lean-goose/MasterWire.lean)
+covers bad seed lengths, a zero scalar and the returned node. The
+[draft proof](lean/MasterExact.lean) matches those results and uses
+the returned bytes as the root of a private path.
+The [HD accessor proofs](lean-goose/NodePublic.lean)
 cover neutering and extraction of both key types. The [child proofs](lean-goose/Derive.lean)
 follow both normal and hardened derivation through the split, key
 addition and rejection paths. For a valid parent and the same tweak,

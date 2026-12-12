@@ -65,6 +65,7 @@ import CombineSig
 import ChildIndex
 import Derive
 import HDWire
+import MasterWire
 import PublicWire
 import Prepare
 import RowWire
@@ -194,6 +195,7 @@ run_cmd do
       ``Perennial.wp_parseX_length, ``Perennial.wp_parseX,
       ``Perennial.wp_parseSignature_length, ``Perennial.wp_parseSignature,
       ``Perennial.wp_shakeProfile, ``Perennial.wp_newMaster,
+      ``Perennial.zero_wire, ``Perennial.wp_master_trace,
       ``Perennial.wp_node_public_nil, ``Perennial.wp_node_public,
       ``Perennial.wp_neuter_nil, ``Perennial.wp_neuter,
       ``Perennial.wp_ecPrivKey_nil, ``Perennial.wp_ecPrivKey,

@@ -20,7 +20,7 @@ theorem normal_input (bs : List w8) (i : Nat) (lo : i < 2^31)
   rw [Triple.privateInput,ite_eq_right (Nat.not_le_of_lt lo)]
   exact ⟨h.1,rfl,finite,h.2⟩
 
-private theorem zero_wire (d : GoArray w8 66) :
+theorem zero_wire (d : GoArray w8 66) :
     transcriptBytes d.arr = Array.replicate 66 (0 : UInt8) ↔
       d = zero_val (GoArray w8 66) := by
   obtain ⟨xs⟩ := d

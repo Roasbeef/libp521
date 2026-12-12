@@ -2,6 +2,16 @@ import PointModel
 
 namespace P521.Spec.Triple
 
+-- NewMaster rejects a bad length before expanding the seed. For a
+-- valid length the Go code checks the scalar as 66 individual bytes.
+def masterTrace (sp : Profile) (seed : Bytes) (result : Option (Bytes × Bytes)) : Prop :=
+  if 32 ≤ seed.size ∧ seed.size ≤ 64 then
+    ∃ d chain : Bytes,
+      let node := split sp "hd/master" [seed]
+      d = be 66 node.1 ∧ chain = node.2 ∧
+        result = if d = Array.replicate 66 (0 : UInt8) then none else some (d,chain)
+  else result = none
+
 -- The normal transcript uses the public parent. Hardened derivation
 -- feeds the original 66 private bytes to the expansion instead.
 def privateInput (bs : Bytes) (i : Nat) (label : String) (input : Bytes) : Prop :=
