@@ -188,8 +188,20 @@ replacement of repeated answers.
   They agree on the aggregate key, nonce and message, which lets us
   extract the aggregate scalar. `Candidate.wins_iff` relates the
   equation to the wire check with the challenge computed by the
-  fixed profile. Simulating the signing oracle and isolating the
-  honest scalar remain open.
+  fixed profile.
+* [MuSigLive](MuSigLive.lean) gives the player, signer and verifier
+  one challenge table. `Live.live_bound` ties both accepted traces
+  to their command histories and cache states. [MuSigProfile](MuSigProfile.lean)
+  recovers the earlier reply-only game under the fixed profile and
+  identifies the verifier Boolean under the managed oracle.
+* [MuSigWide](MuSigWide.lean) proves `Live.wide_live_bound`. The live
+  game returns reduced scalar challenges. For at most L reads, the
+  cost of switching to uniform scalars before replay is bounded by
+  L times the one-draw distance. `Live.averaged_bound` averages over
+  keys and player choices with a common query budget. The signer
+  still uses its secret.
+  Simulating it, supporting arbitrary raw XOF queries and isolating
+  the honest scalar remain open.
 * [MuSigTranscript](MuSigTranscript.lean) reconstructs the roster and
   round for a share from the ordered public bytes. `Transcript.read_iff` characterizes
   successful reads, including the final signature comparison and

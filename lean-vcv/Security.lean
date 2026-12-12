@@ -39,6 +39,9 @@ import MuSigHistory
 import MuSigForgery
 import MuSigScope
 import MuSigFork
+import MuSigLive
+import MuSigProfile
+import MuSigWide
 import NormalizedSchnorr
 import SchnorrOracle
 import MuSigOracle
@@ -202,6 +205,23 @@ run_cmd do
       ``P521.Spec.Security.MuSig.AggregateFork.selected_iff,
       ``P521.Spec.Security.MuSig.AggregateFork.replay_bound,
       ``P521.Spec.Security.MuSig.AggregateFork.candidate_bound,
+      ``P521.Spec.Security.MuSig.Live.execute_cost,
+      ``P521.Spec.Security.MuSig.Live.interact_cost,
+      ``P521.Spec.Security.MuSig.Live.program_cost,
+      ``P521.Spec.Security.MuSig.Live.parse_exact,
+      ``P521.Spec.Security.MuSig.Live.parse_candidate,
+      ``P521.Spec.Security.MuSig.Live.live_bound,
+      ``P521.Spec.Security.MuSig.Live.finish_fixed,
+      ``P521.Spec.Security.MuSig.Live.execute_fixed,
+      ``P521.Spec.Security.MuSig.Live.released_iff,
+      ``P521.Spec.Security.MuSig.Live.interact_fixed,
+      ``P521.Spec.Security.MuSig.Live.check_fixed,
+      ``P521.Spec.Security.MuSig.Live.trial_fixed,
+      ``P521.Spec.Security.MuSig.Live.check_managed,
+      ``P521.Spec.Security.MuSig.Live.wide_distance,
+      ``P521.Spec.Security.MuSig.Live.wide_gap,
+      ``P521.Spec.Security.MuSig.Live.wide_live_bound,
+      ``P521.Spec.Security.MuSig.Live.averaged_bound,
       ``P521.Spec.Security.MuSig.empty_transcript,
       ``P521.Spec.Security.MuSig.ShareRow.equation,
       ``P521.Spec.Security.MuSig.ShareRow.same_binding,

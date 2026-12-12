@@ -1562,12 +1562,220 @@ requires a further reduction that handles the other keys and weights.
 
 </details>
 
-Try `#print P521.Spec.Security.MuSig.AggregateFork.Candidate.wins_iff`.
-It connects the fixed-profile wire check to the typed equation plus
-freshness. The probability bound above uses a separate uniform scalar
-oracle. We still need to simulate the interactive signer and raw XOF
-queries, account for the wide draws and preserve freshness. Until then
-we can't substitute the signing game's win probability for $\varepsilon$.
+### Can the signer and verifier read the same challenge?
+
+Suppose Alice announces a nonce before she knows the message. Her
+peer later chooses $m$ and queries the challenge at $(m,Q,R)$ before
+asking for Alice's share. When Alice signs, which scalar should she use?
+
+[`Live.finish`](../../../lean-vcv/MuSigLive.lean) checks the message,
+local pair and key, then prepares the round. It reads the challenge
+once and uses that answer for both the response and its local share
+check. A failed Finish still consumes the handle. The peer, Alice and
+the final verifier all read the same table.
+
+```lean
+def read (sp : Profile) (pk m rx : Bytes) : OracleComp World Scalar :=
+  match SchnorrAdapter.decode pk, SchnorrAdapter.decode rx with
+  | some key, some r => OracleSpec.query (spec := World) (.inr (m,some key,some r))
+  | _, _ => pure (challenge sp pk m rx)
+```
+
+Here `pk` is the aggregate key. The last branch preserves the draft
+calculation if a coordinate fails to decode. A final candidate has to
+decode both coordinates, pass roster and freshness checks and carry
+a canonical response. `parse_exact` recovers the precise output bytes.
+
+<details>
+<summary>What if the peer asks twice, or Alice rejects the share?</summary>
+
+A second read of the same address returns the first answer. Even if
+the local share check fails after a read, that answer stays in the
+table. Rejection consumes the slot but releases no share. The proof
+uses [`recorded`](../../../lean-vcv/MuSigLive.lean) to connect the
+interaction, output and final read through the actual intermediate
+cache states. Checking each stage in isolation would allow them to
+disagree on repeated reads.
+
+</details>
+
+### Which experiment does the code run?
+
+Choose the handler for the same program. First use
+[`fixed`](../../../lean-vcv/MuSigProfile.lean), which evaluates the
+draft challenge function. A reply-only plan already determines its
+own earlier commands. `annotate` restores those commands and
+`released_iff` shows the resulting log marks exactly the same releases.
+
+```lean
+theorem trial_fixed (nonce : NonceAlgorithm) (scope : Scope) (steps : Nat)
+    (d : Forgery.Key) (plan : Plan sp) :
+    simulateQ (fixed sp) (program nonce sp d scope (plain plan) steps >>= check) =
+      Forgery.trial sp nonce scope steps (d,plan) := by
+```
+
+<details>
+<summary>Follow the equality through the bindings</summary>
+
+`interact_fixed` recovers the old transcript, including the original
+seed draws. `check_fixed` handles parsing, both freshness rules and
+the final Schnorr equation. This is equality for a given plan and key.
+
+```lean
+theorem trial_fixed (nonce : NonceAlgorithm) (scope : Scope) (steps : Nat)
+    (d : Forgery.Key) (plan : Plan sp) :
+    simulateQ (fixed sp) (program nonce sp d scope (plain plan) steps >>= check) =
+      Forgery.trial sp nonce scope steps (d,plan) := by
+  have start := interact_fixed nonce d.val.val plan steps [] ⟨∅,[],[]⟩
+  rw [annotate] at start
+  rw [program,simulateQ_bind,simulateQ_bind,start,bind_map_left,bind_assoc,
+    Forgery.trial,map_eq_bind_pure_comp]
+  apply bind_congr
+  intro history
+  simp only [plain,replies,simulateQ_pure,pure_bind,Function.comp_apply]
+  exact check_fixed _ _ _ _ _
+```
+
+</details>
+
+Now choose the managed oracle. The player can ask for challenges
+while choosing commands and its final output. [`check_managed`](../../../lean-vcv/MuSigProfile.lean)
+identifies the Boolean returned by `check` with the one the replay
+fork uses. This is a second interpretation of the program. It gives
+no bound on the difference between a fixed hash and a random oracle.
+
+### How much do 98-byte challenges cost?
+
+In [`wideGame`](../../../lean-vcv/MuSigWide.lean) each new address
+receives a uniform 98-byte draw reduced modulo $n$. Here the player
+can read the resulting scalar. It has no raw challenge-prefix API.
+
+Allow $u$ commands, $q$ challenge reads per player action, and $v$
+more at output. Each Finish adds at most one read. Reserve a final
+slot for verification. The number of reads is at most
+
+$$
+L=u(q+1)+v+1.
+$$
+
+Fix the signing key, nonce sampler, freshness rule and bounded player.
+Write $p$ for this wide game's win probability and $\delta$ for the
+[one-draw distance](#where-the-wide-reduction-costs-probability).
+A cache hit costs zero. Bounding misses by reads gives
+$p\le\varepsilon+L\delta$ for the uniform game's win probability
+$\varepsilon$. Put $e=\max(0,p-L\delta)$. The replay bound becomes
+
+$$
+\Pr[\text{two recorded traces and an aggregate scalar}]
+\ge e\max\left(0,\frac{e}{L}-\frac{1}{n}\right).
+$$
+
+```lean
+theorem wide_live_bound (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
+    (a : Player sp) (steps q qOut : Nat) (budget : a.bounded q qOut) :
+    let p := program nonce sp d scope a steps
+    let queries := steps*(q+1)+qOut
+    let ε := Pr{let b ← wideGame p}[b = true] - ↑(queries+1) * drawEpsilon
+    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+      Pr{let result ← replay (wrap p) queries}[success result ∧
+        ∃ x y, result = some (x,y) ∧ recorded nonce sp d scope a steps x ∧
+          recorded nonce sp d scope a steps y] := by
+  intro p queries ε
+  have le : ε ≤ Pr{let x ← main (wrap p)}[x.verified = true] :=
+    tsub_le_iff_right.mpr (wide_gap p queries (program_cost _ _ _ _ _ _ _ _ budget))
+  exact (mul_le_mul' le (tsub_le_tsub_right (ENNReal.div_le_div_right le _) _)).trans
+    (live_bound nonce sp d scope a steps q qOut budget)
+```
+
+<details>
+<summary>Try four commands, two player queries per action and one at output. Do we pay twice for replay?</summary>
+
+We allow $4(2+1)+1+1=14$ reads. We charge $14\delta$ once when
+lower-bounding the first uniform run's success probability. Replay
+then operates entirely in the uniform game.
+
+</details>
+
+### What if we draw the key and player first?
+
+The challenger draws a nonzero key. The opponent sees its compressed
+public key and can choose a player with its own private coins. Hold
+this choice fixed across the two paths.
+
+```lean
+def setup (keys : ProbComp Forgery.Key) {q qOut : Nat}
+    (choose : Bytes → ProbComp (Bounded sp q qOut)) :
+    ProbComp (Forgery.Key × Bounded sp q qOut) := do
+  let d ← keys
+  let a ← choose (compressed d.val.val)
+  return (d,a)
+```
+
+[`averaged_bound`](../../../lean-vcv/MuSigWide.lean) allows any key
+distribution and a common budget $L$. Let $\bar p$ be the mean of the
+wide-game probabilities, and $\bar e=\max(0,\bar p-L\delta)$.
+We average the linear loss first. VCVio's Jensen inequality then
+bounds the average replay success from below by
+
+$$
+\bar e\max\left(0,\frac{\bar e}{L}-\frac{1}{n}\right).
+$$
+
+The expectation on the right of the Lean theorem is over one draw
+of the setup. Drawing a second key for the replay would change the
+experiment.
+
+<details>
+<summary>Inspect the order of the average and the replay</summary>
+
+```lean
+theorem averaged_bound (nonce : NonceAlgorithm) (sp : Profile) (scope : Scope)
+    (steps q qOut : Nat) (keys : ProbComp Forgery.Key)
+    (choose : Bytes → ProbComp (Bounded sp q qOut)) :
+    letI : MeasurableSpace (Forgery.Key × Bounded sp q qOut) := ⊤
+    let queries := steps*(q+1)+qOut
+    let p := fun x : Forgery.Key × Bounded sp q qOut => program nonce sp x.1 scope x.2.val steps
+    let ε := (∫⁻ x, Pr{let b ← wideGame (p x)}[b = true] ∂𝒟[setup keys choose]) -
+      ↑(queries+1) * drawEpsilon
+    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+      ∫⁻ x, Pr{let result ← replay (wrap (p x)) queries}[success result ∧
+        ∃ u v, result = some (u,v) ∧ recorded nonce sp x.1 scope x.2.val steps u ∧
+          recorded nonce sp x.1 scope x.2.val steps v] ∂𝒟[setup keys choose] := by
+  let : MeasurableSpace (Forgery.Key × Bounded sp q qOut) := ⊤
+  intro queries p ε
+  let acc := fun x => Pr{let t ← main (wrap (p x))}[t.verified = true]
+  have le : ε ≤ ∫⁻ x, acc x ∂𝒟[setup keys choose] := by
+    apply tsub_le_iff_right.mpr
+    have gap := fun x => wide_gap (p x) queries
+      (program_cost nonce sp x.1 scope x.2.val steps q qOut x.2.property)
+    refine (lintegral_mono gap).trans ?_
+    rw [lintegral_add_left Measurable.of_discrete,lintegral_const]
+    exact add_le_add le_rfl (mul_le_of_le_one_right' (evalDist_apply_univ_le_one _))
+  refine (mul_le_mul' le (tsub_le_tsub_right (ENNReal.div_le_div_right le _) _)).trans ?_
+  exact OracleComp.EvalDist.marginalized_jensen_forking_bound_of_discrete (setup keys choose)
+    acc _ _ _ (fun _ => prEvent_le_one _)
+    (fun x => live_bound nonce sp x.1 scope x.2.val steps q qOut x.2.property)
+```
+
+</details>
+
+For a local check, run `lake env lean` on a file in `lean-vcv`
+containing the following lines.
+
+```lean
+import MuSigWide
+open P521.Spec.Security.MuSig.Live
+#print axioms trial_fixed
+#print axioms check_managed
+#print axioms wide_live_bound
+#print axioms averaged_bound
+```
+
+The signer still has the secret key. A proof for malicious cosigners
+must simulate its replies using public information, handle raw XOF
+queries across domains, and relate the aggregate scalar to the
+individual signer. The roster and binding coefficient still use the
+fixed profile. The choice of freshness rule remains open.
 
 ## Replay and check the boundary
 

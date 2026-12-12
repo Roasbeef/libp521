@@ -34,7 +34,7 @@ abbrev RawCache (tail : Nat) := (Bytes →ₒ Raw tail).QueryCache
 def pack (sig : TypedSig) : Option Bytes :=
   sig.1.map fun r => r.val ++ be 66 sig.2.val
 
-private def decode (r : Bytes) : Option XOnly :=
+def decode (r : Bytes) : Option XOnly :=
   match h : liftX r 0 with
   | none => none
   | some j =>
@@ -43,7 +43,7 @@ private def decode (r : Bytes) : Option XOnly :=
       obtain ⟨x,y,p,hx,hy,_⟩ := s.2
       exact ⟨.some x y p,x,y,p,rfl,hx,hy⟩⟩
 
-private theorem decode_ok (r : XOnly) : decode r.val = some r := by
+theorem decode_ok (r : XOnly) : decode r.val = some r := by
   obtain ⟨_,x,y,p,_,hx,hy⟩ := r.property.2
   have eq := liftX_recovers r.val x y p r.property.1 hx
   rw [hy] at eq
@@ -51,6 +51,12 @@ private theorem decode_ok (r : XOnly) : decode r.val = some r := by
   split
   · rename_i bad; rw [eq] at bad; contradiction
   · rfl
+
+theorem decode_bytes {b : Bytes} {r : XOnly} (code : decode b = some r) : r.val = b := by
+  unfold decode at code
+  split at code
+  · contradiction
+  · exact congrArg Subtype.val (Option.some.inj code).symm
 
 def unpack (sig : Bytes) : Option TypedSig := do
   guard (sig.size = 132)
@@ -108,11 +114,7 @@ theorem unpack_exact (sig : Bytes) (y : TypedSig) (h : unpack sig = some y) :
       let raw := sig.extract 66 132
       by_cases hz : num raw < n
       · have proofWidth : raw.size = 66 := by simp [raw,hs]
-        have rc : r.val = sig.extract 0 66 := by
-          unfold decode at code
-          split at code
-          · contradiction
-          · exact congrArg Subtype.val (Option.some.inj code).symm
+        have rc := decode_bytes code
         change num (sig.extract 66 132) < n at hz
         simp only [code,Option.bind_eq_bind,Option.bind_some,hz,guard,ite_true,Option.pure_def] at h
         have e := Option.some.inj h
