@@ -464,9 +464,17 @@ cases. A successful private prefix supplies the account bytes.
 The proof derives their scalar range and key width, then starts the
 watch-only branch from the draft's `neuter` of that account. Given
 traces for the normal branch on both sides, it shows agreement with
-the draft walk from the original seed. It assumes those traces and
-the mathematical neutering step. The separate Go accessor rule below
-still needs to be connected to that step.
+the draft walk from the original seed.
+
+[`watch_account`](../../../lean/AccountKey.lean) instead starts
+the public branch with the supplied compressed bytes. The private
+prefix establishes the scalar range and finite point required by
+[`normal_input`](../../../lean-goose/HDWire.lean). For those inputs,
+the `NodePublic` result of [`wp_neuter`](../../../lean-goose/NodePublic.lean)
+gives the same compressed bytes for every normal index. `account_key`
+identifies them with the draft's public account key. Index zero in
+the proof just instantiates this property. No child is derived there.
+The Go and mathlib implications still replay in separate builds.
 
 The [HD accessors](../../../lean-goose/NodePublic.lean) keep the
 parent intact. A zero prefix sends the scalar through `PublicKey`.
