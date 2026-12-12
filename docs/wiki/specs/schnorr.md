@@ -448,7 +448,10 @@ big-endian integers are $h\cdot 2^{521}+a$ for $0\le h<128$.
 For $k$ draws the [byte proof](../../../lean/BatchMask.lean) therefore
 counts $128^k|A|$ accepting tuples among $128^k|W|$ tuples that pass
 sampling. The reader must still supply independent uniform bytes
-for the probability bound above.
+for the probability bound above. The [wire proof](../../../lean/WireCount.lean)
+starts with the submitted triples. A malformed row rejects for every
+draw sequence. Otherwise the bound applies to the tuples for which
+the verifier returns a Boolean.
 
 [Batch.lean](../../../lean/Batch.lean) proves the residual identity,
 completeness and uniqueness of a cancelling coefficient. The probability
@@ -1131,6 +1134,55 @@ theorem draft_bound {k : Nat} (items : List WireItem) (head : WeightedRow)
   have all : Nat.card {w : Fin k → Draw // True} = Nat.card (Fin k → Draw) :=
     Nat.card_congr (Equiv.subtypeUnivEquiv (fun _ => trivial))
   rw [samples_count,all,Nat.card_fun,Nat.card_fin,Nat.card_fin]
+```
+
+</details>
+
+<details>
+<summary>From submitted triples to the counting bound and single-failure result</summary>
+
+```lean
+theorem wire_bound (items : List WireItem) (k : Nat) (count : items.length = k+1)
+    (bad : ∃ item ∈ items, passes item = false) :
+    (∀ draws, batch shake items draws = some false) ∨
+    (let total := Nat.card {b : Fin k → Bytes // (batch shake items (List.ofFn b)).isSome = true}
+     let accepted := Nat.card {b : Fin k → Bytes // batch shake items (List.ofFn b) = some true}
+     total = (n-1)^k * 128^k ∧ accepted * (n-1) ≤ total) := by
+  by_cases ok : ∀ x ∈ items, equation shake x.1 x.2.1 x.2.2 ≠ none
+  · obtain ⟨rows,inputs⟩ := rows_exist _ ok
+    have len := inputs.length_eq.symm.trans count
+    cases rows with
+    | nil => simp at len
+    | cons head tail =>
+      have eq : tail.length = k := Nat.succ.inj len
+      subst k
+      right
+      apply draft_bound items head tail.get _ bad
+      rw [List.ofFn_get]
+      exact inputs
+  push Not at ok
+  obtain ⟨⟨pk,m,sig⟩,mem,failed⟩ := ok
+  exact Or.inl fun draws => malformed shake items draws pk m sig mem failed
+
+theorem trace_single {α : Type} (scalar : α → Nat) (point : α → Triple)
+    (items : List WireItem) (draws : List Bytes) (ok : Bool)
+    (trace : manyTrace scalar point items draws (some ok))
+    (few : (items.map passes).count false ≤ 1) :
+    batch shake items draws = some ok ∧
+      (ok = true ↔ (items.map passes).count false = 0) := by
+  refine ⟨many_exact _ _ _ _ _ trace,?_⟩
+  rcases trace with ⟨eq,_,item,mem,r,s,bytes,w,hr,hs,parse⟩ | ⟨eq,_⟩ |
+    ⟨rows,weights,ts,res,ordered,check,eq⟩
+  · have failed : passes item = false := by
+      rw [passes,bytes,verify,draft_prepare _ _ _ _ _ w hr hs]
+      cases h : prepare shake item.1 item.2.1 r s with
+      | none => rfl
+      | some row => simp [h] at parse
+    have present : false ∈ items.map passes := List.mem_map.mpr ⟨item,mem,failed⟩
+    simp [Option.some.inj eq,List.count_eq_zero,present]
+  · contradiction
+  rw [Option.some.inj eq]
+  exact (single_failure scalar point ts res items draws rows weights ordered check few).2
 ```
 
 </details>

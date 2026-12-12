@@ -498,6 +498,14 @@ nonce count and roster unchanged. Registration errors before signing
 do not themselves call Sign. The [proof assumptions](../verification/overview.md#registering-a-peer-nonce)
 include Go array equality and slice conversion.
 
+The [draft proof](../../../lean/Registration.lean) characterizes all
+four reasons to reject a submission. The roster is full, the pair
+matches the local pair, a peer already registered it, or the encoding
+is invalid. A valid encoding is exactly 134 bytes and both compressed
+points must parse. Given a successful session trace, remove the local
+pair and register the rest in order. Inserting the local pair again
+recovers the exact list used by `Sign`.
+
 **Local slot theorem.** Register each peer pair before signing.
 For both nonce pairs and responses, insert the local contribution
 $u$ at zero-based position $i$ in the list of peer values $V$.
@@ -1265,6 +1273,90 @@ theorem checked_combination (sp : Profile) (pk m rx : Bytes) (xs : List RawSigne
   rw [roster_round sp pk m rx xs b e odd total size distinct hashes nz checked,
     Option.bind_some]
   exact combine_round sp _ m rx xs b e odd total rfl rfl unique checked
+```
+
+</details>
+
+<details>
+<summary>Registration failures and replay of the successful session</summary>
+
+```lean
+def readable (p : Bytes) :=
+  p.size = 134 ∧ (unpack (p.extract 0 67)).isSome = true ∧
+    (unpack (p.extract 67 134)).isSome = true
+
+theorem register_rejected (t : Secrets) (peers : List Bytes) (p : Bytes) :
+    register t peers p = none ↔ t.group.keys.length ≤ peers.length + 1 ∨
+      p = t.pair ∨ p ∈ peers ∨ ¬ readable p := by
+  by_cases room : peers.length + 1 < t.group.keys.length
+  · by_cases fresh : p.size = 134 ∧ p ≠ t.pair ∧ p ∉ peers
+    · obtain ⟨w,other,unused⟩ := fresh
+      cases a : unpack (p.extract 0 67) <;> cases b : unpack (p.extract 67 134) <;>
+        simp [register,readable,guard,room,w,other,unused,a,b,Nat.not_le_of_lt room]
+    simp [register,readable,guard,room,fresh]
+    grind
+  simp [register,guard,room,Nat.le_of_not_lt room]
+
+theorem registration (sp : Profile) (t : Secrets) (d : Nat) (m : Bytes)
+    (pairs : List Bytes) (z : Bytes)
+    (ok : attempt sp (some t) d m pairs = (none,some z)) :
+    let peers := pairs.take t.position ++ pairs.drop (t.position+1)
+    peers.foldlM (register t) [] = some peers ∧
+      assemble t.group.keys.length t.position t.pair peers = some pairs := by
+  have response := congrArg Prod.snd ok
+  change share sp t d m pairs = some z at response
+  unfold share at response
+  obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp response
+  obtain ⟨_,slot,rest⟩ := Option.bind_eq_some_iff.mp rest
+  obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp rest
+  obtain ⟨r,parsed,_⟩ := Option.bind_eq_some_iff.mp rest
+  obtain ⟨len,unique,valid⟩ := prepared _ _ _ _ r parsed
+  have loc : pairs[t.position]? = some t.pair := by
+    unfold guard at slot
+    split at slot
+    · assumption
+    contradiction
+  obtain ⟨hi,own⟩ := List.getElem?_eq_some_iff.mp loc
+  let left := pairs.take t.position
+  let right := pairs.drop (t.position+1)
+  have split : left ++ t.pair :: right = pairs := by
+    unfold left right
+    rw [← own,← List.drop_eq_getElem_cons hi,List.take_append_drop]
+  have order : pairs.Perm (t.pair :: (left ++ right)) :=
+    split ▸ List.perm_middle
+  have size := order.length_eq
+  rw [List.length_cons] at size
+  constructor
+  · exact admit_peers t (left ++ right) (by omega) (order.nodup_iff.mp unique)
+      (fun p h => valid p (order.mem_iff.mpr (List.mem_cons_of_mem _ h)))
+  have nleft : left.length = t.position := by simp [left,Nat.min_eq_left hi.le]
+  change assemble _ _ _ (left ++ right) = _
+  rw [assemble,ite_eq_left (by omega)]
+  rw [← nleft,List.take_left,List.drop_left]
+  simpa using split
+
+theorem registered_session (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Bytes)
+    (bound : Option Bytes) (m pair localBytes : Bytes) (pairs shares : List Bytes)
+    (signature : Bytes)
+    (trace : sessionTrace sp g i sk fresh bound m pair localBytes pairs shares signature) :
+    let peers := pairs.take i ++ pairs.drop (i+1)
+    ∃ t, start sp g i (num sk) bound fresh = some t ∧ t.pair = pair ∧
+      peers.foldlM (register t) [] = some peers ∧
+      assemble g.keys.length i pair peers = some pairs ∧
+      attempt sp (some t) (num sk) m pairs = (none,some localBytes) ∧
+      combine sp g m pairs shares = some signature ∧ verify sp g.pk m signature = true := by
+  obtain ⟨_,⟨t,init,own,signed⟩,_,_,final⟩ := session_exact _ _ _ _ _ _ _ _ _ _ _ _ trace
+  have same : t.position = i ∧ t.group = g := by
+    unfold start at init
+    obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp init
+    obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp rest
+    obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp rest
+    obtain ⟨_,_,out⟩ := Option.bind_eq_some_iff.mp rest
+    rw [← Option.some.inj out]
+    exact ⟨rfl,rfl⟩
+  have replay := registration _ _ _ _ _ _ signed
+  rw [same.1,same.2,own] at replay
+  exact ⟨t,init,own,replay.1,replay.2,signed,final⟩
 ```
 
 </details>

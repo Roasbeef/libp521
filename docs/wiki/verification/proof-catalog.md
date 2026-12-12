@@ -146,7 +146,9 @@ by $1/(n-1)$. The [mask proof](../../../lean/BatchMask.lean) extends this
 bound to successful byte draws. The [draft verifier](../../../lean/DraftCount.lean)
 has exactly $128^k(n-1)^k$ successful draw tuples for $k+1$ prepared
 items with at least one invalid signature. At most $1/(n-1)$ of those
-tuples accept. Uniform independent sampling remains a caller assumption.
+tuples accept. The [wire theorem](../../../lean/WireCount.lean) also covers
+malformed inputs, which reject for every draw sequence. Uniform
+independent sampling remains a caller assumption.
 
 The [HD split](../../../lean-goose/Split.lean) and [hash-to-scalar](../../../lean-goose/HashScalar.lean)
 proofs depend on the expansion callback and Go slice-to-array
@@ -235,6 +237,9 @@ next peer slot under the equality and conversion assumptions.
 The [roster invariant](../../../lean-goose/Roster.lean) shows that successful
 registrations preserve earlier pairs and skip the local signer.
 Each later peer slot stays empty until its turn. The
+[draft replay](../../../lean/Registration.lean) removes the local pair
+from a successful session trace, registers the peers in order and
+restores the exact list used to sign. The
 [pending session proof](../../../lean-goose/PendingNonce.lean) follows the
 original local commitments through publication and shows that signing
 a conflicting message consumes a message-bound nonce pair.

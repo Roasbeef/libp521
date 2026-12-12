@@ -44,12 +44,14 @@ shared definitions. The body count stays the same.
 | Schnorr signing | [`signResult_trace`](../../../lean-goose/SignWire.lean) | [`signTrace_exact`](../../../lean/SignExact.lean) |
 | Batch preparation | [`prepareRow_exact`](../../../lean-goose/RowWire.lean) | [`prepare_exact`](../../../lean/RowExact.lean) |
 | Ordered batch inputs | [`ordered_batch`](../../../lean-goose/BatchOrder.lean) | [`ordered_result`](../../../lean/DraftBatch.lean) |
+| Arbitrary wire list with a failing signature | [Reader trace](../../../lean-goose/BatchReturn.lean) | [`wire_bound`](../../../lean/WireCount.lean) |
 | Fixed prepared batch with a failing signature | [Reader trace](../../../lean-goose/BatchReturn.lean) | [`draft_bound`](../../../lean/DraftCount.lean) counts Boolean and accepting results in the draft |
 | Successful byte draws | [`mask_exact` and `sample_exact`](../../../lean-goose/BatchOrder.lean) | [`assignment_count` and `byte_bound`](../../../lean/BatchMask.lean) |
 | Invalid batch, successful sampling | [`ordered_batch`](../../../lean-goose/BatchOrder.lean) | [`ordered_bound`](../../../lean/BatchBound.lean) |
-| At most one failed signature | [`ordered_batch`](../../../lean-goose/BatchOrder.lean) | [`single_failure`](../../../lean/BatchSingle.lean) |
+| At most one failed signature | [`ordered_batch`](../../../lean-goose/BatchOrder.lean) | [`single_failure`](../../../lean/BatchSingle.lean) and [`trace_single`](../../../lean/WireCount.lean) for reader traces returning a Boolean |
 | All exits for two or more batch items | [`wp_batch_return`](../../../lean-goose/BatchReturn.lean) | [`many_exact`](../../../lean/BatchOutcomeExact.lean) for wire inputs |
 | Completed batch draws | [`successful_batch`](../../../lean-goose/WeightWire.lean) | [`prepared_batch_exact`](../../../lean/WeightExact.lean) |
+| Draft registration and replay | [Successful session trace](../../../lean-goose/SessionWire.lean) | [`register_rejected` in the draft and `registered_session` for successful traces](../../../lean/Registration.lean) |
 | Session construction | [`context_roster`](../../../lean-goose/ContextRoster.lean) | [`new_round_roster`](../../../lean-goose/OpenRound.lean) |
 | Matched signer nonce generation | [`start_trace`](../../../lean-goose/StartWire.lean) | [`start_exact` and `start_finish`](../../../lean/DraftStart.lean) |
 | Nonce registration | [`wp_register_pending`](../../../lean-goose/PendingRegister.lean) | [`NonceRoster.next_empty`](../../../lean-goose/Roster.lean) |

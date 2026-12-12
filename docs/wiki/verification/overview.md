@@ -1207,6 +1207,14 @@ Exactly $(n-1)^k 128^k$ tuples return a Boolean. This includes both
 At most one in $n-1$ of those tuples returns `some true`. For $k=0$
 the empty tuple is the only choice and the invalid signature fails.
 
+[`wire_bound`](../../../lean/WireCount.lean) starts from the wire list
+alone and a failed individual check. If a row fails to parse, every
+draw sequence gives `some false`. Otherwise the proof splits each
+signature into two 66-byte fields and constructs the ordered rows
+required by `draft_bound`. For traces returning a Boolean with at most
+one failing item, `trace_single` proves that the batch accepts exactly
+when every signature passes. Reader errors have a separate result.
+
 The [draft cases](../../../lean/BatchCases.lean) distinguish a malformed
 equation anywhere in the list from a sampling error. For nonempty
 parsed inputs, `draw_failure` characterizes the latter by a short list
@@ -1496,6 +1504,16 @@ signature bytes in `combinedInputs`.
 [`combined_result`](../../../lean/DraftInputs.lean) proves that the
 draft returns those bytes. The two builds check the shared predicate
 separately. These results cover successful rounds.
+
+[`registered_session`](../../../lean/Registration.lean) starts from the
+same successful session trace as `session_exact`. Remove the pair at
+the local index and pass each remaining pair to the draft's `register`
+in order. The successful signing attempt supplies the two point parses,
+the exact count and the absence of duplicate pairs. Every registration
+therefore succeeds and `assemble` recovers the original list. This
+reconstructs a valid sequence of calls. The trace does not record
+rejected submissions or their timing. For any individual submission,
+`register_rejected` characterizes exactly when the draft returns `none`.
 
 [`local_slot_result`](../../../lean/SessionRound.lean) takes the
 ordered inputs and checked round, plus start and finish traces for
