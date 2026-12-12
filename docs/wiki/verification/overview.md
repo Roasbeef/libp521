@@ -564,7 +564,7 @@ $$
 The adjusted weight already accounts for aggregate key parity.
 Only the nonce term changes sign here. The round proof derives the
 binding coefficient, challenge and parity for an existing group.
-Computing the roster weights remains open.
+The [group proof](../../../lean-goose/Group.lean) computes the roster weights.
 
 The [signature encoding proof](../../../lean-goose/Signature.lean)
 splits the 132-byte destination into equal halves and tracks both
@@ -766,6 +766,23 @@ check’s size bound and assumes Perennial’s reader contract, expansion,
 array equality and slice conversion. The reader contract specifies
 I/O behavior. Independence and uniformity remain caller obligations.
 
+### How Go aggregates an ordered roster
+
+[`wp_group`](../../../lean-goose/Group.lean) follows `Profile.Group`
+for 67-byte keys. Go rejects fewer than two entries and compares
+each key with all earlier entries before hashing the concatenation.
+The second signer gets coefficient one. Each other coefficient
+comes from the list digest and that signer’s full compressed key.
+Invalid points, zero coefficients and an aggregate at infinity fail.
+
+For a finite aggregate the last loop adjusts every coefficient
+according to the low bit of the affine y coordinate. The theorem
+returns the aggregate x coordinate, list digest, signed weights
+and copies of the roster and message. The caller retains the inputs.
+It assumes array equality, slice conversion and expansion at 64 and
+98 bytes. It starts with the supplied order. Context construction and
+sorting remain separate.
+
 ### Which keys a context returns
 
 The [context proofs](../../../lean-goose/ContextKeys.lean) separate
@@ -851,7 +868,7 @@ bytes. A failure at any stage returns 132 zero bytes and false.
 This theorem assumes one canonical weight per key, fixed-width
 array values, the initialized generator table and the expansion,
 array equality and slice conversion premises of its callees.
-Deriving the weights in `Profile.Group` remains separate.
+The [roster proof](../../../lean-goose/Group.lean) derives the signed weights.
 
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of
@@ -956,14 +973,14 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Fifty-four have conditional results.
+stated input and semantics assumptions. Fifty-five have conditional results.
 Seventeen need array equality alone and one needs the expansion callback
 alone. Seventeen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Eleven need all three.
+both the callback and slice conversion. Twelve need all three.
 One requires the callback resources from `Start`. Four depend on caller I/O
 contracts. Of those, decoding also needs field equality and key
 generation needs array equality and slice conversion. Batch verification
-needs both plus expansion. The remaining three translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
+needs both plus expansion. The remaining two translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
 ## Replay
