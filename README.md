@@ -316,6 +316,9 @@ The [input proof](lean-goose/OriginalRound.lean) follows each Go
 slice by index. For a checked round with at least two signers,
 distinct keys and distinct nonce pairs, the [draft](lean/DraftInputs.lean)
 produces the same signature from those bytes.
+The [nonce generation proof](lean-goose/StartWire.lean) follows both
+message modes. The [draft](lean/DraftStart.lean) recovers the same
+nonce pair or rejects a zero scalar for a matched signer.
 The [local signing proof](lean/DraftAttempt.lean) matches the draft
 response to a callback trace with the same secrets and round values.
 The [admission proof](lean-goose/Admission.lean) derives both

@@ -1218,13 +1218,22 @@ the binding coefficient bound and a parity bit. Decoding a generated
 commitment recovers the original point, including its sign. This
 argument makes no claim about the secrets of other participants.
 
+[`start_trace`](../../../lean-goose/StartWire.lean) takes the matched
+signer, 66-byte secret, 32 bytes of caller entropy and the result
+of nonce generation. It records which hash domain and fields produced
+the two scalars. [`start_exact`](../../../lean/DraftStart.lean) recovers
+the same draft state in either message mode. A point at infinity
+corresponds exactly to a zero nonce scalar. The result assumes the
+matched key and roster and makes no entropy claim.
+
 [`attempt_exact`](../../../lean/DraftAttempt.lean) follows a successful
 draft `start` through signing. The message must respect any previous
 binding, the signer must occupy its assigned slot, and preparation
 and weight lookup must succeed. The proof recovers the local nonce
 points from the serialized pair and shows that the computed response
 passes `checkShare`. Given a callback trace with those same scalar
-inputs, `attempt_finish` derives the same output bytes. Relating the
+inputs, `attempt_finish` derives the same output bytes. `start_finish`
+uses the same nonce scalars across both traces. Relating the
 whole public session to those inputs is a separate obligation.
 
 [`checked_share_points`](../../../lean-goose/ShareWire.lean) recovers
