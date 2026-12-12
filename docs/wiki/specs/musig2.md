@@ -777,7 +777,41 @@ nonce games, even when the caller interleaves sessions. The proof
 distinguishes handles. It does not require different sessions to
 produce distinct nonce points.
 
+### Which signatures count as fresh?
+
+In the [signing game](../verification/vcvio.md#when-do-the-freshness-rules-disagree),
+a release occurs when the signer returns a share for the message.
+Publishing a nonce pair or rejecting a request doesn't count. We can
+exclude signatures on the same message for the exact ordered roster
+or for any roster with the same x-only aggregate key.
+
+Let $O$ and $A$ denote wins under those two rules, respectively. Let
+$C$ denote a release for this message on a different roster with the
+same aggregate key. The [Lean proof](../../../lean-vcv/MuSigScope.lean)
+accounts for the difference without assuming a collision bound.
+
+$$
+\Pr[O] = \Pr[A] + \Pr[O \land C].
+$$
+
+```lean
+theorem ordered_split (sp : Profile) (nonce : NonceAlgorithm)
+    (game : nonce = run ∨ nonce = fresh) (adv : Opponent sp) (steps : Nat) :
+    advantage sp nonce .ordered adv steps = advantage sp nonce .aggregate adv steps +
+      Pr{let v ← observe sp nonce adv steps}[v.wins .ordered ∧ v.cross] := by
+```
+
+The [replay fork](../verification/vcvio.md#what-does-a-replay-fork-recover)
+uses a separate uniform challenge game. On a successful fork, both
+equations use the same message, aggregate key and nonce, with distinct
+challenges. Their difference gives the aggregate key's scalar. A reduction to
+the individual signer's key and a simulation of the signing game remain open.
+
 ## Open questions
+
+Which freshness rule should the draft require? Applications can
+authenticate an ordered signer list, while the final Schnorr verifier
+sees only the aggregate key.
 
 ### Should the aggregate preserve parity?
 
@@ -1357,6 +1391,32 @@ theorem registered_session (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Byt
   have replay := registration _ _ _ _ _ _ signed
   rw [same.1,same.2,own] at replay
   exact ⟨t,init,own,replay.1,replay.2,signed,final⟩
+```
+
+</details>
+
+<details>
+<summary>Why do the two freshness probabilities differ?</summary>
+
+In [MuSigScope.lean](../../../lean-vcv/MuSigScope.lean), both rules
+inspect the same public history. Split ordered wins on whether the
+aggregate rule also accepts. In the remaining branch, recover the
+release on the other roster.
+
+```lean
+theorem ordered_split (sp : Profile) (nonce : NonceAlgorithm)
+    (game : nonce = run ∨ nonce = fresh) (adv : Opponent sp) (steps : Nat) :
+    advantage sp nonce .ordered adv steps = advantage sp nonce .aggregate adv steps +
+      Pr{let v ← observe sp nonce adv steps}[v.wins .ordered ∧ v.cross] := by
+  rw [advantage_eq_observe,advantage_eq_observe,
+    prEvent_eq_prEvent_and_add_prEvent_and_not _ _ (fun v => v.wins .aggregate)]
+  refine congrArg₂ (· + ·) ?_ ?_
+  · apply prEvent_congr_of_support
+    intro v mem
+    exact ⟨And.right,fun win => ⟨Target.Wins.ordered win (observe_authorized game mem),win⟩⟩
+  · apply prEvent_congr_of_support
+    intro v mem
+    exact and_congr_right fun win => (Target.Wins.cross_iff win (observe_authorized game mem)).symm
 ```
 
 </details>

@@ -37,6 +37,8 @@ import MuSigReplayTrace
 import MuSigReach
 import MuSigHistory
 import MuSigForgery
+import MuSigScope
+import MuSigFork
 import NormalizedSchnorr
 import SchnorrOracle
 import MuSigOracle
@@ -189,6 +191,17 @@ run_cmd do
       ``P521.Spec.Security.MuSig.Target.Wins.equation,
       ``P521.Spec.Security.MuSig.Forgery.aggregate_le_ordered,
       ``P521.Spec.Security.MuSig.Forgery.nonce_gap,
+      ``P521.Spec.Security.MuSig.Target.CrossRelease.checked,
+      ``P521.Spec.Security.MuSig.Target.Wins.cross_iff,
+      ``P521.Spec.Security.MuSig.Forgery.observe_authorized,
+      ``P521.Spec.Security.MuSig.Forgery.advantage_eq_observe,
+      ``P521.Spec.Security.MuSig.Forgery.ordered_split,
+      ``P521.Spec.Security.MuSig.Forgery.cached_ordered_le,
+      ``P521.Spec.Security.MuSig.AggregateFork.candidate_of_win,
+      ``P521.Spec.Security.MuSig.AggregateFork.Candidate.wins_iff,
+      ``P521.Spec.Security.MuSig.AggregateFork.selected_iff,
+      ``P521.Spec.Security.MuSig.AggregateFork.replay_bound,
+      ``P521.Spec.Security.MuSig.AggregateFork.candidate_bound,
       ``P521.Spec.Security.MuSig.empty_transcript,
       ``P521.Spec.Security.MuSig.ShareRow.equation,
       ``P521.Spec.Security.MuSig.ShareRow.same_binding,
