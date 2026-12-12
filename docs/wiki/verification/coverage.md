@@ -42,6 +42,7 @@ shared definitions. The body count stays the same.
 | Message-bound signing | [`wp_sign_pending`](../../../lean-goose/PendingSign.lean) | [`wp_bound_mismatch`](../../../lean-goose/PendingNonce.lean) |
 | Local response | [`finish_trace`](../../../lean-goose/FinishWire.lean) | [`finish_exact`](../../../lean/FinishExact.lean) |
 | Share verification | [`checked_share_points`](../../../lean-goose/ShareWire.lean) | [`decoded_share`](../../../lean/ShareExact.lean) |
+| Successful MuSig2 session results | [`session_trace`](../../../lean-goose/SessionWire.lean) | [`session_exact`](../../../lean/SessionExact.lean) |
 | Successful MuSig2 combination | [`combined_inputs`](../../../lean-goose/Admission.lean) | [`combined_result`](../../../lean/DraftInputs.lean) |
 | Ordered MuSig2 inputs | [`ordered_round`](../../../lean-goose/OriginalRound.lean) | [`original_combination`](../../../lean/DraftInputs.lean) |
 | Checked MuSig2 round | [`checked_round`](../../../lean-goose/CheckedRound.lean) | [`checked_round_accepted`](../../../lean/RoundExact.lean) |

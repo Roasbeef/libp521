@@ -17,7 +17,7 @@ private theorem bytes_append (xs ys : List w8) :
   apply Array.toList_inj.mp
   simp only [transcriptBytes,Array.toList_append,List.toList_toArray,List.map_append]
 
-private theorem key_list (ks : List RosterKey) (acc : Bytes) :
+theorem key_list (ks : List RosterKey) (acc : Bytes) :
     (ks.map keyWire).foldl (· ++ ·) acc = acc ++ transcriptBytes (rosterBytes ks) := by
   induction ks generalizing acc with
   | nil => simp [rosterBytes,transcriptBytes]

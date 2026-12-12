@@ -339,6 +339,10 @@ The [cache proof](lean-goose/CachedSignature.lean) rules out a
 noncanonical result after successful combination. Given the group
 and combination results, it relates the signature read by `FinalSig`
 to both the verification predicate and the checked round.
+The [session trace](lean-goose/SessionWire.lean) relates successful
+nonce generation, signing and combination results. Given these
+results for the same signer and roster, the [draft](lean/SessionExact.lean)
+reproduces the local nonce pair, share and final signature.
 The [session proof](lean-goose/Collection.lean) carries the bound
 message and signer order from `Sign` through each `CombineSig` call.
 The [public collection proof](lean-goose/CombineSig.lean) tracks

@@ -1383,8 +1383,28 @@ message must respect the binding. The theorem derives the roster,
 replays nonce aggregation and compares the local response with the
 share used in the combined signature. Both pass the same equation.
 Since the generator has order $n$, two canonical responses that pass
-that equation have identical bytes. This argument assumes matching
-traces. It does not construct them from a sequence of public calls.
+that equation have identical bytes. This argument assumes matching traces.
+
+### What connects signing and combination?
+
+[`session_trace`](../../../lean-goose/SessionWire.lean) starts with
+the successful constructor, nonce, signing and combination results
+for one signer and roster. It retains the list digest from the
+constructor, looks up the weight at the original index and derives
+both nonce scalars from the caller's bytes. The signing callback
+computes a round before the group stores the message. Combination
+computes it again. `round_agreement` shows that the same supplied
+message, aggregate public key and ordered nonce pairs give the same
+binding scalar, challenge and sign bit in both calculations.
+
+The two builds check the [same statement](../../../lean/SessionModel.lean)
+about the bytes. [`session_exact`](../../../lean/SessionExact.lean)
+derives the roster, the published pair and the consumed state. It
+identifies the local response in the share list and shows that the
+draft combines those shares into the same verified signature.
+The proof takes the successful Go results as hypotheses. Connecting
+each public call to the next still requires the ownership facts
+for the evolving session, including calls that return errors.
 
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of
