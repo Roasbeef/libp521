@@ -291,6 +291,8 @@ The [cache proof](lean-goose/CachedSignature.lean) rules out a
 noncanonical result after successful combination. Given the group
 and combination results, it relates the signature read by `FinalSig`
 to both the verification predicate and the checked round.
+The [session proof](lean-goose/Collection.lean) carries the bound
+message and signer order from `Sign` through each `CombineSig` call.
 The [public collection proof](lean-goose/CombineSig.lean) tracks
 each peer slot and shows that a rejected last share leaves the
 round full without changing the cached signature.

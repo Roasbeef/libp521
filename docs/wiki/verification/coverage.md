@@ -40,6 +40,7 @@ shared definitions. The body count stays the same.
 | Share verification | [`checked_share_points`](../../../lean-goose/ShareWire.lean) | [`decoded_share`](../../../lean/ShareExact.lean) |
 | Checked MuSig2 round | [`checked_round`](../../../lean-goose/CheckedRound.lean) | [`checked_round_accepted`](../../../lean/RoundExact.lean) |
 | Cached signature | [`terminal_collection`](../../../lean-goose/CachedSignature.lean) | [`wp_final_checked`](../../../lean-goose/CachedSignature.lean) |
+| Signing through collection | [`wp_start_collection`](../../../lean-goose/Collection.lean) | [`wp_submit_collection`](../../../lean-goose/Collection.lean) |
 | Share collection | [`wp_collect_roster`](../../../lean-goose/CollectRoster.lean) | [`ShareRoster.full`](../../../lean-goose/ShareRoster.lean) |
 
 ## internal/curve

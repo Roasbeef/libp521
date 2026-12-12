@@ -851,6 +851,18 @@ callback and returns the nonce order needed by the collector. On
 success the response list starts with one occupied slot. These rules
 apply to sequential calls with exclusive session ownership.
 
+[`wp_start_collection`](../../../lean-goose/Collection.lean) packages
+a successful `Sign` result for the first `CombineSig` call. The session
+now owns the bound message, the completed nonce roster and the local
+response in its signer slot. The callback is nil and the cache is empty.
+
+Given room for a peer, `wp_submit_collection` appends the submitted
+bytes to the arrival history. An intermediate call returns false with
+no error and restores the same invariant for the next peer. That return
+says nothing about the validity of the new response. Only the last call
+produces the full roster and the result used by `terminal_collection`.
+The caller still has to supply peer responses in signer order.
+
 ### How Go constructs a signing session
 
 [`wp_newSession`](../../../lean-goose/NewSession.lean) follows the

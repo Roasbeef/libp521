@@ -43,6 +43,7 @@ import PendingNonce
 import ShareWire
 import CheckedRound
 import CachedSignature
+import Collection
 import FinishWire
 import NewSession
 import NewContext
@@ -107,6 +108,7 @@ run_cmd do
       ``Perennial.ready_signer, ``Perennial.checked_round,
       ``Perennial.combine_canonical, ``Perennial.terminal_collection,
       ``Perennial.wp_final_checked,
+      ``Perennial.wp_start_collection, ``Perennial.wp_submit_collection,
       ``Perennial.compressed_parts, ``Perennial.local_check_iff, ``Perennial.finish_trace,
       ``Perennial.wp_newSession,
       ``Perennial.rosterOrder,
