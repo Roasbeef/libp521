@@ -122,3 +122,26 @@ func Extract(pre [133]byte, sig [132]byte, adaptor [67]byte) ([66]byte, bool) {
 
 	return t.bytes(), true
 }
+
+// AdaptVerified completes the pre-signature only with the secret of the
+// adaptor point and returns the result only if Verify accepts it, as Sign
+// checks its own output. Checking tG = T first means a pre-signature made
+// under another adaptor point cannot be completed here, even when the
+// result would verify. Together with Verify this implies the
+// pre-verification equation, so PreVerify is not repeated.
+func (s Profile) AdaptVerified(pk [66]byte, msg []byte, adaptor [67]byte,
+	pre [133]byte, secret [66]byte) ([132]byte, bool) {
+
+	t, ok := parseScalar(secret)
+	c, valid := mulBase(t).compressed()
+	if !ok || !valid || c != adaptor {
+		return [132]byte{}, false
+	}
+
+	sig, ok := Adapt(pre, secret)
+	if !ok || !s.Verify(pk, msg, sig) {
+		return [132]byte{}, false
+	}
+
+	return sig, true
+}

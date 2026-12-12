@@ -241,3 +241,59 @@ func TestExtractRejects(t *testing.T) {
 		t.Fatal("signature response not below the order")
 	}
 }
+
+// TestAdaptVerified covers both nonce parities and each check.
+func TestAdaptVerified(t *testing.T) {
+	s := ShakeProfile()
+	msg := []byte("test")
+	seen := [2]bool{}
+	for v := uint64(2); v < 40 && !(seen[0] && seen[1]); v++ {
+		secret := scalar{v}
+		pk, tp, pre := adaptorCase(t, secret)
+		seen[pre[0]-2] = true
+
+		want, _ := Adapt(pre, secret.bytes())
+		got, ok := s.AdaptVerified(pk, msg, tp, pre, secret.bytes())
+		if !ok || got != want || !s.Verify(pk, msg, got) {
+			t.Fatalf("checked completion with parity %d", pre[0])
+		}
+	}
+	if !seen[0] || !seen[1] {
+		t.Fatal("missing a nonce parity")
+	}
+
+	pk, tp, pre := adaptorCase(t, scalar{7})
+	_, pk5 := evenKey(scalar{5})
+	other, _ := mulBase(scalar{8}).compressed()
+	changed := pre
+	changed[100] ^= 1
+	for name, c := range map[string]struct {
+		pk  [66]byte
+		msg []byte
+		tp  [67]byte
+		pre [133]byte
+		t   scalar
+	}{
+		"wrong secret":  {pk, msg, tp, pre, scalar{8}},
+		"wrong key":     {pk5, msg, tp, pre, scalar{7}},
+		"wrong message": {pk, nil, tp, pre, scalar{7}},
+		"tampered":      {pk, msg, tp, changed, scalar{7}},
+	} {
+		if _, ok := s.AdaptVerified(c.pk, c.msg, c.tp, c.pre, c.t.bytes()); ok {
+			t.Fatal(name)
+		}
+	}
+
+	// A pre-signature made under 8G completes with 8 to a valid signature.
+	// Only the check against T rejects it when the caller expects 7G.
+	_, _, eight := adaptorCase(t, scalar{8})
+	if sig, ok := Adapt(eight, scalar{8}.bytes()); !ok || !s.Verify(pk, msg, sig) {
+		t.Fatal("completion under 8G")
+	}
+	if _, ok := s.AdaptVerified(pk, msg, tp, eight, scalar{8}.bytes()); ok {
+		t.Fatal("wrong adaptor point")
+	}
+	if _, ok := s.AdaptVerified(pk, msg, other, pre, scalar{7}.bytes()); ok {
+		t.Fatal("wrong adaptor point for the secret")
+	}
+}
