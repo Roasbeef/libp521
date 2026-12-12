@@ -40,7 +40,7 @@ $\{(T,t) : T=tG\}$ on P-521, and an ordinary signature scheme, here
 |---|---|---|
 | Pre-signature correctness | Group equations machine checked. Byte-level step argued. Vectors replayed. | [`presign_equation`, `completed_equation`, `extract_scalar`](../../../lean/AdaptorGroup.lean) |
 | Pre-signature adaptability | Group equation machine checked for every response satisfying the pre-verification equation. Byte-level step argued. | [`adapt_equation`](../../../lean/AdaptorGroup.lean) |
-| Witness extractability, algebraic core | Machine checked: any response satisfying `Verify`'s equation with the same nonce coordinate yields a witness. | [`extract_equation`](../../../lean/AdaptorGroup.lean) |
+| Witness extractability, algebraic core | Machine checked: for the same key, challenge and nonce point as a response satisfying the pre-verification equation, any response satisfying `Verify`'s equation yields a witness. | [`extract_equation`](../../../lean/AdaptorGroup.lean) |
 | Witness extractability, game | Argued below as a reduction to unforgeability. Not checked. | This page |
 | aEUF-CMA | Open. Sketch only. | This page |
 | Pre-signature unforgeability | Open. | This page |
@@ -94,8 +94,12 @@ pre-signing oracle without the key. Pick $s'$ and $e$ uniformly and a
 sign $\delta=\pm1$. Set $R=\delta(s'G-eP)+T$ and keep it only if
 $\epsilon(R)=\delta$, retrying otherwise. Then program the challenge
 oracle to return $e$ at $(X(R),pk,m)$. The kept tuple satisfies the
-pre-verification equation. A forgery then feeds a forking argument as
-for P521-Schnorr itself. The items that
+pre-verification equation. A forgery on $m^\ast$ then splits into two
+cases. If its nonce coordinate is $X(R^\ast)$ from the challenge
+pre-signature, the challenge there was programmed and cannot be forked,
+but `extract_equation` turns the forgery into the discrete log of
+$T^\ast$, which breaks the hard relation. Otherwise the forgery feeds a
+forking argument as for P521-Schnorr itself. The items that
 differ from textbook Schnorr adaptor proofs and need their own care:
 
 * Keys and nonces are sign-normalized and x-only, and the pre-signature

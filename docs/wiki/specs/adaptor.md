@@ -143,8 +143,8 @@ def preVerify (s : Profile) (pk m tp pre : Bytes) : Bool :=
 ```
 
 Rejecting $R=T$ matches the signer, which never uses a zero nonce.
-Only the key holder can produce such a pre-signature, and its
-completion $s=\epsilon(R)t+ed$ would reveal $d$ to anyone who knows $t$.
+Only the key holder can produce such a pre-signature, and its response
+$s'=ed$ alone would reveal $d$.
 
 ### Completion
 
@@ -227,9 +227,9 @@ signature.
 
 **Why a separate nonce tag that binds T?** Two Schnorr equations that
 share a nonce and differ in their challenges reveal the key. A
-pre-signature and a signature on the same message have different
-challenges whenever $T\ne O$, since $X(R)$ changes. So do two
-pre-signatures under different adaptor points. The separate tag keeps
+pre-signature and a signature on the same message, or two
+pre-signatures under different adaptor points, would be such a pair if
+they shared $k'$. The separate tag keeps
 `Sign` and `PreSign` from sharing a nonce derivation, and binding
 $C(T)$ makes the nonce depend on the adaptor point. Both hold only up
 to collisions of $H$.
@@ -249,8 +249,9 @@ The Lean draft and the Go code agree on the vectors. The
 [algebraic identities](#proofs) are machine checked for scalars below
 n: honest pre-signatures satisfy the pre-verification equation, any
 response satisfying it completes to the equation `Verify` checks, and
-any response satisfying `Verify`'s equation for the same nonce
-coordinate reveals a scalar whose multiple of G is $T$. The step from
+any response satisfying `Verify`'s equation for the same key, message
+and nonce point as a pre-verified response reveals a scalar whose
+multiple of G is $T$. The step from
 that group equation to byte-level acceptance by `Verify` is argued in
 prose, not checked. No Go function in this draft has a Goose proof.
 Unforgeability and the other security properties are open. See the
