@@ -443,8 +443,12 @@ $$
 (n-1)|A|\le |W|.
 $$
 
-It counts legal coefficient values. The reader must still supply
-independent uniform bytes for the probability bound above.
+Each $a$ in $1,\ldots,n-1$ has exactly 128 encodings. Their
+big-endian integers are $h\cdot 2^{521}+a$ for $0\le h<128$.
+For $k$ draws the [byte proof](../../../lean/BatchMask.lean) therefore
+counts $128^k|A|$ accepting tuples among $128^k|W|$ tuples that pass
+sampling. The reader must still supply independent uniform bytes
+for the probability bound above.
 
 [Batch.lean](../../../lean/Batch.lean) proves the residual identity,
 completeness and uniqueness of a cancelling coefficient. The probability
@@ -832,6 +836,55 @@ theorem ordered_bound {α : Type} (scalar : α → Nat) (point : α → Triple)
   · exact Or.inl nz
   obtain ⟨i,eq⟩ := List.mem_iff_get.mp later
   exact Or.inr ⟨i,by unfold errors; rw [eq]; exact nz⟩
+```
+
+</details>
+
+<details>
+<summary>From masked bytes to the bound on successful draws</summary>
+
+Each successful draw has a unique decomposition into its upper
+seven bits and its coefficient. The proof counts ordered tuples,
+including repeated coefficients.
+
+```lean
+theorem sample_iff (w : Draw) (b : Bytes) :
+    coefficient b = some w.val.succ ↔ b.size = 66 ∧ num b % 2^521 = w.val.succ := by
+  have limit : w.val.succ < n := by have := w.isLt; omega
+  constructor
+  · intro h
+    unfold coefficient at h
+    obtain ⟨_,size,rest⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨_,_,out⟩ := Option.bind_eq_some_iff.mp rest
+    refine ⟨?_,Option.some.inj out⟩
+    unfold guard at size
+    split at size
+    · assumption
+    contradiction
+  rintro ⟨width,low⟩
+  simp only [coefficient,width,low,limit,Nat.succ_pos,and_self,guard_true,pure_bind]
+  rfl
+
+theorem sample_count (w : Draw) :
+    Nat.card {b : Bytes // coefficient b = some w.val.succ} = 128 := by
+  rw [← Nat.card_congr (sampleEquiv w),Nat.card_fin]
+
+theorem assignment_count {k : Nat} (w : Fin k → Draw) :
+    Nat.card {b : Fin k → Bytes // ∀ i, coefficient (b i) = some (w i).val.succ} = 128^k := by
+  rw [← Nat.card_congr (assignmentEquiv w),Nat.card_fun,Nat.card_fin,Nat.card_fin]
+
+def samples {k : Nat} (allow : (Fin k → Draw) → Prop) (b : Fin k → Bytes) :=
+  ∃ w, allow w ∧ ∀ i, coefficient (b i) = some (w i).val.succ
+
+theorem byte_bound {k : Nat} (first : curve.Point) (errors : Fin k → curve.Point)
+    (invalid : first ≠ 0 ∨ ∃ i, errors i ≠ 0) :
+    Nat.card {b // samples (cancels first errors) b} * (n-1) ≤
+      Nat.card {b // samples (fun _ : Fin k → Draw => True) b} := by
+  rw [samples_count,samples_count,mul_right_comm]
+  have all : Nat.card {w : Fin k → Draw // True} = Nat.card (Fin k → Draw) :=
+    Nat.card_congr (Equiv.subtypeUnivEquiv (fun _ => trivial))
+  rw [all]
+  exact Nat.mul_le_mul_right _ (cancellation_bound first errors invalid)
 ```
 
 </details>

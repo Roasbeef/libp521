@@ -196,7 +196,9 @@ coefficient sampling. Both builds check the [same transcript](lean/BatchDraws.le
 any position after successful parsing and sampling.
 The [counting proof](lean/BatchBound.lean) bounds the fraction of
 legal coefficient assignments that can accept a fixed invalid batch
-by $1/(n-1)$. Uniform independent sampling remains a caller assumption.
+by $1/(n-1)$. The [mask proof](lean/BatchMask.lean) extends this
+bound to successful byte draws. Uniform independent sampling remains
+a caller assumption.
 
 The [HD split](lean-goose/Split.lean) and [hash-to-scalar](lean-goose/HashScalar.lean)
 proofs depend on the expansion callback and Go slice-to-array

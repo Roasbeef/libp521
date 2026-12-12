@@ -1161,8 +1161,16 @@ with any legal value. An accepting assignment can be recovered from
 the other positions by uniqueness, and the overwritten position
 stores the extra value. This injection gives the factor of $n-1$.
 When only the first residual is nonzero there are no accepting
-assignments. Converting the count to a probability requires an
-independent uniform reader conditioned on successful sampling.
+assignments.
+
+[`sample_iff`](../../../lean/BatchMask.lean) characterizes every
+66-byte input yielding a given legal coefficient. The inverse reads
+the upper seven bits by dividing the big-endian integer by $2^{521}$.
+`assignment_count` counts the independent choices of those bits at
+each position. `byte_bound` applies the same factor to the accepting
+set and the set of all successful draws. This counts ordered tuples
+of complete byte strings. It makes no claim about the distribution
+of bytes from an arbitrary reader or the likelihood of a read error.
 
 The [draft cases](../../../lean/BatchCases.lean) distinguish a malformed
 equation anywhere in the list from a sampling error. For nonempty

@@ -171,6 +171,16 @@ func TestBatchCancellation(t *testing.T) {
 	checkBatch(t, items, bytes.NewReader(draw[:]), true)
 	draw[65] = 2
 	checkBatch(t, items, bytes.NewReader(draw[:]), false)
+
+	// All 128 encodings of one must cancel. Setting bit 520
+	// changes the coefficient even though the low byte stays one.
+	draw[65] = 1
+	for high := range 128 {
+		draw[0] = byte(high << 1)
+		checkBatch(t, items, bytes.NewReader(draw[:]), true)
+	}
+	draw[0] = 1
+	checkBatch(t, items, bytes.NewReader(draw[:]), false)
 }
 
 func BenchmarkBatch(b *testing.B) {

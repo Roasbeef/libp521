@@ -117,7 +117,7 @@ theorem node_export (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes)
   · exact iff_of_false (fun h => shape h.1) fun h =>
       shape ⟨h.1,h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2.1⟩
 
-private theorem num_bound (bs : Bytes) : num bs < 256^bs.size := by
+theorem num_bound (bs : Bytes) : num bs < 256^bs.size := by
   rw [← (show bs.toList.toArray = bs from Array.toArray_toList)]
   generalize bs.toList = xs
   rw [num,← Array.foldl_toList,List.toList_toArray,List.size_toArray]
@@ -211,7 +211,7 @@ end P521.Spec
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.node_export, ``P521.Spec.node_roundtrip, ``P521.Spec.node_canonical] do
+  for name in [``P521.Spec.num_bound, ``P521.Spec.node_export, ``P521.Spec.node_roundtrip, ``P521.Spec.node_canonical] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

@@ -34,6 +34,12 @@ Run `go test ./schnorr -run TestBatchCancellation` to see both cases.
 The [draft](../specs/schnorr.md#randomized-batch-verification) gives the
 sampling rule and the bound on false acceptance.
 
+Each draw has 528 bits. Go discards the top seven, so the 128
+encodings of weight one all produce the same cancellation. The test
+checks each encoding. Setting the next bit changes the weight to
+$2^{520}+1$ and the batch fails. The [mask proof](../../../lean/BatchMask.lean)
+counts the encodings for every legal weight.
+
 ## How the verifier shares work
 
 The verifier fixes each challenge and lifts both points before the
