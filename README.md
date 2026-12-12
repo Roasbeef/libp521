@@ -222,7 +222,9 @@ For a normal index, the [public path](lean-goose/PublicWire.lean)
 has a [matching result](lean/PublicExact.lean) for the compressed
 child and chain code. The [path theorem](lean/HDPath.lean) extends
 agreement to any list of normal indices, including failure at an
-intermediate child. Goose and mathlib check the implications
+intermediate child. The [existence proof](lean/HDTotal.lean)
+constructs both traces from a valid parent and the index list.
+Goose and mathlib check the implications
 separately.
 The [inventory](docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.

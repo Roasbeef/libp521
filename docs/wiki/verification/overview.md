@@ -712,6 +712,13 @@ hardened index. These statements assume the step traces and cover
 the final result. They do not prove a wallet's path parser or the
 index it reports on failure.
 
+[`normal_traces`](../../../lean/HDTotal.lean) constructs both walks
+from a valid parent and a normal path. Each step supplies the compressed
+parent and the tweak and chain code derived from a single expansion.
+If the sum cancels the parent, both walks end there. Together with
+the path theorems, this gives existence and uniqueness of the modeled
+results. Termination of a Go caller remains outside this claim.
+
 The [key](../../../lean-goose/KeyBytes.lean) and
 [signature](../../../lean-goose/SignatureBytes.lean) serialization proofs
 give the caller full ownership of the stored bytes with length and
