@@ -17,6 +17,12 @@ as actual secrets or freshness inputs.
 
 The [executable spec](../../../lean/Spec.lean) evaluates successful
 examples. It uses Jacobian mixed addition and natural-number arithmetic.
+The [Jacobian formulas](../../../lean/Jacobian.lean) and
+[521-bit loops](../../../lean/OracleLoop.lean) have proofs against
+the curve group. The loop proof also checks the compressed parent
+encoding used in normal derivation and the Schnorr oracle for valid
+secrets and nonzero nonces.
+
 For MuSig2 the oracle knows both secrets, so it can sum scalars before
 multiplying by G. The Go implementation adds the public points. Agreement
 checks these examples across different algorithms. It leaves the

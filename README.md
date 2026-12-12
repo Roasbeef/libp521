@@ -200,8 +200,10 @@ the [point proof](lean/HDPoint.lean) shows that the public child
 matches the compressed point of the private child. A zero private
 child corresponds to infinity on the public path.
 The [HD byte proofs](lean/HDBytes.lean) relate the split to
-`Spec.child` for hardened children. The normal case still requires
-agreement with the Jacobian oracle on the parent encoding.
+`Spec.child` for hardened children. For normal children the
+[oracle proof](lean/OracleLoop.lean) establishes the same parent
+encoding for the Jacobian and projective calculations. These
+model results still require composition with the Go proofs.
 The [inventory](docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.
 
