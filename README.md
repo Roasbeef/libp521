@@ -193,5 +193,8 @@ through the roster lookup. For a matching signer, the
 checks the returned points in each message mode, conditional on
 expansion, array equality and slice conversion.
 The [atomic exchange proofs](lean-goose/NonceGuard.lean)
-show how the first caller can claim a permission. Linking that permission
-to the signing callback and proving its response remain open.
+show how the first caller can claim a permission. Under exclusive
+ownership, the callback proof follows the exact function returned by
+`Start` through message binding, share computation and the self-check.
+A repeat call fails even after an unsuccessful first call. Connecting
+the concurrent invariant to that function remains open.

@@ -738,8 +738,25 @@ The result relates each compressed point to fixed-base multiplication
 of the corresponding model hash. If either point is at infinity,
 Go returns the same empty result as for an invalid signer. Otherwise
 it returns both points and a nonnil function. This step also assumes
-the profile expansion contract and 98-byte slice conversion. It
-says nothing yet about calling the returned function.
+the profile expansion contract and 98-byte slice conversion.
+
+The `NonceCalls` postcondition gives the caller exclusive ownership
+of the fresh flag. The first invocation takes the roster, the
+original message, the supplied message, a canonical weight at the
+signer slot and fixed-width nonce pairs. The proof follows the
+returned Go function through the flag exchange before checking
+the pair count or either commitment. An ordinary session compares
+the two messages byte for byte. A preprocessed session copies the
+supplied message into a new group.
+
+Both paths run the session calculation, compute the response using
+the same two secret nonce scalars and check the share before releasing
+its 66 bytes. This uses the 66-byte conversion and nonce equality
+premises as well. Every failure returns a zero share and false.
+Every exit returns the set flag. `ReuseRejected` consumes that flag
+and returns it set again, so the same rejection proof applies to
+each subsequent call. This result still needs to be connected to
+the public session's `FinishOnce` premise.
 
 The [atomic flag proofs](../../../lean-goose/NonceGuard.lean) cover
 the `used.Swap(true)` operation in the closure. `wp_nonce_swap`
@@ -787,11 +804,11 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Thirty-nine have conditional results.
+stated input and semantics assumptions. Forty have conditional results.
 Fourteen need array equality alone and one needs the expansion callback
 alone. Fifteen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Five need all three.
-One requires the signing closure contract. The remaining 18 translated
+both the callback and slice conversion. Six need all three.
+One requires the signing closure contract. The remaining 17 translated
 bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

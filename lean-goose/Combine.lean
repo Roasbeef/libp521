@@ -81,7 +81,7 @@ variable [go.IsStrictlyComparable field.ty field]
 
 -- Split the three fixed-size arrays at their SEC prefixes so the
 -- partial checker can use the same parser as the session loop.
-private theorem wp_check_entry (g : SigningGroup) (i : w64) (z : scalar) (t : round)
+theorem wp_check_entry (g : SigningGroup) (i : w64) (z : scalar) (t : round)
     (key : GoArray w8 67) (nonce : PublicNonce) (w : scalar)
     (kl : key.arr.length = 67) (nw : nonce.First'.arr.length = 67 ∧ nonce.Second'.arr.length = 67)
     (keys : List (GoArray w8 67)) (ws : List scalar) (dq : DFrac)
