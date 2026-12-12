@@ -80,28 +80,41 @@ private theorem recover (cc : Bytes) (setup : PublicSetup) (k : Nat) (d : Parent
   | none => contradiction
   | some x => exact exact_log d x (simulate_sound _ _ _ bit x mem)
 
--- The solver wins with certainty on zero. Giving the game this
--- additional input can only increase the average success probability.
-private theorem add_zero_key {A : Type} [Fintype A] [DecidableEq A] [SampleableType A]
-    (z : A) [SampleableType {a : A // a ≠ z}] (f : A → ProbComp Bool) (zero : f z = pure true) :
-    Pr{let b ← ($ᵗ {a : A // a ≠ z}) >>= fun d => f d.val}[b = true] ≤
-      Pr{let b ← ($ᵗ A) >>= f}[b = true] := by
+-- Split the average into the omitted point and all the other inputs.
+-- Keeping both terms also lets the master-key proof account for rejection.
+theorem split_average {A : Type} [Fintype A] [DecidableEq A] [SampleableType A]
+    (z : A) [SampleableType {a : A // a ≠ z}] (f : A → ProbComp Bool) :
+    (Fintype.card A : ℝ≥0∞) * Pr{let b ← ($ᵗ A) >>= f}[b = true] +
+      Pr{let b ← ($ᵗ {a : A // a ≠ z}) >>= fun d => f d.val}[b = true] =
+    Fintype.card A * Pr{let b ← ($ᵗ {a : A // a ≠ z}) >>= fun d => f d.val}[b = true] +
+      Pr{let b ← f z}[b = true] := by
   let win := fun d => Pr{let b ← f d}[b = true]
-  have wz : win z = 1 := by simp [win,zero]
   have count : Fintype.card A = Fintype.card {a : A // a ≠ z} + 1 := by
     change _ = Fintype.card {d : A // ¬ d = z} + 1
     rw [Fintype.card_subtype_compl (fun d : A => d = z)]
     simp
     have : 0 < Fintype.card A := Fintype.card_pos_iff.mpr ⟨z⟩
     omega
-  apply (ENNReal.mul_le_mul_iff_right (a := (Fintype.card A : ℝ≥0∞))
-    (by rw [count]; simp) (by simp)).mp
   rw [SampleableType.natCast_card_mul_prEvent_uniformSample_bind (α := A)]
   rw [count,Nat.cast_add,Nat.cast_one,add_mul,one_mul,
       SampleableType.natCast_card_mul_prEvent_uniformSample_bind]
   have eq := Finset.sum_erase_add Finset.univ win (Finset.mem_univ z)
-  rw [Finset.sum_subtype _ (p := fun d => d ≠ z) (by simp) win,wz] at eq
-  rw [← eq]
+  rw [Finset.sum_subtype _ (p := fun d => d ≠ z) (by simp) win] at eq
+  rw [← eq,add_assoc,add_comm (win z),← add_assoc]
+
+-- The solver wins with certainty on zero. Giving the game this
+-- additional input can only increase the average success probability.
+private theorem add_zero_key {A : Type} [Fintype A] [DecidableEq A] [SampleableType A]
+    (z : A) [SampleableType {a : A // a ≠ z}] (f : A → ProbComp Bool) (zero : f z = pure true) :
+    Pr{let b ← ($ᵗ {a : A // a ≠ z}) >>= fun d => f d.val}[b = true] ≤
+      Pr{let b ← ($ᵗ A) >>= f}[b = true] := by
+  have h := split_average z f
+  rw [zero,prEvent_pure,ite_eq_left rfl] at h
+  have size : (Fintype.card A : ℝ≥0∞) ≠ 0 := by
+    exact_mod_cast (Fintype.card_pos_iff.mpr ⟨z⟩).ne'
+  apply (ENNReal.mul_le_mul_iff_right size (by simp)).mp
+  apply (ENNReal.add_le_add_iff_right (by simp : (1 : ℝ≥0∞) ≠ ⊤)).mp
+  rw [← h]
   exact add_le_add le_rfl (prEvent_le_one _)
 
 /-- The setup takes the full parent xpub. The chain code and exposure

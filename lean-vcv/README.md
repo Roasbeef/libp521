@@ -159,7 +159,16 @@ replacement of repeated answers.
   Decoding the compressed parent fixes the sign of the scalar. The
   solver returns zero on the identity, so including zero in the
   discrete-log experiment costs no extra factor. The result covers
-  one parent and doesn't assume a seed-derived key is uniform.
+  one parent.
+* [MasterExposure](MasterExposure.lean) takes a fresh 98-byte master
+  prefix independent of a fixed 64-byte chain code. `master_wire_gap`
+  covers randomized tests of the serialized constructor result under
+  a trace for each prefix, allowing the profile to vary. Goose fixes
+  the profile to `shake`. `master_hardened` starts from the reduced draw
+  and charges one
+  additional `drawEpsilon + 1/n` for the whole sibling experiment.
+  Rejection returns false. The model excludes seed search and
+  correlated probes at the master address.
 
 [SchnorrRoute](SchnorrRoute.lean) routes the real public auxiliary and
 key-bound challenge addresses to typed cells in a bounded random XOF.

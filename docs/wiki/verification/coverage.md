@@ -30,6 +30,7 @@ shared definitions. The body count stays the same.
 | --- | --- | --- |
 | Seed and private path | [Constructor](../../../lean-goose/MasterWire.lean) and [child calls](../../../lean-goose/ChildCalls.lean) | [`master_walk`](../../../lean/MasterWalk.lean) |
 | HD master | [`wp_master_trace`](../../../lean-goose/MasterWire.lean) | [`master_exact` and `master_path`](../../../lean/MasterExact.lean) |
+| HD master with a fresh independent prefix | [Constructor trace](../../../lean-goose/MasterWire.lean) | [`master_wire_gap`](../../../lean-vcv/MasterExposure.lean) bounds tests of the encoded result, including rejection. |
 | Derive calls | [`wp_private_step` and `wp_public_step`](../../../lean-goose/ChildCalls.lean) | [`private_ready` and `public_ready`](../../../lean/HDWidth.lean) |
 | Private child | [`private_child_trace`](../../../lean-goose/HDWire.lean) | [`privateTrace_exact`](../../../lean/HDExact.lean) |
 | Watch-only account key | [`wp_neuter`](../../../lean-goose/NodePublic.lean) and [`normal_input`](../../../lean-goose/HDWire.lean) | [`account_key` and `watch_account`](../../../lean/AccountKey.lean) |

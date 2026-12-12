@@ -5,6 +5,7 @@ import SchnorrTrial
 import SchnorrMemoVerify
 import HardenedMulti
 import HardenedDLog
+import MasterExposure
 import HardenedWide
 import SchnorrPhysical
 import SchnorrFrontendSplice
@@ -149,6 +150,11 @@ run_cmd do
       ``P521.Spec.Security.MuSig.TranscriptFork.recorded_wins,
       ``P521.Spec.Security.MuSig.TranscriptFork.extract_correct,
       ``P521.Spec.Security.MuSig.TranscriptFork.success_le_dlog,
+      ``P521.Spec.HDOracle.Multi.split_average,
+      ``P521.Spec.HDOracle.Multi.master_wire,
+      ``P521.Spec.HDOracle.Multi.master_gap,
+      ``P521.Spec.HDOracle.Multi.master_wire_gap,
+      ``P521.Spec.HDOracle.Multi.master_hardened,
       ``P521.Spec.HDOracle.Multi.exact_log,
       ``P521.Spec.HDOracle.Multi.hardened_dlog,
       ``P521.Spec.HDOracle.adaptive_advantage,

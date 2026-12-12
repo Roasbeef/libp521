@@ -490,6 +490,65 @@ The earlier recovery bound still applies to other parent distributions.
 This specialization doesn't prove that a master key derived from a
 particular seed source has the uniform distribution.
 
+### What if the parent comes from NewMaster?
+
+Fix the last 64 bytes of the expansion as the chain code. Assume the
+first 98 bytes are fresh and uniform independently of that suffix.
+For a seed of valid length, [`master_wire`](../../../lean-vcv/MasterExposure.lean)
+starts from the [constructor trace](../../../lean-goose/MasterWire.lean)
+and identifies the output for a given prefix. Goose fixes the profile
+to `shake`. The probability theorem assumes a trace for every prefix
+and allows the profile to vary with that prefix. With integer prefix
+$x$ we pass $d=x\bmod n$ to
+
+```lean
+def root (d : Scalar) : Option Secret :=
+  if h : d = 0 then none else some (parentSecret ⟨d,h⟩)
+
+def serialize (cc : Block 64) (d : Secret) : HD.Wire := (be 66 d.val,cc.val)
+```
+
+**Try it.** Set $x=n$. What does a caller see, and why can't the
+proof silently choose a different prefix?
+
+<details><summary>Show how rejection enters the probability bound</summary>
+
+The scalar is zero, so the caller sees `none`. A caller that tests
+only for rejection can distinguish a retry from a single draw.
+[`master_wire_gap`](../../../lean-vcv/MasterExposure.lean) bounds the
+difference for any randomized test of the serialized result. Changing
+a wide reduction to a uniform scalar costs at most $\delta$. Removing
+zero from the uniform distribution costs at most $1/n$. The latter
+term is the probability of zero under uniform scalar sampling, not
+the exact rejection rate of the wide draw.
+
+</details>
+
+Now run the hardened sibling experiment on success and return
+`false` on rejection. The [composition](../../../lean-vcv/MasterExposure.lean)
+uses the triangle inequality with a uniform nonzero parent as the
+intermediate game.
+
+$$
+\left|\Pr_{\rm master}[B]-\Pr_{\rm sim}[B]\right|
+\leq \delta+\frac{1}{n}+k\frac{r}{M}+\Pr[\text{the solver returns }d].
+$$
+
+```lean
+  have gap := master_gap (exposeSiblings cc setup k)
+  have same : (parents >>= fun d => exposeSiblings cc setup k (some d)) =
+      experiment parents cc.val setup k := by
+    simp only [exposeSiblings,experiment,pure_bind]
+  rw [same] at gap
+  exact (ENNReal.absDiff_triangle _ _ _).trans
+    (add_le_add gap (hardened_dlog cc.val setup k))
+```
+
+The composition starts from the reduced scalar. A joint execution of
+the Go constructor and child XOF remains outside this experiment.
+It assumes a fresh master draw and excludes seed search and correlated
+queries to the master address. It makes no claim about concrete SHAKE256.
+
 ### What changes for a normal child?
 
 Now change `m/7'` to `m/7`. The xpub and index suffice to compute the
@@ -698,6 +757,8 @@ open P521.Spec
 #print axioms SchnorrAdapter.wire_euf_cma
 #print axioms HDOracle.Multi.hardened_162
 #print axioms HDOracle.Multi.hardened_dlog
+#print axioms HDOracle.Multi.master_wire_gap
+#print axioms HDOracle.Multi.master_hardened
 #print axioms Security.MuSig.adaptive_transcript
 #print axioms Security.MuSig.ShareFork.success_le_dlog
 #print axioms Security.MuSig.TranscriptFork.recorded_wins

@@ -733,6 +733,22 @@ The normal tweak can be computed from the public node, so disclosure
 of a child secret also exposes its parent secret. Use a hardened
 boundary where this relationship is unacceptable.
 
+For a fresh uniform 98-byte master prefix independent of the 64-byte
+chain code, assume a constructor trace for each prefix, allowing the
+profile to vary. [`master_wire_gap`](../../../lean-vcv/MasterExposure.lean)
+compares the result for a valid seed length, including rejection, with a uniform
+nonzero scalar and the same chain code. Put $M=256^{98}$ and
+$r=M\bmod n$. The probability gap for any test of that output is at
+most
+
+$$
+\frac{r(n-r)}{nM}+\frac{1}{n}.
+$$
+
+The [hardened sibling experiment](../verification/vcvio.md#what-if-the-parent-comes-from-newmaster)
+accounts for this cost once per master. It assumes a fresh master
+draw and excludes seed search and correlated master queries.
+
 ## Open questions
 
 * Should a future HKDF-SHA512 profile put the chain code in Extract
