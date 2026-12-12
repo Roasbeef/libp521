@@ -205,7 +205,9 @@ by $1/(n-1)$. The [mask proof](lean/BatchMask.lean) extends this
 bound to successful byte draws. The [draft verifier](lean/DraftCount.lean)
 has exactly $128^k(n-1)^k$ successful draw tuples for $k+1$ prepared
 items with at least one invalid signature. At most $1/(n-1)$ of those
-tuples accept. Uniform independent sampling remains a caller assumption.
+tuples accept. The [wire theorem](lean/WireCount.lean) also covers
+malformed inputs, which reject for every draw sequence. Uniform
+independent sampling remains a caller assumption.
 
 The [HD split](lean-goose/Split.lean) and [hash-to-scalar](lean-goose/HashScalar.lean)
 proofs depend on the expansion callback and Go slice-to-array
