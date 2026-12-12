@@ -133,8 +133,27 @@ shared raw table and the shared-to-split nonce proof on whole blocks.
 This split still charges cross-role address overlaps, irrespective of
 requested length, and keeps repeats within each role.
 
-The remaining end-to-end Schnorr steps include transporting the
-wide-draw challenge distribution across a bounded adaptive run and
-building the public-key-only signing wrapper with zero rejection and
-exact mask/message replay, then composing those with the typed security
-theorem. No additional PRF assumption is introduced by these results.
+[SchnorrPrefixUniform](SchnorrPrefixUniform.lean) bounds reweighting
+selected fresh wide cells over an adaptive run, without changing the
+tail law or reweighting replays as independent draws.
+[SchnorrChallengeCoupling](SchnorrChallengeCoupling.lean) equates the
+reweighted public table with a uniform scalar challenge cache plus
+prefix completion, and proves an eager lookup after signing replays
+the already sampled challenge.
+[SchnorrTypedAdapter](SchnorrTypedAdapter.lean) gives a public-key-only
+signing wrapper, including zero-to-failure, exact mask/message replay
+and signature decoding. [SchnorrAdapterBudget](SchnorrAdapterBudget.lean)
+counts queries for the non-eager wrapper; it does not claim the same
+count for the eager variant.
+[SchnorrWireGame](SchnorrWireGame.lean) equates one frontend signature to
+the checked byte signer for a fixed XOF table, and
+[SchnorrWireLog](SchnorrWireLog.lean) records the actual mask and private
+address without adding reads. [SchnorrDynamicLog](SchnorrDynamicLog.lean)
+uses those masks as public data for the overlap scanner.
+
+The remaining end-to-end step is to compose the executed frontend with
+the wrapper: prove the private memoization correspondence and connect
+the two-role overlap flag to the complete execution log and public-only
+simulation. The existing public-table equality and local signing
+statements are not themselves that composition. No additional PRF
+assumption is introduced by these results.

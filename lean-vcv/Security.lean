@@ -1,3 +1,10 @@
+import SchnorrWireLog
+import SchnorrLiftExact
+import SchnorrAdapterBudget
+import SchnorrChallengeCoupling
+import SchnorrPrefixUniform
+import SchnorrEager
+import SchnorrDynamicLog
 import SchnorrPrefixNonce
 import SchnorrRoute
 import SchnorrHidden
@@ -18,6 +25,22 @@ import P521WideChallenge
 open Lean Elab Command in
 run_cmd do
   for name in [
+      ``P521.Spec.SchnorrAdapter.signBody_wire,
+      ``P521.Spec.SchnorrAdapter.router_run,
+      ``P521.Spec.SchnorrAdapter.eagerLookup_eq,
+      ``P521.Spec.SchnorrRoute.reduce_liftRaw,
+      ``P521.Spec.SchnorrAdapter.signLogged_erase,
+      ``P521.Spec.SchnorrAdapter.signLogged_address,
+      ``P521.Spec.SchnorrAdapter.adapter_budget,
+      ``P521.Spec.Security.uniformLift_tv,
+      ``P521.Spec.Security.reweighted_run,
+      ``P521.Spec.SchnorrRoute.liftRaw_run,
+      ``P521.Spec.SchnorrAdapter.runSign_hit,
+      ``P521.Spec.SchnorrAdapter.runSign_miss,
+      ``P521.Spec.SchnorrAdapter.round_sampled,
+      ``P521.Spec.SchnorrAdapter.fs_sign_core,
+      ``P521.Spec.SchnorrAdapter.eager_output_accepts,
+      ``P521.Spec.SchnorrAdapter.dynamic_overlap_charge,
       ``P521.Spec.SchnorrRoute.route_rom,
       ``P521.Spec.SchnorrRoute.compile_shared,
       ``P521.Spec.SchnorrRoute.same_address_prefix,
