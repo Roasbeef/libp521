@@ -230,6 +230,8 @@ child and chain code. The [path theorem](lean/HDPath.lean) extends
 agreement to any list of normal indices, including failure at an
 intermediate child. The [existence proof](lean/HDTotal.lean)
 constructs both traces from a valid parent and the index list.
+The [executable walks](lean/DraftHD.lean) also agree on the first
+failing index.
 Goose and mathlib check the implications
 separately.
 The [inventory](docs/wiki/verification/coverage.md)

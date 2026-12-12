@@ -724,8 +724,11 @@ and chain code. A successful step yields a valid parent for the next
 one. If the scalar becomes zero, both walks stop without a child.
 `public_hardened` rules out a successful public walk containing any
 hardened index. These statements assume the step traces and cover
-the final result. They do not prove a wallet's path parser or the
-index it reports on failure.
+the final result. The [executable walk proof](../../../lean/DraftHD.lean)
+also retains the index. It recovers the parent from the compressed
+encoding, then shows that adding the tweak point gives the public
+key of the private child. Both walks return the same index on the
+first cancellation. A wallet's path parser remains outside this proof.
 
 [`normal_traces`](../../../lean/HDTotal.lean) constructs both walks
 from a valid parent and a normal path. Each step supplies the compressed

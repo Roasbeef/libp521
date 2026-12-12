@@ -366,7 +366,9 @@ $$
 
 The [path proof](../../../lean/HDPath.lean) uses the byte traces for
 each step. It compares results after forgetting the error index.
-The wallet still reports the failed index as specified above.
+The [executable proof](../../../lean/DraftHD.lean) keeps the index.
+Both algorithms return the same first failing index, even if later
+steps would have succeeded with a different parent.
 
 ### Key identifiers and parent fingerprints
 
@@ -593,6 +595,40 @@ theorem neuter_path (sp : Profile) (parent : Node) (path : List Nat)
   | some node =>
     have small := (path_valid sp parent path node good done).1
     simp only [Option.map_some,wire,num_be 66 node.1 (lt_trans small (by decide))]
+```
+
+</details>
+
+<details>
+<summary>Agreement on the first failing index</summary>
+
+[DraftHD.lean](../../../lean/DraftHD.lean) applies the executable
+`walk` above. Mapping `neuter` over an error preserves its index.
+
+```lean
+theorem normal_walk_exact (sp : Profile) (parent : HD.Node) (path : List Nat)
+    (good : HD.valid parent) (normal : ∀ i ∈ path, i < 2^31) :
+    walk (publicChild sp) (neuter parent) path =
+      (walk (privateChild sp) parent path).map neuter := by
+  induction path generalizing parent with
+  | nil => rfl
+  | cons i tail ih =>
+    have low := normal i (by simp)
+    rw [walk,walk,normal_child_exact sp parent.1 parent.2 i good.1 good.2 low]
+    cases step : privateChild sp parent i with
+    | none => rfl
+    | some next =>
+      have valid : HD.valid next := by
+        have width : i < 2^32 := lt_trans low (by decide)
+        simp only [privateChild,width,guard_true,pure_bind] at step
+        unfold guard at step
+        split at step
+        · rename_i nz
+          have eq : child sp parent i = next := Option.some.inj step
+          rw [← eq]
+          exact ⟨Nat.mod_lt _ prime_n.pos,nz⟩
+        contradiction
+      exact ih next valid (fun j hj => normal j (by simp [hj]))
 ```
 
 </details>
