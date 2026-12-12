@@ -1071,6 +1071,14 @@ retains the original draw bytes. `ordered_result` then proves that
 the executable draft returns the same boolean as the weighted
 check. These remain separate Goose and mathlib implications.
 
+The [draft cases](../../../lean/BatchCases.lean) distinguish a malformed
+equation anywhere in the list from a sampling error. For nonempty
+parsed inputs, `draw_failure` characterizes the latter by a short list
+or a rejected coefficient among the required draws. The draft models
+a list of bytestrings. Go also distinguishes nil readers and specific
+read errors. `singleton` shows that the draft agrees with ordinary
+verification for one fixed-width item regardless of the draw list.
+
 ### When batch verification reads randomness
 
 The [public proofs](../../../lean-goose/PublicBatch.lean) separate

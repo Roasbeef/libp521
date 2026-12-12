@@ -187,7 +187,9 @@ and the [curve proof](lean/WeightExact.lean) use a
 [shared check](lean/WeightModel.lean) to connect the returned Boolean
 to the weighted residual sum. The [draft comparison](lean/DraftBatch.lean)
 uses the [input order and draw bytes](lean-goose/BatchOrder.lean)
-from the Go result. Both builds check the [same transcript](lean/BatchDraws.lean).
+from the Go result. The [draft case analysis](lean/BatchCases.lean)
+covers empty and singleton batches, malformed equations and failed
+coefficient sampling. Both builds check the [same transcript](lean/BatchDraws.lean).
 The distribution of draws remains open.
 
 The [HD split](lean-goose/Split.lean) and [hash-to-scalar](lean-goose/HashScalar.lean)
