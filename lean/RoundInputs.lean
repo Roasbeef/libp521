@@ -17,4 +17,11 @@ def roundInputs (sp : Profile) (keys pairs shares : List Bytes) (xs : List RawSi
     z.size = 66 ∧ num z = xs[i].z ∧ xs[i].coefficient ≠ 0 ∧
     xs[i].coefficient = if i = 1 then 1 else hash sp "musig/weight" [digest,k]
 
+-- Successful combination includes the original serialized result.
+def combinedInputs (sp : Profile) (pk m : Bytes) (keys pairs shares : List Bytes)
+    (signature : Bytes) :=
+  2 ≤ keys.length ∧ keys.eraseDups = keys ∧ pairs.eraseDups = pairs ∧
+  ∃ xs rx b e odd total, roundInputs sp keys pairs shares xs ∧
+    checkedRound sp pk m rx xs b e odd total ∧ signature = rx ++ be 66 total
+
 end P521.Spec.Triple

@@ -1309,8 +1309,19 @@ coefficient at each position. The second signer gets one.
 [`original_combination`](../../../lean/DraftInputs.lean) then uses
 the checked round to prove that the draft returns the same signature
 on those exact bytes. This step requires at least two signers,
-distinct keys and distinct nonce pairs. It covers successful rounds.
-The two builds check the shared predicate separately.
+distinct keys and distinct nonce pairs.
+
+[`combined_inputs`](../../../lean-goose/Admission.lean) discharges
+both distinctness checks. The group constructor retains the key
+check in [`context_roster`](../../../lean-goose/ContextRoster.lean).
+Each registered pair differs from the local pair and every earlier
+peer. The fixed 67-byte boundary makes the concatenation of two
+nonce encodings unambiguous. Given those session facts, the input
+widths and a successful `CombineResult`, the proof records the exact
+signature bytes in `combinedInputs`.
+[`combined_result`](../../../lean/DraftInputs.lean) proves that the
+draft returns those bytes. The two builds check the shared predicate
+separately. These results cover successful rounds.
 
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of

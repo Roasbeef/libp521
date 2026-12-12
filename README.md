@@ -311,7 +311,9 @@ coefficients follow the draft and the keys pass admission.
 The [input proof](lean-goose/OriginalRound.lean) follows each Go
 slice by index. For a checked round with at least two signers,
 distinct keys and distinct nonce pairs, the [draft](lean/DraftInputs.lean)
-produces the same signature from those bytes. The
+produces the same signature from those bytes.
+The [admission proof](lean-goose/Admission.lean) derives both
+distinctness checks from the group and full nonce roster. The
 [two-signer oracle proof](lean/PairOracle.lean) checks the combined
 signature in both nonce modes under its scalar bounds.
 The [cache proof](lean-goose/CachedSignature.lean) rules out a

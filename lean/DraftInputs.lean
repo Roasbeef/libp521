@@ -62,12 +62,19 @@ theorem original_combination (sp : Profile) (pk m rx : Bytes) (xs : List RawSign
   subst keys pairs shares
   exact checked_combination sp pk m rx xs b e odd total size distinct coeff nz unique checked
 
+theorem combined_result (sp : Profile) (pk m : Bytes) (keys pairs shares : List Bytes)
+    (signature : Bytes) (h : combinedInputs sp pk m keys pairs shares signature) :
+    (roster sp keys).bind (fun g => combine sp g m pairs shares) = some signature := by
+  obtain ⟨size,distinct,unique,xs,rx,b,e,odd,total,inputs,checked,rfl⟩ := h
+  exact original_combination sp pk m rx xs keys pairs shares b e odd total size distinct
+    unique inputs checked
+
 end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
-  let name := ``P521.Spec.Triple.original_combination
-  let deps ← liftCoreM (collectAxioms name)
-  let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
-  unless extra.isEmpty do
-    throwError "{name} uses unexpected axioms {extra}"
+  for name in [``P521.Spec.Triple.original_combination, ``P521.Spec.Triple.combined_result] do
+    let deps ← liftCoreM (collectAxioms name)
+    let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
+    unless extra.isEmpty do
+      throwError "{name} uses unexpected axioms {extra}"
