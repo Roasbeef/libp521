@@ -137,6 +137,8 @@ func TestPreVerifyRejects(t *testing.T) {
 		}
 	}
 
+	// This keeps the range check strict. Without it the response parses
+	// as zero and the equation fails anyway, so the test does not isolate it.
 	wide := pre
 	n := order().bytes()
 	copy(wide[67:], n[:])
@@ -223,5 +225,19 @@ func TestExtractRejects(t *testing.T) {
 	}
 	if _, ok := Extract(pre, signature([66]byte(sig[:66]), order()), tp); ok {
 		t.Fatal("response not below the order")
+	}
+
+	// Without the range checks, S(n) would parse as zero. Choose the other
+	// response so that a zero would extract the true secret.
+	secret := scalar{7}
+	signedT := secret.choose(secret.neg(), uint64(pre[0]&1))
+	if _, ok := Extract(wide, signature([66]byte(pre[1:67]), signedT), tp); ok {
+		t.Fatal("pre-signature response not below the order")
+	}
+	minus := pre
+	mb := signedT.neg().bytes()
+	copy(minus[67:], mb[:])
+	if _, ok := Extract(minus, signature([66]byte(pre[1:67]), order()), tp); ok {
+		t.Fatal("signature response not below the order")
 	}
 }

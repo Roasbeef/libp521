@@ -77,7 +77,11 @@ def checkAdaptor : Option Bool := do
     extract pre sig (compressed 8) == none && adapt pre (be 66 0) == none &&
     adapt pre (be 66 n) == none && (preSign shake (be 66 3) m (be 32 4) #[4]).isNone &&
     preSign shake (be 66 3) m (be 32 4) (compressed 5) != some pre &&
-    adaptorNonce shake a pk tp m (be 32 4) != hash shake "schnorr/nonce" [masked,pk,m]
+    adaptorNonce shake a pk tp m (be 32 4) != hash shake "schnorr/nonce" [masked,pk,m] &&
+    extract pre (sig.set! 1 (sig[1]! ^^^ 1)) tp == none &&
+    extract (pre.set! 0 ((4 : UInt8) + pre[0]! % 2)) sig tp == none &&
+    adapt (pre.set! 0 ((4 : UInt8) + pre[0]! % 2)) (be 66 7) == none &&
+    !preVerify shake pk m tp (tp ++ be 66 (hash shake "schnorr/challenge" [tp.extract 1 67,pk,m] * a % n))
 
 def main : IO Unit := do
   for (name,result) in [("HD",checkHD),("Schnorr",checkSchnorr),("MuSig2",checkSession),
