@@ -165,12 +165,37 @@ theorem combine_exact (sp : Profile) (g : Roster) (m : Bytes)
     rw [yes]
     rfl
 
+-- A local response uses the two scalars whose points occupy this
+-- slot. The parity adjustment applies to their weighted sum.
+theorem local_response (g : Roster) (r : Round) (i d a c w : Nat)
+    (hd : 0 < d ∧ d < n) (ha : a < n) (hc : c < n)
+    (key : g.keys[i]? = some (compressed d))
+    (pair : r.pairs[i]? = some (base a,base c)) (weight : g.weights[i]? = some w) :
+    let z := response (signed ((a+r.binding*c)%n) r.nonce.y) r.challenge (w*d)
+    checkShare g r i (be 66 z) = some z := by
+  intro z
+  have small : z < n := Nat.mod_lt _ prime_n.pos
+  have diff := difference_zero (d • generator) (a • generator) (c • generator)
+    z r.binding r.challenge w r.nonce.y small
+  dsimp only at diff
+  have valid := diff.mpr (by
+    unfold z
+    rw [response,reduce_action generator generator_annihilated,add_smul,
+      normalize_key _ _ (Nat.mod_lt _ prime_n.pos),reduce_action generator generator_annihilated,
+      add_smul,← mul_smul,← mul_smul,← Nat.mul_assoc])
+  have size : (be 66 z).size = 66 := by simp [be]
+  simp only [checkShare,Triple.num_be _ _ (lt_trans small (show n < 256^66 by decide)),
+    size,small,and_self,guard_true,pure_bind,pair,key,weight,Option.bind_eq_bind,
+    Option.bind_some,unpack_compressed d hd.2 hd.1.ne',base_affine a ha,base_affine c hc,
+    base_affine d hd.2,valid]
+  rfl
+
 end P521.Spec
 
 open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.unpack_decoded, ``P521.Spec.checkShare_exact,
-      ``P521.Spec.checkShare_value, ``P521.Spec.combine_exact] do
+      ``P521.Spec.checkShare_value, ``P521.Spec.combine_exact, ``P521.Spec.local_response] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

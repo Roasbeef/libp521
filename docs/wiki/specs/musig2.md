@@ -873,6 +873,49 @@ theorem consumed (s : Profile) (state : Option Secrets) (d : Nat)
 </details>
 
 <details>
+<summary>Signing with a matching local nonce pair</summary>
+
+[DraftAttempt.lean](../../../lean/DraftAttempt.lean) covers both
+nonce modes. The signer must occupy its assigned slot and honor any
+message binding. After successful setup, preparation and weight
+lookup, the local response passes the partial check. A callback trace with
+the same scalar inputs yields the same bytes.
+
+```lean
+theorem attempt_exact (sp : Profile) (g : Roster) (i d : Nat) (bound : Option Bytes)
+    (fresh m : Bytes) (t : Secrets) (pairs : List Bytes) (r : Round) (w : Nat)
+    (ok : start sp g i d bound fresh = some t) (matchesMsg : bound = none ∨ bound = some m)
+    (slot : pairs[i]? = some t.pair) (prepared : prepare sp g m pairs = some r)
+    (weight : g.weights[i]? = some w) :
+    let k := (t.first + r.binding*t.second)%n
+    attempt sp (some t) d m pairs =
+      (none,some (be 66 (response (signed k r.nonce.y) r.challenge (w*d)))) := by
+  obtain ⟨hd,key,ha,hc,pair,group,msg,pos⟩ := started sp g i d bound fresh t ok
+  have data := pair_at sp g m pairs r i t.first t.second ha hc (slot.trans (congrArg some pair)) prepared
+  have check := local_response g r i d t.first t.second w hd ha.2 hc.2 key data.1 weight
+  simp only [attempt,share,group,msg,pos,matchesMsg,slot,hd.1,hd.2,key,and_self,guard_true,
+    Option.bind_eq_bind,Option.bind_some,prepared,weight,check]
+  rfl
+
+-- Use the Go callback's output directly. The binding bound follows
+-- from preparation, and the sign bit is the final nonce's parity.
+theorem attempt_finish (sp : Profile) (g : Roster) (i d : Nat) (bound : Option Bytes)
+    (fresh m : Bytes) (t : Secrets) (pairs : List Bytes) (r : Round) (w : Nat)
+    (ok : start sp g i d bound fresh = some t) (matchesMsg : bound = none ∨ bound = some m)
+    (slot : pairs[i]? = some t.pair) (prepared : prepare sp g m pairs = some r)
+    (weight : g.weights[i]? = some w) (out : Option Bytes)
+    (trace : Triple.finishTrace d t.first t.second r.binding r.challenge w (r.nonce.y%2) out) :
+    attempt sp (some t) d m pairs = (none,out) := by
+  obtain ⟨hd,_,ha,hc,pair,_⟩ := started sp g i d bound fresh t ok
+  have data := pair_at sp g m pairs r i t.first t.second ha hc (slot.trans (congrArg some pair)) prepared
+  rw [attempt_exact sp g i d bound fresh m t pairs r w ok matchesMsg slot prepared weight,
+    Triple.finish_exact _ _ _ _ _ _ _ _ hd.2 ha.2 hc.2 data.2 (by omega) trace]
+  simp only [signed,Nat.mod_mod]
+```
+
+</details>
+
+<details>
 <summary>Combining a checked projective round</summary>
 
 [DraftRound.lean](../../../lean/DraftRound.lean) reconstructs the

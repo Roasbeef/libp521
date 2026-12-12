@@ -1218,6 +1218,15 @@ the binding coefficient bound and a parity bit. Decoding a generated
 commitment recovers the original point, including its sign. This
 argument makes no claim about the secrets of other participants.
 
+[`attempt_exact`](../../../lean/DraftAttempt.lean) follows a successful
+draft `start` through signing. The message must respect any previous
+binding, the signer must occupy its assigned slot, and preparation
+and weight lookup must succeed. The proof recovers the local nonce
+points from the serialized pair and shows that the computed response
+passes `checkShare`. Given a callback trace with those same scalar
+inputs, `attempt_finish` derives the same output bytes. Relating the
+whole public session to those inputs is a separate obligation.
+
 [`checked_share_points`](../../../lean-goose/ShareWire.lean) recovers
 the signer key and both nonce parses from an accepted share. The
 [shared model](../../../lean/ShareModel.lean) records the byte
