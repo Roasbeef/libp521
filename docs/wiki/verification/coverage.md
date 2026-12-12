@@ -31,7 +31,8 @@ for the assumptions and input ranges behind the entries below.
 
 ### [batch.go](../../../internal/curve/batch.go)
 
-- Translated with proof open — `Profile.PrepareEquation`, `CheckBatchNonConst`, `multiScalarNonConst`.
+- `Profile.PrepareEquation` has [`wp_prepareEquation`](../../../lean-goose/Prepare.lean) under field equality, slice conversion and expansion.
+- Translated with proof open — `CheckBatchNonConst`, `multiScalarNonConst`.
 
 ### [encoding.go](../../../internal/curve/encoding.go)
 

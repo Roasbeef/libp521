@@ -109,9 +109,10 @@ the weighted check and that at most one weight can cancel a given
 nonzero residual with all other terms fixed. The proof starts with
 points and scalars. [Buckets.lean](../../../lean/Buckets.lean) proves
 the four-bit bucket recurrence and its application to all 131 windows
-of the batch right-hand side in the abstract group. The Goose snapshot includes equation preparation,
-weighted summation and the bucket loop. Their Go refinement proofs and
-the random reader model remain open.
+of the batch right-hand side in the abstract group. The
+[Go equation proof](#how-the-verifier-prepares-a-batch-row) covers
+each input before weighting. Weighted summation, the Go bucket loop
+and the batch randomness proof remain open.
 
 ## Which Go functions have proofs?
 
@@ -697,6 +698,17 @@ list of options satisfying the [`CustomNonce` contract](../../../lean-goose/Cust
 The last option supplies the 32 auxiliary bytes. An empty list
 selects all zeros. A nil key fails before applying any option.
 
+### How the verifier prepares a batch row
+
+[`wp_prepareEquation`](../../../lean-goose/Prepare.lean) splits the
+signature into two 66-byte halves. Go checks $s < n$ first, then
+lifts the public key and $r$ to points with even $y$. Failure at any
+step returns a zero equation and false. On success, `RowEncodes`
+relates both points, $s$ and the challenge computed from $r$, the key
+and the message to the returned Go struct. Both outcomes preserve
+the message slice. This step assumes field equality, slice conversion
+and the 98-byte expansion contract. The weighted sum remains open.
+
 ### Which keys a context returns
 
 The [context proofs](../../../lean-goose/ContextKeys.lean) separate
@@ -873,15 +885,14 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Forty-eight have conditional results.
+stated input and semantics assumptions. Forty-nine have conditional results.
 Fifteen need array equality alone and one needs the expansion callback
 alone. Seventeen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Eight need all three.
+both the callback and slice conversion. Nine need all three.
 One requires the callback resources from `Start`. Three depend on caller I/O
 contracts. Of those, decoding also needs field equality and key
 generation needs array equality and slice conversion. The remaining
-nine translated
-bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
+eight translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
 ## Replay

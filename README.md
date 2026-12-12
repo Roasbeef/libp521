@@ -152,6 +152,10 @@ list and repeated `CustomNonce` options. The reader, expansion, array
 equality and slice conversion assumptions are listed in the
 [proof inventory](docs/wiki/verification/coverage.md).
 
+The [batch row proof](lean-goose/Prepare.lean) checks the response
+bound and both even point lifts before deriving the challenge.
+Weighting the rows and checking their sum remain open.
+
 The [HD split](lean-goose/Split.lean) and [hash-to-scalar](lean-goose/HashScalar.lean)
 proofs depend on the expansion callback and Go slice-to-array
 conversion. The [verification inventory](docs/wiki/verification/coverage.md)

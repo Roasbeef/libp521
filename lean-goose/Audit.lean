@@ -34,6 +34,7 @@ import ContextKeys
 import PartialIO
 import NewPrivateKey
 import SignPublic
+import Prepare
 import NonceGuard
 import Start
 import NonceGen
@@ -59,6 +60,7 @@ run_cmd do
       ``Perennial.wp_new_private_nil, ``Perennial.wp_new_private,
       ``Perennial.evenCanonical, ``Perennial.wp_profile_sign,
       ``Perennial.wp_sign_nil_key, ``Perennial.wp_sign_public,
+      ``Perennial.wp_prepareEquation,
       ``Perennial.wp_partial_encode, ``Perennial.wp_partial_decode,
       ``Perennial.wp_combined_nil, ``Perennial.wp_combined_key,
       ``Perennial.wp_context_key, ``Perennial.wp_signing_keys,
