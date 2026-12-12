@@ -42,6 +42,7 @@ import PendingSign
 import PendingNonce
 import ShareWire
 import CheckedRound
+import CachedSignature
 import NewSession
 import NewContext
 import Group
@@ -103,6 +104,8 @@ run_cmd do
       ``Perennial.checked_share_points, ``Perennial.combined_signature,
       ``Perennial.compressed_sec, ``Perennial.round_trace, ``Perennial.nonce_folds,
       ``Perennial.ready_signer, ``Perennial.checked_round,
+      ``Perennial.combine_canonical, ``Perennial.terminal_collection,
+      ``Perennial.wp_final_checked,
       ``Perennial.wp_newSession,
       ``Perennial.rosterOrder,
       ``Perennial.wp_newContext,

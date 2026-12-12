@@ -726,7 +726,8 @@ on each application. None of these proofs establishes freshness.
 
 The [session reads](../../../lean-goose/SessionRead.lean) return ownership
 of both the session and its shared round. `FinalSig` reads a pointer.
-Validating the signature it points to requires the combination proof.
+The [cache proof](../../../lean-goose/CachedSignature.lean) connects
+the returned pointer to the signature stored by a successful combination.
 For a count starting at one and below the roster length, `peer_bounds`
 shows that the selected index lies in the roster and skips the local
 slot. `peer_distinct` shows the selected indices increase strictly.
@@ -1205,6 +1206,23 @@ after each submission, including a rejected last response. In a full
 round each nonlocal position has the same peer index in the nonce
 and share lists. The ordering alone says nothing about who sent a
 share. A complete trace starting at session construction remains open.
+
+### Which signature can the session cache?
+
+[`combine_canonical`](../../../lean-goose/CachedSignature.lean)
+uses the final Schnorr check to bound the nonce coordinate by $p$
+and the response by $n$. The parser reads the very same halves.
+Consequently, the noncanonical signature branch in `CombineSig` is
+unreachable after successful combination under the Go proof assumptions.
+
+`terminal_collection` uses that fact when the count reaches the
+roster length. Rejection returns the partial signature error and
+preserves the cache. Success stores the new signature and returns
+ownership of it. Given the aggregate data from `context_roster` and
+the successful combination result, `wp_final_checked` proves that
+`FinalSig` returns a non-nil pointer to those bytes. Its postcondition
+includes the exact response sum, the verification predicate and the
+checked round used in the separate curve proof.
 
 ### How the signing closure checks for reuse
 

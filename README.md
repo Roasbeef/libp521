@@ -280,6 +280,10 @@ nonce sums used in the binding hash.
 final Schnorr check. The
 [two-signer oracle proof](lean/PairOracle.lean) checks the combined
 signature in both nonce modes under its scalar bounds.
+The [cache proof](lean-goose/CachedSignature.lean) rules out a
+noncanonical result after successful combination. Given the group
+and combination results, it relates the signature read by `FinalSig`
+to both the verification predicate and the checked round.
 The [public collection proof](lean-goose/CombineSig.lean) tracks
 each peer slot and shows that a rejected last share leaves the
 round full without changing the cached signature.

@@ -78,7 +78,7 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume NonceGuard Start CheckPartial SigningRound \
         Combine NonceGen SignFromStart ContextKeys PartialIO NewPrivateKey Sign SignPublic SignWire Prepare RowWire \
         ChildIndex Derive HDWire PublicWire CombineSig MultiScalar Scan WeightedRows PublicBatch WeightWire Group NewSession SearchCode Search Register NewContext Roster ShareRoster SignRoster CollectRoster \
-        ContextRoster OpenRound PendingRegister PendingSign PendingNonce ShareWire RoundWire CheckedRound Audit; do
+        ContextRoster OpenRound PendingRegister PendingSign PendingNonce ShareWire RoundWire CheckedRound CachedSignature Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."
