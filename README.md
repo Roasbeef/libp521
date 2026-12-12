@@ -307,7 +307,11 @@ pairs, the [draft round proof](lean/DraftRound.lean) derives the
 same signature from re-encoded points and shares.
 The [roster proof](lean/DraftRoster.lean) reconstructs the aggregate
 key and signed weights from the checked round when the original
-coefficients follow the draft and the keys pass admission. The
+coefficients follow the draft and the keys pass admission.
+The [input proof](lean-goose/OriginalRound.lean) follows each Go
+slice by index. For a checked round with at least two signers,
+distinct keys and distinct nonce pairs, the [draft](lean/DraftInputs.lean)
+produces the same signature from those bytes. The
 [two-signer oracle proof](lean/PairOracle.lean) checks the combined
 signature in both nonce modes under its scalar bounds.
 The [cache proof](lean-goose/CachedSignature.lean) rules out a

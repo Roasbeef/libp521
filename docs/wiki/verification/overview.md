@@ -1300,8 +1300,17 @@ step earlier. It requires at least two distinct re-encoded keys, the
 nonzero coefficients given by the ordered key hash rule, and distinct
 nonce pairs. The proof derives the aggregate key and adjusted weights
 by replaying the draft's `roster` function, then applies `combine_round`.
-These statements concern reconstructed inputs. Relating every
-original Go slice to the reconstructed byte strings is separate work.
+
+[`ordered_round`](../../../lean-goose/OriginalRound.lean) follows the
+three original Go slices by index. Given their widths and lengths,
+a successful roster sum and every partial check, it derives the
+[wire inputs](../../../lean/RoundInputs.lean) and the nonzero
+coefficient at each position. The second signer gets one.
+[`original_combination`](../../../lean/DraftInputs.lean) then uses
+the checked round to prove that the draft returns the same signature
+on those exact bytes. This step requires at least two signers,
+distinct keys and distinct nonce pairs. It covers successful rounds.
+The two builds check the shared predicate separately.
 
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of

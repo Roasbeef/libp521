@@ -10,8 +10,9 @@ set_option maxRecDepth 6000
 
 -- The tag is checked by byte subtraction in Go. Reconstruct the
 -- compressed key before feeding it to the draft's unpack function.
-theorem unpack_decoded (tag : UInt8) (bs : Bytes) (q : Triple)
+theorem pack_and_unpack_decoded (tag : UInt8) (bs : Bytes) (q : Triple)
     (width : bs.size = 66) (parsed : Triple.decoded tag bs q) :
+    pack (affinePoint (Batch.value q)) = #[tag] ++ bs ∧
     unpack (#[tag] ++ bs) = some (affinePoint (Batch.value q)) := by
   obtain ⟨y,h,small,parity,rep⟩ := Triple.decoded_represents _ _ _ parsed
   rw [Batch.value_eq _ _ rep]
@@ -24,8 +25,14 @@ theorem unpack_decoded (tag : UInt8) (bs : Bytes) (q : Triple)
   have enc : pack (affinePoint (.some _ _ h)) = #[tag] ++ bs := by
     simp only [pack,affinePoint,tagEq,ZMod.val_natCast,modulus_eq,Nat.mod_eq_of_lt small]
     rw [← width,Triple.be_num]
+  refine ⟨enc,?_⟩
   rw [← enc]
   exact unpack_pack _ _ h
+
+theorem unpack_decoded (tag : UInt8) (bs : Bytes) (q : Triple)
+    (width : bs.size = 66) (parsed : Triple.decoded tag bs q) :
+    unpack (#[tag] ++ bs) = some (affinePoint (Batch.value q)) := by
+  exact (pack_and_unpack_decoded tag bs q width parsed).2
 
 private theorem negative (q : curve.Point) (z : Nat) (small : z < n) :
     ((n-z)%n) • q = -(z • q) := by
