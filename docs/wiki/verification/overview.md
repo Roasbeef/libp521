@@ -672,8 +672,22 @@ and the equivalence of a missing public encoding and an all-zero
 private encoding. The [oracle proof](../../../lean/OracleLoop.lean)
 establishes that both algorithms produce the same compressed parent
 for every nonzero scalar below $n$. Thus `normal_agreement` recovers
-the scalar and chain code of `Spec.child` for a normal index. Direct
-composition with the Go proofs remains open.
+the scalar and chain code of `Spec.child` for a normal index.
+
+For a private parent, [`private_child_trace`](../../../lean-goose/HDWire.lean)
+consumes the `childResult` postcondition of either derivation path.
+It keeps ownership of the returned node or the error and records
+the [split and output bytes](../../../lean/HDTrace.lean). A hardened
+index selects the original scalar bytes. At a normal index,
+`normal_input` takes a valid scalar and a finite parent multiplication
+and proves that the accessor succeeded with the compressed point.
+`Triple.publicKey_correct` supplies finiteness in the curve model.
+
+For a 66-byte parent scalar in $[1,n)$,
+[`privateTrace_exact`](../../../lean/HDExact.lean) proves that a zero
+child gives no node. Otherwise the child contains the 66-byte scalar
+and chain code from `Spec.child`. These implications still run in
+separate builds. The public-only path needs its own trace.
 
 The [key](../../../lean-goose/KeyBytes.lean) and
 [signature](../../../lean-goose/SignatureBytes.lean) serialization proofs

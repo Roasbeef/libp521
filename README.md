@@ -206,8 +206,11 @@ child corresponds to infinity on the public path.
 The [HD byte proofs](lean/HDBytes.lean) relate the split to
 `Spec.child` for hardened children. For normal children the
 [oracle proof](lean/OracleLoop.lean) establishes the same parent
-encoding for the Jacobian and projective calculations. These
-model results still require composition with the Go proofs.
+encoding for the Jacobian and projective calculations.
+For both private paths, the [Go proof](lean-goose/HDWire.lean)
+and the [model proof](lean/HDExact.lean) share a
+[trace](lean/HDTrace.lean) of the parent input, split and child bytes.
+The builds still check the two implications separately.
 The [inventory](docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.
 
