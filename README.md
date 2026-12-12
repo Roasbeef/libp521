@@ -161,6 +161,8 @@ digits through all 131 windows of the projective sum. For terms
 representing curve points with scalars below the order, the
 [group proof](lean/BucketBridge.lean) identifies the result with
 the sum of the scalar multiples. The
+[weighted equation](lean/BatchEquation.lean) relates the final
+cross products to the sum of weighted residuals for matching rows. The
 [weighted check](lean-goose/WeightedRows.lean) relates the scalar
 sum and both terms per row to the final coordinate comparison.
 The [public batch proof](lean-goose/PublicBatch.lean) tracks the

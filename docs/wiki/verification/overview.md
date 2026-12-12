@@ -128,6 +128,15 @@ can leave the running sum at infinity. Skipping that addition preserves
 the accumulator. After $i$ windows the accumulator represents the
 abstract sum with the lowest $131-i$ digits removed from each scalar.
 
+[`weighted_equation`](../../../lean/BatchEquation.lean) starts with
+the same row order on both sides. Each nonce term comes first, followed
+by the key term with the reduced product of the weight and challenge.
+The proof relates the repeated scalar reductions to a single reduction
+of the sum. The final cross products agree exactly when the sum of
+weighted residuals is zero. The theorem assumes the term order, the
+point representations and weights below $n$. The Go proof separately
+checks the nonzero weights and rejects an empty batch.
+
 ## Which Go functions have proofs?
 
 [Goose](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean)
