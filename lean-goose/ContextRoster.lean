@@ -39,6 +39,7 @@ theorem group_roster (pr : internal.curve.Profile) (sp : Spec.Profile)
         g.message' ↦* ([] : List w8) ∗ ⌜2 ≤ ks.length ∧ g.suite' = pr ∧
           ws.length = ks.length ∧ (∀ w ∈ ws, CanonicalScalar w) ∧
           ∃ q, rosterSum sp (rosterHash sp ks) ks ks.length = some q ∧
+            q.z ≠ 0 ∧ transcriptBytes g.pk'.arr = be 66 (q.x*q.z^(p-2)%p) ∧
             weightsMatch sp (rosterHash sp ks) ks ws ks.length (rosterY q)⌝ := by
   classical
   unfold groupResult
@@ -66,9 +67,9 @@ theorem group_roster (pr : internal.curve.Profile) (sp : Spec.Profile)
     · iexact weights
     iframe
     ipureintro
-    obtain ⟨_,suite,_,_,size,coeffs⟩ := ok
+    obtain ⟨_,suite,_,pk,size,coeffs⟩ := ok
     exact ⟨Nat.le_of_not_gt (fun h => valid (.inl h)),suite,size,
-      weights_canonical _ _ _ _ _ size coeffs,q,rfl,coeffs⟩
+      weights_canonical _ _ _ _ _ size coeffs,q,rfl,by assumption,pk,coeffs⟩
 
 -- A nil error excludes each constructor failure. The context and
 -- the signing group own distinct slices with the same ordered keys.
@@ -84,7 +85,11 @@ theorem context_roster (key : Option PrivateKey) (sort : Bool)
           c.group'.suite' = internal.curve.Profile.mk (go!"SHAKE256")
             (functions crypto.sha3.SumSHAKE256 []) ∧
           ws.length = out.length ∧ (∀ k ∈ out, k.arr.length = 67) ∧
-          (∀ w ∈ ws, CanonicalScalar w) ∧ ∃ pk, matchedSigner c out pk⌝ := by
+          (∀ w ∈ ws, CanonicalScalar w) ∧
+          (∃ q, rosterSum Spec.shake (rosterHash Spec.shake out) out out.length = some q ∧
+            q.z ≠ 0 ∧ transcriptBytes c.group'.pk'.arr = be 66 (q.x*q.z^(p-2)%p) ∧
+            weightsMatch Spec.shake (rosterHash Spec.shake out) out ws out.length (rosterY q)) ∧
+          ∃ pk, matchedSigner c out pk⌝ := by
   unfold contextResult
   cases key with
   | none =>
@@ -127,8 +132,8 @@ theorem context_roster (key : Option PrivateKey) (sort : Bool)
       isplitl []
       · iexact weights
       ipureintro
-      obtain ⟨size,suite,count,canonical,_⟩ := facts
-      refine ⟨rfl,order,?_,size,suite,count,?_,canonical,self,?_⟩
+      obtain ⟨size,suite,count,canonical,aggregate⟩ := facts
+      refine ⟨rfl,order,?_,size,suite,count,?_,canonical,aggregate,self,?_⟩
       · change sl.len = g.keys'.len
         word
       · intro x hx

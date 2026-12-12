@@ -41,6 +41,7 @@ import PendingRegister
 import PendingSign
 import PendingNonce
 import ShareWire
+import CheckedRound
 import NewSession
 import NewContext
 import Group
@@ -100,6 +101,8 @@ run_cmd do
       ``Perennial.wp_register_pending, ``Perennial.wp_sign_pending,
       ``Perennial.split_candidate, ``Perennial.decoded_iff, ``Perennial.partial_equation_iff,
       ``Perennial.checked_share_points, ``Perennial.combined_signature,
+      ``Perennial.compressed_sec, ``Perennial.round_trace, ``Perennial.nonce_folds,
+      ``Perennial.ready_signer, ``Perennial.checked_round,
       ``Perennial.wp_newSession,
       ``Perennial.rosterOrder,
       ``Perennial.wp_newContext,

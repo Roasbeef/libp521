@@ -273,7 +273,11 @@ challenge and matching aggregate points, the [group proof](lean/AggregateCheck.l
 shows that checked shares yield an accepted Schnorr signature.
 The [round acceptance theorem](lean/KeySum.lean) derives those
 aggregate points from the participants and checks the two compressed
-nonce sums used in the binding hash. The
+nonce sums used in the binding hash.
+[Checked Go shares](lean-goose/CheckedRound.lean) supply the
+[round inputs](lean/RoundModel.lean) for a separate
+[acceptance proof](lean/RoundExact.lean) that starts before the
+final Schnorr check. The
 [two-signer oracle proof](lean/PairOracle.lean) checks the combined
 signature in both nonce modes under its scalar bounds.
 The [public collection proof](lean-goose/CombineSig.lean) tracks

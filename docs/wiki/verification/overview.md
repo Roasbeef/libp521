@@ -1169,8 +1169,23 @@ the final nonce, aggregate key and message.
 The theorem assumes the raw coefficients are below $n$, the stored
 weights have the prescribed sign, and the key and nonce sums pass
 the infinity checks. Each share must pass its projective equation
-with matching point representations. Deriving these inputs from the
-Go roster hash, peer messages and session state remains open.
+with matching point representations.
+
+[`checked_round`](../../../lean-goose/CheckedRound.lean) starts with
+the aggregate and signed weights that `context_roster` retains from
+`Group`. It requires matching list lengths, a successful round and
+a checked prefix covering every share. The [round proof](../../../lean-goose/RoundWire.lean)
+recovers the two sums in roster order and the exact binding and
+challenge inputs. Each signer contributes one key, two nonce points
+and one response to the [shared model](../../../lean/RoundModel.lean).
+
+[`checked_round_accepted`](../../../lean/RoundExact.lean) derives
+the point representations from those parses. Applying the aggregate
+sign twice recovers each original coefficient. The proof uses the
+share equations to establish `Triple.accepts` before Go performs the
+final Schnorr check. The two builds check separate implications. The
+remaining composition must connect these results to an entire public
+session, including rejected submissions.
 
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of
