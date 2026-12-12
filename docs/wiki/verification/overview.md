@@ -802,8 +802,17 @@ step returns a zero equation and false. On success, `RowEncodes`
 relates both points, $s$ and the challenge computed from $r$, the key
 and the message to the returned Go struct. Both outcomes preserve
 the message slice. This step assumes field equality, slice conversion
-and the 98-byte expansion contract. The
-[weighted check](../../../lean-goose/WeightedRows.lean) consumes
+and the 98-byte expansion contract.
+
+[`row_iff`](../../../lean/BatchInput.lean) proves that an equation
+with the two even points, decoded response and same challenge is valid
+exactly when `Triple.accepts` holds. The proof uses uniqueness of the
+even lift. Encoding the decoded nonce coordinate at the original
+66-byte width also recovers its leading zeros. `prepare_rejects`
+covers an out-of-range response or failure of either lift. Relating
+each stored Go equation to those mathematical inputs remains open.
+
+The [weighted check](../../../lean-goose/WeightedRows.lean) consumes
 prepared rows and 66-byte coefficients. It requires fewer than
 $2^{62}$ rows so the doubled capacity fits a signed Go integer.
 An empty batch, mismatched lengths or a coefficient outside

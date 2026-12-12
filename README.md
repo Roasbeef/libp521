@@ -156,6 +156,9 @@ equality and slice conversion assumptions are listed in the
 
 The [batch row proof](lean-goose/Prepare.lean) checks the response
 bound and both even point lifts before deriving the challenge.
+The [row equivalence proof](lean/BatchInput.lean) relates a prepared
+equation to individual verification and shows why a failed lift
+or out-of-range response rules out acceptance.
 The [bucket proof](lean-goose/MultiScalar.lean) follows the four-bit
 digits through all 131 windows of the projective sum. For terms
 representing curve points with scalars below the order, the

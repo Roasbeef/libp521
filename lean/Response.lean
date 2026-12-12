@@ -38,6 +38,28 @@ theorem num_be (w x : Nat) (small : x < 256^w) : num (be w x) = x := by
     rw [ih _ lt,show x.toUInt8.toNat = x%256 by rfl]
     omega
 
+-- In the other direction the width comes from the byte string.
+-- Keeping that width preserves every leading zero of the input.
+theorem be_num (bs : Bytes) : be bs.size (num bs) = bs := by
+  rw [← (show bs.toList.toArray = bs from Array.toArray_toList)]
+  generalize bs.toList = xs
+  induction xs using List.reverseRecOn with
+  | nil => apply Array.ext <;> simp [be]
+  | append_singleton xs b ih =>
+    let bs := xs.toArray
+    rw [show (xs ++ [b]).toArray = bs.push b by apply Array.toList_inj.mp; simp [bs]]
+    change be (bs.push b).size (num (bs.push b)) = bs.push b
+    change be bs.size (num bs) = bs at ih
+    have val : num (bs.push b) = num bs * 256 + b.toNat := by
+      rw [num,Array.foldl_push]
+      rfl
+    have bound : b.toNat < 256 := b.toNat_lt
+    rw [Array.size_push,val,be_step,show (num bs * 256 + b.toNat)/256 = num bs by omega,ih]
+    congr 1
+    apply UInt8.toNat_inj.mp
+    change (num bs * 256 + b.toNat)%256 = b.toNat
+    omega
+
 open WeierstrassCurve.Affine
 
 -- EvenResult in the Go proof returns these two values after one
@@ -91,7 +113,7 @@ end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.Triple.num_be, ``P521.Spec.Triple.even_correct,
+  for name in [``P521.Spec.Triple.be_num, ``P521.Spec.Triple.num_be, ``P521.Spec.Triple.even_correct,
       ``P521.Spec.Triple.response_accepted] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
