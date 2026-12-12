@@ -1198,6 +1198,15 @@ set and the set of all successful draws. This counts ordered tuples
 of complete byte strings. It makes no claim about the distribution
 of bytes from an arbitrary reader or the likelihood of a read error.
 
+[`draft_bound`](../../../lean/DraftCount.lean) counts the results of
+`batch shake` directly. Fix a list of $k+1$ items that all parse and
+include at least one signature that fails individual verification.
+Keep the equations in order and vary only the $k$ reader draws.
+Exactly $(n-1)^k 128^k$ tuples return a Boolean. This includes both
+`some true` and `some false` and excludes `none` from a failed draw.
+At most one in $n-1$ of those tuples returns `some true`. For $k=0$
+the empty tuple is the only choice and the invalid signature fails.
+
 The [draft cases](../../../lean/BatchCases.lean) distinguish a malformed
 equation anywhere in the list from a sampling error. For nonempty
 parsed inputs, `draw_failure` characterizes the latter by a short list

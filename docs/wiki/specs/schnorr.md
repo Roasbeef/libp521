@@ -1042,6 +1042,21 @@ The result concerns those weights. Randomness quality remains a
 separate assumption.
 
 ```lean
+theorem parsed_rows (items : List (Bytes × Bytes × Bytes)) (rows : List WeightedRow)
+    (inputs : List.Forall₂ (inputRow shake) items rows) :
+    items.mapM (fun (k,m,sig) => equation shake k m sig) =
+      some (rows.map (draftRow ∘ Prod.fst)) := by
+    induction inputs with
+    | nil => rfl
+    | @cons item row items rows one _ ih =>
+      obtain ⟨r,s,wire,w,hr,hs,prepared⟩ := one
+      rcases item with ⟨pk,m,sig⟩
+      dsimp only at wire w prepared
+      subst sig
+      rw [List.mapM_cons,ih]
+      simp only [draft_prepare shake pk m r s w hr hs,prepared]
+      rfl
+
 theorem batch_agrees {α : Type} (scalar : α → Nat) (point : α → Triple)
     (ts : List α) (ok : Bool) (items : List (Bytes × Bytes × Bytes))
     (draws : List Bytes) (weights : List Nat) (rows : List WeightedRow)
@@ -1072,22 +1087,44 @@ theorem batch_agrees {α : Type} (scalar : α → Nat) (point : α → Triple)
     simp only [List.length_map,List.length_cons] at count
     cases items <;> simp_all only [List.length_nil,List.isEmpty_cons]
     omega
-  have parsed : items.mapM (fun (k,m,sig) => equation shake k m sig) =
-      some (rows.map (draftRow ∘ Prod.fst)) := by
-    clear accepted check ready bounds order sampled nonempty
-    induction inputs with
-    | nil => rfl
-    | @cons item row items rows one _ ih =>
-      obtain ⟨r,s,wire,w,hr,hs,prepared⟩ := one
-      rcases item with ⟨pk,m,sig⟩
-      dsimp only at wire w prepared
-      subst sig
-      rw [List.mapM_cons,ih]
-      simp only [draft_prepare shake pk m r s w hr hs,prepared]
-      rfl
+  have parsed := parsed_rows items rows inputs
   rw [batch_result shake items draws weights rows nonempty parsed sampled order]
   congr 1
   exact Bool.eq_iff_iff.mpr (by rw [decide_eq_true_eq,accepted])
+```
+
+</details>
+
+<details>
+<summary>Counting Boolean results from the executable verifier</summary>
+
+The [proof](../../../lean/DraftCount.lean) fixes the parsed equations
+before drawing coefficients. It counts each ordered tuple of bytes
+once, even when several positions hold identical signatures.
+
+```lean
+theorem draft_bound {k : Nat} (items : List WireItem) (head : WeightedRow)
+    (tail : Fin k → WeightedRow)
+    (inputs : List.Forall₂ (inputRow shake) items (head :: List.ofFn tail))
+    (bad : ∃ item ∈ items, passes item = false) :
+    let total := Nat.card {b : Fin k → Bytes // (batch shake items (List.ofFn b)).isSome = true}
+    let accepted := Nat.card {b : Fin k → Bytes // batch shake items (List.ofFn b) = some true}
+    total = (n-1)^k * 128^k ∧ accepted * (n-1) ≤ total := by
+  have count : items.length = k+1 := by simpa using inputs.length_eq
+  have spec := samples_iff items head tail count (parsed_rows _ _ inputs)
+  have invalid : residual (interpret head) ≠ 0 ∨ ∃ i, residual (interpret (tail i)) ≠ 0 := by
+    obtain ⟨row,mem,nz⟩ := failed_row items _ inputs bad
+    rw [List.map_cons,List.map_ofFn] at mem
+    rcases List.mem_cons.mp mem with rfl | rest
+    · exact Or.inl nz
+    obtain ⟨i,rfl⟩ := List.mem_ofFn.mp rest
+    exact Or.inr ⟨i,nz⟩
+  dsimp only
+  simp only [fun b => (spec b).1, fun b => (spec b).2]
+  refine ⟨?_,byte_bound _ _ invalid⟩
+  have all : Nat.card {w : Fin k → Draw // True} = Nat.card (Fin k → Draw) :=
+    Nat.card_congr (Equiv.subtypeUnivEquiv (fun _ => trivial))
+  rw [samples_count,all,Nat.card_fun,Nat.card_fin,Nat.card_fin]
 ```
 
 </details>

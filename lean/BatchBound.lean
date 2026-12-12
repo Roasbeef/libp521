@@ -84,7 +84,7 @@ theorem cancels_iff (head : Item) (tail : List Item) (w : Fin tail.length → Dr
     exact congrArg (fun k : Nat => k • residual (tail.get i)) (order i)
   rw [eq,List.sum_ofFn]
 
-private theorem failed_row (items : List WireItem) (rows : List WeightedRow)
+theorem failed_row (items : List WireItem) (rows : List WeightedRow)
     (inputs : List.Forall₂ (inputRow shake) items rows)
     (bad : ∃ item ∈ items, passes item = false) :
     ∃ row ∈ rows.map interpret, residual row ≠ 0 := by
@@ -147,7 +147,7 @@ end P521.Spec.Batch
 open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.Batch.cancellation_bound, ``P521.Spec.Batch.cancels_iff,
-      ``P521.Spec.Batch.ordered_bound] do
+      ``P521.Spec.Batch.failed_row, ``P521.Spec.Batch.ordered_bound] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

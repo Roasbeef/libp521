@@ -119,6 +119,21 @@ def inputRow (sp : Profile) (item : Bytes × Bytes × Bytes) (row : WeightedRow)
   ∃ r s, item.2.2 = r ++ s ∧ item.1.size = 66 ∧ r.size = 66 ∧ s.size = 66 ∧
     prepare sp item.1 item.2.1 r s = some row.1
 
+theorem parsed_rows (items : List (Bytes × Bytes × Bytes)) (rows : List WeightedRow)
+    (inputs : List.Forall₂ (inputRow shake) items rows) :
+    items.mapM (fun (k,m,sig) => equation shake k m sig) =
+      some (rows.map (draftRow ∘ Prod.fst)) := by
+    induction inputs with
+    | nil => rfl
+    | @cons item row items rows one _ ih =>
+      obtain ⟨r,s,wire,w,hr,hs,prepared⟩ := one
+      rcases item with ⟨pk,m,sig⟩
+      dsimp only at wire w prepared
+      subst sig
+      rw [List.mapM_cons,ih]
+      simp only [draft_prepare shake pk m r s w hr hs,prepared]
+      rfl
+
 -- Index the premise by position. Membership alone would permit
 -- dropping a row, repeating one or swapping two weights.
 theorem batch_agrees {α : Type} (scalar : α → Nat) (point : α → Triple)
@@ -151,19 +166,7 @@ theorem batch_agrees {α : Type} (scalar : α → Nat) (point : α → Triple)
     simp only [List.length_map,List.length_cons] at count
     cases items <;> simp_all only [List.length_nil,List.isEmpty_cons]
     omega
-  have parsed : items.mapM (fun (k,m,sig) => equation shake k m sig) =
-      some (rows.map (draftRow ∘ Prod.fst)) := by
-    clear accepted check ready bounds order sampled nonempty
-    induction inputs with
-    | nil => rfl
-    | @cons item row items rows one _ ih =>
-      obtain ⟨r,s,wire,w,hr,hs,prepared⟩ := one
-      rcases item with ⟨pk,m,sig⟩
-      dsimp only at wire w prepared
-      subst sig
-      rw [List.mapM_cons,ih]
-      simp only [draft_prepare shake pk m r s w hr hs,prepared]
-      rfl
+  have parsed := parsed_rows items rows inputs
   rw [batch_result shake items draws weights rows nonempty parsed sampled order]
   congr 1
   exact Bool.eq_iff_iff.mpr (by rw [decide_eq_true_eq,accepted])
@@ -187,7 +190,7 @@ end P521.Spec.Batch
 open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.Batch.draft_prepare, ``P521.Spec.Batch.batch_result,
-      ``P521.Spec.Batch.batch_agrees, ``P521.Spec.Batch.ordered_result] do
+      ``P521.Spec.Batch.parsed_rows, ``P521.Spec.Batch.batch_agrees, ``P521.Spec.Batch.ordered_result] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

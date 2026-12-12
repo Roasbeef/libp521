@@ -202,8 +202,10 @@ any position after successful parsing and sampling.
 The [counting proof](lean/BatchBound.lean) bounds the fraction of
 legal coefficient assignments that can accept a fixed invalid batch
 by $1/(n-1)$. The [mask proof](lean/BatchMask.lean) extends this
-bound to successful byte draws. Uniform independent sampling remains
-a caller assumption.
+bound to successful byte draws. The [draft verifier](lean/DraftCount.lean)
+has exactly $128^k(n-1)^k$ successful draw tuples for $k+1$ prepared
+items with at least one invalid signature. At most $1/(n-1)$ of those
+tuples accept. Uniform independent sampling remains a caller assumption.
 
 The [HD split](lean-goose/Split.lean) and [hash-to-scalar](lean-goose/HashScalar.lean)
 proofs depend on the expansion callback and Go slice-to-array

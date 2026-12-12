@@ -1,7 +1,7 @@
 -- Keep every displayed definition and collapsed proof tied to its source.
 def main : IO Unit := do
   let sources ← ["Spec", "Drafts", "Group", "Coordinates", "Batch",
-      "HDTrace", "MasterExact", "MasterWalk", "PublicAll", "AccountPath", "HDPath", "DraftVerify", "DraftHD", "Envelope", "DraftBatch", "BatchCases", "BatchSingle", "BatchBound", "BatchMask", "DraftShare", "DraftAttempt", "DraftRound",
+      "HDTrace", "MasterExact", "MasterWalk", "PublicAll", "AccountPath", "HDPath", "DraftVerify", "DraftHD", "Envelope", "DraftBatch", "BatchCases", "BatchSingle", "BatchBound", "BatchMask", "DraftCount", "DraftShare", "DraftAttempt", "DraftRound",
       "DraftRoster", "SessionRound", "PairRecords"].mapM fun name =>
     IO.FS.readFile s!"{name}.lean"
   for (name,required) in [
@@ -14,7 +14,7 @@ def main : IO Unit := do
                    "verify_iff","checked_exact","trace_checked","batch_agrees",
                    "empty_batch","malformed","singleton","draw_failure","passes","single_failure",
                    "cancels","cancellation_bound","ordered_bound",
-                   "sample_iff","sample_count","assignment_count","samples","byte_bound"]),
+                   "sample_iff","sample_count","assignment_count","samples","byte_bound","parsed_rows","draft_bound"]),
       ("musig2", ["hash","ordered","register","assemble","local_slot","roster","start","prepare",
                   "share","checkShare","combine","attempt",
                   "musigPair","pair_records","aggregate_verified","consumed","attempt_exact","attempt_finish",
