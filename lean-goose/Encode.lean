@@ -1,4 +1,4 @@
-import Wide
+import ScalarOps
 import Perennial.Proof.encoding.binary.Results
 
 namespace Perennial
@@ -279,28 +279,4 @@ theorem bigBytes_eq (xs : List w64) (hx : xs.length = 9) :
     List.cons_append,List.flatMap_cons,List.flatMap_nil,List.append_nil,List.map_append,
     Array.toList_append,List.append_assoc]
 
-noncomputable section
-open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
-open github_com.roasbeef.libp521.internal.curve
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
-
--- The public wrapper returns the canonical 66-byte residue.
-theorem wp_ReduceWide (bs : List w8) (len : bs.length = 98) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
-      (App (Val (@! ReduceWide)) (Val #(array.mk 98 bs)))
-    {{ (out : GoArray w8 66), RET #out;
-        ⌜(out.arr.map UInt8.ofBitVec).toArray = be 66 (wideValue bs % n)⌝ }} := by
-  wp_start
-  wp_auto
-  wp_apply wp_reduceWide bs len as %r %h
-  obtain ⟨xs⟩ := r
-  wp_apply wp_scalar_bytes xs h.1
-  iapply HΦ
-  ipureintro
-  rw [← h.2]
-  exact bigBytes_eq xs h.1
-
-end
 end Perennial
