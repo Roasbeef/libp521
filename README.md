@@ -330,6 +330,9 @@ The [admission proof](lean-goose/Admission.lean) derives both
 distinctness checks from the group and full nonce roster. The
 [two-signer oracle proof](lean/PairOracle.lean) checks the combined
 signature in both nonce modes under its scalar bounds.
+The [vector replay](lean/PairRecords.lean) checks all six records
+against the executable draft for inputs that pass its admission and
+nonzero checks.
 The [cache proof](lean-goose/CachedSignature.lean) rules out a
 noncanonical result after successful combination. Given the group
 and combination results, it relates the signature read by `FinalSig`

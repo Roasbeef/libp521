@@ -141,8 +141,19 @@ be valid signing keys in Go.
 
 The proof combines the two scalar responses in $\mathbb{Z}/n$ and
 uses the verified Jacobian loop for the aggregate points. The oracle
-has no rejection branch. This theorem does not establish validity of
-the other four records or a correspondence with every public Go session.
+has no rejection branch.
+
+[`pair_records`](../../../lean/PairRecords.lean) checks all six
+records against the draft. It requires two distinct compressed keys
+from valid secrets, 32-byte seeds, a nonzero first weight and a finite
+aggregate. All four nonce scalars must be nonzero, the pairs distinct
+and both column sums and the combined nonce finite. The proof runs
+`roster`, both calls to `start` and `attempt`, then `combine` and
+`verify`. It covers either choice of message binding. The oracle
+applies the aggregate sign to a weighted secret. The draft applies
+it to the weight before multiplying. The responses agree modulo $n$.
+This comparison covers the two-party oracle and the executable draft.
+It leaves the public Go call sequence as a separate obligation.
 
 The [MuSig2 model](../../../lean/Drafts.lean) stores an optional
 message with the nonce pair. The `wrong_message` theorem proves that

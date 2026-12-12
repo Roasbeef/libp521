@@ -2,7 +2,7 @@
 def main : IO Unit := do
   let sources ← ["Spec", "Drafts", "Group", "Coordinates", "Batch",
       "HDPath", "DraftVerify", "DraftHD", "Envelope", "DraftBatch", "BatchCases", "DraftShare", "DraftAttempt", "DraftRound",
-      "DraftRoster", "SessionRound"].mapM fun name =>
+      "DraftRoster", "SessionRound", "PairRecords"].mapM fun name =>
     IO.FS.readFile s!"{name}.lean"
   for (name,required) in [
       ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",
@@ -14,7 +14,7 @@ def main : IO Unit := do
                    "empty_batch","malformed","singleton","draw_failure"]),
       ("musig2", ["hash","ordered","register","assemble","local_slot","roster","start","prepare",
                   "share","checkShare","combine","attempt",
-                  "musigPair","aggregate_verified","consumed","attempt_exact","attempt_finish",
+                  "musigPair","pair_records","aggregate_verified","consumed","attempt_exact","attempt_finish",
                   "attempt_success","assembled_success",
                   "checkShare_exact","combine_exact",
                   "combine_round","checked_combination","unique_share","local_slot_result"])] do

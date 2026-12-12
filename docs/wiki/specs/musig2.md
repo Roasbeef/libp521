@@ -612,6 +612,100 @@ at `Sign` and verify under the same aggregate key. The
 [short-message transcript](../../../testdata/shake256.txt) exercises
 the message-bound formulas on the seven bytes of ASCII `libp521`.
 
+The [two-party proof](../../../lean/PairRecords.lean) checks all six
+oracle records in either nonce mode. It assumes valid secrets, distinct
+keys, 32-byte seeds, distinct pairs, nonzero coefficients and individual
+nonces, and finite aggregate key, column sums and combined nonce.
+
+<details>
+<summary>Lean proof that the draft reproduces all six records</summary>
+
+```lean
+theorem pair_records (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
+    (preprocess : Bool) (hd : d < n) (hf : f < n) (nd : d ≠ 0) (nf : f ≠ 0)
+    (la : seedA.size = 32) (lb : seedB.size = 32) :
+  let a := compressed d
+  let b := compressed f
+  let l := derive s 64 "musig/list" [a ++ b]
+  let w := hash s "musig/weight" [l,a]
+  let key := (w*d+f)%n
+  let q := base key
+  let pk := be 66 q.x
+  let nonce := fun (i : String) (seed : Bytes) (x : Nat) (pub : Bytes) =>
+    if preprocess then hash s ("musig/pre/nonce" ++ i) [seed,be 66 x,pub,l,pk]
+    else hash s ("musig/nonce" ++ i) [seed,be 66 x,pub,l,pk,m]
+  let a1 := nonce "1" seedA d a
+  let a2 := nonce "2" seedA d a
+  let b1 := nonce "1" seedB f b
+  let b2 := nonce "2" seedB f b
+  let u := (a1+b1)%n
+  let v := (a2+b2)%n
+  let c := hash s "musig/binding" [compressed u,compressed v,pk,m]
+  let k := (u+c*v)%n
+  let records := musigPair s d f m seedA seedB preprocess
+  let pairs := [compressed a1 ++ compressed a2,compressed b1 ++ compressed b2]
+  let bound := if preprocess then none else some m
+  [a,b].eraseDups = [a,b] → w ≠ 0 → key ≠ 0 →
+  a1 ≠ 0 → a2 ≠ 0 → b1 ≠ 0 → b2 ≠ 0 →
+  pairs.eraseDups = pairs → u ≠ 0 → v ≠ 0 → k ≠ 0 →
+    ∃ g x y sa sb, roster s [a,b] = some g ∧
+      records[0]? = some ("aggregate",g.pk) ∧
+      start s g 0 d bound seedA = some x ∧ start s g 1 f bound seedB = some y ∧
+      records[1]? = some ("nonceA",x.pair) ∧ records[2]? = some ("nonceB",y.pair) ∧
+      attempt s (some x) d m [x.pair,y.pair] = (none,some sa) ∧
+      attempt s (some y) f m [x.pair,y.pair] = (none,some sb) ∧
+      records[3]? = some ("shareA",sa) ∧ records[4]? = some ("shareB",sb) ∧
+      ∃ sig, combine s g m [x.pair,y.pair] [sa,sb] = some sig ∧
+        records[5]? = some ("combined",sig) ∧ verify s g.pk m sig = true := by
+  intro a b l w key q pk nonce a1 a2 b1 b2 u v c k records pairs bound
+    distinct nw live na1 na2 nb1 nb2 unique nu nv nk
+  let g : Roster := ⟨[a,b],[signed w q.y,signed 1 q.y],l,pk⟩
+  let x : Secrets := ⟨a1,a2,compressed a1 ++ compressed a2,bound,g,0⟩
+  let y : Secrets := ⟨b1,b2,compressed b1 ++ compressed b2,bound,g,1⟩
+  have group : roster s [a,b] = some g := two_keys s d f hd hf nd nf distinct nw live
+  have initA : start s g 0 d bound seedA = some x :=
+    start_pair s g 0 d seedA m preprocess la hd nd rfl na1 na2
+  have initB : start s g 1 f bound seedB = some y :=
+    start_pair s g 1 f seedB m preprocess lb hf nf rfl nb1 nb2
+  have small (i seed z pub) : nonce i seed z pub < n := by
+    unfold nonce
+    split <;> exact Nat.mod_lt _ prime_n.pos
+  let r := base k
+  let e := hash s "schnorr/challenge" [be 66 r.x,pk,m]
+  let round : Round := ⟨[(base a1,base a2),(base b1,base b2)],c,r,e⟩
+  have prep : prepare s g m pairs = some round := two_pairs s g m a1 a2 b1 b2 rfl
+    (small _ _ _ _) (small _ _ _ _) (small _ _ _ _) (small _ _ _ _)
+    na1 na2 nb1 nb2 unique nu nv nk
+  have msg : bound = none ∨ bound = some m := by cases preprocess <;> simp [bound]
+  have one := attempt_exact s g 0 d bound seedA m x pairs round (signed w q.y)
+    initA msg rfl prep rfl
+  have two := attempt_exact s g 1 f bound seedB m y pairs round (signed 1 q.y)
+    initB msg rfl prep rfl
+  dsimp only at one two
+  rw [adjusted _ _ _ _ _ (show w < n from Nat.mod_lt _ prime_n.pos)] at one
+  rw [adjusted _ _ 1 _ _ (by decide),one_mul,Nat.mod_eq_of_lt hf] at two
+  refine ⟨g,x,y,_,_,group,rfl,initA,initB,rfl,rfl,one,two,rfl,rfl,?_⟩
+  have left := local_response g round 0 d a1 a2 (signed w q.y)
+    ⟨Nat.pos_of_ne_zero nd,hd⟩ (small _ _ _ _) (small _ _ _ _) rfl rfl rfl
+  have right := local_response g round 1 f b1 b2 (signed 1 q.y)
+    ⟨Nat.pos_of_ne_zero nf,hf⟩ (small _ _ _ _) (small _ _ _ _) rfl rfl rfl
+  dsimp only at left right
+  rw [adjusted _ _ _ _ _ (show w < n from Nat.mod_lt _ prime_n.pos)] at left
+  rw [adjusted _ _ 1 _ _ (by decide),one_mul,Nat.mod_eq_of_lt hf] at right
+  let share := fun (i j z : Nat) => response (signed ((i+c*j)%n) r.y) e (signed z q.y)
+  let sig := be 66 r.x ++ be 66 ((share a1 a2 (w*d%n) + share b1 b2 f)%n)
+  have output : records[5]? = some ("combined",sig) := rfl
+  obtain ⟨_,rx,z,hr,hz,wire,pass⟩ := pair_signature s d f m seedA seedB preprocess hf live nk
+  have same := congrArg Prod.snd (Option.some.inj (output.symm.trans wire))
+  have valid : verify s g.pk m sig = true := by
+    change sig = rx ++ z at same
+    rw [same]
+    exact (verify_iff s pk m rx z (by simp [pk,be]) hr hz).mpr pass
+  exact ⟨sig,combine_two s g m pairs round _ _ _ _ rfl prep left right valid,output,valid⟩
+```
+
+</details>
+
 ## Rationale
 
 Hashing compressed keys preserves parity until after aggregation.
