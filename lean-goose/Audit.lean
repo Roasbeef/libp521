@@ -47,6 +47,7 @@ import CombineSig
 import ChildIndex
 import Derive
 import HDWire
+import PublicWire
 import Prepare
 import NonceGuard
 import Start
@@ -74,6 +75,7 @@ run_cmd do
       ``Perennial.evenCanonical, ``Perennial.wp_profile_sign,
       ``Perennial.wp_sign_nil_key, ``Perennial.wp_sign_public, ``Perennial.signResult_trace,
       ``Perennial.private_child_trace, ``Perennial.normal_input,
+      ``Perennial.public_child_trace, ``Perennial.public_parent_input,
       ``Perennial.roster_from_session,
       ``Perennial.NonceRoster.register_wire,
       ``Perennial.NonceRoster.full,

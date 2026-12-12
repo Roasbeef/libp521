@@ -687,7 +687,20 @@ For a 66-byte parent scalar in $[1,n)$,
 [`privateTrace_exact`](../../../lean/HDExact.lean) proves that a zero
 child gives no node. Otherwise the child contains the 66-byte scalar
 and chain code from `Spec.child`. These implications still run in
-separate builds. The public-only path needs its own trace.
+separate builds.
+
+For a public parent, [`public_parent_input`](../../../lean-goose/PublicWire.lean)
+shows which bytes enter the normal transcript. The same file proves
+that `childResult` yields the [public trace](../../../lean/PublicTrace.lean)
+and either a new node or a public child error. The trace subtracts two
+from the prefix in byte arithmetic before choosing the ordinate.
+
+Suppose the parent bytes encode $dG$ for $0 < d < n$. At a normal
+index, [`publicTrace_exact`](../../../lean/PublicExact.lean) proves
+that the node contains the compressed point of the `Spec.child`
+scalar and the same chain code. It returns no node exactly when that
+scalar is zero. The witness $d$ is only used in the proof. Public
+derivation takes the compressed key and chain code.
 
 The [key](../../../lean-goose/KeyBytes.lean) and
 [signature](../../../lean-goose/SignatureBytes.lean) serialization proofs
