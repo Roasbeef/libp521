@@ -74,13 +74,29 @@ theorem completed_equation (k e d t y : Nat) (hk : k < n) (ht : t < n) :
       flip y (k • generator + t • generator) :=
   adapt_equation _ _ _ _ _ _ ht (presign_equation k e d t y hk)
 
+-- Any valid signature that shares the nonce coordinate of a valid
+-- pre-signature reveals the secret, whoever completed it.
+theorem extract_equation (z s e t y : Nat) (key nonce : curve.Point) (hz : z < n)
+    (pre : z • generator - e • key = flip y (nonce - t • generator))
+    (sig : s • generator - e • key = flip y nonce) :
+    signed ((s + n - z) % n) y • generator = t • generator := by
+  have diff : ((s + n - z) % n) • generator = s • generator - z • generator := by
+    rw [reduce_action generator generator_annihilated, eq_sub_iff_add_eq, ← add_smul,
+      show s + n - z + z = s + n by omega, add_smul, generator_annihilated, add_zero]
+  rw [normalize_key _ _ (Nat.mod_lt _ (by decide)), diff]
+  rw [sub_eq_iff_eq_add] at pre sig
+  rw [pre, sig]
+  unfold flip
+  split <;> abel
+
 end P521.Spec
 
 open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.signed_signed, ``P521.Spec.adapt_scalar,
       ``P521.Spec.extract_scalar, ``P521.Spec.presign_equation,
-      ``P521.Spec.adapt_equation, ``P521.Spec.completed_equation] do
+      ``P521.Spec.adapt_equation, ``P521.Spec.completed_equation,
+      ``P521.Spec.extract_equation] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do
