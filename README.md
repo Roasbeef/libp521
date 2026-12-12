@@ -150,3 +150,9 @@ wrong lengths before reading any bytes. The remaining checks depend
 on array equality and slice conversion. The [Schnorr challenge](lean-goose/Challenge.lean)
 proof follows the nonce coordinate, public key and message through
 the same hash-to-scalar contract.
+
+The [internal Schnorr verification proof](lean-goose/Verify.lean)
+tracks the Go decision under all three assumptions. Separate
+[group proofs](lean/PointBridge.lean) identify the reconstructed
+nonce as $sG-eP$ and check its parity and x encoding. The public
+`Signature.Verify` proof remains open.

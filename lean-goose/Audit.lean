@@ -19,6 +19,7 @@ import Split
 import ParsePoint
 import Challenge
 import KeyPair
+import Verify
 import Lean
 
 open Lean Elab Command in
@@ -56,6 +57,7 @@ run_cmd do
       ``Perennial.wp_parsePublic_length, ``Perennial.wp_parsePublic,
       ``Perennial.wp_parseX_length, ``Perennial.wp_parseX,
       ``Perennial.wp_parseSignature_length, ``Perennial.wp_parseSignature,
+      ``Perennial.wp_addGenerator, ``Perennial.wp_negativeTriple, ``Perennial.wp_verify,
       ``Perennial.wp_key_pair_length, ``Perennial.wp_key_pair,
       ``Perennial.wp_partial, ``Perennial.wp_evenKey, ``Perennial.wp_signature,
       ``Perennial.wp_expand, ``Perennial.wp_bind_message,

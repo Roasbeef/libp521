@@ -476,6 +476,27 @@ message in that order. The proof requires full ownership of the message
 bytes and returns it unchanged. It depends on the expansion callback
 and the 98-byte slice conversion.
 
+The [internal Schnorr verifier](../../../lean-goose/Verify.lean)
+first lifts the public key to the even point and checks $r < p$ and
+$s < n$. A failure returns false before the challenge call. On success,
+`wp_verify` follows the two scalar multiplications, negation and addition.
+It returns the message unchanged on every path. This result assumes the
+expansion callback, 66- and 98-byte conversions and equality for field
+elements and 66-byte arrays.
+
+For a triple representing $P$ and scalars below $n$, the
+[group proofs](../../../lean/PointBridge.lean) show how to interpret
+the result. `schnorr_nonce_correct` identifies the sum as $sG-eP$.
+`nonce_matches_correct` rejects infinity and requires even affine $y$
+and an exact match for the 66 bytes encoding $x$. These separate lemmas
+do not yet establish a single refinement from the public
+`Signature.Verify` method to the draft.
+
+The [generator addition proof](../../../lean-goose/AddGenerator.lean)
+covers both decoders, including a zero tweak. It returns the compressed
+sum on success and checks the failure result for malformed inputs or
+a sum at infinity. It requires field equality and 66-byte conversion.
+
 The [message binding proof](../../../lean-goose/BindMessage.lean)
 covers `SigningGroup.Bind` for any message, including an empty slice.
 The result preserves the profile, roster, coefficients, list digest
@@ -528,10 +549,10 @@ proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 95 translated bodies, 48 have audited proofs under the
-stated input and semantics assumptions. Twenty-six have conditional results.
+stated input and semantics assumptions. Twenty-eight have conditional results.
 Fourteen need array equality alone and one needs the expansion callback
-alone. Eight need both array equality and slice conversion. Three need
-both the callback and slice conversion. The remaining 21 translated
+alone. Nine need both array equality and slice conversion. Three need
+both the callback and slice conversion. One needs all three. The remaining 19 translated
 bodies lack a proof for all inputs. Another 20 remain outside the
 translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the

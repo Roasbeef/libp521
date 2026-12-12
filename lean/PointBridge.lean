@@ -258,11 +258,61 @@ theorem publicKey_correct (k : Nat) (small : k < n) (nonzero : k ≠ 0) :
       rw [e] at rep
       exact ⟨x,y,h,rfl,affine_residues a.x a.y a.z rep⟩
 
+-- Both scalar multiplications use the window sizes in Profile.Verify.
+-- The final addition in scanDigits reduces y before natural subtraction.
+theorem schnorr_nonce_correct (key : Triple) {q : curve.Point}
+    (hkey : represents key.coords q) (s e : Nat) (hs : s < n) (he : e < n) :
+    let t := key.scanDigits e 130
+    let r := (accumulate s 105).sum ⟨t.x,(p-t.y)%p,t.z⟩
+    represents r.coords (s • generator - e • q) := by
+  intro t r
+  have reduced (a b : Triple) : (a.sum b).y < p := Nat.mod_lt _ (by decide)
+  have small : t.y < p := by
+    unfold t
+    rw [scanDigits]
+    exact reduced _ _
+  have neg : (((p-t.y)%p : Nat) : K) = -(t.y : K) := by
+    rw [cast_mod,Nat.cast_sub small.le,
+      ← modulus_eq,ZMod.natCast_self,zero_sub]
+  rw [sub_eq_add_neg]
+  apply sum_correct _ _ (mulBase_correct s (Nat.lt_trans hs (by decide)))
+  simp only [coords,neg]
+  exact negate_coordinates (mul_correct key hkey e (Nat.lt_trans he (by decide)))
+
+open WeierstrassCurve.Affine in
+-- Keep the comparison byte-for-byte, as in the final Go return.
+theorem nonce_matches_correct (a b : Triple) {q : curve.Point}
+    (h : represents (a.sum b).coords q) (r : Array UInt8) :
+    let t := a.sum b
+    (t.z ≠ 0 ∧ t.y*t.z^(p-2)%p%2 = 0 ∧ be 66 (t.x*t.z^(p-2)%p) = r) ↔
+      match q with
+      | .zero => False
+      | .some x y _ => y.val%2 = 0 ∧ be 66 x.val = r := by
+  intro t
+  have small : t.z < p := Nat.mod_lt _ (by decide)
+  have inf : t.z = 0 ↔ q = 0 := by
+    rw [← infinity_test h]
+    change t.z = 0 ↔ (t.z : K) = 0
+    constructor
+    · intro hz
+      rw [hz,Nat.cast_zero]
+    · intro hz
+      simpa only [ZMod.val_natCast,modulus_eq,Nat.mod_eq_of_lt small,ZMod.val_zero]
+        using congrArg ZMod.val hz
+  have pair := affine_residues t.x t.y t.z h
+  cases q with
+  | zero => simp [ne_eq,inf,Point.zero_def]
+  | some x y hn =>
+    simp only [Prod.mk.injEq] at pair
+    rw [pair.1,pair.2]
+    simp [ne_eq,inf,Point.zero_def]
+
 end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.Triple.publicKey_correct,
+  for name in [``P521.Spec.Triple.schnorr_nonce_correct, ``P521.Spec.Triple.nonce_matches_correct,
+      ``P521.Spec.Triple.publicKey_correct,
       ``P521.Spec.Triple.lift_correct, ``P521.Spec.Triple.equal_correct, ``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
       ``P521.Spec.Triple.mul_correct, ``P521.Spec.Triple.signedRow_correct,
       ``P521.Spec.Triple.generatorPower_correct, ``P521.Spec.Triple.mulBase_correct] do

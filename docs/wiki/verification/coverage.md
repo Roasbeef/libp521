@@ -38,7 +38,7 @@ for the assumptions and input ranges behind the entries below.
 - `PublicKey` has [`wp_PublicKey`](../../../lean-goose/PublicKey.lean) conditional on field and scalar array equality after curve initialization.
 - `SigningGroup.Bind` has [`wp_bind_message`](../../../lean-goose/BindMessage.lean) for a readable message slice.
 - `ValidPoint` and `ValidSignature` have [`wp_ValidPoint` and `wp_ValidSignature`](../../../lean-goose/ParsePoint.lean) conditional on array equality and slice conversion.
-- Translated with proof open — `AddGenerator`.
+- `AddGenerator` has [`wp_addGenerator`](../../../lean-goose/AddGenerator.lean) conditional on array equality and slice conversion.
 - `ReduceWide` has [`wp_ReduceWide`](../../../lean-goose/Encode.lean).
 
 ### [expand.go](../../../internal/curve/expand.go)
@@ -110,7 +110,8 @@ for the assumptions and input ranges behind the entries below.
 - `evenKey` has [`wp_evenKey`](../../../lean-goose/EvenKey.lean) for canonical scalars after curve initialization.
 - `signature` has [`wp_signature`](../../../lean-goose/Signature.lean) for a 66-byte coordinate and nine response words.
 - `Profile.challenge` has [`wp_challenge`](../../../lean-goose/Challenge.lean) conditional on expansion and slice conversion.
-- Translated with proof open — `Profile.Sign`, `Profile.Verify`.
+- `Profile.Verify` has [`wp_verify`](../../../lean-goose/Verify.lean) conditional on array equality, slice conversion and expansion. The same file lifts `point.neg` to projective triples with `wp_negativeTriple`.
+- Translated with proof open — `Profile.Sign`.
 
 ## bip32
 
