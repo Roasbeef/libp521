@@ -52,6 +52,14 @@ all 521 bits. The theorem `batch_rhs` equates that computation with the
 right side of the weighted check for canonical weights. Connecting
 the Go array accesses and limb shifts to this model remains open.
 
+[The single-failure proof](../../../lean/BatchSingle.lean) covers
+every position, including the first one with its fixed coefficient.
+[`TestBatchSingleFailure`](../../../schnorr/batch_test.go) changes
+one response among four copies of a valid signature and checks that
+verification consumes all three draws before rejecting. With two
+bad signatures, the cancellation test in the same file shows why
+the reader must still supply fresh randomness.
+
 Run `go test ./schnorr -run '^$' -bench Batch -benchmem -count 5`.
 Each pair checks the same signatures. The weighted case reads from
 memory, so it excludes the cost of generating random bytes. An initial

@@ -423,8 +423,13 @@ draws directly from the verifier's source for each additional item.
 a seed derived from the batch.
 
 Write $E_i=s_iG-R_i-e_iP_i$. The test accepts when $\sum_i a_iE_i=\mathcal O$.
-If only the first residual is nonzero, the test always rejects.
-Otherwise fix every coefficient except one with i > 0 and Eᵢ ≠ O.
+If exactly one residual is nonzero, the test always rejects. This
+holds in any position because every accepted coefficient is nonzero
+modulo $n$. The [single-failure theorem](../../../lean/BatchSingle.lean)
+counts failures by position, including repeated inputs.
+
+If two or more residuals are nonzero, fix every coefficient except
+one with $i>0$ and $E_i\ne\mathcal O$.
 Since Eᵢ has prime order n, at most one of the n − 1 possible values
 can give O. For any fixed invalid batch, the chance of acceptance is
 therefore at most 1/(n − 1) given successful independent uniform draws.
@@ -706,6 +711,46 @@ theorem complete (xs : List Item) (h : ∀ s ∈ xs, valid s) :
     rw [List.map_cons,List.sum_cons,ih (fun a ha => h a (by simp [ha]))]
     have hs := h s (by simp)
     simp [residual,show s.response • generator = _ from hs]
+```
+
+</details>
+
+<details>
+<summary>Agreement with individual checks for at most one failure</summary>
+
+This theorem assumes successful preparation and sampling. The count
+uses the draft's individual verifier on the original input bytes.
+
+```lean
+def passes (item : WireItem) := verify shake item.1 item.2.1 item.2.2
+
+theorem single_failure {α : Type} (scalar : α → Nat) (point : α → Triple)
+    (ts : List α) (ok : Bool) (items : List WireItem) (draws : List Bytes)
+    (rows : List WeightedRow) (weights : List Nat)
+    (trace : orderedDraws items draws rows weights)
+    (check : weightedCheck scalar point ts rows ok)
+    (few : (items.map passes).count false ≤ 1) :
+    batch shake items draws = some ok ∧
+      (ok = true ↔ (items.map passes).count false = 0) := by
+  refine ⟨ordered_result _ _ _ _ _ _ _ _ trace check,?_⟩
+  obtain ⟨len,position,_,sampled,order,bounds⟩ := trace
+  have inputs : List.Forall₂ (inputRow shake) items rows :=
+    List.forall₂_iff_get.mpr ⟨len,position⟩
+  have ready : ∀ r ∈ rows, represented r ∧ r.2 < n := by
+    intro row hr
+    refine ⟨?_,bounds row hr⟩
+    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem hr
+    obtain ⟨r,s,_,_,width,_,eq⟩ := position i (by omega) hi
+    exact (prepared_valid shake _ _ r s width _ _ eq).1
+  rw [weighted_exact scalar point ts rows ok ready check]
+  apply count_failures _ _ inputs _ few
+  intro row hr
+  refine ⟨?_,bounds row hr⟩
+  have mem : row.2 ∈ rows.map Prod.snd := List.mem_map_of_mem hr
+  rw [← order] at mem
+  rcases List.mem_cons.mp mem with one | later
+  · rw [one]; decide
+  exact positive _ _ sampled _ later
 ```
 
 </details>

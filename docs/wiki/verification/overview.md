@@ -1143,6 +1143,15 @@ retains the original draw bytes. `ordered_result` then proves that
 the executable draft returns the same boolean as the weighted
 check. These remain separate Goose and mathlib implications.
 
+[`single_failure`](../../../lean/BatchSingle.lean) counts failed
+individual verifications by input position. The first weight is one.
+Each later weight comes from a successful call to `coefficient`, so
+it is positive and below the group order. A nonzero residual times
+any of these weights stays nonzero. With at most one failing item
+the weighted result therefore agrees with checking every item, even
+when several signatures are identical. This argument needs no
+probability assumption and makes no claim about multiple failures.
+
 The [draft cases](../../../lean/BatchCases.lean) distinguish a malformed
 equation anywhere in the list from a sampling error. For nonempty
 parsed inputs, `draw_failure` characterizes the latter by a short list

@@ -124,6 +124,32 @@ func (r changingReader) Read(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// TestBatchSingleFailure keeps the public key and nonce fixed so that
+// every row parses. Only the response in the selected slot changes.
+func TestBatchSingleFailure(t *testing.T) {
+	item := signedItem(t, 3, []byte("libp521"))
+	bad := *item.Signature
+	bad.data[SignatureSize-1] ^= 1
+
+	items := []BatchItem{item, item, item, item}
+	draws := [3 * 66]byte{65: 1, 66: 0xfe, 131: 2, 132: 1, 197: 3}
+	checkBatch(t, items, bytes.NewReader(draws[:]), true)
+
+	for i := range items {
+		items[i].Signature = &bad
+		checkBatch(t, items[i:i+1], nil, false)
+
+		// A parse failure would reject before reading any coefficients.
+		r := bytes.NewReader(draws[:])
+		checkBatch(t, items, r, false)
+		if r.Len() != 0 {
+			t.Fatalf("slot %d left %d coefficient bytes unread", i, r.Len())
+		}
+
+		items[i] = item
+	}
+}
+
 // TestBatchCancellation shows why a fixed all-ones stream is unsafe.
 func TestBatchCancellation(t *testing.T) {
 	item := signedItem(t, 3, []byte("libp521"))
