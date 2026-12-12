@@ -16,6 +16,9 @@ Start with the [wiki](docs/wiki/overview.md). Follow a
 [the affine benchmarks](docs/wiki/implementation/benchmarks.md) with
 Go's standard library. To verify several signatures at once, see the
 [Schnorr batch guide](docs/wiki/implementation/batch.md).
+The [VCVio walkthrough](docs/wiki/verification/vcvio.md) follows a
+Schnorr forgery attempt, a hardened child exposure and a MuSig2
+session through the ideal-oracle security proofs.
 
 ## Proposed Bitcoin protocols
 

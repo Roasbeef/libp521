@@ -1,3 +1,4 @@
+import HardenedMulti
 import HardenedWide
 import SchnorrPhysical
 import SchnorrFrontendSplice
@@ -17,6 +18,7 @@ import SchnorrRoute
 import SchnorrHidden
 import HardenedAdaptiveSecurity
 import MuSigAdaptiveBound
+import MuSigShare
 import NormalizedSchnorr
 import SchnorrOracle
 import MuSigOracle
@@ -32,6 +34,12 @@ import P521WideChallenge
 open Lean Elab Command in
 run_cmd do
   for name in [
+      ``P521.Spec.HDOracle.Multi.address_injective,
+      ``P521.Spec.HDOracle.Multi.solve_sound,
+      ``P521.Spec.HDOracle.Multi.extract,
+      ``P521.Spec.HDOracle.Multi.tape_gap,
+      ``P521.Spec.HDOracle.Multi.simulate_sound,
+      ``P521.Spec.HDOracle.Multi.hardened_162,
       ``P521.Spec.HDOracle.prefix_gap,
       ``P521.Spec.HDOracle.wide_step,
       ``P521.Spec.HDOracle.adaptive_wide_advantage,
@@ -101,6 +109,12 @@ run_cmd do
       ``P521.Spec.Security.MuSig.finish_rejected_pair,
       ``P521.Spec.Security.MuSig.cache_hit_bound,
       ``P521.Spec.Security.MuSig.adaptive_hit_bound,
+      ``P521.Spec.Security.MuSig.adaptive_transcript,
+      ``P521.Spec.Security.MuSig.empty_transcript,
+      ``P521.Spec.Security.MuSig.ShareRow.equation,
+      ``P521.Spec.Security.MuSig.ShareRow.same_binding,
+      ``P521.Spec.Security.MuSig.ShareFork.extract_correct,
+      ``P521.Spec.Security.MuSig.ShareFork.success_le_dlog,
       ``P521.Spec.HDOracle.adaptive_advantage,
       ``P521.NormalizedSchnorr.complete,
       ``P521.NormalizedSchnorr.sound,

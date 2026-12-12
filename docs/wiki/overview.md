@@ -24,6 +24,8 @@ from the existing standards.
 
 Follow [one field product](implementation/field.md) into [projective addition](implementation/points.md)
 and then [check the proof obligations](verification/overview.md).
+The [VCVio walkthrough](verification/vcvio.md) shows how the three
+protocols use a random oracle and what each security game proves.
 
 The [benchmarks](implementation/benchmarks.md) record the baseline.
 [Open questions](open-questions.md) track the work from field arithmetic

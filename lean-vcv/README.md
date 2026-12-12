@@ -1,5 +1,8 @@
 # Ideal-oracle proofs for libp521
 
+Start with the [VCVio walkthrough](../docs/wiki/verification/vcvio.md)
+for worked examples of the three protocol experiments.
+
 Run `cd lean-vcv && lake build Security`. This workspace pins Lean 4.36.0
 and [VCVio](https://github.com/Verified-zkEVM/VCVio/tree/a67dc14a18c8fb0327b8d23d7207652d5f318c29).
 It builds the shared source in [lean](../lean) under that toolchain,
@@ -110,9 +113,21 @@ replacement of repeated answers.
   when the message or local nonce pair does not match; used handles cannot
   revive. [MuSigAdaptiveBound](MuSigAdaptiveBound.lean) charges a prior
   framed-address hit by at most sum_{i<s}(q0+2i)/2^256 for s monitored steps
-  and q0 initial entries, with an independent fresh seed after each
-  adaptive choice. This does not cover post-signing probes, scalar
-  collisions, or malicious-co-signer unforgeability for the custom transcript.
+  and an initial list of q0 addresses covering the cache. Begin
+  fields must fit 64-bit lengths at every history. The experiment
+  samples an independent seed after each adaptive choice. `adaptive_transcript` uses this budget for any
+  event on the replies. The comparison game draws two independent
+  blocks at each valid Begin and writes them to the cache. Later
+  probes read those writes. This gives no bound on post-signing
+  address discovery, scalar collisions or malicious-co-signer
+  unforgeability.
+* [MuSigShare](MuSigShare.lean) derives the signed row equation from
+  `checkShare`. Two rows with a common binding and distinct signed
+  coefficients, or three independent rows, suffice for extraction
+  when the signer key and public nonce pair match. `success_le_dlog`
+  bounds the three-row event for a public-key-only adversary. It
+  neither constructs forks nor proves the supplied rosters and rounds
+  came from protocol execution.
 * [HardenedAdaptiveSecurity](HardenedAdaptiveSecurity.lean) lets an
   adversary see the parent xpub, query the raw XOF before choosing one
   hardened index, obtain the full private child (or rejection), and query
@@ -126,8 +141,10 @@ replacement of repeated answers.
   code. `hardened_162` charges the simulator's recovery probability plus
   `(256^98 % n) / 256^98`, strictly below `2^-264` for the statistical
   term. A previously queried address retains its answer. The caller
-  supplies the rest of the table and stream tail. Multiple hardened
-  exposures are outside this game.
+  supplies the rest of the table and stream tail. [HardenedMulti](HardenedMulti.lean)
+  extends this to a budget of `k` distinct hardened siblings under
+  one parent. It charges `k * prefixLoss` plus one recovery probability
+  across the full transcript. It doesn't cover a tree of parents.
 
 [SchnorrRoute](SchnorrRoute.lean) routes the real public auxiliary and
 key-bound challenge addresses to typed cells in a bounded random XOF.
