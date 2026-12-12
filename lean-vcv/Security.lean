@@ -33,6 +33,7 @@ import MuSigAdaptiveBound
 import MuSigShare
 import MuSigTranscript
 import MuSigSession
+import MuSigReplayTrace
 import NormalizedSchnorr
 import SchnorrOracle
 import MuSigOracle
@@ -144,6 +145,17 @@ run_cmd do
       ``P521.Spec.Security.MuSig.cache_hit_bound,
       ``P521.Spec.Security.MuSig.adaptive_hit_bound,
       ``P521.Spec.Security.MuSig.adaptive_transcript,
+      ``P521.Spec.Security.MuSig.clean_empty,
+      ``P521.Spec.Security.MuSig.Clean.store_nonce,
+      ``P521.Spec.Security.MuSig.prepare_cached,
+      ``P521.Spec.Security.MuSig.attempt_cached,
+      ``P521.Spec.Security.MuSig.play_replay,
+      ``P521.Spec.Security.MuSig.transcript_replay,
+      ``P521.Spec.Security.MuSig.fresh_replay_bound,
+      ``P521.Spec.Security.MuSig.hitBudget_closed,
+      ``P521.Spec.Security.MuSig.rejected_start,
+      ``P521.Spec.Security.MuSig.rejected_finish_iff,
+      ``P521.Spec.Security.MuSig.session_replay,
       ``P521.Spec.Security.MuSig.empty_transcript,
       ``P521.Spec.Security.MuSig.ShareRow.equation,
       ``P521.Spec.Security.MuSig.ShareRow.same_binding,

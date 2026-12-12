@@ -956,6 +956,173 @@ bound gives $(0+2+4)/2^{256}$, even though neither `finish` generates
 a pair. Probes also count toward $s$. The bound covers prior-address
 hits. It doesn't establish unforgeability against a malicious co-signer.
 
+### Can one table explain the whole session?
+
+Suppose the caller probes a nonce address, starts a session and
+probes the same address again. The first answer can affect the
+choice of the next command. Can we still replay all three replies
+using the same secret and seed tape, but only the **final** table
+for nonce reads?
+
+For the cached game, yes. Let $C_i$ be the cache after command $i$.
+Every later cache agrees with the entries already in $C_i$. For
+$i\le j$ we have
+
+$$
+C_i(a)=\mathrm{some}(x)\quad\Longrightarrow\quad
+C_j(a)=\mathrm{some}(x).
+$$
+
+On a hit the oracle keeps the old answer. On a miss it fills one
+empty slot. [`read_once`](../../../lean-vcv/MuSigReplay.lean)
+proves both cases. Applying it twice covers both NonceGen reads,
+even if exactly one was a hit.
+
+**Try it.** Suppose the final cache supplies the nonce reads.
+Can a late probe change the binding coefficient or challenge
+used in an earlier share?
+
+<details><summary>Check which addresses a probe can write</summary>
+
+No. The [cache invariant](../../../lean-vcv/MuSigFixed.lean)
+reserves the two addresses used by `prepare` for each list of fields.
+
+```lean
+def Clean (sp : Profile) (c : Cache) : Prop :=
+  ∀ l ∈ ["musig/binding", "schnorr/challenge"], ∀ xs, c (query sp.id 98 l xs) = none
+```
+
+An empty table satisfies `Clean`. The probe lets the caller choose
+fields, but the game always frames them under a nonce label.
+`Clean.store_nonce` uses the label in the header to preserve the
+invariant. The cached profile therefore falls back to the original
+profile for both reads in `prepare`. Even malformed pairs give
+the same signing result.
+
+```lean
+theorem attempt_cached (sp : Profile) (c : Cache) (t : Option Secrets)
+    (d : Nat) (m : Bytes) (pairs : List Bytes) (clean : Clean sp c) :
+    attempt (cached sp c) t d m pairs = attempt sp t d m pairs := by
+  simp only [attempt, share, prepare_cached sp c _ m pairs clean]
+```
+
+</details>
+
+Now read [`play_replay`](../../../lean-vcv/MuSigReplay.lean).
+The variable `z` pairs the public history with the final state.
+The proof uses the final cache as a fixed expansion table and
+starts with the original seed tape and handles.
+
+```lean
+theorem play_replay (sp : Profile) (d : Nat) (strategy : Strategy)
+    (steps : Nat) (history : List Reply) (st : State) (clean : Clean sp st.cache)
+    (z : List Reply × State) (reach : z ∈ support (play run sp d strategy steps history st)) :
+    Clean sp z.2.cache ∧ (∀ q x, st.cache q = some x → z.2.cache q = some x) ∧
+      replayPlay (cached sp z.2.cache) d strategy steps history
+        {st with cache := z.2.cache} = z := by
+```
+
+**Try it.** Why prove that the first command works with *any*
+later clean table that preserves its entries?
+
+<details><summary>Read the induction step</summary>
+
+```lean
+    obtain ⟨⟨reply,next⟩,one,rest⟩ := mem_support_bind_peel _ _ reach
+    obtain ⟨ok,ext,first⟩ := replay_one sp d _ st clean _ one
+    obtain ⟨last,sub,replay⟩ := ih _ next ok rest
+    refine ⟨last,ext.trans sub,?_⟩
+    rw [replayPlay,first _ sub last]
+    exact replay
+```
+
+The first line separates the first reachable reply from the rest
+of the run. The induction hypothesis `ih` gives us `sub`, the proof
+that the final table extends the intermediate one. The rewrite
+`first _ sub last` replays the first command against that final
+table. It returns the same reply, so the strategy sees the same
+history when it selects the next command. `replay` handles the rest.
+
+</details>
+
+For the experiment that draws a seed after each command choice,
+`transcript_replay` supplies a table and a seed list for every
+supported public history. Now change the game to overwrite both
+blocks at each valid `begin`. With an empty initial state, encodable
+requests and $s$ commands, [`fresh_replay_bound`](../../../lean-vcv/MuSigReplay.lean)
+gives
+
+$$
+\Pr_{\mathrm{fresh}}[\text{no consistent replay}]
+\leq \sum_{i=0}^{s-1}\frac{2i}{2^{256}}.
+$$
+
+This is the prior-hit bound above applied to one event. A prior hit
+can still yield a replay. The argument only needs the probability
+of *no* replay in the cached game to be zero.
+
+**Try it.** Check the numerator for three commands. Then change
+the three occurrences of `3` that count commands to `4`. What
+replaces `6`?
+
+<details><summary>Run the bound for three commands</summary>
+
+```sh
+lake env lean --stdin <<'EOF'
+import Security
+open P521.Spec P521.Spec.Security.MuSig
+open scoped ENNReal
+
+example (sp : Profile) (d : Nat) (a : Strategy)
+    (fits : ∀ h, Fits d (a h)) :
+    Pr{let h ← transcript fresh sp d a 3 [] ⟨∅,[],[]⟩}[
+      ¬Replays sp d a 3 h] ≤ (6 : ℝ≥0∞) / (256^32 : Nat) := by
+  apply (fresh_replay_bound sp d a fits 3).trans
+  norm_num [hitBudget, ← ENNReal.add_div]
+EOF
+```
+
+The first three terms contribute $0+2+4=6$. The fourth adds $6$,
+so use $12$ for four commands. Leave the 32-byte seed width alone.
+For $q$ prior addresses, [`hitBudget_closed`](../../../lean-vcv/MuSigReplay.lean)
+proves the numerator is $sq+s(s-1)$.
+
+</details>
+
+### Where do the Go traces enter?
+
+Take a local signer at roster position $i=1$ with no earlier
+sessions. Its first handle is $h=0$. Which index identifies its
+share in the list used to compute the final signature?
+
+<details><summary>Compare the handle with the signer position</summary>
+
+The handle selects the secret state to consume. Slot $i=1$
+selects the public pair and share. [`session_replay`](../../../lean-vcv/MuSigReplayTrace.lean)
+connects them using the [session trace](../../../lean-goose/SessionWire.lean).
+The conclusion includes these equalities.
+
+```lean
+      replayPair sp (num sk) st u g i bound m pairs =
+        (.began st.handles.length pair,.finished z,{st with handles := st.handles ++ [none]}) ∧
+      pairs[i]? = some pair ∧ shares[i]? = some z ∧
+      combine sp g m pairs shares = some sig ∧ verify sp g.pk m sig = true := by
+```
+
+If a matched signer's [start trace](../../../lean-goose/StartWire.lean)
+rejects, `rejected_start` consumes the seed and allocates no handle.
+After a successful start on a constructed roster, the draft's
+`rejected_finish_iff` checks message binding, the local pair at $i$
+and preparation of the round. A failure leaves the new slot spent.
+
+</details>
+
+The Go and VCVio proofs meet at deterministic draft operations.
+The [public Go session proof](../../../lean-goose/SessionCalls.lean#L50-L57)
+specializes the shared trace to SHAKE256. An ideal run uses a
+profile built from its own sampled cache. Replaying both kinds of trace
+doesn't establish that they have the same distribution.
+
 ### What if the same pair signs more than once?
 
 Take a share that passes `checkShare` at a slot with signer point $P$
@@ -1081,6 +1248,10 @@ open P521.Spec
 #print axioms HDOracle.Multi.walkLog_trace
 #print axioms HDOracle.Multi.shared_tree
 #print axioms Security.MuSig.adaptive_transcript
+#print axioms Security.MuSig.play_replay
+#print axioms Security.MuSig.fresh_replay_bound
+#print axioms Security.MuSig.session_replay
+#print axioms Security.MuSig.rejected_finish_iff
 #print axioms Security.MuSig.ShareFork.success_le_dlog
 #print axioms Security.MuSig.TranscriptFork.recorded_wins
 #print axioms Security.MuSig.TranscriptFork.success_le_dlog

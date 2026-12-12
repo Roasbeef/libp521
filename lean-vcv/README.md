@@ -126,6 +126,18 @@ replacement of repeated answers.
   probes read those writes. This gives no bound on post-signing
   address discovery, scalar collisions or malicious-co-signer
   unforgeability.
+* [MuSigFixed](MuSigFixed.lean) shows that caching nonce reads
+  preserves round preparation and signing attempts. [MuSigReplay](MuSigReplay.lean)
+  starts with a clean cache, which has no binding or challenge entries.
+  Each supported run replays with its own final table, including
+  invalid requests and repeated queries. With an empty initial state,
+  `fresh_replay_bound` bounds the probability of a public history that
+  no such profile and seed tape can reproduce after resampling.
+  [MuSigReplayTrace](MuSigReplayTrace.lean) connects the same interpreter
+  to a successful session trace and to rejected starts. For a successful
+  start on a constructed roster, `rejected_finish_iff` characterizes a
+  rejected draft attempt and the resulting spent slot. These trace
+  implications hold separately for each expansion profile.
 * [MuSigShare](MuSigShare.lean) derives the signed row equation from
   `checkShare`. Two rows with a common binding and distinct signed
   coefficients, or three independent rows, suffice for extraction

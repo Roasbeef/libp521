@@ -741,6 +741,17 @@ and $\rho=(Q+1)/M$. Then [`fresh_success`](../../../lean-vcv/FreshDraw.lean)
 gives probability $(1-\rho)^2$ that both nonce scalars are nonzero.
 A fresh seed alone does not establish the two cache misses.
 
+In the [adaptive experiment](../verification/vcvio.md#can-one-table-explain-the-whole-session),
+a caller chooses each command after seeing earlier replies. Each
+history of the cached game from an empty state has a replay with
+a single fixed nonce table. If NonceGen draws two new blocks even
+on a cache hit, [`fresh_replay_bound`](../../../lean-vcv/MuSigReplay.lean)
+bounds the probability of a history with no consistent replay by
+$s(s-1)/2^{256}$ for $s$ commands. This assumes independent uniform
+seed draws and length fields that fit the framing. The experiment
+keeps the binding and challenge hashes fixed. Unforgeability against
+malicious co-signers remains open.
+
 ## Open questions
 
 ### Should the aggregate preserve parity?
