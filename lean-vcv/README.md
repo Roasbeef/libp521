@@ -126,8 +126,17 @@ replacement of repeated answers.
   coefficients, or three independent rows, suffice for extraction
   when the signer key and public nonce pair match. `success_le_dlog`
   bounds the three-row event for a public-key-only adversary. It
-  neither constructs forks nor proves the supplied rosters and rounds
-  came from protocol execution.
+  takes the roster and round as inputs.
+* [MuSigTranscript](MuSigTranscript.lean) reconstructs those inputs
+  from the ordered public bytes. `Transcript.read_iff` characterizes
+  successful reads, including the final signature comparison and
+  the slot bound. [MuSigSession](MuSigSession.lean) uses the shared
+  [session trace](../lean/SessionModel.lean) to prove that every
+  in-range signer yields an accepted row. `TranscriptFork.recorded_wins`
+  connects three such traces with the same key and pair and a nonzero
+  determinant to `TranscriptFork.success_le_dlog`. The adversary gets
+  the public point and no signing oracle. These results don't show how
+  to produce the three transcripts or prove MuSig2 unforgeability.
 * [HardenedAdaptiveSecurity](HardenedAdaptiveSecurity.lean) lets an
   adversary see the parent xpub, query the raw XOF before choosing one
   hardened index, obtain the full private child (or rejection), and query

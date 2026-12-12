@@ -576,6 +576,71 @@ the public key into a discrete-log solver. The theorem supplies no
 signing oracle or method for obtaining those rows. It doesn't check
 how the supplied rosters and rounds were constructed.
 
+### Can we recover a row from a completed session?
+
+Suppose Alice signs at slot 0 and we want to inspect Bob's share
+at slot 1. We have the ordered keys, public pairs, shares, message and
+final signature. We don't have Bob's seed. The
+[reader](../../../lean-vcv/MuSigTranscript.lean) takes those public
+inputs and a slot $i$.
+
+```lean
+def Transcript.read (t : Transcript) (sp : Profile) : Option ShareRow := do
+  let g ← roster sp t.keys
+  guard (combine sp g t.message t.pairs t.shares = some t.signature)
+  let r ← prepare sp g t.message t.pairs
+  let raw ← t.shares[t.slot]?
+  return ⟨g, r, t.slot, raw⟩
+```
+
+**Try it.** Keep the shares and message fixed but replace the final
+signature with different bytes. Could the reader still return Bob's
+row if his individual share verifies?
+
+<details><summary>Show why the final signature matters</summary>
+
+No. Let $C$ be the result of running `roster` followed by `combine`,
+let $\sigma$ be the supplied signature, and let $N$ count the shares. `Transcript.read_iff`
+gives the exact condition for returning a row.
+
+$$
+\mathrm{read}\text{ succeeds} \iff C=\mathrm{some}(\sigma) \land i<N.
+$$
+
+The guard compares the recomputed signature with the supplied bytes.
+Successful combination already implies that `prepare` succeeded, so
+the second call to `prepare` cannot introduce a new failure.
+
+</details>
+
+What connects this reader to Go? The
+[Goose proof](../../../lean-goose/SessionWire.lean) concludes with
+`sessionTrace` under its session and callback hypotheses. The
+[replay theorem](../../../lean-vcv/MuSigSession.lean) starts with that
+same trace and an in-range slot. The two workspaces check these steps
+separately.
+
+```lean
+theorem replay {t : Transcript} {sp : Profile} (ok : t.recorded sp) :
+    ∃ row p u v, t.read sp = some row ∧
+      t.points = (some (affinePoint p), some (affinePoint u), some (affinePoint v)) ∧
+      row.accepts p u v := by
+```
+
+The proof uses `session_exact` to recover the roster and combination,
+then `prepare_round` to identify the nonce pair at $i$. The share at
+that same index passed `checkShare`, so we can apply `ShareRow.equation`
+to Bob even though Alice was the local signer.
+
+[`recorded_wins`](../../../lean-vcv/MuSigSession.lean) applies this
+argument to three completed sessions. The selected slots can differ.
+They must decode to the same $P,U,V$, and the determinant must be
+nonzero. [`TranscriptFork.success_le_dlog`](../../../lean-vcv/MuSigTranscript.lean)
+bounds the probability of producing winning transcripts given only
+the public key. The solver reads public bytes. It never receives the
+private session witnesses. Producing such transcripts from an
+interaction with honest signers remains a separate proof obligation.
+
 ## Replay and check the boundary
 
 From `lean-vcv`, compare the two HD theorems. Look for the sibling
@@ -591,6 +656,8 @@ open P521.Spec
 #print axioms HDOracle.Multi.hardened_162
 #print axioms Security.MuSig.adaptive_transcript
 #print axioms Security.MuSig.ShareFork.success_le_dlog
+#print axioms Security.MuSig.TranscriptFork.recorded_wins
+#print axioms Security.MuSig.TranscriptFork.success_le_dlog
 EOF
 ```
 

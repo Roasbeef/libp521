@@ -24,6 +24,8 @@ import SchnorrHidden
 import HardenedAdaptiveSecurity
 import MuSigAdaptiveBound
 import MuSigShare
+import MuSigTranscript
+import MuSigSession
 import NormalizedSchnorr
 import SchnorrOracle
 import MuSigOracle
@@ -140,6 +142,12 @@ run_cmd do
       ``P521.Spec.Security.MuSig.ShareRow.same_binding,
       ``P521.Spec.Security.MuSig.ShareFork.extract_correct,
       ``P521.Spec.Security.MuSig.ShareFork.success_le_dlog,
+      ``P521.Spec.Security.MuSig.Transcript.read_iff,
+      ``P521.Spec.Security.MuSig.Transcript.replay,
+      ``P521.Spec.Security.MuSig.Transcript.accepts,
+      ``P521.Spec.Security.MuSig.TranscriptFork.recorded_wins,
+      ``P521.Spec.Security.MuSig.TranscriptFork.extract_correct,
+      ``P521.Spec.Security.MuSig.TranscriptFork.success_le_dlog,
       ``P521.Spec.HDOracle.adaptive_advantage,
       ``P521.NormalizedSchnorr.complete,
       ``P521.NormalizedSchnorr.sound,

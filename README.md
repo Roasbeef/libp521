@@ -21,7 +21,10 @@ Schnorr forgery attempt, a hardened child exposure and a MuSig2
 session through the ideal-oracle security proofs. The
 [Schnorr reduction](lean-vcv/SchnorrEnd.lean) bounds the success of a
 forger with bounded signing and XOF queries in terms of the probability
-of solving a P-521 discrete logarithm.
+of solving a P-521 discrete logarithm. The
+[MuSig2 replay](lean-vcv/MuSigSession.lean) follows a selected signer
+from a successful session trace to the share equation used in the
+[three-transcript reduction](lean-vcv/MuSigTranscript.lean).
 
 ## Proposed Bitcoin protocols
 

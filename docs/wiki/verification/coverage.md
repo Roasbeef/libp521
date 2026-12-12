@@ -56,6 +56,7 @@ shared definitions. The body count stays the same.
 | MuSig2 signing and collection with a full nonce roster | [`wp_session_sign`, `wp_session_submit`, `wp_session_final`](../../../lean-goose/SessionCalls.lean) | [Session trace](../../../lean/SessionModel.lean) |
 | Incomplete signing, late registration and retries through copies | [`wp_abort_incomplete`, `wp_abort_register`, `wp_abort_retry`, `wp_signed_retry`](../../../lean-goose/AbortedRound.lean) | [`abort_alias`, `wp_abort_submit`, `wp_abort_final`](../../../lean-goose/AbortedRound.lean) |
 | Successful MuSig2 session results | [`session_trace`](../../../lean-goose/SessionWire.lean) | [`session_exact`](../../../lean/SessionExact.lean) |
+| Selected share from a successful MuSig2 session | [Session trace](../../../lean-goose/SessionWire.lean) | [`Transcript.replay`](../../../lean-vcv/MuSigSession.lean) links each in-range slot to the public share equation. |
 | Successful MuSig2 combination | [`combined_inputs`](../../../lean-goose/Admission.lean) | [`combined_result`](../../../lean/DraftInputs.lean) |
 | Ordered MuSig2 inputs | [`ordered_round`](../../../lean-goose/OriginalRound.lean) | [`original_combination`](../../../lean/DraftInputs.lean) |
 | Checked MuSig2 round | [`checked_round`](../../../lean-goose/CheckedRound.lean) | [`checked_round_accepted`](../../../lean/RoundExact.lean) |
