@@ -15,4 +15,4 @@ roots = ["Field", "Shake", "Spec", "Drafts", "ScalarBytes", "WideScalar", "Secur
 
 [[lean_lib]]
 name = "Security"
-roots = ["NormalizedSchnorr", "HDSecurity", "MuSigOracle", "SchnorrOracle", "P521Schnorr", "P521WideChallenge", "SchnorrReplay", "SchnorrHidden", "HardenedSecurity", "HardenedAdaptiveSecurity", "MuSigInteractive", "MuSigFreshBound", "MuSigAdaptiveBound", "Security"]
+roots = ["NormalizedSchnorr", "HDSecurity", "MuSigOracle", "SchnorrOracle", "P521Schnorr", "P521WideChallenge", "TwoRoleOracle", "SchnorrReplay", "SchnorrRoute", "SchnorrPrefixNonce", "SchnorrHidden", "HardenedSecurity", "HardenedAdaptiveSecurity", "MuSigInteractive", "MuSigFreshBound", "MuSigAdaptiveBound", "Security"]

@@ -1,3 +1,5 @@
+import SchnorrPrefixNonce
+import SchnorrRoute
 import SchnorrHidden
 import HardenedAdaptiveSecurity
 import MuSigAdaptiveBound
@@ -16,6 +18,14 @@ import P521WideChallenge
 open Lean Elab Command in
 run_cmd do
   for name in [
+      ``P521.Spec.SchnorrRoute.route_rom,
+      ``P521.Spec.SchnorrRoute.compile_shared,
+      ``P521.Spec.SchnorrRoute.same_address_prefix,
+      ``P521.Spec.SchnorrRoute.prefix_nonce_split,
+      ``P521.Spec.SchnorrRoute.prefix_overlap_charge,
+      ``P521.Spec.SchnorrRoute.prefix_consistent,
+      ``P521.TwoRoleOracle.shared_run,
+      ``P521.TwoRoleOracle.split_advantage,
       ``P521.Spec.Security.Nonce.Request.candidate_of_hit,
       ``P521.Spec.Security.Nonce.Request.address_eq_iff,
       ``P521.Spec.Security.Nonce.shared_run,

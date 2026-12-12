@@ -123,8 +123,18 @@ replacement of repeated answers.
   exact parent-key recovery if a *normal* child's scalar is exposed with
   the parent xpub. Multiple hardened exposures are not covered.
 
-The remaining end-to-end Schnorr step is to formally transport the
-adaptive shared byte-XOF game to the typed game, including the public-key
-challenge namespace and prefix-consistent probes, zero rejection, and
-replaying just the requests that reuse the same mask/message pair. No
-additional PRF assumption is introduced by these results.
+[SchnorrRoute](SchnorrRoute.lean) routes the real public auxiliary and
+key-bound challenge addresses to typed cells in a bounded random XOF.
+All answers at one address are prefixes of one sampled block, including
+raw probes at lengths different from the protocol call. A typed identity
+challenge uses a separate reserved label. [SchnorrPrefixNonce](SchnorrPrefixNonce.lean)
+gives an exact translation of the typed/raw query frontend back to one
+shared raw table and the shared-to-split nonce proof on whole blocks.
+This split still charges cross-role address overlaps, irrespective of
+requested length, and keeps repeats within each role.
+
+The remaining end-to-end Schnorr steps include transporting the
+wide-draw challenge distribution across a bounded adaptive run and
+building the public-key-only signing wrapper with zero rejection and
+exact mask/message replay, then composing those with the typed security
+theorem. No additional PRF assumption is introduced by these results.

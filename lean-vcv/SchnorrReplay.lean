@@ -1,6 +1,6 @@
 import SchnorrOracle
 import VCVio.EvalDist.ProbabilityBounds
-import VCVio.OracleComp.SimSemantics.StateT.UntilBad
+import TwoRoleOracle
 
 /-!
 An adaptive lazy-oracle hop for Schnorr's masked nonce addresses.
@@ -125,145 +125,14 @@ theorem Request.address_eq_iff (s t : Request) (sp : Profile)
     change s.m = t.m at msgs
     rw [keys, msgs, Request.masked, Request.masked, secret, masks]
 
-abbrev Roles := (Bool × Bytes) →ₒ Draw
-
-structure Tables where
-  priv : Cache
-  pub : Cache
-  overlap : Bool
-
-def Tables.empty : Tables := ⟨∅, ∅, false⟩
-def Tables.side (c : Tables) (privateSide : Bool) := if privateSide then c.priv else c.pub
-def Tables.shared (c : Tables) : Cache := ⟨fun a => (c.priv a).or (c.pub a)⟩
-
-def Tables.record (c : Tables) (q : Bool × Bytes) (r : Draw) : Tables :=
-  let seen := (c.side (!q.1) q.2).isSome
-  if q.1 then ⟨c.priv.cacheQuery q.2 r, c.pub, c.overlap || seen⟩
-  else ⟨c.priv, c.pub.cacheQuery q.2 r, c.overlap || seen⟩
-
--- Shared uses one cache key per address. Split draws independently on
--- each side's first hit, but retains within-side repeats exactly.
-def handler (shared : Bool) : QueryImpl Roles (StateT Tables ProbComp) where
-  toFun q := fun c => do
-    let (r, _) ← (oracle.randomOracle q.2).run (if shared then c.shared else c.side q.1)
-    return (r, c.record q r)
-
-theorem handler_run (shared : Bool) (q : Roles.Domain) (c : Tables) :
-    ((handler shared) q).run c = (do
-      let (r, _) ← (oracle.randomOracle q.2).run (if shared then c.shared else c.side q.1)
-      return (r, c.record q r)) := rfl
-
-def bare : QueryImpl Roles (StateT Cache ProbComp) where
-  toFun q := oracle.randomOracle q.2
-
-def Overlap (c : Tables) := c.overlap = true
-
-private theorem record_overlap (c : Tables) (q : Bool × Bytes) (r : Draw)
-    (hit : c.overlap = true ∨ (c.side (!q.1) q.2).isSome = true) :
-    Overlap (c.record q r) := by
-  obtain ⟨b,a⟩ := q
-  cases b <;> simp only [Tables.record, Bool.false_eq_true, ite_false, ite_true, Overlap]
-  all_goals exact Bool.or_eq_true_iff.mpr hit
-
-theorem preserves_overlap (shared : Bool) : QueryImpl.PreservesInv (handler shared) Overlap := by
-  intro q c h z hz
-  change z ∈ support (do
-    let (r, _) ← (oracle.randomOracle q.2).run (if shared then c.shared else c.side q.1)
-    pure (r, c.record q r)) at hz
-  rw [mem_support_bind_iff] at hz
-  obtain ⟨⟨r,_⟩,_,hz⟩ := hz
-  simp only [support_pure, Set.mem_singleton_iff] at hz
-  subst z
-  exact record_overlap _ _ _ (.inl h)
-
-theorem agree : QueryImpl.AgreeUntilBad (handler true) (handler false) Overlap := by
-  refine QueryImpl.AgreeUntilBad.of_run_eq_or_bad ?_
-  intro q c _
-  by_cases h : (c.side (!q.1) q.2).isSome = true
-  · right
-    constructor <;> intro z hz
-    all_goals
-      simp only [handler_run, Bool.false_eq_true, ite_false, ite_true] at hz
-      rw [mem_support_bind_iff] at hz
-      obtain ⟨⟨r,_⟩,_,hz⟩ := hz
-      simp only [support_pure, Set.mem_singleton_iff] at hz
-      subst z
-      exact record_overlap _ _ _ (.inr h)
-  · left
-    simp only [handler_run, Bool.false_eq_true, ite_false, ite_true]
-    have other : c.side (!q.1) q.2 = none := by
-      cases h' : c.side (!q.1) q.2 with
-      | none => rfl
-      | some _ => simp [h'] at h
-    have same : c.shared q.2 = c.side q.1 q.2 := by
-      obtain ⟨b,a⟩ := q
-      cases b <;> simp [Tables.shared, Tables.side] at other ⊢
-      · rw [other]; rfl
-      · rw [other]; cases c.priv a <;> rfl
-    rw [randomOracle.run_eq, randomOracle.run_eq, ← same]
-    cases c.shared q.2 <;> rfl
-
-private theorem record_merge (c : Tables) (q : Bool × Bytes) (r : Draw)
-    (compatible : c.shared q.2 = none ∨ c.shared q.2 = some r) :
-    (c.record q r).shared = c.shared.cacheQuery q.2 r := by
-  apply QueryCache.ext
-  intro a
-  by_cases h : a = q.2
-  · subst a
-    obtain ⟨b,a⟩ := q
-    cases b
-    · have pub : c.priv a = none ∨ c.priv a = some r := by
-        cases h' : c.priv a with
-        | none => exact .inl rfl
-        | some x =>
-          have hx : c.shared a = some x := by simp [Tables.shared, h']
-          rw [hx] at compatible
-          simpa using compatible
-      rcases pub with h' | h' <;>
-        simp [Tables.shared, Tables.record, QueryCache.cacheQuery_self, h']
-    · simp [Tables.shared, Tables.record, QueryCache.cacheQuery_self]
-  · obtain ⟨b,b'⟩ := q
-    cases b <;> simp [Tables.shared, Tables.record, QueryCache.cacheQuery_of_ne, h]
-
-private theorem shared_step (q : Roles.Domain) (c : Tables) :
-    (bare q).run c.shared = Prod.map id Tables.shared <$> ((handler true) q).run c := by
-  simp only [bare, handler_run, QueryImpl.mk_apply, ite_true, randomOracle.run_eq]
-  cases h : c.shared q.2 with
-  | none =>
-    simp only [bind_assoc, pure_bind, map_bind, map_pure, Prod.map, id_eq,
-      record_merge _ _ _ (.inl h)]
-  | some r =>
-    simp only [pure_bind, map_pure, Prod.map, id_eq,
-      record_merge _ _ _ (.inr h)]
-    congr 2
-    apply QueryCache.ext
-    intro a
-    by_cases e : a = q.2
-    · subst a
-      rw [QueryCache.cacheQuery_self, h]
-    · rw [QueryCache.cacheQuery_of_ne _ _ e]
-
-/-- The instrumented shared game really is one lazy oracle, even
-after an overlap; dropping the log leaves exactly the original law. -/
-theorem shared_run {α : Type} (program : OracleComp Roles α) (c : Tables) :
-    (simulateQ bare program).run c.shared =ᵈ
-      Prod.map id Tables.shared <$> (simulateQ (handler true) program).run c :=
-  evalDistEq_simulateQ_run_map bare (handler true) Tables.shared (fun q s => by rw [shared_step]) program c
-
-theorem split_advantage {α : Type} (program : OracleComp Roles α) (win : α → Prop) :
-    ENNReal.absDiff
-      Pr{let z ← (simulateQ bare program).run ∅}[win z.1]
-      Pr{let z ← (simulateQ (handler false) program).run Tables.empty}[win z.1] ≤
-      Pr{let z ← (simulateQ (handler false) program).run Tables.empty}[Overlap z.2] := by
-  have h := (shared_run program Tables.empty).prEvent_eq (fun z => win z.1)
-  simp only [Tables.empty, Tables.shared, QueryCache.empty_apply, Option.or_none, prEvent_norm,
-    Prod.map, id_eq] at h
-  change Pr{let z ← (simulateQ bare program).run ∅}[win z.1] =
-    Pr{let z ← (simulateQ (handler true) program).run Tables.empty}[win z.1] at h
-  rw [h, ENNReal.absDiff_le_iff]
-  constructor
-  · exact agree.prEvent_simulateQ_run_le_add_bad_right (preserves_overlap false) _ _ _
-  · exact agree.symm.prEvent_simulateQ_run_le_add_bad_left (preserves_overlap false) _ _ _
+abbrev Roles := TwoRoleOracle.Roles Bytes Draw
+abbrev Tables := TwoRoleOracle.Tables Bytes Draw
+abbrev Tables.empty : Tables := TwoRoleOracle.Tables.empty
+abbrev bare := TwoRoleOracle.bare (D := Bytes) (R := Draw)
+abbrev handler := TwoRoleOracle.handler (D := Bytes) (R := Draw)
+abbrev Overlap := TwoRoleOracle.Overlap (D := Bytes) (R := Draw)
+abbrev shared_run := @TwoRoleOracle.shared_run Bytes Draw _ _
+abbrev split_advantage := @TwoRoleOracle.split_advantage Bytes Draw _ _
 
 -- These operations can be interleaved adaptively in one program. As
 -- written only the 98-byte nonce cell is varied in the lazy-ROM hop.
