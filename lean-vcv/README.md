@@ -157,3 +157,7 @@ the two-role overlap flag to the complete execution log and public-only
 simulation. The existing public-table equality and local signing
 statements are not themselves that composition. No additional PRF
 assumption is introduced by these results.
+
+The [handoff](handoff/README.md) records the checked theorem entry points
+and preserves the unfinished physical-cache and frontend splice drafts
+outside the audited build.

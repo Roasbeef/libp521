@@ -17,7 +17,7 @@ set_option maxRecDepth 6000
 
 abbrev HCache := (Hash →ₒ Scalar).QueryCache
 
-local instance : SampleableType Scalar := SampleableType.ofFintype _
+local instance shadowScalarSampler : SampleableType Scalar := SampleableType.ofFintype _
 
 structure Shadow (tail : Nat) where
   bytes : RawCache tail

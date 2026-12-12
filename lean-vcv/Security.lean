@@ -1,3 +1,6 @@
+import SchnorrWireExperiment
+import SchnorrSignatureMemo
+import SchnorrLogCoverage
 import SchnorrWireLog
 import SchnorrLiftExact
 import SchnorrAdapterBudget
@@ -25,6 +28,15 @@ import P521WideChallenge
 open Lean Elab Command in
 run_cmd do
   for name in [
+      ``P521.Spec.SchnorrAdapter.privateAddr_actual,
+      ``P521.Spec.SchnorrAdapter.relabel_roles_run,
+      ``P521.Spec.SchnorrAdapter.memo_step_exact,
+      ``P521.Spec.SchnorrAdapter.mixed_run_exact,
+      ``P521.Spec.SchnorrAdapter.verifyBody_wire,
+      ``P521.Spec.SchnorrAdapter.byteGame_raw,
+      ``P521.Spec.SchnorrAdapter.witnessResponse_valid,
+      ``P521.Spec.SchnorrAdapter.augmented_budget,
+      ``P521.Spec.SchnorrAdapter.compiled_overlap_witness,
       ``P521.Spec.SchnorrAdapter.signBody_wire,
       ``P521.Spec.SchnorrAdapter.router_run,
       ``P521.Spec.SchnorrAdapter.eagerLookup_eq,

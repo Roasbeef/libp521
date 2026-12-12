@@ -97,6 +97,39 @@ theorem unpack_verify (sp : Profile) (pk : XOnly) (m sig : Bytes)
   · rw [← wire_valid sp pk rc m sc]
     rwa [split,← e2,e3] at accept
 
+theorem unpack_exact (sig : Bytes) (y : TypedSig) (h : unpack sig = some y) :
+    pack y = some sig ∧ y.1.isSome = true := by
+  unfold unpack at h
+  by_cases hs : sig.size = 132
+  · simp only [hs,guard_true,pure_bind] at h
+    cases code : decode (sig.extract 0 66) with
+    | none => rw [code] at h; contradiction
+    | some r =>
+      let raw := sig.extract 66 132
+      by_cases hz : num raw < n
+      · have proofWidth : raw.size = 66 := by simp [raw,hs]
+        have rc : r.val = sig.extract 0 66 := by
+          unfold decode at code
+          split at code
+          · contradiction
+          · exact congrArg Subtype.val (Option.some.inj code).symm
+        change num (sig.extract 66 132) < n at hz
+        simp only [code,Option.bind_eq_bind,Option.bind_some,hz,guard,ite_true,Option.pure_def] at h
+        have e := Option.some.inj h
+        subst y
+        simp only [pack,Option.map_some,Option.isSome_some,and_true,Option.some.injEq,
+          ZMod.val_natCast, Nat.mod_eq_of_lt hz]
+        have concat : (sig.extract 0 66) ++ raw = sig := by
+          dsimp only [raw]
+          rw [Array.extract_append_extract]
+          exact Array.extract_eq_self_of_le (ge_of_eq hs.symm)
+        have beRaw : be 66 (num raw) = raw := by
+          simpa only [proofWidth] using Triple.be_num raw
+        rw [rc,beRaw,concat]
+      · change ¬num (sig.extract 66 132) < n at hz
+        simp [code,guard,hz] at h
+  · simp [guard,hs] at h
+
 def typedSign (m : Bytes) : OracleComp TypedWorld TypedSig :=
   query (spec := TypedWorld) (.inr m)
 
