@@ -44,7 +44,7 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         PointOps Element PointAdd ScalarOps PointChoose Lookup BuildRows PointMul \
         ScalarMul Wide Encode Decode DecodeValue DecodeLoop ParseScalar PointEqual Lift \
         SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes \
-        KeyInit KeyMethods NodeKind PrivateNode Audit; do
+        KeyInit KeyMethods NodeKind PrivateNode Frame Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

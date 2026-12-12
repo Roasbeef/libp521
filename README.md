@@ -121,3 +121,7 @@ still assume Go equality for fixed-size byte arrays.
 The [HD constructor proof](lean-goose/PrivateNode.lean) covers the
 zero scalar error and the layout of a private node. For `NewMaster`,
 the proof currently covers only invalid seed lengths.
+
+The [framing proof](lean-goose/Frame.lean) connects the Go length prefix
+and payload to one field in the [Lean transcript](lean/Spec.lean).
+The complete expansion function remains open.

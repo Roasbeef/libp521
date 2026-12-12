@@ -389,6 +389,22 @@ $$
 At $i=105$ the quotient and carry vanish. The theorem `wp_mulBase_ready`
 uses the persistent table established by `wp_curve_init`.
 
+The [transcript framing proof](../../../lean-goose/Frame.lean)
+follows the call to `binary.BigEndian.AppendUint64` through the
+standard library's translated byte shifts and append. Given a
+destination with owned spare capacity and a separate readable input,
+`wp_frame` returns the previous bytes followed by
+[`P521.Spec.frame`](../../../lean/Spec.lean) of that input. The eight-byte
+prefix counts the input bytes only. The caller retains its input share
+whether append reused the backing array or allocated a new one.
+This is a partial correctness result. Perennial models signed length
+overflow in append as divergence. Both lengths fit when
+`len(dst) + 8 + len(data) < 2^63` in mathematical integers.
+The proof establishes the bytes on return and leaves termination
+and allocation success open.
+
+Sequencing fields in `Profile.Expand` and applying SHAKE256 remain open.
+
 The [chain code proofs](../../../lean-goose/ChainCode.lean) cover the
 nil receiver and a caller holding a share of an extended key.
 `ChainCode` returns nil in the first case. In the second, the caller
@@ -404,9 +420,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 42 have audited proofs under the
+methods. Of the 95 translated bodies, 43 have audited proofs under the
 stated input and semantics assumptions. Fourteen more depend on array
-equality, and 39 still lack a proof for all inputs. Another 20 remain
+equality, and 38 still lack a proof for all inputs. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

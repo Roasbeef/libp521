@@ -42,7 +42,8 @@ for the assumptions and input ranges behind the entries below.
 ### [expand.go](../../../internal/curve/expand.go)
 
 - `reduceWide` has [`wp_reduceWide`](../../../lean-goose/Wide.lean).
-- Translated with proof open — `frame`, `Profile.Expand`, `Profile.hashScalar`.
+- `frame` has [`wp_frame`](../../../lean-goose/Frame.lean) for a destination with owned capacity and a separately readable field.
+- Translated with proof open — `Profile.Expand`, `Profile.hashScalar`.
 - Outside the translation — `ShakeProfile`.
 
 ### [field.go](../../../internal/curve/field.go)

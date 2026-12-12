@@ -248,6 +248,13 @@ private theorem be_chunk (n : Nat) (v : w64) (k : Nat) :
     rcases cases with h|h|h|h|h|h|h|h <;> subst j <;>
       apply UInt8.toNat_inj.mp <;> simp [uint.Z,W8,Nat.shiftRight_eq_div_pow] <;> omega
 
+-- The expansion transcript encodes every length as one big-endian word.
+theorem be_word (v : w64) :
+    ((u64Le v).reverse.map UInt8.ofBitVec).toArray = be 8 v.toNat := by
+  have h := be_chunk 0 v 0
+  rw [show be 0 0 = #[] by simp [be]] at h
+  simpa using h.symm
+
 private theorem be_short (v : w64) :
     be 2 v.toNat = ((shortBytes (W16 (uint.Z v))).map UInt8.ofBitVec).toArray := by
   apply Array.ext
