@@ -149,7 +149,7 @@ for the assumptions and input ranges behind the entries below.
 
 ### [batch.go](../../../schnorr/batch.go)
 
-- Translated with proof open — `BatchVerify`.
+- [`BatchVerify`](../../../lean-goose/PublicBatch.lean) has empty, singleton and multi-item proofs. The last assumes separate item ownership, a bounded batch, reader and expansion contracts, array equality and slice conversion.
 
 ### [signature.go](../../../schnorr/signature.go)
 

@@ -112,9 +112,10 @@ the four-bit bucket recurrence and its application to all 131 windows
 of the batch right-hand side in the abstract group. The
 [Go equation proof](#how-the-verifier-prepares-a-batch-row) covers
 each input before weighting. The [Go bucket loop](../../../lean-goose/MultiScalar.lean)
-has a separate proof over projective coordinates. Connecting this
-loop to the abstract group and sampling the
-coefficients remain open.
+has a separate proof over projective coordinates. The [public batch proof](../../../lean-goose/PublicBatch.lean)
+tracks the actual coefficient draws. Connecting the loop to the
+abstract group and establishing the distribution of those draws
+remain open.
 
 ## Which Go functions have proofs?
 
@@ -744,6 +745,27 @@ distinction and the running sum while visiting buckets 15 down to 1.
 It uses field equality to justify skipping additions at infinity.
 The returned point encodes `scanTerms`, the projective recurrence.
 
+### When batch verification reads randomness
+
+The [public proofs](../../../lean-goose/PublicBatch.lean) separate
+three cases. An empty batch returns false. A singleton calls the
+individual verifier. Neither requires a reader. For larger batches,
+a malformed row returns false before any draw. A missing reader
+produces an error only after all rows pass preparation.
+
+The first coefficient is one. For each later row, Go requests 66
+bytes through `io.ReadFull`, masks the high seven bits and rejects
+zero or an out-of-range scalar. A failed read propagates its error.
+The postcondition relates the reader state to the original unmasked
+bytes. Once all draws succeed, the result satisfies `BatchResult`.
+
+The theorem requires separate ownership of each item’s message
+and each present key and signature. Shared buffers and repeated
+pointers need a further ownership argument. It inherits the weighted
+check’s size bound and assumes Perennial’s reader contract, expansion,
+array equality and slice conversion. The reader contract specifies
+I/O behavior. Independence and uniformity remain caller obligations.
+
 ### Which keys a context returns
 
 The [context proofs](../../../lean-goose/ContextKeys.lean) separate
@@ -934,14 +956,14 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Fifty-three have conditional results.
+stated input and semantics assumptions. Fifty-four have conditional results.
 Seventeen need array equality alone and one needs the expansion callback
 alone. Seventeen need both array equality and slice conversion. Three need
 both the callback and slice conversion. Eleven need all three.
-One requires the callback resources from `Start`. Three depend on caller I/O
+One requires the callback resources from `Start`. Four depend on caller I/O
 contracts. Of those, decoding also needs field equality and key
-generation needs array equality and slice conversion. The remaining
-four translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
+generation needs array equality and slice conversion. Batch verification
+needs both plus expansion. The remaining three translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
 ## Replay

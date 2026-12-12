@@ -158,7 +158,9 @@ The [bucket proof](lean-goose/MultiScalar.lean) follows the four-bit
 digits through all 131 windows of the projective sum. The
 [weighted check](lean-goose/WeightedRows.lean) relates the scalar
 sum and both terms per row to the final coordinate comparison.
-Linking the recurrence to the abstract group remains open.
+The [public batch proof](lean-goose/PublicBatch.lean) tracks the
+reader state and handles invalid draws under separate item ownership.
+The abstract group link and the distribution of draws remain open.
 
 The [HD split](lean-goose/Split.lean) and [hash-to-scalar](lean-goose/HashScalar.lean)
 proofs depend on the expansion callback and Go slice-to-array
