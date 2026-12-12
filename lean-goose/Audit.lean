@@ -4,7 +4,7 @@ import Reduce
 import Inverse
 import BuildRows
 import ScalarMul
-import Wide
+import Encode
 import Initialize
 import ChainCode
 import SignatureBytes
@@ -19,7 +19,8 @@ run_cmd do
       ``Perennial.wp_reduce, ``Perennial.wp_point_choose, ``Perennial.wp_lookup,
       ``Perennial.wp_lookupBase, ``Perennial.wp_signed_row, ``Perennial.wp_buildRows,
       ``Perennial.wp_mulBase, ``Perennial.wp_curve_init, ``Perennial.wp_mulBase_ready,
-      ``Perennial.wp_reduceWide, ``Perennial.wp_scalar_mul, ``Perennial.wp_scalar_neg,
+      ``Perennial.wp_field_bytes, ``Perennial.wp_scalar_bytes, ``Perennial.bigBytes_eq,
+      ``Perennial.wp_ReduceWide, ``Perennial.wp_reduceWide, ``Perennial.wp_scalar_mul, ``Perennial.wp_scalar_neg,
       ``Perennial.wp_scalar_add, ``Perennial.wp_scalar_minus, ``Perennial.wp_scalar_choose,
       ``Perennial.wp_point_neg, ``Perennial.wp_field_triple,
       ``Perennial.wp_field_sub, ``Perennial.wp_field_add, ``Perennial.Limbs.field_add,

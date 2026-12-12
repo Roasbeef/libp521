@@ -32,7 +32,8 @@ for the assumptions and input ranges behind the entries below.
 ### [encoding.go](../../../internal/curve/encoding.go)
 
 - `SigningGroup.Key` has [`wp_group_key`](../../../lean-goose/Parameters.lean).
-- Translated with proof open — `ValidScalar`, `ValidPoint`, `ValidSignature`, `PublicKey`, `SigningGroup.Bind`, `ReduceWide`, `AddScalars`, `AddGenerator`.
+- Translated with proof open — `ValidScalar`, `ValidPoint`, `ValidSignature`, `PublicKey`, `SigningGroup.Bind`, `AddScalars`, `AddGenerator`.
+- `ReduceWide` has [`wp_ReduceWide`](../../../lean-goose/Encode.lean).
 
 ### [expand.go](../../../internal/curve/expand.go)
 
@@ -48,7 +49,8 @@ for the assumptions and input ranges behind the entries below.
 - `mac` has [`wp_mac`](../../../lean-goose/Mac.lean).
 - `field.squares` has [`wp_field_squares`](../../../lean-goose/Squares.lean).
 - `field.inverse` has [`wp_field_inverse`](../../../lean-goose/Inverse.lean).
-- Translated with proof open — `decode`, `field.bytes`.
+- `field.bytes` has [`wp_field_bytes`](../../../lean-goose/Encode.lean).
+- Translated with proof open — `decode`.
 
 ### [musig.go](../../../internal/curve/musig.go)
 
@@ -88,7 +90,8 @@ for the assumptions and input ranges behind the entries below.
 - `scalar.add` has [`wp_scalar_add`](../../../lean-goose/ScalarOps.lean).
 - `scalar.neg` has [`wp_scalar_neg`](../../../lean-goose/ScalarOps.lean).
 - `scalar.mul` has [`wp_scalar_mul`](../../../lean-goose/ScalarMul.lean).
-- Translated with proof open — `scalar.bytes`, `parseScalar`.
+- `scalar.bytes` has [`wp_scalar_bytes`](../../../lean-goose/Encode.lean).
+- Translated with proof open — `parseScalar`.
 
 ### [schnorr.go](../../../internal/curve/schnorr.go)
 

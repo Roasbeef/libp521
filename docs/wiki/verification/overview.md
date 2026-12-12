@@ -213,13 +213,25 @@ method returns ab mod n for canonical scalars. With j bits left, the
 accumulator represents a · ⌊b / 2ʲ⌋ mod n. Each iteration doubles that
 value and uses the next bit to select whether to add a. At j = 0 the
 signed Go index is −1, so the loop exits before another array read.
-Scalar parsing and serialization have separate proof obligations.
+Scalar parsing remains open.
 
 [Wide.lean](../../../lean-goose/Wide.lean) proves the two nested Go loops
 in `reduceWide`. For every 98-byte array, the nine output words represent
 the big-endian integer computed by the executable spec's `num`, reduced
-modulo n. This proof starts with the expansion bytes. It leaves the
-transcript, expansion and serialization to separate proofs.
+modulo n.
+
+[Encode.lean](../../../lean-goose/Encode.lean) proves the translated
+`field.bytes` and `scalar.bytes` implementations agree with `be 66`.
+The first store writes the low sixteen bits of the top limb. After
+$i$ loop iterations the last $8i$ bytes hold the low limbs in big-endian
+order. Each iteration overwrites eight more bytes without disturbing
+that suffix. The statement covers any nine words, so inputs above
+528 bits lose the high bits exactly as in the Go conversion.
+
+Combining these results gives the complete `ReduceWide` byte contract.
+For every 98-byte input $b$, the returned 66 bytes equal
+$\operatorname{be}_{66}(\operatorname{num}(b) \bmod n)$. The transcript
+and expansion that supply $b$ still need their own proofs.
 
 The [infinity test](../../../lean-goose/Parameters.lean) proves the
 translated method returns the result of comparing Z with the zero array.
@@ -307,9 +319,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 39 have audited proofs under the
+methods. Of the 95 translated bodies, 42 have audited proofs under the
 stated input and semantics assumptions. One more depends on array
-equality, and 55 have no refinement theorem yet. Another 20 remain
+equality, and 52 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
