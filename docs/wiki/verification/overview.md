@@ -251,8 +251,7 @@ Even a negative zero digit represents infinity.
 Given a row encoding the model's sixteen positive multiples,
 `wp_signed_row` connects the output coordinates to
 [`Triple.signedRow_correct`](../../../lean/PointBridge.lean). The
-caller still needs to establish its loop invariant and access to the
-table.
+caller supplies one row and retains ownership after the lookup.
 
 [BuildRows.lean](../../../lean-goose/BuildRows.lean) proves that a call
 to `buildRows` returns an owned 105-row table. Each row contains the
@@ -262,6 +261,22 @@ shows that row $i$ starts at $32^i G$. The proof starts with the
 package initialization predicate. Relating this result to the global
 `generatorRows` during initialization and preserving it for concurrent
 readers remain open.
+
+[MulBase.lean](../../../lean-goose/MulBase.lean) assumes exclusive
+ownership of the global pointer and a table satisfying `built ts 105`.
+Each iteration reads one row, adds the selected signed multiple and
+restores ownership. The postcondition gives back both the pointer and
+the table. [`mulBase_correct`](../../../lean/PointBridge.lean) interprets
+the resulting coordinates for $0 \le k < 2^{521}$. After $i$ rows the
+accumulator $R_i$ and incoming carry $c_i$ satisfy
+
+$$
+R_i + (\lfloor k/32^i \rfloor + c_i) (32^i G) = kG.
+$$
+
+At $i=105$ the quotient and carry vanish. We count the Go theorem
+separately until initialization and shared access discharge its global
+table premise.
 
 The [chain code proofs](../../../lean-goose/ChainCode.lean) cover the
 nil receiver and a caller holding a share of an extended key.
@@ -279,8 +294,9 @@ proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 95 translated bodies, 38 have audited proofs under the
-stated input and semantics assumptions, one has the additional array
-premise, and 56 have no refinement theorem yet. Another 20 remain
+stated input and semantics assumptions. Two more depend on array
+equality or the global generator table, and 55 have no refinement
+theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

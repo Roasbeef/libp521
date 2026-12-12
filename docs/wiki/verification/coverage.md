@@ -3,8 +3,9 @@
 This inventory counts named functions and methods in the library,
 including generated arithmetic. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
-outside this count. Package initialization, including the construction
-and lifetime of the generator table, still needs a separate proof.
+outside this count. The builder has a proof for calls after initialization.
+Installing the table during package initialization and maintaining
+shared access to it still need separate proofs.
 
 The [replay procedure](overview.md#replay) regenerates the
 [curve](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean),
@@ -23,7 +24,7 @@ for the assumptions and input ranges behind the entries below.
 - `signedDigit` has [`wp_signedDigit`](../../../lean-goose/SignedDigit.lean).
 - `lookupBase` has [`wp_lookupBase` and `wp_signed_row`](../../../lean-goose/Lookup.lean).
 - `buildRows` has [`wp_buildRows`](../../../lean-goose/BuildRows.lean).
-- Translated with proof open — `mulBase`.
+- `mulBase` has [`wp_mulBase`](../../../lean-goose/MulBase.lean) conditional on ownership of the initialized table.
 
 ### [batch.go](../../../internal/curve/batch.go)
 

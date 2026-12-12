@@ -1,5 +1,4 @@
-import Window
-import Coordinates
+import FixedBase
 import PointModel
 
 namespace P521.Spec.Triple
@@ -110,13 +109,42 @@ theorem generatorPower_correct (i : Nat) :
     rw [generatorPower,pow_succ']
     exact h
 
+-- The part still owed by the accumulator includes the incoming carry.
+theorem accumulate_correct (k i : Nat) :
+    ∃ r : curve.Point, represents (accumulate k i).coords r ∧
+      r + (k/32^i + carryIn k i) • ((32^i : Nat) • generator) = k • generator := by
+  induction i with
+  | zero =>
+    refine ⟨0,⟨1,one_ne_zero,by simp [coords,accumulate,scale,xyz]⟩,?_⟩
+    simp [carryIn]
+  | succ i ih =>
+    obtain ⟨r,hr,eq⟩ := ih
+    have h := signedRow_correct _ (generatorPower_correct i)
+      (magnitude (k/32^i) (carryIn k i)) (signBit (k/32^i))
+    refine ⟨r + term ((32^i : Nat) • generator) (k/32^i) (carryIn k i),
+      sum_correct _ _ hr h,?_⟩
+    have shift : ((32^(i+1) : Nat) • generator) = 32 • ((32^i : Nat) • generator) := by
+      rw [← mul_smul,pow_succ']
+    rw [shift,pow_succ,← Nat.div_div_eq_div_mul,carryIn,add_assoc,
+      recode _ _ _ (carry_bound k i),eq]
+
+theorem mulBase_correct (k : Nat) (hk : k < 2^521) :
+    represents (accumulate k 105).coords (k • generator) := by
+  obtain ⟨r,h,eq⟩ := accumulate_correct k 105
+  have last : carryIn k 105 = 0 := by
+    rw [carryIn,signBit]
+    omega
+  rw [last,show k/32^105 = 0 by omega] at eq
+  simp at eq
+  exact eq ▸ h
+
 end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
       ``P521.Spec.Triple.mul_correct, ``P521.Spec.Triple.signedRow_correct,
-      ``P521.Spec.Triple.generatorPower_correct] do
+      ``P521.Spec.Triple.generatorPower_correct, ``P521.Spec.Triple.mulBase_correct] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

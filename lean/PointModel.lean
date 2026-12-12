@@ -69,5 +69,19 @@ def generatorPower : Nat → Triple
   | 0 => ⟨G.x,G.y,1⟩
   | i+1 => ((generatorPower i).row 16).twice
 
+-- Each sign bit becomes the carry into the next row.
+def carryIn (k : Nat) : Nat → Nat
+  | 0 => 0
+  | i+1 => signBit (k/32^i)
+
+theorem carry_bound (k i : Nat) : carryIn k i ≤ 1 := by
+  cases i <;> simp only [carryIn,signBit] <;> omega
+
+def accumulate (k : Nat) : Nat → Triple
+  | 0 => ⟨0,1,0⟩
+  | i+1 =>
+    let x := k/32^i
+    (accumulate k i).sum ((generatorPower i).signedRow (magnitude x (carryIn k i)) (signBit x))
+
 end Triple
 end P521.Spec

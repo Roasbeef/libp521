@@ -94,3 +94,6 @@ connect the translated addition and doubling formulas to the P-521 group
 through a shared model of the three output coordinates. The
 [variable-base multiplication proof](lean-goose/PointMul.lean)
 uses both operations to build the table and process all 521 bits.
+The [fixed-base loop](lean-goose/MulBase.lean) returns coordinates
+representing $kG$ for a 521-bit scalar given ownership of the initialized
+table. Package initialization and shared table access remain open.
