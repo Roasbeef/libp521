@@ -265,6 +265,11 @@ an in-range signer with canonical scalars and a parity bit. It assumes
 field equality and 66-byte slice conversion. Given matching key and
 nonce points, the [share proof](lean/ShareCheck.lean) shows why
 the signer’s response satisfies the partial verification equation.
+The [callback proof](lean-goose/FinishWire.lean) follows the local
+key and both nonce commitments through compression. For a matching
+message or a preprocessed nonce and a successful round,
+[the curve proof](lean/FinishExact.lean) rules out failure of the
+local share check under the scalar bounds.
 A [checked share](lean-goose/ShareWire.lean) supplies three successful
 point parses. The [decoding proof](lean/ShareExact.lean) derives
 the group equation from those parses and the cross products.

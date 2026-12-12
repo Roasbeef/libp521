@@ -36,6 +36,7 @@ shared definitions. The body count stays the same.
 | Session construction | [`context_roster`](../../../lean-goose/ContextRoster.lean) | [`new_round_roster`](../../../lean-goose/OpenRound.lean) |
 | Nonce registration | [`wp_register_pending`](../../../lean-goose/PendingRegister.lean) | [`NonceRoster.next_empty`](../../../lean-goose/Roster.lean) |
 | Message-bound signing | [`wp_sign_pending`](../../../lean-goose/PendingSign.lean) | [`wp_bound_mismatch`](../../../lean-goose/PendingNonce.lean) |
+| Local response | [`finish_trace`](../../../lean-goose/FinishWire.lean) | [`finish_exact`](../../../lean/FinishExact.lean) |
 | Share verification | [`checked_share_points`](../../../lean-goose/ShareWire.lean) | [`decoded_share`](../../../lean/ShareExact.lean) |
 | Checked MuSig2 round | [`checked_round`](../../../lean-goose/CheckedRound.lean) | [`checked_round_accepted`](../../../lean/RoundExact.lean) |
 | Cached signature | [`terminal_collection`](../../../lean-goose/CachedSignature.lean) | [`wp_final_checked`](../../../lean-goose/CachedSignature.lean) |

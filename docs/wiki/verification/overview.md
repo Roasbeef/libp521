@@ -1120,9 +1120,16 @@ triples representing the key and the two nonce points.
 `share_check_correct` relates the cross products to group equality.
 `share_accepted` then substitutes the response from the scalar formula
 and proves acceptance for either parity. A zero response is allowed.
-These results assume that the points correspond to the signer's
-scalars. Connecting those assumptions to the public session and its
-received nonce pairs remains open.
+For the local signer, [`finish_trace`](../../../lean-goose/FinishWire.lean)
+uses the compressed key and nonce output from construction. Signing
+supplies the roster length and local pair. With a matching message
+or a preprocessed pair, the callback either reports a round failure
+or performs the [local check](../../../lean/FinishModel.lean).
+[`finish_exact`](../../../lean/FinishExact.lean) proves that the
+latter returns the exact response bytes. It uses the scalar bounds,
+the binding coefficient bound and a parity bit. Decoding a generated
+commitment recovers the original point, including its sign. This
+argument makes no claim about the secrets of other participants.
 
 [`checked_share_points`](../../../lean-goose/ShareWire.lean) recovers
 the signer key and both nonce parses from an accepted share. The

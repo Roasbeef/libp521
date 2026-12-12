@@ -26,7 +26,7 @@ def pendingRound (l r : Loc) (st : round) (ns : List PublicNonce)
     NonceCalls st.finish' sp st.group' st.index' early m pk own ks DFrac.discard d k1 k2 ∗
     ⌜NonceRoster st.index' st.numNonces' st.nonces'.len own ns ∧
       st.finish' ≠ func.nil ∧ st.shares'.len = st.nonces'.len ∧
-      st.numShares' = W64 0 ∧ st.final' = Loc.null⌝)
+      st.numShares' = W64 0 ∧ st.final' = Loc.null ∧ ns.length = ks.length⌝)
 
 omit [GooseSemantics] [GooseInterp] go_gctx sem [DecidableEq PublicNonce] in
 theorem signer_weight (c : Context) (ks : List RosterKey) (ws : List scalar)
@@ -75,7 +75,7 @@ theorem new_round_roster (c : Context) (ks : List RosterKey) (o : sessionOptions
   simp only [st,xs,List.length_set,List.length_replicate]
   iframe
   ipureintro
-  exact ⟨⟨initial.1,initial.2,by word,by trivial,by trivial⟩,facts.1,by trivial,by trivial,by trivial,facts.2⟩
+  exact ⟨⟨initial.1,initial.2,by word,by trivial,by trivial,by trivial⟩,facts.1,by trivial,by trivial,by trivial,facts.2⟩
 
 end
 end Perennial

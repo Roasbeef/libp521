@@ -35,7 +35,7 @@ theorem wp_sign_pending (l r : Loc) (state : round) (msg : List w8) (len : msg.l
     {{ (p : Loc) (err : GoInterface), RET (PairV #p #err);
       l ↦ Session.mk r ∗ state.nonces' ↦* ns ∗
       state.group'.keys' ↦*□ keys ∗ state.group'.weights' ↦*□ ws ∗
-      ⌜NonceRoster state.index' state.shares'.len state.shares'.len own ns⌝ ∗
+      ⌜NonceRoster state.index' state.shares'.len state.shares'.len own ns ∧ ns.length = sint.nat state.group'.keys'.len⌝ ∗
       ∃ (z : GoArray w8 66) (ok : Bool), ⌜FinishResult sp state.group' state.index' early
         original msg key own ns w d k1 k2 z ok⌝ ∗
       if ok then ∃ bound : GoSlice,
@@ -49,7 +49,8 @@ theorem wp_sign_pending (l r : Loc) (state : round) (msg : List w8) (len : msg.l
   wp_start_folded as ⟨#keys,#weights,pending⟩
   iunfold pendingRound at pending
   icases pending with ⟨session,state,pairs,items,msg,calls,%facts⟩
-  obtain ⟨roster,live,size,_,_⟩ := facts
+  ihave %dims := ownSlice_len _ _ _ $$ keys
+  obtain ⟨roster,live,size,_,_,count⟩ := facts
   rw [full] at roster
   wp_apply wp_sign_roster l r state msg len ns sp early original key own keys d k1 k2
     ws w weight canonical roster live full size
@@ -60,7 +61,7 @@ theorem wp_sign_pending (l r : Loc) (state : round) (msg : List w8) (len : msg.l
   iframe
   ipureintro
   rw [size]
-  exact roster
+  exact ⟨roster,count.trans dims.1⟩
 
 end
 end Perennial
