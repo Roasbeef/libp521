@@ -12,6 +12,11 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
 
+instance : IsPkgInit (IProp GF) pkg_id.crypto.sha3 :=
+  define_is_pkg_init iprop(True)
+instance : GetIsPkgInitWf (IProp GF) pkg_id.crypto.sha3 :=
+  build_get_is_pkg_init_wf
+
 instance : IsPkgInit (IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve :=
   define_is_pkg_init iprop(True)
 instance : GetIsPkgInitWf (IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve :=

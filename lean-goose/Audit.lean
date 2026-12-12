@@ -20,6 +20,9 @@ import ParsePoint
 import Challenge
 import KeyPair
 import Verify
+import VerifyPublic
+import NodePublic
+import Master
 import Lean
 
 open Lean Elab Command in
@@ -57,6 +60,13 @@ run_cmd do
       ``Perennial.wp_parsePublic_length, ``Perennial.wp_parsePublic,
       ``Perennial.wp_parseX_length, ``Perennial.wp_parseX,
       ``Perennial.wp_parseSignature_length, ``Perennial.wp_parseSignature,
+      ``Perennial.wp_shakeProfile, ``Perennial.wp_newMaster,
+      ``Perennial.wp_node_public_nil, ``Perennial.wp_node_public,
+      ``Perennial.wp_neuter_nil, ``Perennial.wp_neuter,
+      ``Perennial.wp_ecPrivKey_nil, ``Perennial.wp_ecPrivKey,
+      ``Perennial.wp_ecPubKey_nil, ``Perennial.wp_ecPubKey,
+      ``Perennial.wp_verify_nil_key, ``Perennial.wp_verify_nil_signature,
+      ``Perennial.wp_public_verify,
       ``Perennial.wp_addGenerator, ``Perennial.wp_negativeTriple, ``Perennial.wp_verify,
       ``Perennial.wp_key_pair_length, ``Perennial.wp_key_pair,
       ``Perennial.wp_partial, ``Perennial.wp_evenKey, ``Perennial.wp_signature,

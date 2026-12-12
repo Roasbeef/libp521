@@ -102,7 +102,8 @@ The [fixed-base loop](lean-goose/MulBase.lean) returns coordinates
 representing $kG$ for a 521-bit scalar. The [curve initializer proof](lean-goose/Initialize.lean)
 establishes the immutable table that the loop reads. The
 [key package initializers](lean-goose/KeyInit.lean) carry that table
-through the root, BIP32 and Schnorr packages.
+through the root, BIP32 and Schnorr packages. All four proofs assume
+the external SHA-3 package initialization contract.
 
 The [field decoding model](lean-goose/DecodeValue.lean) proves that
 the nine limbs preserve the input integer and that the range checks
@@ -154,5 +155,13 @@ the same hash-to-scalar contract.
 The [internal Schnorr verification proof](lean-goose/Verify.lean)
 tracks the Go decision under all three assumptions. Separate
 [group proofs](lean/PointBridge.lean) identify the reconstructed
-nonce as $sG-eP$ and check its parity and x encoding. The public
-`Signature.Verify` proof remains open.
+nonce as $sG-eP$ and check its parity and x encoding. The [public verifier](lean-goose/VerifyPublic.lean)
+selects the SHAKE256 profile and returns the internal decision for
+non-nil inputs with a nonzero key tag.
+
+The [master key proof](lean-goose/Master.lean) follows the seed through
+expansion and splitting. The [HD accessor proofs](lean-goose/NodePublic.lean)
+cover neutering and extraction of both key types. The SHAKE256 output,
+array equality and slice conversion remain assumptions. The
+[inventory](docs/wiki/verification/coverage.md) tracks these separately
+from open work such as child derivation.

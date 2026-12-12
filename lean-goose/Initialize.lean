@@ -23,12 +23,27 @@ instance curveReady_persistent : Persistent (curveReady (GF := GF)) := by
   unfold curveReady
   infer_instance
 
+-- Package initialization lies outside the one-shot hash interface.
+def SHA3InitSpec (get : GoString → IProp GF) : Prop :=
+    {{ ownInitializing get }}
+      (App (Val crypto.sha3.initialize') (Val #()))
+    {{ RET #(); ownInitializing get ∗ isPkgInit (PROP := IProp GF) pkg_id.crypto.sha3 }}
+
+-- Constructing the profile selects a function value without invoking it.
+theorem wp_shakeProfile :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
+      (App (Val (@! ShakeProfile)) (Val #()))
+    {{ RET #(Profile.mk (go!"SHAKE256") (functions crypto.sha3.SumSHAKE256 [])); True }} := by
+  wp_start
+  wp_auto
+  wp_end
+
 -- A fresh call allocates the global, initializes the imports and runs
 -- the builder. A repeated call retrieves the same persistent predicate.
 theorem wp_curve_init (get : GoString → IProp GF)
     (h : get pkg_id.github_com.roasbeef.libp521.internal.curve = curveReady)
     (hb : GetIsPkgInitProp pkg_id.encoding.binary get)
-    (hm : GetIsPkgInitProp pkg_id.math.bits get) :
+    (hm : GetIsPkgInitProp pkg_id.math.bits get) (sha : SHA3InitSpec get) :
     {{ ownInitializing get }}
       (App (Val github_com.roasbeef.libp521.internal.curve.initialize') (Val #()))
     {{ RET #(); ownInitializing get ∗ curveReady }} := by
@@ -41,6 +56,8 @@ theorem wp_curve_init (get : GoString → IProp GF)
     (go.PointerType (go.ArrayType 105 (go.ArrayType 16 point.ty))) as glob
   wp_apply math.bits.wp_initialize' _ hm $$ Hown as ⟨Hown,#bits⟩
   wp_apply encoding.binary.wp_initialize' _ hb $$ Hown as ⟨Hown,#binary⟩
+  unfold SHA3InitSpec at sha
+  wp_apply sha $$ Hown as ⟨Hown,#sha3⟩
   ihave #ready : (isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve) $$ []
   · is_pkg_init_finish
   iapply wp_fupd

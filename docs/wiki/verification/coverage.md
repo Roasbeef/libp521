@@ -5,7 +5,8 @@ including generated arithmetic. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
 outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean)
 and [key package initializers](../../../lean-goose/KeyInit.lean)
-have separate proofs and contribute no named Go declarations to the count.
+have separate proofs conditional on the external SHA-3 package
+initializer and contribute no named Go declarations to the count.
 
 The [replay procedure](overview.md#replay) regenerates the
 [curve](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean),
@@ -47,7 +48,7 @@ for the assumptions and input ranges behind the entries below.
 - `frame` has [`wp_frame`](../../../lean-goose/Frame.lean) for a destination with owned capacity and a separately readable field.
 - `Profile.Expand` has [`wp_expand`](../../../lean-goose/Expand.lean) for a nonnegative output size, conditional on the expansion callback contract.
 - `Profile.hashScalar` has [`wp_hashScalar`](../../../lean-goose/HashScalar.lean) conditional on the expansion callback and slice conversion.
-- Outside the translation — `ShakeProfile`.
+- `ShakeProfile` has [`wp_shakeProfile`](../../../lean-goose/Initialize.lean) for the profile label and function selection.
 
 ### [field.go](../../../internal/curve/field.go)
 
@@ -120,9 +121,10 @@ for the assumptions and input ranges behind the entries below.
 - `ExtendedKey.ChainCode` has [`wp_chainCode_nil` and `wp_chainCode`](../../../lean-goose/ChainCode.lean).
 - `ExtendedKey.IsPrivate` has [`wp_isPrivate`](../../../lean-goose/NodeKind.lean) conditional on Go equality for `[67]byte`, with separate proofs for nil receivers.
 - `privateKey` has [`wp_privateKey_zero` and `wp_privateKey`](../../../lean-goose/PrivateNode.lean) conditional on Go equality for `[66]byte`. The same file proves `wp_isPrivate_constructed` under the `[67]byte` premise.
-- `NewMaster` remains open for valid lengths. [`wp_newMaster_bad_length`](../../../lean-goose/PrivateNode.lean) covers both length errors.
+- `NewMaster` has [`wp_newMaster`](../../../lean-goose/Master.lean) conditional on expansion, slice conversion and array equality. [`wp_newMaster_bad_length`](../../../lean-goose/PrivateNode.lean) covers both length errors.
 - `split` has [`wp_split`](../../../lean-goose/Split.lean) conditional on the expansion callback and slice conversion.
-- Translated with proof open — `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`, `ExtendedKey.ECPrivKey`, `ExtendedKey.ECPubKey`.
+- `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.ECPrivKey` and `ExtendedKey.ECPubKey` have [`wp_node_public`, `wp_neuter`, `wp_ecPrivKey` and `wp_ecPubKey`](../../../lean-goose/NodePublic.lean) conditional on array equality and slice conversion. Each has a separate nil receiver proof.
+- Translated with proof open — `ExtendedKey.Derive`.
 
 ## Root key package
 
@@ -148,7 +150,8 @@ for the assumptions and input ranges behind the entries below.
 - `Signature.IsEqual` has [`wp_signature_equal`](../../../lean-goose/KeyMethods.lean) conditional on Go equality for `[132]byte`, with separate proofs for nil receivers and arguments.
 - `SerializePubKey` has [`wp_serialize_x_nil` and `wp_serialize_x`](../../../lean-goose/XOnly.lean) for nil and readable keys.
 - `ParsePubKey` and `ParseSignature` have [`wp_parseX` and `wp_parseSignature`](../../../lean-goose/ParseKeys.lean) conditional on array equality and slice conversion. The separate length error proofs need neither.
-- Translated with proof open — `Signature.Verify`, `CustomNonce`, `Sign`.
+- `Signature.Verify` has [`wp_public_verify`](../../../lean-goose/VerifyPublic.lean) conditional on expansion, slice conversion and array equality, with separate proofs for nil signatures and keys.
+- Translated with proof open — `CustomNonce`, `Sign`.
 
 ## schnorr/musig2
 

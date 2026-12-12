@@ -36,7 +36,7 @@ theorem wp_keys_init (get : GoString → IProp GF)
     (h : get pkg_id.github_com.roasbeef.libp521 = keysReady)
     (hc : get pkg_id.github_com.roasbeef.libp521.internal.curve = curveReady)
     (hb : GetIsPkgInitProp pkg_id.encoding.binary get)
-    (hm : GetIsPkgInitProp pkg_id.math.bits get)
+    (hm : GetIsPkgInitProp pkg_id.math.bits get) (sha : SHA3InitSpec get)
     (hi : GetIsPkgInitProp pkg_id.io get)
     (he : GetIsPkgInitProp pkg_id.errors get) :
     {{ ownInitializing get }}
@@ -47,7 +47,7 @@ theorem wp_keys_init (get : GoString → IProp GF)
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply wp_curve_init get hc hb hm $$ Hown as ⟨Hown,#ready⟩
+  wp_apply wp_curve_init get hc hb hm sha $$ Hown as ⟨Hown,#ready⟩
   wp_apply io.wp_initialize' _ hi $$ Hown as ⟨Hown,#input⟩
   wp_apply errors.wp_initialize' _ he $$ Hown as ⟨Hown,#err⟩
   ihave #curve := curve_import $$ ready
@@ -75,7 +75,7 @@ theorem wp_bip32_init (get : GoString → IProp GF)
     (hk : get pkg_id.github_com.roasbeef.libp521 = keysReady)
     (hc : get pkg_id.github_com.roasbeef.libp521.internal.curve = curveReady)
     (hb : GetIsPkgInitProp pkg_id.encoding.binary get)
-    (hm : GetIsPkgInitProp pkg_id.math.bits get)
+    (hm : GetIsPkgInitProp pkg_id.math.bits get) (sha : SHA3InitSpec get)
     (hi : GetIsPkgInitProp pkg_id.io get)
     (he : GetIsPkgInitProp pkg_id.errors get) :
     {{ ownInitializing get }}
@@ -86,8 +86,8 @@ theorem wp_bip32_init (get : GoString → IProp GF)
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply wp_curve_init get hc hb hm $$ Hown as ⟨Hown,#ready⟩
-  wp_apply wp_keys_init get hk hc hb hm hi he $$ Hown as ⟨Hown,#keys⟩
+  wp_apply wp_curve_init get hc hb hm sha $$ Hown as ⟨Hown,#ready⟩
+  wp_apply wp_keys_init get hk hc hb hm sha hi he $$ Hown as ⟨Hown,#keys⟩
   iunfold keysReady at keys
   icases keys with ⟨#root,_⟩
   wp_apply errors.wp_initialize' _ he $$ Hown as ⟨Hown,#err⟩
@@ -116,7 +116,7 @@ theorem wp_schnorr_init (get : GoString → IProp GF)
     (hk : get pkg_id.github_com.roasbeef.libp521 = keysReady)
     (hc : get pkg_id.github_com.roasbeef.libp521.internal.curve = curveReady)
     (hb : GetIsPkgInitProp pkg_id.encoding.binary get)
-    (hm : GetIsPkgInitProp pkg_id.math.bits get)
+    (hm : GetIsPkgInitProp pkg_id.math.bits get) (sha : SHA3InitSpec get)
     (hi : GetIsPkgInitProp pkg_id.io get)
     (he : GetIsPkgInitProp pkg_id.errors get) :
     {{ ownInitializing get }}
@@ -127,8 +127,8 @@ theorem wp_schnorr_init (get : GoString → IProp GF)
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply wp_curve_init get hc hb hm $$ Hown as ⟨Hown,#ready⟩
-  wp_apply wp_keys_init get hk hc hb hm hi he $$ Hown as ⟨Hown,#keys⟩
+  wp_apply wp_curve_init get hc hb hm sha $$ Hown as ⟨Hown,#ready⟩
+  wp_apply wp_keys_init get hk hc hb hm sha hi he $$ Hown as ⟨Hown,#keys⟩
   iunfold keysReady at keys
   icases keys with ⟨#root,_⟩
   wp_apply io.wp_initialize' _ hi $$ Hown as ⟨Hown,#input⟩

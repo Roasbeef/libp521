@@ -113,16 +113,24 @@ the random reader model remain open.
 ## Which Go functions have proofs?
 
 [Goose](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean)
-translates 68 of the 70 functions and methods in `internal/curve`. The profile
-constructor that selects Go's SHAKE256 and the MuSig2 signer constructor
-that owns the atomic consumption flag are outside the snapshot.
+translates 69 of the 70 functions and methods in `internal/curve`.
+The MuSig2 signer constructor that owns the atomic consumption flag
+remains outside the snapshot.
 The [root keys](../../../lean-goose/Code/github_com/roasbeef/libp521.lean),
 [bip32](../../../lean-goose/Code/github_com/roasbeef/libp521/bip32.lean)
 and [schnorr](../../../lean-goose/Code/github_com/roasbeef/libp521/schnorr.lean)
 snapshots contain all 8, 10 and 9 named functions and methods respectively.
-The public MuSig2 package is outside the translation. A call to an
-untranslated function such as `ShakeProfile` still needs a specification
-and justification even when the caller has a snapshot.
+The public MuSig2 package is outside the translation.
+
+The [SHA-3 interface](../../../lean-goose/Code/crypto/sha3.lean)
+gives Goose the function identifier for `crypto/sha3.SumSHAKE256`.
+The replay regenerates this interface from the installed Go library.
+The [proof import](../../../lean-goose/GeneratedProof/crypto/sha3.lean)
+only exposes that interface. We do not use the streaming types, so we
+supply no proof instances for them. `wp_shakeProfile` checks that the
+constructor selects this function and the exact label `SHAKE256`.
+It never invokes the function. Its callers still need `ExpansionSpec`
+for the requested output size.
 
 | Perennial proof | What it establishes under the Go semantics and package assumptions |
 |---|---|
@@ -277,9 +285,10 @@ same natural-number expressions over the P-521 field. Acceptance is
 equivalent to the existence of a finite curve point with the requested
 x coordinate and parity. For every such point the selected integer is
 its canonical y coordinate. The Goose and mathlib builds check these
-statements separately. The Go side assumes array equality. The
-67-byte parser still needs a proof of prefix handling and conversion
-from a slice to a fixed-size array.
+statements separately. The [67-byte parser](../../../lean-goose/ParsePoint.lean)
+checks the compressed prefix by subtracting two in byte arithmetic.
+Only tags 2 and 3 yield a valid parity. The proof requires array
+equality and the 66-byte slice conversion.
 
 [Compression](../../../lean-goose/Compressed.lean) rejects infinity
 with 67 zero bytes and a false flag. For a finite point it first
@@ -317,8 +326,20 @@ reduced scalar.
 
 For `NewMaster`, a seed shorter than 32 bytes or longer than 64 bytes
 returns a nil node and the specified seed length error. This proof
-needs no array equality. Expansion and splitting for accepted seed
-lengths remain open.
+needs no array equality. For [accepted lengths](../../../lean-goose/Master.lean),
+`wp_newMaster` traces the single seed field through the 162-byte
+expansion under `hd/master`. It relates both arrays to `Spec.split`,
+rejects the zero scalar encoding and preserves the seed. This path
+requires the callback contract, 64- and 98-byte conversions and equality
+for the 66-byte scalar encoding.
+
+The [HD accessors](../../../lean-goose/NodePublic.lean) keep the
+parent intact. A zero prefix sends the scalar through `PublicKey`.
+Other prefixes pass through as stored. `Neuter` copies the chain code
+into a separately owned node. `ECPubKey` also parses the point, so it
+can reject bytes that `Neuter` merely copies. `ECPrivKey` requires the
+private tag, excludes the all-zero node and checks the scalar range.
+All four proofs include nil receivers.
 
 The [infinity test](../../../lean-goose/Parameters.lean) proves the
 translated method returns the result of comparing Z with the zero array.
@@ -361,16 +382,18 @@ shows that row $i$ starts at $32^i G$.
 
 [Initialize.lean](../../../lean-goose/Initialize.lean) proves the
 translated curve initializer with Perennial's linked `math/bits` and
-`encoding/binary` initializers. The arithmetic proofs use a package
-predicate containing only those imports. Once both imports finish,
+`encoding/binary` initializers. The external SHA-3 package initializer
+has a separate contract, `SHA3InitSpec`. It must preserve initialization
+ownership and return the package predicate. This is an assumption in
+the curve, root, HD and Schnorr initialization proofs. Once all imports finish,
 `wp_curve_init` constructs that predicate and calls `wp_buildRows`.
 It stores the returned pointer in `generatorRows` and converts exclusive
 ownership of the pointer and table into persistent read permissions.
 A later call to the initializer recovers the same predicate, `curveReady`.
 
 The theorem assumes Perennial's initialization token and a package map
-that assigns `curveReady` to the curve package and satisfies both imports'
-initialization contracts. The ordinary arithmetic predicate alone does
+that assigns `curveReady` to the curve package and satisfies the three
+import contracts. The ordinary arithmetic predicate alone does
 not authorize table reads. The existing `GetIsPkgInitProp` instance
 for the curve names the weaker predicate. Callers that use `mulBase`
 must adapt their package map to carry `curveReady` through their own
@@ -484,6 +507,13 @@ It returns the message unchanged on every path. This result assumes the
 expansion callback, 66- and 98-byte conversions and equality for field
 elements and 66-byte arrays.
 
+The [public verifier](../../../lean-goose/VerifyPublic.lean) calls
+`SerializePubKey` before it checks the receiver. Separate proofs cover
+a nil key or signature. For non-nil inputs, a zero key tag returns false.
+Otherwise the wrapper drops the tag and invokes the internal verifier
+with the SHAKE256 profile. The proof restores ownership of the public
+key, signature and message and retains the internal verifier's assumptions.
+
 For a triple representing $P$ and scalars below $n$, the
 [group proofs](../../../lean/PointBridge.lean) show how to interpret
 the result. `schnorr_nonce_correct` identifies the sum as $sG-eP$.
@@ -538,7 +568,8 @@ nil receiver and a caller holding a share of an extended key.
 `ChainCode` returns nil in the first case. In the second, the caller
 retains the key and receives full ownership of a separate 64-byte
 slice containing the stored chain code. This proves the copy contract.
-The derivation of those bytes remains open.
+The master node uses the last 64 bytes from the expansion. The
+child derivation proof remains open.
 
 The [key](../../../lean-goose/KeyBytes.lean) and
 [signature](../../../lean-goose/SignatureBytes.lean) serialization proofs
@@ -548,12 +579,12 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 48 have audited proofs under the
-stated input and semantics assumptions. Twenty-eight have conditional results.
+methods. Of the 96 translated bodies, 49 have audited proofs under the
+stated input and semantics assumptions. Thirty-four have conditional results.
 Fourteen need array equality alone and one needs the expansion callback
-alone. Nine need both array equality and slice conversion. Three need
-both the callback and slice conversion. One needs all three. The remaining 19 translated
-bodies lack a proof for all inputs. Another 20 remain outside the
+alone. Thirteen need both array equality and slice conversion. Three need
+both the callback and slice conversion. Three need all three. The remaining 13 translated
+bodies lack a proof for all inputs. Another 19 remain outside the
 translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import GeneratedProof.crypto.sha3
 public import Perennial.GeneratedProof.encoding.binary
 public import Perennial.GeneratedProof.math.bits
 public import Perennial.Golang.Theory
