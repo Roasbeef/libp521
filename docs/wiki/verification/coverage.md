@@ -78,6 +78,7 @@ targets.
 - `Profile.PreSign` has no proof.
 - `Profile.PreVerify` has no proof.
 - `Adapt` has no proof.
+- `Profile.AdaptVerified` has no proof.
 - `Extract` has no proof.
 
 ### [base.go](../../../internal/curve/base.go)
@@ -218,6 +219,7 @@ Goose translates these bodies. None has a proof yet.
 - `PreSign` has no proof.
 - `PreSignature.Verify` has no proof.
 - `PreSignature.Adapt` has no proof.
+- `PreSignature.AdaptVerified` has no proof.
 - `PreSignature.Extract` has no proof.
 
 ### [signature.go](../../../schnorr/signature.go)

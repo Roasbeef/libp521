@@ -1699,8 +1699,8 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 ### Coverage totals
 
-The [inventory](coverage.md) lists all 126 named library functions and
-methods, and Goose translates all 126. The eleven
+The [inventory](coverage.md) lists all 128 named library functions and
+methods, and Goose translates all 128. The thirteen
 [adaptor functions](coverage.md#adaptorgo) have no proofs yet. Of the
 other 115 bodies, 58 have audited proofs under the
 stated input and semantics assumptions. Fifty-seven have conditional results.

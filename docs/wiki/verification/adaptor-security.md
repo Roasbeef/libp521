@@ -136,7 +136,7 @@ lands, the simulation of the pre-signing oracle above is the next step.
    collisions with `schnorr/nonce` and across adaptor points.
 4. Check the byte-level acceptance argument above in Lean, from
    `adapt_equation` to `verify` on the completed bytes.
-5. Add Goose proofs of `Profile.PreSign`, `Profile.PreVerify`, `Adapt`
+5. Add Goose proofs of `Profile.PreSign`, `Profile.PreVerify`, `Adapt`, `Profile.AdaptVerified`
    and `Extract` against the draft.
 6. Re-read Aumayr et al. and correct the paraphrased definitions.
 

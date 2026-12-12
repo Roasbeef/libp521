@@ -284,8 +284,8 @@ separately.
 The [inventory](docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.
 
-Goose now [translates all 126 named library functions and methods](docs/wiki/verification/coverage.md).
-The eleven adaptor signature functions have no Goose proofs yet.
+Goose now [translates all 128 named library functions and methods](docs/wiki/verification/coverage.md).
+The thirteen adaptor signature functions have no Goose proofs yet.
 The [context proofs](lean-goose/ContextKeys.lean) follow the local,
 aggregate and ordered signer keys. The [share I/O proofs](lean-goose/PartialIO.lean)
 check writer errors and short writes, and show that a failed decode

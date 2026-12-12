@@ -37,11 +37,12 @@ with the same 132 bytes and the same verifier.
 | [`PreSign(sk, m, T)`](#pre-signing) | 133-byte pre-signature | `preSign`, `adaptorNonce` |
 | [`PreVerify(pk, m, T, pre)`](#pre-signature-verification) | True or false | `preVerify` |
 | [`Adapt(pre, t)`](#completion) | 132-byte signature | `adapt` |
+| [`AdaptVerified(pk, m, T, pre, t)`](#checked-completion) | 132-byte signature that `Verify` accepts, or failure | `adaptChecked` |
 | [`Extract(pre, sig, T)`](#extraction) | 66-byte secret or failure | `extract` |
 
 The Go [schnorr package](../../../schnorr/presignature.go) exposes these as
-`PreSign`, `PreSignature.Verify`, `PreSignature.Adapt` and
-`PreSignature.Extract`. The definitions below share
+`PreSign`, `PreSignature.Verify`, `PreSignature.Adapt`,
+`PreSignature.AdaptVerified` and `PreSignature.Extract`. The definitions below share
 [Adaptor.lean](../../../lean/Adaptor.lean) with the notation of the
 [Schnorr draft](schnorr.md#specification).
 
@@ -168,8 +169,34 @@ def adapt (pre t : Bytes) : Option Bytes := do
 
 Adapt does not see $T$, the key or the message. If `pre` passed
 `PreVerify` for $T$ and $tG=T$, then $sG-eP=\epsilon(R)R$, the nonce
-point `Verify` reconstructs. A caller that is not sure of $t$ should
-run `Verify` on the result.
+point `Verify` reconstructs. A caller that is not sure of $t$ or of the
+pre-signature should use `AdaptVerified` below.
+
+### Checked completion
+
+**`AdaptVerified(pk, m, T, pre, t)` → sig.** Complete only with the
+secret of the given adaptor point, and return the result only if
+`Verify` accepts it, as `Sign` checks its own output. In order:
+
+1. Require $|t|=66$ and $tG=T$, comparing the compressed encodings.
+2. Compute `sig = Adapt(pre, t)`. Fail if it fails.
+3. Fail if `Verify(pk, m, sig)` returns false. Otherwise return `sig`.
+
+```lean
+def adaptChecked (s : Profile) (pk m tp pre t : Bytes) : Option Bytes := do
+  guard (t.size = 66 ∧ compressed (num t) = tp)
+  let sig ← adapt pre t
+  guard (verify s pk m sig)
+  return sig
+```
+
+The first step rejects a pre-signature made under another adaptor
+point $T'$ even when completing it with the secret of $T'$ would give
+a valid signature. A signature returned here therefore reveals the
+secret of $T$ to anyone holding `pre`. Steps 1 and 3 together imply
+the pre-verification equation for $R$ and $T$, so `PreVerify` is not
+repeated. They do not exclude $R=T$, which only the key holder can
+produce.
 
 ### Extraction
 
@@ -265,8 +292,6 @@ Unforgeability and the other security properties are open. See the
   That changes the session API rather than extending it.
 * Should the adaptor point be x-only? It would save one byte and force
   the secret holder to normalize $t$, which a PTLC route may not allow.
-* Should `Adapt` take $T$, the key and the message and run `Verify`
-  before returning, as `Sign` does?
 * Should a pre-signature carry a packed parity bit instead of a prefix
   byte, as the [x-only question](schnorr.md#do-we-still-want-x-only-keys-and-nonces)
   asks for signatures?
