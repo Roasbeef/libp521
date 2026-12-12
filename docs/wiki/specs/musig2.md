@@ -871,3 +871,66 @@ theorem consumed (s : Profile) (state : Option Secrets) (d : Nat)
 ```
 
 </details>
+
+<details>
+<summary>Combining a checked projective round</summary>
+
+[DraftRound.lean](../../../lean/DraftRound.lean) reconstructs the
+inputs from decoded points and scalars. Given matching keys, signed
+weights and distinct nonce pairs, the checked shares imply that
+the final signature passes verification.
+
+```lean
+theorem combine_round (sp : Profile) (g : Roster) (m rx : Bytes) (xs : List RawSigner)
+    (b e odd total : Nat)
+    (keys : g.keys = xs.map (fun s => pack (materialize s.key)))
+    (weights : g.weights = xs.map RawSigner.weight)
+    (unique : (xs.map pairBytes).eraseDups = xs.map pairBytes)
+    (checked : checkedRound sp g.pk m rx xs b e odd total) :
+    combine sp g m (xs.map pairBytes) (xs.map responseBytes) =
+      some (rx ++ be 66 total) := by
+  have pass := checked_round_accepted _ _ _ _ _ _ _ _ _ checked
+  obtain ⟨_,pk,trace,ready,sum⟩ := checked
+  have count : xs.length = g.keys.length := by rw [keys,List.length_map]
+  have parsedPairs : ∀ s ∈ xs, parsed s.first ∧ parsed s.second :=
+    fun s hs => ⟨(ready s hs).2.1,(ready s hs).2.2.1⟩
+  obtain ⟨r,prep,pairs,binding,challenge,sign,x⟩ :=
+    prepare_round sp g m rx xs b e odd count unique parsedPairs trace
+  have width : g.pk.size = 66 := by rw [pk]; simp [be]
+  have hb : r.binding < n := by
+    obtain ⟨_,_,_,_,hashEq,_⟩ := trace
+    rw [binding,hashEq]
+    exact Nat.mod_lt _ prime_n.pos
+  have decode : (xs.map responseBytes).map num = xs.map RawSigner.z := by
+    rw [List.map_map]
+    apply List.map_congr_left
+    intro s hs
+    have small := (ready s hs).2.2.2.2.2.1
+    exact num_be 66 s.z (lt_trans small (by decide))
+  have result : ((xs.map responseBytes).map num).sum%n = total := by
+    rw [sum,raw_total xs 0 (by decide),Nat.zero_add,decode]
+  apply (combine_exact sp g m _ _ _ width).mpr
+  refine ⟨by rw [List.length_map,count],r,prep,?_,?_⟩
+  · rintro ⟨bs,i⟩ member
+    have slot := List.mem_zipIdx_iff_getElem?.mp member
+    simp only [List.getElem?_map] at slot
+    obtain ⟨s,idx,rfl⟩ := Option.map_eq_some_iff.mp slot
+    have hs := List.mem_of_getElem? idx
+    obtain ⟨key,first,second,_,_,small,test⟩ := ready s hs
+    obtain ⟨tag,body,wire,len,parse⟩ := reencode _ key
+    have atKey : g.keys[i]? = some (#[tag] ++ body) := by
+      rw [keys,List.getElem?_map,idx,Option.map_some,wire]
+    have atWeight : g.weights[i]? = some s.weight := by
+      rw [weights,List.getElem?_map,idx]; rfl
+    have atPair : r.pairs[i]? = some (pairPoints s) := by
+      rw [pairs,List.getElem?_map,idx]; rfl
+    apply (checkShare_exact g r i (responseBytes s) s.key s.first s.second s.weight tag body
+      atKey len parse atWeight atPair (parsed_finite _ first).1 (parsed_finite _ second).1 hb).mpr
+    rw [responseBytes,num_be _ _ (lt_trans small (by decide)),binding,challenge,sign]
+    exact ⟨by simp [be],small,test⟩
+  · dsimp only
+    rw [x,result]
+    exact ⟨pass,rfl⟩
+```
+
+</details>

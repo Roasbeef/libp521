@@ -1287,6 +1287,14 @@ final Schnorr check. The two builds check separate implications. The
 remaining composition must connect these results to an entire public
 session, including rejected submissions.
 
+[`prepare_round`](../../../lean/DraftRound.lean) serializes the
+two nonce points per signer and runs the draft parser on each pair.
+The two column sums give the same binding input, combined nonce
+parity and challenge as the projective round. `combine_round`
+requires distinct re-encoded pairs and a roster with the matching
+compressed keys and adjusted weights. It checks every response in
+its slot and derives final acceptance from the share equations.
+
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of
 zero or an already full round yields an error before any store. With
