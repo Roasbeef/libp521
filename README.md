@@ -178,6 +178,10 @@ The [signing proof](lean-goose/Consume.lean)
 shows that `Sign` clears the shared callback even when the roster is
 incomplete. For a full roster, the callback result remains a premise.
 The [signer checks](lean-goose/Start.lean) cover invalid inputs
-through the roster lookup. The [atomic exchange proofs](lean-goose/NonceGuard.lean)
+through the roster lookup. For a matching signer, the
+[nonce proof](lean-goose/NonceGen.lean) follows both hash calls and
+checks the returned points in each message mode, conditional on
+expansion, array equality and slice conversion.
+The [atomic exchange proofs](lean-goose/NonceGuard.lean)
 show how the first caller can claim a permission. Linking that permission
 to the signing callback and proving its response remain open.

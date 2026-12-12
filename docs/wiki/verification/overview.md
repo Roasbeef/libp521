@@ -667,6 +667,22 @@ zero nonce pair, a nil callback and false. This proof assumes the
 initialized generator table, a readable roster and Go equality for
 scalar, field and compressed-key arrays.
 
+For a matching signer, [`wp_start_nonces`](../../../lean-goose/NonceGen.lean)
+follows both calls to `hashScalar`. The first five fields are the
+fresh bytes, secret scalar bytes, signer key, roster digest and
+aggregate key, in that order. Preprocessing uses `musig/pre/nonce1`
+and `musig/pre/nonce2`. With a known message, Go appends a sixth
+field even for the empty message and uses `musig/nonce1` and
+`musig/nonce2`. The theorem returns ownership of the roster and
+message bytes in either case.
+
+The result relates each compressed point to fixed-base multiplication
+of the corresponding model hash. If either point is at infinity,
+Go returns the same empty result as for an invalid signer. Otherwise
+it returns both points and a nonnil function. This step also assumes
+the profile expansion contract and 98-byte slice conversion. It
+says nothing yet about calling the returned function.
+
 The [atomic flag proofs](../../../lean-goose/NonceGuard.lean) cover
 the `used.Swap(true)` operation in the closure. `wp_nonce_swap`
 locates the transition at the underlying `SwapUint32` call. With
