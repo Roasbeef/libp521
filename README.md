@@ -186,7 +186,10 @@ share through parsing, verification and addition, then checks
 the final Schnorr verification on the serialized sum.
 The [signing proof](lean-goose/Consume.lean)
 shows that `Sign` clears the shared callback even when the roster is
-incomplete. For a full roster, the callback result remains a premise.
+incomplete. With a full roster and the callback resources from
+`Start`, [the public signing proof](lean-goose/SignFromStart.lean)
+relates the stored share to that callback's response. Constructing
+the corresponding state in `NewSession` remains open.
 The [signer checks](lean-goose/Start.lean) cover invalid inputs
 through the roster lookup. For a matching signer, the
 [nonce proof](lean-goose/NonceGen.lean) follows both hash calls and

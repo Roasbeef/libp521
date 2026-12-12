@@ -650,12 +650,19 @@ They assume serialized access and ownership of the session and round.
   preserves the shares. Success binds a copy of the message, writes
   the local response and sets the share count to one.
 
-On every returning path the round has a nil callback. For the third
-case the caller must supply `FinishOnce`, which specifies one invocation
-and its result. The caller hands the callback the nonce roster and
-message. The contract requires the same bytes back on both outcomes.
-This lets `wp_sign_ready` return the roster for the combination step.
-Proving the contract for the actual callback remains open.
+On every returning path the round has a nil callback. For callers
+that know the result in advance, `wp_sign_ready` takes `FinishOnce`.
+The more general `wp_sign_relation` lets the callback determine its
+result during the call. Both proofs return the nonce roster unchanged.
+
+[`wp_sign_from_start`](../../../lean-goose/SignFromStart.lean)
+uses the relation proved for the actual callback returned by `Start`.
+The caller supplies that callback's resources, a valid weight at the
+signer slot, fixed-width nonce pairs and the matching public session
+state. The public proof returns the response equation on success or
+the failure condition on error. A later combination proof also needs
+its own share of the keys and weights. Constructing this state and
+distributing those shares in `NewSession` remains open.
 
 ### How Go builds the signing round
 
@@ -755,8 +762,8 @@ its 66 bytes. This uses the 66-byte conversion and nonce equality
 premises as well. Every failure returns a zero share and false.
 Every exit returns the set flag. `ReuseRejected` consumes that flag
 and returns it set again, so the same rejection proof applies to
-each subsequent call. This result still needs to be connected to
-the public session's `FinishOnce` premise.
+each subsequent call. The public signing proof uses the first
+call and clears the callback pointer before invoking it.
 
 The [atomic flag proofs](../../../lean-goose/NonceGuard.lean) cover
 the `used.Swap(true)` operation in the closure. `wp_nonce_swap`
@@ -808,7 +815,7 @@ stated input and semantics assumptions. Forty have conditional results.
 Fourteen need array equality alone and one needs the expansion callback
 alone. Fifteen need both array equality and slice conversion. Three need
 both the callback and slice conversion. Six need all three.
-One requires the signing closure contract. The remaining 17 translated
+One requires the callback resources from `Start`. The remaining 17 translated
 bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

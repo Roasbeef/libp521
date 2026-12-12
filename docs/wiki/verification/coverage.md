@@ -172,6 +172,6 @@ for the assumptions and input ranges behind the entries below.
 - `WithMessage` and `WithNonceReader` have [`wp_with_message` and `wp_nonce_reader`](../../../lean-goose/SessionOptions.lean).
 - `Session.PublicNonce` has [`wp_public_nonce`](../../../lean-goose/PublicNonce.lean) for an occupied local slot.
 - `Session.NumRegisteredNonces`, `Session.peer` and `Session.FinalSig` have [`wp_num_nonces`, `wp_peer` and `wp_final_sig`](../../../lean-goose/SessionRead.lean). The same file proves `peer_bounds` and `peer_distinct`.
-- `Session.Sign` has [`wp_sign_consumed`, `wp_sign_incomplete` and `wp_sign_ready`](../../../lean-goose/Consume.lean). The last requires a valid local share slot and a signing closure contract that restores the nonce roster.
+- `Session.Sign` has [`wp_sign_consumed`, `wp_sign_incomplete` and `wp_sign_ready`](../../../lean-goose/Consume.lean). For a valid slot, [`wp_sign_from_start`](../../../lean-goose/SignFromStart.lean) instantiates the relational proof with the returned `NonceCalls` contract, a canonical weight and fixed-width nonce pairs. Building this state in `NewSession` remains open.
 - `Session.RegisterPubNonce` has [`wp_register`](../../../lean-goose/Register.lean) under the count and ownership preconditions, array equality and slice conversion. It uses the [lookup proofs](../../../lean-goose/Search.lean) for the locally generated slice bodies.
 - Translated with proof open — `PartialSignature.Encode`, `PartialSignature.Decode`, `Context.NewSession`, `Session.CombineSig`.
