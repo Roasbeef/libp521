@@ -459,6 +459,15 @@ includes hardened rejection. The Go rule for public parents requires
 a nonzero tag. Go rejects an all-zero key first. A zero tag on any
 other key selects the private branch.
 
+[`account_branches`](../../../lean/AccountPath.lean) joins the two
+cases. A successful private prefix supplies the account bytes.
+The proof derives their scalar range and key width, then starts the
+watch-only branch from the draft's `neuter` of that account. Given
+traces for the normal branch on both sides, it shows agreement with
+the draft walk from the original seed. It assumes those traces and
+the mathematical neutering step. The separate Go accessor rule below
+still needs to be connected to that step.
+
 The [HD accessors](../../../lean-goose/NodePublic.lean) keep the
 parent intact. A zero prefix sends the scalar through `PublicKey`.
 Other prefixes pass through as stored. `Neuter` copies the chain code

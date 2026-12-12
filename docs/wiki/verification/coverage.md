@@ -32,6 +32,7 @@ shared definitions. The body count stays the same.
 | HD master | [`wp_master_trace`](../../../lean-goose/MasterWire.lean) | [`master_exact` and `master_path`](../../../lean/MasterExact.lean) |
 | Derive calls | [`wp_private_step` and `wp_public_step`](../../../lean-goose/ChildCalls.lean) | [`private_ready` and `public_ready`](../../../lean/HDWidth.lean) |
 | Private child | [`private_child_trace`](../../../lean-goose/HDWire.lean) | [`privateTrace_exact`](../../../lean/HDExact.lean) |
+| Normal branch after a private prefix | [Private and public traces](../../../lean-goose/ChildCalls.lean) | [`account_branches`](../../../lean/AccountPath.lean) |
 | Watch-only inputs | [`wp_public_step`](../../../lean-goose/ChildCalls.lean) | [`public_bytes` and `public_walk_bytes`](../../../lean/PublicAll.lean) |
 | Public child | [`public_child_trace`](../../../lean-goose/PublicWire.lean) | [`publicTrace_exact`](../../../lean/PublicExact.lean) |
 | Public Schnorr signing | [`wp_public_sign_trace`](../../../lean-goose/SchnorrResult.lean) | [`trace_checked`](../../../lean/DraftVerify.lean) |

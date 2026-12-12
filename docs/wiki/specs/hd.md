@@ -413,6 +413,21 @@ The [executable proof](../../../lean/DraftHD.lean) keeps the index.
 Both algorithms return the same first failing index, even if later
 steps would have succeeded with a different parent.
 
+**Watch-only account.** Let $A$ be any private path that succeeds,
+possibly including hardened steps. Let $B$ contain only normal indices.
+A wallet may give a watch-only device $N(m/A)$. The device obtains the
+same result as the wallet for every such branch.
+
+$$
+\mathrm{CKDpub}^{*}(N(m/A), B) = N(m/(A \parallel B)).
+$$
+
+Here $\parallel$ concatenates paths. Both sides include the chain
+code, and a failed branch yields $\bot$. The
+[account theorem](../../../lean/AccountPath.lean) takes the seed,
+the successful prefix and the two branch traces. It uses the draft's
+neutering function at the handoff.
+
 ### Key identifiers and parent fingerprints
 
 For either kind of node obtain $K$. The fingerprint is the first four
@@ -953,6 +968,65 @@ theorem public_walk_bytes (parent : HD.Wire) (path : List Nat) (out : Option HD.
 theorem public_derivation (d t : Nat) :
     ((d+t)%n) • generator = d • generator + t • generator :=
   hd_agreement generator generator_annihilated d t
+```
+
+</details>
+
+<details>
+<summary>Private account prefix followed by a watch-only branch</summary>
+
+```lean
+theorem account_branches (seed : Bytes) (root account : Wire) (path branch : List Nat)
+    (priv pub : Option Wire) (bound : ∀ i ∈ path, i < 2^32)
+    (normal : ∀ i ∈ branch, i < 2^31)
+    (start : Triple.masterTrace shake seed (some root))
+    (steps : walk (privateStep shake) root path (some account))
+    (secret : walk (privateStep shake) account branch priv)
+    (watch : walk (publicStep shake) (neuter (num account.1,account.2)) branch pub) :
+    pub = priv.map (fun node => neuter (num node.1,node.2)) ∧
+    pub = ((master shake seed).bind fun node =>
+      (Spec.walk (privateChild shake) node (path ++ branch)).toOption).map neuter := by
+  obtain ⟨size,_,_,good,_⟩ := account_ready _ _ _ _ start steps
+  let parent : Node := (num account.1,account.2)
+  have wireEq : wire (be 66) parent = account := by
+    simp only [wire,parent,← size,Triple.be_num]
+  have privTrace : walk (privateStep shake) (wire (be 66) parent) branch priv :=
+    by rw [wireEq]; exact secret
+  have agree := neuter_path shake parent branch priv pub good normal privTrace watch
+  refine ⟨agree,?_⟩
+  have joined : walk (privateStep shake) root (path ++ branch) priv := by
+    clear start
+    induction path generalizing root with
+    | nil =>
+      have eq : some account = some root := steps
+      rw [← Option.some.inj eq]
+      exact secret
+    | cons i tail ih =>
+      obtain ⟨next,step,rest⟩ := steps
+      cases next with
+      | none => contradiction
+      | some node =>
+        exact ⟨some node,step,ih node (fun j hj => bound j (by simp [hj])) rest⟩
+  have indices : ∀ i ∈ path ++ branch, i < 2^32 := by
+    intro i hi
+    rcases List.mem_append.mp hi with h | h
+    · exact bound i h
+    · exact lt_trans (normal i h) (by decide)
+  rw [agree,master_path _ _ _ _ _ start indices joined]
+  obtain ⟨_,valid⟩ := master_exact _ _ _ start
+  cases h : master shake seed with
+  | none => rfl
+  | some node =>
+    change ((derivePath shake node (path ++ branch)).map (wire (be 66))).map
+      (fun w => (compressed (num w.1),w.2)) =
+        (Spec.walk (privateChild shake) node (path ++ branch)).toOption.map neuter
+    rw [← walk_result _ _ _ indices]
+    cases done : derivePath shake node (path ++ branch) with
+    | none => rfl
+    | some child =>
+      have small := (path_valid _ _ _ _ (valid _ h) done).1
+      simp only [Option.map_some,wire,Triple.num_be 66 child.1 (lt_trans small (by decide))]
+      rfl
 ```
 
 </details>
