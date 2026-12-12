@@ -200,8 +200,16 @@ replacement of repeated answers.
   L times the one-draw distance. `Live.averaged_bound` averages over
   keys and player choices with a common query budget. The signer
   still uses its secret.
-  Simulating it, supporting arbitrary raw XOF queries and isolating
-  the honest scalar remain open.
+* [MuSigRaw](MuSigRaw.lean) routes a framed challenge using both
+  x-only coordinates. [MuSigRawFork](MuSigRawFork.lean) couples the
+  byte table to the managed scalar table, including the final read.
+  [MuSigRawLive](MuSigRawLive.lean) proves `raw_live_bound` for
+  a bounded peer with private memory and `raw_averaged_bound` over
+  setup choices.
+  `raw_trial` recovers the reply-only experiment for a fixed stream.
+  The nonce cache remains separate. The roster and binding coefficient
+  still use the fixed profile. A shared XOF across those domains,
+  public-key-only signing simulation and individual extraction remain open.
 * [MuSigTranscript](MuSigTranscript.lean) reconstructs the roster and
   round for a share from the ordered public bytes. `Transcript.read_iff` characterizes
   successful reads, including the final signature comparison and
