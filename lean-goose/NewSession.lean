@@ -83,7 +83,7 @@ def newRound (c : Context) (ks : List (GoArray w8 67)) (dq : DFrac) (o : session
             ns ↦* (List.replicate ks.length (zero_val PublicNonce)).set (sint.Z c.index').toNat own ∗
             shares ↦* List.replicate ks.length (zero_val ShareBytes) ∗ bound ↦* m ∗
             NonceCalls finish sp g c.index' early m pk own ks dq (wideValue d) (k "1") (k "2") ∗
-            ⌜err = interface.nil⌝
+            ⌜err = interface.nil ∧ d.length = 66 ∧ fresh.length = 32⌝
         else fail))
 
 variable [go.IsStrictlyComparable field.ty field] [go.IsStrictlyComparable scalar.ty scalar]
@@ -378,6 +378,8 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
     simp only [ite_true]
     iexists roundPtr,ns,ss
     iframe
+    ipureintro
+    exact ⟨trivial,kl,full⟩
 
 end
 end Perennial

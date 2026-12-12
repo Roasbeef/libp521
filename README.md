@@ -343,6 +343,10 @@ The [session trace](lean-goose/SessionWire.lean) relates successful
 nonce generation, signing and combination results. Given these
 results for the same signer and roster, the [draft](lean/SessionExact.lean)
 reproduces the local nonce pair, share and final signature.
+The [public call proofs](lean-goose/SessionCalls.lean) preserve
+the nonce inputs and local share across peer submissions. Given a
+successful setup and a full nonce roster, a successful last submission
+establishes the trace for the bytes returned by `FinalSig`.
 The [session proof](lean-goose/Collection.lean) carries the bound
 message and signer order from `Sign` through each `CombineSig` call.
 The [public collection proof](lean-goose/CombineSig.lean) tracks

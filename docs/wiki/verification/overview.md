@@ -1402,9 +1402,22 @@ about the bytes. [`session_exact`](../../../lean/SessionExact.lean)
 derives the roster, the published pair and the consumed state. It
 identifies the local response in the share list and shows that the
 draft combines those shares into the same verified signature.
-The proof takes the successful Go results as hypotheses. Connecting
-each public call to the next still requires the ownership facts
-for the evolving session, including calls that return errors.
+The [public call proofs](../../../lean-goose/SessionCalls.lean)
+carry these results through the heap. `open_session_source` recovers
+the nonce inputs from a successful `NewSession`, including the 66-byte
+secret and 32 bytes read from the caller. Registration can update the
+nonce count and slots while the context and signer index stay fixed.
+
+With the constructor facts and a full nonce roster, `wp_session_sign`
+keeps the local response and the result of the signing callback.
+`wp_session_submit` retains both while there is room for more shares.
+On the last submission it derives the trace for the cached bytes or
+returns the failed combination with the round full. `wp_session_final`
+returns the same non-null pointer and preserves the trace for another
+read. These rules require exclusive session access. Only
+`wp_session_submit` requires a supplied share and space for it. The early rejection cases use separate rules below.
+Expansion, array operations and package semantics retain their existing
+assumptions.
 
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of

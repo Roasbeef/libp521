@@ -48,7 +48,7 @@ theorem new_round_roster (c : Context) (ks : List RosterKey) (o : sessionOptions
         let k := fun j => if early then Spec.hash sp ("musig/pre/nonce" ++ j) (fields.map transcriptBytes)
           else Spec.hash sp ("musig/nonce" ++ j) ((fields ++ [m]).map transcriptBytes)
         iprop(pendingRound l r st ns sp early m pk own ks (wideValue d) (k "1") (k "2") ∗
-          ⌜matchedSigner c ks pk ∧ st.index' = c.index' ∧ st.numNonces' = W64 1 ∧
+          ⌜d.length = 66 ∧ fresh.length = 32 ∧ matchedSigner c ks pk ∧ st.index' = c.index' ∧ st.numNonces' = W64 1 ∧
             st.group' = {c.group' with message' := st.group'.message'} ∧
             NonceOutput (k "1") (k "2") own st.finish' true⌝) := by
   iintro h
@@ -63,7 +63,7 @@ theorem new_round_roster (c : Context) (ks : List RosterKey) (o : sessionOptions
     icases rest with ⟨%e,%bad,-⟩
     cases bad.2
   simp only [ite_true] at *
-  icases rest with ⟨%r,%ns,%shares,session,state,pairs,items,msg,calls,-⟩
+  icases rest with ⟨%r,%ns,%shares,session,state,pairs,items,msg,calls,%lengths⟩
   ihave %nl := ownSlice_len _ _ _ $$ pairs
   ihave %sl := ownSlice_len _ _ _ $$ items
   simp only [List.length_set,List.length_replicate] at nl sl
@@ -75,7 +75,8 @@ theorem new_round_roster (c : Context) (ks : List RosterKey) (o : sessionOptions
   simp only [st,xs,List.length_set,List.length_replicate]
   iframe
   ipureintro
-  exact ⟨⟨initial.1,initial.2,by word,by trivial,by trivial,by trivial⟩,facts.1,by trivial,by trivial,by trivial,facts.2⟩
+  exact ⟨⟨initial.1,initial.2,by word,by trivial,by trivial,by trivial⟩,
+    lengths.2.1,lengths.2.2,facts.1,by trivial,by trivial,by trivial,facts.2⟩
 
 end
 end Perennial

@@ -56,6 +56,7 @@ import OriginalRound
 import Admission
 import StartWire
 import SessionWire
+import SessionCalls
 import WeightedRows
 import MultiScalar
 import Scan
@@ -102,6 +103,8 @@ run_cmd do
       ``Perennial.distinct_keys_wire, ``Perennial.distinct_pairs_wire,
       ``Perennial.combined_inputs, ``Perennial.start_trace,
       ``Perennial.round_agreement, ``Perennial.session_trace,
+      ``Perennial.open_session_source, ``Perennial.wp_session_sign,
+      ``Perennial.wp_session_submit, ``Perennial.wp_session_final,
       ``Perennial.roster_from_session,
       ``Perennial.NonceRoster.register_wire,
       ``Perennial.NonceRoster.full,
