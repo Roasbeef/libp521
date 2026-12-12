@@ -17,6 +17,13 @@ normalizing secrets and nonces. P-521 also has room for a parity bit
 in 66 bytes. The [MuSig2 draft](specs/musig2.md#should-the-aggregate-preserve-parity)
 traces the impact on each signer and the shared challenge.
 
+## Are adaptor signatures secure?
+
+The [adaptor draft](specs/adaptor.md) checks its completion and
+extraction identities in Lean, but its unforgeability and witness
+extractability are open. The [security notes](verification/adaptor-security.md)
+list the missing steps. MuSig2 adaptor signing is not specified.
+
 ## What do the proofs cover?
 
 See the [proof inventory](verification/overview.md). A proof about an
