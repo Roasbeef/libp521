@@ -730,6 +730,12 @@ encoding, then shows that adding the tweak point gives the public
 key of the private child. Both walks return the same index on the
 first cancellation. A wallet's path parser remains outside this proof.
 
+The draft also specifies a binary envelope. [`node_export`](../../../lean/Envelope.lean)
+checks when the encoder succeeds, including the root metadata rule,
+index and depth bounds, and validation of private and public keys.
+`node_roundtrip` proves that importing any successful export recovers
+all five fields. These results concern the executable draft only.
+
 [`normal_traces`](../../../lean/HDTotal.lean) constructs both walks
 from a valid parent and a normal path. Each step supplies the compressed
 parent and the tweak and chain code derived from a single expansion.

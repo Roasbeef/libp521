@@ -234,7 +234,9 @@ agreement to any list of normal indices, including failure at an
 intermediate child. The [existence proof](lean/HDTotal.lean)
 constructs both traces from a valid parent and the index list.
 The [executable walks](lean/DraftHD.lean) also agree on the first
-failing index.
+failing index. The [draft envelope proof](lean/Envelope.lean)
+characterizes successful exports and recovers all five fields on import.
+The Go package has no envelope codec.
 Goose and mathlib check the implications
 separately.
 The [inventory](docs/wiki/verification/coverage.md)
