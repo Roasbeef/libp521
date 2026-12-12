@@ -355,6 +355,19 @@ def walk {α : Type} (step : α → Nat → Option α) (root : α) :
     | some next => walk step next rest
 ```
 
+**Agreement along a normal path.** Let $P$ be a list of normal
+indices. Starting from a valid private node $m$, both walks produce
+the same compressed public key and chain code, or both fail.
+
+$$
+N(\mathrm{CKDpriv}^{*}(m,P))=\mathrm{CKDpub}^{*}(N(m),P),
+\qquad N(\bot)=\bot.
+$$
+
+The [path proof](../../../lean/HDPath.lean) uses the byte traces for
+each step. It compares results after forgetting the error index.
+The wallet still reports the failed index as specified above.
+
 ### Key identifiers and parent fingerprints
 
 For either kind of node obtain $K$. The fingerprint is the first four
@@ -557,6 +570,29 @@ theorem lift_recovers {x y : K} (h : curve.Nonsingular x y) :
 theorem public_derivation (d t : Nat) :
     ((d+t)%n) • generator = d • generator + t • generator :=
   hd_agreement generator generator_annihilated d t
+```
+
+</details>
+
+<details>
+<summary>Agreement along a normal path</summary>
+
+[HDPath.lean](../../../lean/HDPath.lean) uses `HD.walk` to relate
+successive byte traces. Its optional result keeps the final node.
+
+```lean
+theorem neuter_path (sp : Profile) (parent : Node) (path : List Nat)
+    (priv pub : Option Wire) (good : valid parent) (normal : ∀ i ∈ path, i < 2^31)
+    (secret : walk (privateStep sp) (wire (be 66) parent) path priv)
+    (publicTracePath : walk (publicStep sp) (wire compressed parent) path pub) :
+    pub = priv.map (fun node => (compressed (num node.1),node.2)) := by
+  have indices : ∀ i ∈ path, i < 2^32 := fun i h => lt_trans (normal i h) (by decide)
+  rw [private_path _ _ _ _ good indices secret,public_path _ _ _ _ good normal publicTracePath]
+  cases done : derivePath sp parent path with
+  | none => rfl
+  | some node =>
+    have small := (path_valid sp parent path node good done).1
+    simp only [Option.map_some,wire,num_be 66 node.1 (lt_trans small (by decide))]
 ```
 
 </details>

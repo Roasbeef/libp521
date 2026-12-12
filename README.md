@@ -218,7 +218,9 @@ and the [model proof](lean/HDExact.lean) share a
 [trace](lean/HDTrace.lean) of the parent input, split and child bytes.
 For a normal index, the [public path](lean-goose/PublicWire.lean)
 has a [matching result](lean/PublicExact.lean) for the compressed
-child and chain code. Goose and mathlib check the implications
+child and chain code. The [path theorem](lean/HDPath.lean) extends
+agreement to any list of normal indices, including failure at an
+intermediate child. Goose and mathlib check the implications
 separately.
 The [inventory](docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.

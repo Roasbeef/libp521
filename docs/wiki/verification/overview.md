@@ -703,6 +703,15 @@ scalar and the same chain code. It returns no node exactly when that
 scalar is zero. The witness $d$ is only used in the proof. Public
 derivation takes the compressed key and chain code.
 
+[`neuter_path`](../../../lean/HDPath.lean) composes these results over
+a list of normal indices. Each step takes the previous child bytes
+and chain code. A successful step yields a valid parent for the next
+one. If the scalar becomes zero, both walks stop without a child.
+`public_hardened` rules out a successful public walk containing any
+hardened index. These statements assume the step traces and cover
+the final result. They do not prove a wallet's path parser or the
+index it reports on failure.
+
 The [key](../../../lean-goose/KeyBytes.lean) and
 [signature](../../../lean-goose/SignatureBytes.lean) serialization proofs
 give the caller full ownership of the stored bytes with length and

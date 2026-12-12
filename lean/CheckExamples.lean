@@ -1,10 +1,10 @@
 -- Keep every displayed definition and collapsed proof tied to its source.
 def main : IO Unit := do
-  let sources ← ["Spec", "Drafts", "Group", "Coordinates", "Batch"].mapM fun name =>
+  let sources ← ["Spec", "Drafts", "Group", "Coordinates", "Batch", "HDPath"].mapM fun name =>
     IO.FS.readFile s!"{name}.lean"
   for (name,required) in [
       ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",
-              "fingerprint","readNode","writeNode","public_derivation"]),
+              "fingerprint","readNode","writeNode","public_derivation","neuter_path"]),
       ("schnorr", ["hash","publicX","schnorr","signChecked","equation","verify","coefficient",
                    "batch","normalize_key","schnorr_response","aggregate","complete","unique_weight"]),
       ("musig2", ["hash","ordered","register","assemble","local_slot","roster","start","prepare",
