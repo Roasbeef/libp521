@@ -1213,6 +1213,16 @@ nonsingular points and their group equation for a canonical response
 and binding scalar. A successful parse alone gives no evidence that
 the sender knows the corresponding discrete logarithm.
 
+[`checkShare_exact`](../../../lean/DraftShare.lean) compares the
+draft's infinity test with the shared projective equation. It assumes
+the decoded key, two represented nonces, matching slots and a binding
+coefficient below $n$. A wrong response length or out-of-range scalar
+fails before the group comparison. `checkShare_value` excludes any
+other successful return. For a 66-byte aggregate key, `combine_exact`
+characterizes success by the preparation result, all indexed share
+checks and acceptance of the serialized sum. It retains the draft's
+preparation and final verification conditions.
+
 ### How Go combines the shares
 
 [`wp_combine`](../../../lean-goose/Combine.lean) starts with the

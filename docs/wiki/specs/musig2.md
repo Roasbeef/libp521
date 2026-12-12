@@ -690,9 +690,93 @@ message binding and single use to separate proofs. Run
 
 ## Proofs
 
-Each block comes from the linked Lean module. The group statements
-apply to mathematical points. They do not establish that the Go or
-executable Lean byte decoders implement those points.
+Each block comes from the linked Lean module. The first two proofs
+cover the executable draft. The [Go proofs](../../../lean-goose/ShareWire.lean)
+use the same projective share equation in a separate build.
+
+<details>
+<summary>Partial signature verification for a decoded signer</summary>
+
+[DraftShare.lean](../../../lean/DraftShare.lean) assumes matching
+key, nonce and coefficient slots.
+
+```lean
+theorem checkShare_exact (g : Roster) (r : Round) (i : Nat) (raw : Bytes)
+    (key first second : Triple) (w : Nat) (tag : UInt8) (bs : Bytes)
+    (keyAt : g.keys[i]? = some (#[tag] ++ bs)) (width : bs.size = 66)
+    (parsed : Triple.decoded tag bs key) (weight : g.weights[i]? = some w)
+    (pair : r.pairs[i]? = some (affinePoint (Batch.value first),affinePoint (Batch.value second)))
+    (a : represents first.coords (Batch.value first))
+    (c : represents second.coords (Batch.value second)) (bound : r.binding < n) :
+    checkShare g r i raw = some (num raw) ↔
+      raw.size = 66 ∧ num raw < n ∧
+      Triple.shareCheck key first second (num raw) r.binding r.challenge w (r.nonce.y%2) := by
+  obtain ⟨_,_,_,_,rep⟩ := Triple.decoded_represents _ _ _ parsed
+  have k : represents key.coords (Batch.value key) := by
+    rw [Batch.value_eq _ _ rep]
+    exact rep
+  by_cases ok : raw.size = 66 ∧ num raw < n
+  case neg =>
+    rw [← and_assoc,iff_false_intro (mt And.left ok)]
+    simp [checkShare,guard,ok]
+  rw [and_iff_right ok.1,and_iff_right ok.2,Triple.share_check_correct _ _ _ _ _ _ _ _ k a c ok.2 bound]
+  have diff := difference_zero (Batch.value key) (Batch.value first) (Batch.value second)
+    (num raw) r.binding r.challenge w r.nonce.y ok.2
+  dsimp only at diff
+  rw [← diff]
+  simp only [checkShare,ok.1,ok.2,and_self,guard_true,pure_bind,pair,keyAt,weight,
+    Option.bind_eq_bind,Option.bind_some,unpack_decoded tag bs key width parsed]
+  unfold guard
+  split
+  · rename_i yes
+    exact iff_of_true rfl yes
+  · rename_i no
+    exact iff_of_false (by intro eq; contradiction) no
+```
+
+</details>
+
+<details>
+<summary>Which bytes the combiner returns</summary>
+
+[DraftShare.lean](../../../lean/DraftShare.lean) keeps the preparation
+and final acceptance checks in the statement.
+
+```lean
+theorem combine_exact (sp : Profile) (g : Roster) (m : Bytes)
+    (pairs shares : List Bytes) (sig : Bytes) (width : g.pk.size = 66) :
+    combine sp g m pairs shares = some sig ↔
+      shares.length = g.keys.length ∧ ∃ r, prepare sp g m pairs = some r ∧
+        (∀ p ∈ shares.zipIdx, checkShare g r p.2 p.1 = some (num p.1)) ∧
+        let rx := be 66 r.nonce.x
+        let s := be 66 ((shares.map num).sum%n)
+        Triple.accepts sp g.pk m rx s ∧ sig = rx ++ s := by
+  by_cases size : shares.length = g.keys.length
+  case neg => simp [combine,guard,size]
+  rw [and_iff_right size]
+  simp only [combine,size,guard_true,pure_bind,Option.bind_eq_bind,Option.bind_eq_some_iff,
+    responses_exact]
+  have order : shares.zipIdx.map (fun p => num p.1) = shares.map num := by
+    rw [show (fun p : Bytes × Nat => num p.1) = num ∘ Prod.fst from rfl,
+      ← List.map_map,List.zipIdx_map_fst]
+  rw [order]
+  constructor
+  · rintro ⟨r,round,zs,⟨rfl,valid⟩,_,test,wire⟩
+    refine ⟨r,round,valid,?_,(Option.some.inj wire).symm⟩
+    unfold guard at test
+    split at test
+    · rename_i yes
+      exact (verify_iff sp g.pk m _ _ width (by simp [be]) (by simp [be])).mp yes
+    contradiction
+  · rintro ⟨r,round,valid,pass,rfl⟩
+    have yes := (verify_iff sp g.pk m (be 66 r.nonce.x) (be 66 ((shares.map num).sum%n))
+      width (by simp [be]) (by simp [be])).mpr pass
+    refine ⟨r,round,_,⟨rfl,valid⟩,(),?_,rfl⟩
+    rw [yes]
+    rfl
+```
+
+</details>
 
 <details>
 <summary>Why lifting a valid coordinate recovers the requested point</summary>

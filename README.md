@@ -288,6 +288,9 @@ local share check under the scalar bounds.
 A [checked share](lean-goose/ShareWire.lean) supplies three successful
 point parses. The [decoding proof](lean/ShareExact.lean) derives
 the group equation from those parses and the cross products.
+The [draft proof](lean/DraftShare.lean) relates `checkShare` to the
+same projective equation for matching signer slots. It also identifies
+the bytes returned by the draft's `combine`.
 The [combination proof](lean-goose/Combine.lean) follows each
 share through parsing, verification and addition, then checks
 the final Schnorr verification on the serialized sum. For a common
