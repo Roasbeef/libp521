@@ -9,8 +9,8 @@ sources: [lean-vcv/Security.lean, lean-vcv/lake-manifest.json]
 
 Suppose the Schnorr signer reads 98 bytes from the XOF at address
 $a$. A caller then asks for the first 32 bytes at exactly $a$. What
-should the caller get? The first 32 bytes the signer saw. If our proof
-hands out 32 new bytes, we've changed what a caller can learn.
+should the caller get? Keep your answer in mind as we step through
+the first Lean program.
 
 This is a useful first example because all three P-521 drafts change
 how we get bytes from a hash. Here's what we want to know in each case.
@@ -18,8 +18,8 @@ how we get bytes from a hash. Here's what we want to know in each case.
 | Draft | What changed | What the proof measures |
 | --- | --- | --- |
 | [Schnorr](../specs/schnorr.md) | Wide draws, x-only points and a masked secret in the nonce input | Forging a signature on a new message, including the cost of changing the draw distribution |
-| [HD derivation](../specs/hd.md) | A 98-byte tweak input followed by a 64-byte chain code | Distinguishing one exposed hardened child from an independently generated one |
-| [MuSig2](../specs/musig2.md) | Two wide nonce draws, with or without a message at nonce creation | Reusing a consumed handle and hitting an earlier nonce address |
+| [HD derivation](../specs/hd.md) | A 98-byte tweak input followed by a 64-byte chain code | Distinguishing up to $k$ hardened siblings from simulated children |
+| [MuSig2](../specs/musig2.md) | Two wide nonce draws, with or without a message at nonce creation | Handle consumption, prior nonce queries and what repeated shares imply |
 
 The [Go inventory](coverage.md) asks whether the implementation computes
 the specified result. Here we ask how well an adversary can do when
@@ -27,16 +27,56 @@ it chooses its next request after seeing earlier replies. We use
 [VCVio](https://github.com/Verified-zkEVM/VCVio/tree/a67dc14a18c8fb0327b8d23d7207652d5f318c29)
 to write those experiments as Lean programs and compare their probabilities.
 
+Start with the [two reads](#run-a-two-query-experiment), then try
+[signing](#follow-one-schnorr-signing-request),
+[deriving a child](#follow-a-hardened-hd-exposure) or
+[preparing a nonce](#follow-a-musig2-session). Pause at each question
+before opening the answer. The Lean excerpts come from the linked
+modules. To try the examples locally, run this from the repository root.
+
+```sh
+cd lean-vcv
+lake build Security
+```
+
+In the same directory, run the next block. `#check` prints a theorem's
+type. Change `32` to `0` and predict which bytes the theorem compares.
+
+```sh
+lake env lean --stdin <<'EOF'
+import Security
+open P521.Spec.SchnorrRoute
+#check same_address_prefix (tail := 2) #[] 32 ∅
+#check same_address_prefix (tail := 2) #[] 100 ∅
+EOF
+```
+
 ## Run a two-query experiment
 
 Open [`same_address_prefix`](../../../lean-vcv/SchnorrPrefixNonce.lean).
-The body of `prog` makes two requests.
+Call the private and public replies $u$ and $v$. With $w$ public
+bytes requested, the claim is
+
+$$
+\Pr[u[0:k]=v[0:k]]=1,\qquad k=\min(98,w).
+$$
+
+Read the theorem from the inside out. Which line makes the two reads
+share a table?
 
 ```lean
-let privateAnswer ← askPrefix true a 98
-let publicAnswer ← askPrefix false a width
-return (privateAnswer, publicAnswer)
+theorem same_address_prefix {tail : Nat} (a : Bytes) (width : Nat)
+    (st : Cache Bytes (Raw tail)) :
+    let prog : OracleComp (PrefixWorld tail) (Bytes × Bytes) := do
+      let privateAnswer ← askPrefix true a 98
+      let publicAnswer ← askPrefix false a width
+      return (privateAnswer, publicAnswer)
+    let out := (simulateQ rawBare prog).run st
+    Pr{let z ← out}[
+      z.1.1.extract 0 (min 98 width) = z.1.2.extract 0 (min 98 width)] = 1 := by
 ```
+
+<details><summary>Show why 32 and 100 give different comparisons</summary>
 
 1. `OracleComp (PrefixWorld tail) (Bytes × Bytes)` tells us which
    requests the program can make and what it returns. We haven't
@@ -51,6 +91,19 @@ return (privateAnswer, publicAnswer)
    distribution. The theorem says the common prefix agrees with
    probability one. Try `width = 32`, then `width = 100` with at least
    two tail bytes. The common prefix grows from 32 to 98 bytes.
+   With a zero-width probe, both slices are empty.
+
+The proof first reduces the comparison to two slices of one block
+`x`. The two inequalities say that $k$ fits in each reply.
+
+```lean
+  have consistent (x : Raw tail) :
+      (rawPrefix x 98).extract 0 (min 98 width) =
+        (rawPrefix x width).extract 0 (min 98 width) := by
+    rw [prefix_consistent x (min_le_left _ _), prefix_consistent x (min_le_right _ _)]
+```
+
+</details>
 
 The wire adversary can request at most $98+\mathit{tail}$ bytes.
 A raw prefix read at an existing address differs from changing a
@@ -62,8 +115,21 @@ The latter can select a different table entry.
 Read [`signLogged`](../../../lean-vcv/SchnorrWireLog.lean) alongside
 [`signBody`](../../../lean-vcv/SchnorrWireGame.lean). Both read an
 auxiliary mask, the private nonce block and a challenge. The logged
-version retains the actual mask. `signLogged_erase` proves that
-discarding its receipt gives the same program result.
+version retains the actual mask.
+
+If the receipt is private, can keeping it change the signing reply?
+Write $\pi$ for the projection onto the reply. We want
+$\pi(\mathrm{logged})$ to have the same behavior as the original call.
+
+```lean
+theorem signLogged_erase (id : String) (tail : Nat) (d : Scalar) (ask : WireSign) :
+    SignReceipt.answer <$> signLogged id tail d ask = signBody id tail d ask := by
+  simp [signLogged,signBody,map_bind]
+```
+
+Here `<$>` applies `SignReceipt.answer` to the result of the program.
+`map_bind` moves that projection through the oracle calls. The two
+programs make the same requests in the same order.
 
 The adversary sees the signing reply and can make raw XOF probes.
 The [byte game](../../../lean-vcv/SchnorrWireExperiment.lean) checks
@@ -96,8 +162,28 @@ $$
 $$
 
 $F$ means a successful fresh-message forgery. $W$ means the scanner
-found a scalar for $\operatorname{normal}(dG)$. We only need overlap
-to imply $W$. A run satisfying both $F$ and $W$ counts once.
+found a scalar for the even-$y$ representative of $dG$. We only
+need overlap to imply $W$. A run satisfying both $F$ and $W$ counts once.
+
+**Try it.** Suppose a run has both a forgery and an overlap. Which
+branch of the proof needs the overlap?
+
+<details><summary>Show why a single union event suffices</summary>
+
+[The last three lines](../../../lean-vcv/SchnorrLogCoverage.lean)
+start from a split run that has a forgery **or** an overlap.
+
+```lean
+  apply prEvent_mono_of_support
+  intro z hz win
+  exact win.imp_right (byte_overlap_witness id d hd pk tail a z hz)
+```
+
+`imp_right` leaves the forgery branch alone. On the right it turns
+evidence of overlap into a witness. Both branches imply $F\lor W$
+for this same run. Adding two probabilities would count the run twice.
+
+</details>
 
 ### Where the wide reduction costs probability
 
@@ -127,6 +213,33 @@ The auxiliary mask keeps its original distribution. The final verifier
 may read one more challenge. A cache hit needs no fresh draw,
 but this upper bound still counts repeated calls.
 
+**Try it.** With two signing calls and three probes, how many draws
+does the bound charge if the second signing call repeats the first?
+
+<details><summary>Show why the upper bound still charges eight draws</summary>
+
+The [definition](../../../lean-vcv/SchnorrEnd.lean) counts calls.
+
+```lean
+def wideLoss (qS qH : Nat) := (↑(qH + 2*qS + 1) : ℝ≥0∞) * drawEpsilon
+```
+
+We have $3+2\cdot2+1=8$. The cache may save a draw. A uniform upper
+bound must also cover requests that all miss. Run this example, then
+change `8` to `7` to see the equality Lean can no longer close.
+
+```sh
+lake env lean --stdin <<'EOF'
+import Security
+open P521.Spec.Security P521.Spec.SchnorrAdapter
+example : wideLoss 2 3 = 8 * drawEpsilon := by
+  unfold wideLoss
+  norm_num
+EOF
+```
+
+</details>
+
 ### What the typed reduction establishes
 
 The [typed experiment](../../../lean-vcv/P521Schnorr.lean) gives the
@@ -155,146 +268,330 @@ signer still uses $d$. The [augmented adversary](../../../lean-vcv/SchnorrOverla
 uses a recovered scalar to sign a fresh message. Its
 [typed budget](../../../lean-vcv/SchnorrAdapterBudget.lean) is
 $s=q_S$, $h=q_H+q_S+1$. Here the extra calls complete the challenge
-after signing and handle witness recovery. These count different
-operations from the wide-draw bound above.
+after signing and pay for one hash in `witnessForge`.
+These count different operations from the wide-draw bound above.
+
+### Putting the wire and typed games together
+
+[`logged_covers`](../../../lean-vcv/SchnorrMemoLog.lean) proves the
+direction of freshness we need. An adapter cache hit can answer a wire
+signing request without calling the typed signer again. Every message
+in the typed signing log still appears in the wire history. A fresh
+wire message is therefore fresh for the typed verifier.
+
+[`memo_le_typed`](../../../lean-vcv/SchnorrMemoVerify.lean) compares
+the union event with the typed experiment at a fixed key. If the
+scanner finds a witness, the adapter signs a message longer than any
+message in the history. Otherwise it decodes the candidate, using `(none, 0)` if parsing
+fails. Look for those two branches in
+[`augmentedAdversary`](../../../lean-vcv/SchnorrOverlapForgery.lean).
+
+```lean
+      match maskWitness id p z.2.auxLog z.2.rawLog with
+      | some witness => witnessForge witness (z.2.seen.map Subtype.val)
+      | none => return (z.1.1.val,(unpack z.1.2).getD (none,0))
+```
+
+Now let $A_W$ be the byte game's success probability with a uniform
+nonzero private key. The typed key generator samples all $n$ scalars.
+Adding the term for zero can only increase the sum of success
+probabilities. After dividing by $n$, we have the lower bound
+
+$$
+A \ge A_* = \frac{n-1}{n}
+\max\left(0,A_W-(q_H+2q_S+1)\delta\right).
+$$
+
+[`wire_euf_cma`](../../../lean-vcv/SchnorrEnd.lean) uses $A_*$ in
+place of $A$ in the typed reduction above. Its only explicit proof
+hypotheses are the two query limits for every public key. The game
+itself fixes the wire interface, key distribution and bounded XOF.
+The conclusion bounds the success of a specific discrete-log solver.
+It gives no running-time bound for that solver.
+
+**Try it.** What happens when the wide-draw loss exceeds the wire
+success probability?
+
+<details><summary>Show why the lower bound becomes zero</summary>
+
+[`adjusted`](../../../lean-vcv/SchnorrEnd.lean) works in the extended
+nonnegative reals. Subtraction stops at zero, which implements the
+maximum in the equation.
+
+```lean
+def adjusted (adv loss : ℝ≥0∞) : ℝ≥0∞ :=
+  let k := ((n-1 : Nat) : ℝ≥0∞)
+  (k * adv - k * loss) / n
+```
+
+Now read the full statement. `hS` and `hH` constrain the adversary.
+`eps` subtracts the cost of simulating signatures. The expression
+after `≤` is the probability that the solver succeeds.
+
+```lean
+theorem wire_euf_cma (id : String) (tail : Nat) (a : WireAdversary tail) (qS qH : Nat)
+    (hS : ∀ pk, (a pk).IsQueryBoundP (fun t => charge true t = true) qS)
+    (hH : ∀ pk, (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
+    let h := qH + qS + 1
+    let eps := adjusted (wireAdvantage id tail a) (wideLoss qS qH) -
+      ((qS : ℝ≥0∞) * (qS + (h : ℝ≥0∞)) * (2 * (n : ℝ≥0∞)⁻¹))
+    eps * (eps / (h + 1 : ℝ≥0∞) - FiatShamir.challengeSpaceInv Scalar) ≤
+      Pr{let x ← dlogExperiment generator (unnormalize (FiatShamir.cmaReduction
+        rSigma keyGen Bytes (P521.NormalizedSchnorr.simulator Scalar generator codec)
+        (augmentedAdversary id tail a) h))}[x = true] := by
+```
+
+When `adjusted` is zero, `eps` is zero too. The theorem still holds
+but gives no positive lower bound on the solver's success.
+
+</details>
 
 ## Follow a hardened HD exposure
 
-In [P521-HD](../specs/hd.md), expanding the child transcript gives us
-162 bytes. Interpret the first 98 as the big-endian integer $x$. The
-remaining 64 bytes become the chain code. A private parent scalar $d$
-gives the child scalar $z=(d+x)\bmod n$. If $z=0$ the caller sees
-rejection. A proof that discards these runs would change the experiment.
+Can we simulate the private child at `m/7'` given only the parent xpub?
+In [P521-HD](../specs/hd.md), the hardened XOF input includes the
+parent scalar $d$. Read the first 98 of the 162 output bytes as a
+big-endian integer $x$. The child scalar is $z=(d+x)\bmod n$ and the
+last 64 bytes are its chain code. If $z=0$, the caller gets a rejection.
 
-In [`wideExperiment`](../../../lean-vcv/HardenedWide.lean), the
-adversary gets the parent xpub, can read XOF prefixes, selects a
-hardened index, sees the full private child or rejection, and can
-read more prefixes. If it already queried the target address, the
-experiment keeps the answer it saw. Otherwise the experiment uses
-the fresh block and the supplied stream tail for subsequent reads.
+In [`wideExperiment`](../../../lean-vcv/HardenedWide.lean), the adversary
+gets the xpub and can probe XOF prefixes before choosing an index
+and after receiving the child or rejection. What if it already read
+one byte at the chosen hardened address? Check
+[`WideWorld.play`](../../../lean-vcv/HardenedWide.lean#L72-L77).
 
-The simulator knows the parent xpub. How can it hand out a child
-without knowing $d$? Write $M=nQ+r$. In the first $nQ$ inputs,
-every child scalar occurs exactly $Q$ times. Choose $z$ uniformly,
-including zero, and choose $0\le j<Q$ independently. The proof uses
+```lean
+  let table := if addr ∈ pre then w.table else program w.table addr answer
+```
+
+That read puts the address in `pre`. Only an unseen address
+gets the fresh 162 bytes followed by the supplied stream tail.
+
+### How can we sample the child without the parent scalar?
+
+Write $M=256^{98}=nQ+r$ with $0\le r<n$. Set aside the last $r$ inputs.
+Each of the $Q$ complete blocks of $n$ inputs yields every child scalar
+once. So [`WideWorld.balance`](../../../lean-vcv/HardenedWide.lean#L87-L90)
+draws the child scalar and block number independently.
+
+```lean
+  let z ← $ᵗ (Fin n)
+  let q ← $ᵗ (Fin (256^98/n))
+```
+
+The simulator returns $z$ with an independent chain code, or rejects
+on zero. Only the proof needs $d$ to match the pair $(z,q)$ to a
+prefix in the real game. [`balancedPrefix`](../../../lean/HardenedExtraction.lean)
+computes
 
 $$
-x=nj+((z-d)\bmod n)
+x=nq+((z-d)\bmod n).
 $$
 
-to match these draws to the real experiment. Only the proof uses
-$d$ to write this correspondence. The simulator hands out $z$ and the
-independent chain code, or reports rejection. If the two executions
-disagree, the [query log](../../../lean/HardenedAdaptive.lean) contains
-a candidate for $d$ that the simulator can check against the public key.
+Assume the address is absent from `pre`, so the game uses the fresh
+draw. Try $d=5$, $q=1$ and $z=0$. Which prefix matches the draw?
+What would change if the simulator drew only nonzero scalars?
 
-[`hardened_162`](../../../lean-vcv/HardenedWide.lean) combines that
-argument with the incomplete final block. For the adversary's output bit,
+<details><summary>Show why</summary>
+
+The prefix encodes $x=n+(n-5)=2n-5$. Adding the parent gives $2n$,
+so the real derivation rejects. A simulator that retries on zero
+would lose the rejection probability of $1/n$ in the complete blocks.
+
+</details>
+
+Now read [`wide_step`](../../../lean-vcv/HardenedWide.lean#L92-L99).
+The test passed to `prefix_gap` runs the entire adversary.
+
+```lean
+  have h := prefix_gap (w.play d.val cc)
+  rw [← balanced_uniform d.val d.property.2 (fun x => w.play d.val cc x.val = true)] at h
+  simpa only [WideWorld.balance,bind_assoc,prEvent_norm,balanced_play] using h
+```
+
+The first line charges $r/M$ for the incomplete block. The rewrite
+uses the [bijection](../../../lean-vcv/HardenedSecurity.lean) above to
+replace a uniform draw from the complete blocks with $(z,q)$. The
+last line identifies the resulting game with `adaptiveHard`.
+
+### When can the output bits differ?
+
+The [simulator](../../../lean/HardenedAdaptive.lean) leaves the table
+alone and logs queries from both phases. If the balanced game and
+simulator disagree, `adaptive_extract` proves that the log contains the
+hardened address. Either it was already in `pre`, or a later probe
+read the one address where the tables can differ. The address contains
+the 66-byte encoding of $d$, so the simulator can check candidates
+against the parent public key.
+
+For the event $B$ that the adversary returns `true`,
+[`hardened_162`](../../../lean-vcv/HardenedWide.lean#L159-L171) adds the
+two bounds.
 
 $$
-\left|\Pr[B_{\rm real}]-\Pr[B_{\rm sim}]\right|
-\leq \frac{r}{M}+\Pr[\text{simulator recovers the parent scalar}],
-\qquad \frac{r}{M}<2^{-264}.
+\left|\Pr_{\rm real}[B]-\Pr_{\rm sim}[B]\right|
+\leq \frac{r}{M}+\Pr_{\rm sim}[\text{recover a matching parent scalar}].
 $$
 
-Only the first term has the numerical bound. The experiment samples
-the fresh prefix and chain code independently. Its setup supplies the
-other table entries, the adversary and the tail. Interpreting those
-entries as a random XOF requires the corresponding consistent stream law.
+`prefixLoss_lt` proves $r/M<2^{-264}$. The recovery probability
+remains a separate term.
+The game draws the fresh prefix and chain code independently. Setup
+supplies the table, adversary and tail.
 
 The [multiple-exposure game](../../../lean-vcv/HardenedMulti.lean)
-allows up to $k$ distinct hardened indices under one parent, interleaved
-with raw queries. Requesting the same child again returns the cached
-answer, including rejection. A new index beyond the budget terminates
-the game with `false`. The proof charges $k r/M$ for the whole random
-tape, even if some entries go unused, plus one probability of recovering
-a matching scalar from the full simulated transcript. The setup supplies
-a table and per-index tails. A random-XOF interpretation also needs
-consistent sampling and enough tail bytes for the queries. Descending
-to a new parent would require a different experiment.
+allows raw probes between requests for up to $k$ distinct hardened
+siblings. A repeated index reuses the cached answer, even a rejection.
+A new index beyond the budget ends the game with `false`. The bound
+charges $kr/M$ for all $k$ draws, including unused ones, plus one
+recovery probability for the whole simulated log.
 
-Try changing the index to a normal one. The parent xpub now suffices
-to compute the tweak. Given the child scalar, subtracting that tweak
-recovers the parent scalar. [`normal_recover_parent`](../../../lean/HardenedExtraction.lean)
-proves this different outcome.
+Setup supplies a tail per index. A random-XOF interpretation of either
+game requires consistent sampling and enough tail bytes for every
+probe. Neither game follows a path to a new parent.
+
+Now change `m/7'` to `m/7`. The xpub and index suffice to compute the
+normal tweak $t$. For a successful derivation with child scalar $z$,
+[`normal_recover_parent`](../../../lean/HardenedExtraction.lean#L252-L263)
+proves that $(z-t)\bmod n=d$.
 
 ## Follow a MuSig2 session
 
-Consider a Lightning peer that needs to send a public nonce before it
-knows the message. The [nonce transcript](../../../lean/MuSigNonceROM.lean)
-uses `musig/pre/nonce1` and `musig/pre/nonce2`. If the message is
-already fixed, it uses `musig/nonce1` and `musig/nonce2` and includes
-the message. Both slots use the same 32-byte seed. Distinct labels
-give them distinct addresses.
+A Lightning peer can send a nonce pair before it knows the message.
+In that case the [nonce transcript](../../../lean/MuSigNonceROM.lean)
+uses `musig/pre/nonce1` and `musig/pre/nonce2`. If the peer already
+knows the message, it includes the message and uses `musig/nonce1`
+and `musig/nonce2`. Both slots share a 32-byte seed. The labels give
+them distinct addresses.
 
-The [interactive game](../../../lean-vcv/MuSigInteractive.lean)
-lets a strategy choose each command from the replies so far.
+In the [interactive game](../../../lean-vcv/MuSigInteractive.lean),
+the strategy chooses each command from the public replies so far.
 
-| Command | What the caller learns | What happens to state |
+| Command | Reply | Effect |
 | --- | --- | --- |
-| `begin` | A handle and public pair, or rejection | A successful call appends a live handle. |
-| `probe` | The 98-byte response at a framed nonce address | A repeat reads the cached answer. |
-| `finish` | A partial signature or rejection | An existing handle is consumed, even on a wrong message or local pair. |
+| `begin` | A handle and public pair, or rejection | Success appends a live handle. |
+| `probe` | 98 bytes at a framed nonce address | A repeat reads the cached answer. |
+| `finish` | A partial signature or rejection | Consumes an existing handle, even if the message or local pair is wrong. |
 
-Try `begin` with a fixed message, then `finish` with a different message,
-then retry with the original one. The mismatch consumes the handle.
-[`play_preserves_spent`](../../../lean-vcv/MuSigInteractive.lean)
-shows that later commands can't make a spent handle live again.
+**Try it.** Start with an empty cache. A successful `begin` binds
+handle $h$ to message $m$. Call `finish` with $h$ and a different
+message, then retry with $m$ and the right pairs. Which call returns
+a share?
 
-There are two different comparisons. `play_eq_replacement` checks
-exact equality when the replacement samples only on cache misses.
+<details><summary>Show why</summary>
+
+Neither. In [`step`](../../../lean-vcv/MuSigInteractive.lean), the
+result of `attempt` selects the reply. Both replies consume $h$.
+
+```lean
+    let reply := match result with | some share => Reply.finished share | none => .rejected
+    pure (reply, st.consume h)
+```
+
+After the first call, `st.handles[h]?` returns `some none`. The slot
+exists, but its secrets are gone. The retry hits
+`finish_rejected_spent`. Even if we insert more commands before the
+retry, [`play_preserves_spent`](../../../lean-vcv/MuSigInteractive.lean)
+proves the slot stays spent. The induction step takes the first
+reachable reply and state, proves the handle is still spent, then
+applies the induction hypothesis to the remaining commands.
+
+```lean
+    obtain ⟨⟨reply, st'⟩, reached, mem⟩ := mem_support_bind_peel _ _ reach
+    exact ih _ _ (step_preserves_spent _ _ _ _ _ _ gone _ reached) mem
+```
+
+</details>
+
+### When can a fresh draw change a reply?
+
+If the replacement samples only on cache misses,
+[`play_eq_replacement`](../../../lean-vcv/MuSigInteractive.lean) proves
+exact equality of the reply and state distributions, even with repeated
+seeds. Now let every valid `begin` draw two new blocks and store both.
+Later probes can still read those blocks. The games can diverge if
+either address was already in the cache.
+
+Let $E$ be any event on the public replies. Start with a list of $q_0$
+addresses covering the cache. For $s$ commands,
 [`adaptive_transcript`](../../../lean-vcv/MuSigAdaptiveBound.lean)
-asks what changes if a valid Begin always draws two new blocks and
-writes both to the cache. For any event $E$ on the public replies,
+combines two inequalities using `.trans`.
 
 $$
-\left|\Pr_{\rm cached}[E]-\Pr_{\rm fresh}[E]\right|
+\left|\Pr_{\mathrm{cached}}[E]-\Pr_{\mathrm{fresh}}[E]\right|
+\leq \Pr[\text{a begin hits the prior list}]
 \leq \sum_{i=0}^{s-1}\frac{q_0+2i}{2^{256}}.
 $$
 
-Here $s$ counts commands, including probes and finishes. The initial
-list of $q_0$ addresses must cover the cache. Each command adds at
-most two addresses. The strategy fixes its request before the game
-samples a fresh independent seed. Each earlier address can match at
-most one seed across the two labels when the fields fit their framing.
-That's why the numerator doesn't have another factor of two.
+```lean
+  (transcript_gap sp secret strategy win steps history st seen log).trans
+    (adaptive_hit_bound sp secret strategy fits steps history st seen)
+```
 
-For three commands and an empty cache the bound is $(0+2+4)/2^{256}$.
-It can overcount. A Finish doesn't generate a pair. Probes after a
-Begin can still read both stored blocks in either game. The bound
-concerns prior-address hits and doesn't say a malicious co-signer
-can't forge an aggregate signature.
+Why count each earlier address only once for a pair? The strategy
+fixes its request before the game draws an independent seed. If each
+candidate field fits its 64-bit length prefix,
+[`same_request`](../../../lean/MuSigNonceROM.lean) fixes both slot and
+seed for a matching address. So each entry can match at most one
+of the $2^{256}$ seeds across both slots, as
+[`prior_hit_bound`](../../../lean-vcv/MuSigFreshBound.lean) proves.
+
+Each command adds at most two addresses. For our three commands the
+bound gives $(0+2+4)/2^{256}$, even though neither `finish` generates
+a pair. Probes also count toward $s$. The bound covers prior-address
+hits. It doesn't establish unforgeability against a malicious co-signer.
 
 ### What if the same pair signs more than once?
 
-[`ShareRow.equation`](../../../lean-vcv/MuSigShare.lean) starts with
-an accepted `checkShare` at a specified slot. For signer point $P$
-and public nonce pair $(U,V)$, undoing the aggregate nonce sign gives
+Take a share that passes `checkShare` at a slot with signer point $P$
+and public pair $(U,V)$. Let $b_i$ be the nonce binding coefficient.
+To undo the aggregate nonce sign, multiply **both** the raw response
+and the weighted challenge by that sign, giving $y_i$ and $c_i$.
+The roster weight already includes the aggregate key sign.
+[`ShareRow.equation`](../../../lean-vcv/MuSigShare.lean) gives
 
 $$
 y_i G=U+b_i V+c_i P.
 $$
 
-Here $b_i$ is the nonce binding coefficient. Apply the nonce sign to
-**both** the response $y_i$ and the weighted challenge $c_i$ when
-forming the row. The roster weight already includes the aggregate
-key sign. Subtract two rows with the same $b_i$ and different $c_i$
-and both nonce points cancel. For three rows, the proof instead
-requires a nonzero determinant of the rows $(1,b_i,c_i)$.
+Subtract two accepted rows for the same $P,U,V$. In
+[`ShareRow.subtract`](../../../lean-vcv/MuSigShare.lean), `rw` substitutes
+both equations and `abel` cancels $U$.
 
-`ShareFork.success_le_dlog` converts a public-key-only algorithm
-producing such a triple into a discrete-log solver. The supplied rows
-must pass the share checks. The theorem doesn't show how to obtain
-three rows, supply a signing oracle, or check how the supplied rosters
-and rounds were constructed.
+```lean
+  rw [sub_smul, equation hb, equation ha, sub_smul, sub_smul]
+  abel
+```
+
+$$
+(y_2-y_1)G=(b_2-b_1)V+(c_2-c_1)P.
+$$
+
+If $b_2=b_1$, the $V$ term vanishes too. We need $c_2\ne c_1$ to
+divide by the remaining coefficient. With three rows, the proof
+instead requires a nonzero determinant of the rows $(1,b_i,c_i)$.
+
+[`ShareFork.success_le_dlog`](../../../lean-vcv/MuSigShare.lean)
+turns an algorithm that produces such an accepting triple given only
+the public key into a discrete-log solver. The theorem supplies no
+signing oracle or method for obtaining those rows. It doesn't check
+how the supplied rosters and rounds were constructed.
 
 ## Replay and check the boundary
 
-From the repository root run
+From `lean-vcv`, compare the two HD theorems. Look for the sibling
+budget in the second statement. Then check which axioms Lean used.
 
 ```sh
-cd lean-vcv
-lake build Security
+lake env lean --stdin <<'EOF'
+import Security
+open P521.Spec
+#check HDOracle.hardened_162
+#check HDOracle.Multi.hardened_162
+#print axioms SchnorrAdapter.wire_euf_cma
+#print axioms HDOracle.Multi.hardened_162
+#print axioms Security.MuSig.adaptive_transcript
+#print axioms Security.MuSig.ShareFork.success_le_dlog
+EOF
 ```
 
 The [manifest](../../../lean-vcv/lake-manifest.json) pins VCVio and

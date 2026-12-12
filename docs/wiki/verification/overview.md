@@ -331,7 +331,7 @@ that suffix. The statement covers any nine words, so inputs above
 
 Combining these results gives the complete `ReduceWide` byte contract.
 For every 98-byte input $b$, the returned 66 bytes equal
-$\operatorname{be}_{66}(\operatorname{num}(b) \bmod n)$. The expansion callback and
+$\mathrm{be}_{66}(\mathrm{num}(b) \bmod n)$. The expansion callback and
 the conversion of the result slice to a fixed array still need proofs.
 
 The [reader proof](../../../lean-goose/Decode.lean) follows the two
