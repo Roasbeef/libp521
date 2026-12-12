@@ -165,7 +165,10 @@ for the assumptions and input ranges behind the entries below.
 
 - `WithKnownSigners` has [`wp_known_signers`](../../../lean-goose/SessionOptions.lean) for the captured slice header.
 - `Context.NumRegisteredSigners` has [`wp_num_signers`](../../../lean-goose/SessionRead.lean).
-- Translated with proof open — `NewContext`, `Context.CombinedKey`, `Context.PubKey`, `Context.SigningKeys`.
+- `Context.CombinedKey` has [`wp_combined_nil` and `wp_combined_key`](../../../lean-goose/ContextKeys.lean) for nil, empty and populated contexts under array equality and slice conversion.
+- `Context.PubKey` has [`wp_context_key`](../../../lean-goose/ContextKeys.lean) for a valid signer with a finite product, under array equality.
+- `Context.SigningKeys` has [`wp_signing_keys`](../../../lean-goose/ContextKeys.lean) for fixed-width keys under array equality and slice conversion.
+- Translated with proof open — `NewContext`.
 
 ### [session.go](../../../schnorr/musig2/session.go)
 
@@ -174,4 +177,6 @@ for the assumptions and input ranges behind the entries below.
 - `Session.NumRegisteredNonces`, `Session.peer` and `Session.FinalSig` have [`wp_num_nonces`, `wp_peer` and `wp_final_sig`](../../../lean-goose/SessionRead.lean). The same file proves `peer_bounds` and `peer_distinct`.
 - `Session.Sign` has [`wp_sign_consumed`, `wp_sign_incomplete` and `wp_sign_ready`](../../../lean-goose/Consume.lean). For a valid slot, [`wp_sign_from_start`](../../../lean-goose/SignFromStart.lean) instantiates the relational proof with the returned `NonceCalls` contract, a canonical weight and fixed-width nonce pairs. Building this state in `NewSession` remains open.
 - `Session.RegisterPubNonce` has [`wp_register`](../../../lean-goose/Register.lean) under the count and ownership preconditions, array equality and slice conversion. It uses the [lookup proofs](../../../lean-goose/Search.lean) for the locally generated slice bodies.
-- Translated with proof open — `PartialSignature.Encode`, `PartialSignature.Decode`, `Context.NewSession`, `Session.CombineSig`.
+- `PartialSignature.Encode` has [`wp_partial_encode`](../../../lean-goose/PartialIO.lean) under the caller's `WriteOnce` contract.
+- `PartialSignature.Decode` has [`wp_partial_decode`](../../../lean-goose/PartialIO.lean) under Perennial's reader contract and field equality.
+- Translated with proof open — `Context.NewSession`, `Session.CombineSig`.

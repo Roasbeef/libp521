@@ -30,6 +30,8 @@ import PublicNonce
 import SessionInit
 import Consume
 import SignFromStart
+import ContextKeys
+import PartialIO
 import NonceGuard
 import Start
 import NonceGen
@@ -52,6 +54,9 @@ run_cmd do
       ``Perennial.wp_musig_init, ``Perennial.wp_sign_consumed,
       ``Perennial.wp_sign_incomplete, ``Perennial.wp_sign_ready,
       ``Perennial.wp_sign_relation, ``Perennial.wp_sign_from_start,
+      ``Perennial.wp_partial_encode, ``Perennial.wp_partial_decode,
+      ``Perennial.wp_combined_nil, ``Perennial.wp_combined_key,
+      ``Perennial.wp_context_key, ``Perennial.wp_signing_keys,
       ``Perennial.wp_customNonce, ``Perennial.wp_known_signers,
       ``Perennial.wp_nonce_reader, ``Perennial.wp_with_message,
       ``Perennial.wp_num_signers, ``Perennial.wp_final_sig, ``Perennial.wp_num_nonces,

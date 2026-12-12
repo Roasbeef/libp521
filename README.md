@@ -168,6 +168,10 @@ array equality and slice conversion remain assumptions. The
 from open work such as child derivation.
 
 Goose now [translates all 115 named library functions and methods](docs/wiki/verification/coverage.md).
+The [context proofs](lean-goose/ContextKeys.lean) follow the local,
+aggregate and ordered signer keys. The [share I/O proofs](lean-goose/PartialIO.lean)
+check writer errors and short writes, and show that a failed decode
+leaves the previous share intact under the caller I/O contracts.
 The [MuSig2 session proofs](lean-goose/SessionRead.lean) cover peer
 indexing, nonce counts and the final signature pointer. The
 [nonce encoding proof](lean-goose/PublicNonce.lean) checks the two

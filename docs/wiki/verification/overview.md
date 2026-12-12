@@ -664,6 +664,35 @@ the failure condition on error. A later combination proof also needs
 its own share of the keys and weights. Constructing this state and
 distributing those shares in `NewSession` remains open.
 
+### Which keys a context returns
+
+The [context proofs](../../../lean-goose/ContextKeys.lean) separate
+a missing roster from an invalid aggregate key. `CombinedKey` checks
+the roster length before lifting the cached x coordinate. `PubKey`
+dereferences the local result, so its proof requires a valid secret
+and a finite fixed-base product. `SigningKeys` returns the entries in
+registration order. Each valid entry owns a separate public key.
+A malformed entry yields a nil pointer because Go discards that
+parser error. The input roster stays unchanged.
+
+### What happens on a partial signature I/O error
+
+The [encoding proof](../../../lean-goose/PartialIO.lean) gives the
+caller's writer the 66 response bytes once. The local `WriteOnce`
+contract requires the same bytes back and lets the caller specify
+what the count and error mean for its own state. A writer error
+passes through even if the count differs from 66. With a nil error,
+any count other than 66 returns the value of `io.ErrShortWrite`.
+
+The decoder uses the pinned proof of `io.ReadFull`. It assumes a
+reader satisfying `io.readerOk` for each remaining buffer length,
+the initialized I/O globals and field equality for the range check.
+A read error passes through unchanged. After a complete read, a
+value at or above the group order returns `noncanonical response`.
+Only a complete, canonical response replaces the old share. These
+are partial correctness results. They do not guarantee progress
+for a reader that keeps returning zero bytes and a nil error.
+
 ### How Go builds the signing round
 
 [`wp_session`](../../../lean-goose/SigningRound.lean) follows the
@@ -811,11 +840,11 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Forty have conditional results.
-Fourteen need array equality alone and one needs the expansion callback
-alone. Fifteen need both array equality and slice conversion. Three need
+stated input and semantics assumptions. Forty-five have conditional results.
+Fifteen need array equality alone and one needs the expansion callback
+alone. Seventeen need both array equality and slice conversion. Three need
 both the callback and slice conversion. Six need all three.
-One requires the callback resources from `Start`. The remaining 17 translated
+One requires the callback resources from `Start`. Two depend on the caller I/O contracts, one of which also needs field equality. The remaining 12 translated
 bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
