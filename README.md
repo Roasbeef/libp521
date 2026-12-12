@@ -236,6 +236,10 @@ checks both commitments, rejects a duplicate pair and updates the
 next peer slot under the equality and conversion assumptions.
 The [roster invariant](lean-goose/Roster.lean) shows that successful
 registrations preserve earlier pairs and skip the local signer.
+The [share invariant](lean-goose/ShareRoster.lean) follows responses
+in peer order. The [signing](lean-goose/SignRoster.lean) and
+[collection](lean-goose/CollectRoster.lean) proofs retain read access
+to the same public keys and coefficients across calls.
 The [round proof](lean-goose/SigningRound.lean) follows both nonce
 sums, the binding hash and the challenge under the expansion, equality
 and slice conversion assumptions.

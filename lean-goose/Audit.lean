@@ -36,6 +36,7 @@ import NewPrivateKey
 import SignPublic
 import SignWire
 import Roster
+import CollectRoster
 import NewSession
 import NewContext
 import Group
@@ -85,6 +86,9 @@ run_cmd do
       ``Perennial.NonceRoster.register_wire,
       ``Perennial.NonceRoster.full,
       ``Perennial.NonceRoster.sign_inputs,
+      ``Perennial.signed_roster, ``Perennial.ShareRoster.submit,
+      ``Perennial.ShareRoster.full, ``Perennial.ShareRoster.collected,
+      ``Perennial.freeze_roster, ``Perennial.wp_sign_roster, ``Perennial.wp_collect_roster,
       ``Perennial.wp_newSession,
       ``Perennial.rosterOrder,
       ``Perennial.wp_newContext,

@@ -801,8 +801,14 @@ When the count equals the roster length, `NonceRoster.full` identifies
 the registration count for every nonlocal slot. `sign_inputs` supplies
 the nonce widths and share index bound for an equally sized share
 slice. These are facts about the list updates in the Go proofs.
-Distributing the permissions across calls and proving a complete
-session trace remain open.
+
+[`freeze_roster`](../../../lean-goose/SignRoster.lean) turns ownership
+of the public keys and coefficients into permanent read access.
+`wp_sign_roster` uses that access and the callback contract for the
+same permissions. It preserves both lists on success and failure.
+On success the local response occupies the signer's slot. A failed
+attempt consumes the callback and leaves the response list unchanged.
+The proof starts with a full nonce list and a live callback.
 
 ### How Go constructs a signing session
 
@@ -1132,7 +1138,12 @@ parse replaces the cached signature. The proof tracks these writes
 and preserves the caller’s share. It needs a read share of the keys
 and weights, full ownership of the nonce and response slices and the
 132-byte conversion in addition to the internal verifier’s premises.
-Establishing these resources from session construction remains open.
+[`wp_collect_roster`](../../../lean-goose/CollectRoster.lean) uses the
+read permissions from signing. It preserves the [share order](../../../lean-goose/ShareRoster.lean)
+after each submission, including a rejected last response. In a full
+round each nonlocal position has the same peer index in the nonce
+and share lists. The ordering alone says nothing about who sent a
+share. A complete trace starting at session construction remains open.
 
 ### How the signing closure checks for reuse
 
