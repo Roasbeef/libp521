@@ -1,8 +1,8 @@
 import MuSigRawFork
 
 /-!
-Give the player and live signer one byte table for challenge queries.
-The nonce cache is still a separate interface. Roster construction
+Share the byte table among the peer, signer and verifier. The signer
+can also use it for both nonce slots. Roster construction
 and the nonce binding coefficient still use the fixed profile.
 -/
 namespace P521.Spec.Security.MuSig.Live.RawChallenge
@@ -83,23 +83,116 @@ def Peer.bounded (a : Peer sp tail σ) (q qOut : Nat) : Prop :=
   (∀ log mem, (a.act log mem).IsQueryBoundP (charge sp.id tail) q) ∧
   (∀ log mem, (a.output log mem).IsQueryBoundP (charge sp.id tail) qOut)
 
+/-- A query for another purpose or encoded output length cannot
+    consume a challenge slot, even with an arbitrary payload. -/
+theorem other_domain (id label : String) (width : Nat) (parts : List Bytes)
+    (short : (text label).size < 2^64) (fits : width < 2^64)
+    (away : label ≠ "schnorr/challenge" ∨ width ≠ 98) :
+    route id (Security.query id width label parts) = none := by
+  cases h : route id (Security.query id width label parts) with
+  | none => rfl
+  | some c =>
+    have same := route_sound h
+    unfold address at same
+    have eq := domain_inj short (by decide) fits (by decide) same.symm
+    exact (away.elim (fun ne => ne eq.1) (fun ne => ne eq.2)).elim
+
+/-- The separate cache recovers the earlier nonce experiment. In shared
+    mode every nonce and challenge request goes to the peer's byte table. -/
+inductive NonceSource where
+  | separate (algorithm : NonceAlgorithm)
+  | shared
+
+def nonceDraw (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
+    OracleComp (Source tail) Draw :=
+  (fun v : Raw tail => v.1) <$>
+    (liftM ((Source tail).query (.inr (Security.query id 98 (label m j) parts))) :
+      OracleComp (Source tail) _)
+
+theorem nonce_cost (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
+    (nonceDraw tail id m j parts).IsQueryBoundP (charge id tail) 0 := by
+  have away := other_domain id (label m j) 98 parts
+    (by cases m <;> cases j <;> simp only [label] <;> decide) (by decide)
+    (.inl (by cases m <;> cases j <;> simp only [label] <;> decide))
+  simp [nonceDraw,charge,SchnorrRoute.chargeRaw,onCell,away]
+
+private instance validSession (s : Session) : Decidable s.valid := by
+  unfold Session.valid
+  infer_instance
+
+/-- Keep the nonce cache in State untouched. The surrounding byte
+    oracle remembers both answers, even when a residue is zero. -/
+def install (st : State) : Option Secrets → Reply × State
+  | none => (.rejected,st)
+  | some t => (.began st.handles.length t.pair,{st with handles := st.handles ++ [some t]})
+
+def beginShared (tail : Nat) (id : String) (d : Nat) (g : Roster) (i : Nat)
+    (m : Option Bytes) (st : State) : OracleComp (Source tail) (Reply × State) :=
+  match st.seeds with
+  | [] => pure (.rejected,st)
+  | u :: more => do
+    let s : Session := ⟨g,i,d,m,be 32 u.val⟩
+    let next := {st with seeds := more}
+    if s.valid then
+      let x ← nonceDraw tail id m .first s.fields
+      let y ← nonceDraw tail id m .second s.fields
+      return install next (sampled s x y)
+    else return (.rejected,next)
+
+theorem begin_cost (tail : Nat) (id : String) (d : Nat) (g : Roster) (i : Nat)
+    (m : Option Bytes) (st : State) :
+    (beginShared tail id d g i m st).IsQueryBoundP (charge id tail) 0 := by
+  unfold beginShared
+  split
+  · simp
+  dsimp only
+  split
+  · apply isQueryBoundP_bind (m := 0) (nonce_cost _ _ _ _ _)
+    intro x _
+    apply isQueryBoundP_bind (m := 0) (nonce_cost _ _ _ _ _)
+    simp
+  · simp
+
+def respond (tail : Nat) (nonce : NonceSource) (sp : Profile) (d : Nat)
+    (cmd : Command) (st : State) : OracleComp (Source tail) (Reply × State) :=
+  match nonce, cmd with
+  | .separate alg, _ => simulateQ (view sp.id tail) (execute alg sp d cmd st)
+  | .shared, .begin g i m => beginShared tail sp.id d g i m st
+  | .shared, .probe m j parts => do
+    let x ← nonceDraw tail sp.id m j parts
+    return (.answer (be 98 x.val),st)
+  | .shared, .finish .. => simulateQ (view sp.id tail) (execute run sp d cmd st)
+
+theorem respond_cost (tail : Nat) (nonce : NonceSource) (sp : Profile) (d : Nat)
+    (cmd : Command) (st : State) :
+    (respond tail nonce sp d cmd st).IsQueryBoundP (charge sp.id tail) 1 := by
+  cases nonce with
+  | separate alg => exact view_cost _ _ _ _ (execute_cost alg sp d cmd st)
+  | shared =>
+    cases cmd with
+    | begin g i m => exact (begin_cost tail sp.id d g i m st).mono (by decide)
+    | probe m j parts =>
+      simp only [respond,bind_pure_comp,isQueryBoundP_map_iff]
+      exact (nonce_cost tail sp.id m j parts).mono (by decide)
+    | finish h m pairs => exact view_cost _ _ _ _ (execute_cost run sp d (.finish h m pairs) st)
+
 /-- Reuse the same slot, seed and share checks as the scalar game. -/
-def sessions (nonce : NonceAlgorithm) (sp : Profile) (d : Nat) (a : Peer sp tail σ) :
+def sessions (nonce : NonceSource) (sp : Profile) (d : Nat) (a : Peer sp tail σ) :
     Nat → History → σ → State → OracleComp (Source tail) (History × σ)
   | 0, log, mem, _ => pure (log,mem)
   | steps+1, log, mem, st => do
     let (cmd,mem') ← a.act log mem
     let u ← simulateQ (view sp.id tail) (liftComp ($ᵗ Seed : ProbComp Seed) World)
-    let (r,next) ← simulateQ (view sp.id tail) (execute nonce sp d cmd {st with seeds := [u]})
+    let (r,next) ← respond tail nonce sp d cmd {st with seeds := [u]}
     sessions nonce sp d a steps ((cmd,r) :: log) mem' next
 
-def submit (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
+def submit (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
     (a : Peer sp tail σ) (steps : Nat) : ByteProgram tail sp (compressed d.val.val) := do
   let (log,mem) ← sessions nonce sp d.val.val a steps [] a.initial ⟨∅,[],[]⟩
   let out ← a.output log mem
   return parse sp (compressed d.val.val) scope log out
 
-private theorem sessions_cost (nonce : NonceAlgorithm) (sp : Profile) (d : Nat) (a : Peer sp tail σ)
+private theorem sessions_cost (nonce : NonceSource) (sp : Profile) (d : Nat) (a : Peer sp tail σ)
     (steps q : Nat) (cost : ∀ log mem, (a.act log mem).IsQueryBoundP (charge sp.id tail) q)
     (log : History) (mem : σ) (st : State) :
     (sessions nonce sp d a steps log mem st).IsQueryBoundP (charge sp.id tail) (steps*(q+1)) := by
@@ -111,11 +204,11 @@ private theorem sessions_cost (nonce : NonceAlgorithm) (sp : Profile) (d : Nat) 
     rintro ⟨cmd,mem'⟩ _
     apply isQueryBoundP_bind (view_cost _ _ _ _ (nmaHashQueryBound_liftComp_zero Bytes _))
     intro u _
-    apply isQueryBoundP_bind (view_cost _ _ _ _ (execute_cost _ _ _ _ _))
+    apply isQueryBoundP_bind (respond_cost _ _ _ _ _ _)
     rintro ⟨r,next⟩ _
     exact ih _ _ _
 
-theorem submit_cost (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
+theorem submit_cost (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
     (a : Peer sp tail σ) (steps q qOut : Nat) (cost : a.bounded q qOut) :
     (submit nonce sp d scope a steps).IsQueryBoundP (charge sp.id tail) (steps*(q+1)+qOut) := by
   apply isQueryBoundP_bind (sessions_cost _ _ _ _ _ _ cost.1 _ _ _)
@@ -125,7 +218,7 @@ theorem submit_cost (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (s
 
 /-- Keep the actual byte cache and the fork's scalar table between
     sessions and the peer's final output. Both belong to one run. -/
-def historyOf (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
+def historyOf (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
     (a : Peer sp tail σ) (steps : Nat) (x : Trace) : Prop :=
   ∃ past memory, ∃ c : Candidate sp (compressed d.val.val), ∃ s t next last e,
     (((past,memory),s),t) ∈ support ((simulateQ handler ((simulateQ (adapter sp.id tail)
@@ -137,7 +230,7 @@ def historyOf (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope :
     (e,(x.roCache,x.queryLog)) ∈ support
       ((Fork.roImpl Bytes Commitment Scalar x.target).run last)
 
-private theorem recover (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
+private theorem recover (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
     (a : Peer sp tail σ) (steps : Nat) (x : Trace)
     (mem : x ∈ support (main (wrap (compile sp.id (submit nonce sp d scope a steps)))))
     (valid : x.verified = true) : historyOf nonce sp d scope a steps x := by
@@ -162,7 +255,7 @@ private theorem recover (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key
     obtain ⟨bytes,free⟩ := parse_exact parsed
     exact ⟨past,memory,c,s,t,next,last,e,hp,bytes.symm ▸ ho,free,rfl,he⟩
 
-theorem raw_live_bound (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
+theorem raw_live_bound (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
     (a : Peer sp tail σ) (steps q qOut : Nat) (budget : a.bounded q qOut) :
     let p := submit nonce sp d scope a steps
     let queries := steps*(q+1)+qOut
@@ -201,13 +294,13 @@ def fromPlayer (tail : Nat) (a : Player sp) : Peer sp tail Unit where
 
 private theorem sessions_view (nonce : NonceAlgorithm) (sp : Profile) (d : Nat)
     (tail : Nat) (a : Player sp) (steps : Nat) (log : History) (mem : Unit) (st : State) :
-    sessions nonce sp d (fromPlayer tail a) steps log mem st =
+    sessions (.separate nonce) sp d (fromPlayer tail a) steps log mem st =
       (fun past => (past,())) <$> simulateQ (view sp.id tail) (interact nonce sp d a steps log st) := by
   induction steps generalizing log st with
   | zero => simp [sessions,interact]
   | succ steps ih =>
     rw [sessions,interact,simulateQ_bind,map_bind]
-    simp only [fromPlayer,bind_map_left]
+    simp only [fromPlayer,bind_map_left,respond]
     apply bind_congr
     intro cmd
     rw [simulateQ_bind,map_bind]
@@ -220,7 +313,7 @@ private theorem sessions_view (nonce : NonceAlgorithm) (sp : Profile) (d : Nat)
 
 theorem submit_view (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key)
     (scope : Scope) (tail : Nat) (a : Player sp) (steps : Nat) :
-    (submit nonce sp d scope (fromPlayer tail a) steps >>= verifyBytes sp.id tail) =
+    (submit (.separate nonce) sp d scope (fromPlayer tail a) steps >>= verifyBytes sp.id tail) =
       simulateQ (view sp.id tail) (program nonce sp d scope a steps >>= check) := by
   rw [submit,sessions_view,program,simulateQ_bind,simulateQ_bind]
   simp only [bind_map_left,bind_assoc,pure_bind,simulateQ_bind,simulateQ_pure,verification_read,fromPlayer]
@@ -250,6 +343,111 @@ theorem view_fixed (id : String) (stream : Bytes → Raw tail) {α : Type}
     rw [eq]
     exact bind_congr ih
 
+/-- A reference execution calls the draft's start and attempt. A probe
+    asks the same fixed profile for the exact framed input. -/
+def directNonce : NonceAlgorithm := fun sp s cache =>
+  pure (start sp s.group s.index s.secret s.message s.fresh,cache)
+
+def directStep (sp : Profile) (d : Nat) (cmd : Command) (st : State) : ProbComp (Reply × State) :=
+  match cmd with
+  | .probe m j parts => pure (.answer (sp.expand (Security.query sp.id 98 (label m j) parts) 98),st)
+  | _ => step directNonce sp d cmd st
+
+private theorem draw_fixed (stream : Bytes → Raw tail) (id : String)
+    (m : Option Bytes) (j : Slot) (parts : List Bytes) :
+    simulateQ (streamHandler stream) (nonceDraw tail id m j parts) =
+      pure (stream (Security.query id 98 (label m j) parts)).1 := by
+  simp [nonceDraw,streamHandler]
+
+theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
+    (cmd : Command) (st : State) :
+    let sp := streamProfile id stream
+    simulateQ (streamHandler stream) (respond tail .shared sp d cmd st) =
+      directStep sp d cmd st := by
+  intro sp
+  cases cmd with
+  | probe m j parts =>
+    simp only [respond,directStep,simulateQ_bind,draw_fixed,pure_bind,simulateQ_pure]
+    simp [sp,streamProfile,SchnorrRoute.prefix98]
+  | finish h m pairs =>
+    change simulateQ _ (simulateQ (view id tail) (execute run sp d (.finish h m pairs) st)) = _
+    rw [view_fixed,execute_fixed]
+    rfl
+  | begin g i m =>
+    cases hs : st.seeds with
+    | nil => simp [respond,beginShared,directStep,step,hs]
+    | cons u more =>
+      let s : Session := ⟨g,i,d,m,be 32 u.val⟩
+      by_cases valid : s.valid
+      · have same := start_eq_sampled sp valid (stream (s.request id .first)).1
+          (stream (s.request id .second)).1
+          (by simp [sp,streamProfile,SchnorrRoute.prefix98])
+          (by simp [sp,streamProfile,SchnorrRoute.prefix98])
+        dsimp only [s] at valid same
+        simp only [respond,beginShared,directStep,step,hs,valid,ite_true,simulateQ_bind,
+          draw_fixed,pure_bind,simulateQ_pure,directNonce,same]
+        simp only [Session.request,show sp.id = id from rfl]
+        split <;> rename_i h <;> rw [h] <;> rfl
+      · dsimp only [s] at valid
+        simp [respond,beginShared,directStep,step,hs,valid]
+
+/-- Replay an adaptive peer against the draft, with the same fixed
+    stream for its private reads and all protocol computations. -/
+def directSessions (id : String) (stream : Bytes → Raw tail) (d : Nat)
+    (a : Peer (streamProfile id stream) tail σ) :
+    Nat → History → σ → State → ProbComp (History × σ)
+  | 0, log, mem, _ => pure (log,mem)
+  | steps+1, log, mem, st => do
+    let (cmd,mem') ← simulateQ (streamHandler stream) (a.act log mem)
+    let u ← $ᵗ Seed
+    let (r,next) ← directStep (streamProfile id stream) d cmd {st with seeds := [u]}
+    directSessions id stream d a steps ((cmd,r) :: log) mem' next
+
+theorem shared_sessions_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
+    (a : Peer (streamProfile id stream) tail σ) (steps : Nat)
+    (log : History) (mem : σ) (st : State) :
+    simulateQ (streamHandler stream)
+      (sessions .shared (streamProfile id stream) d a steps log mem st) =
+        directSessions id stream d a steps log mem st := by
+  induction steps generalizing log mem st with
+  | zero => simp [sessions,directSessions]
+  | succ steps ih =>
+    rw [sessions,directSessions,simulateQ_bind]
+    apply bind_congr
+    rintro ⟨cmd,mem'⟩
+    have coins : simulateQ (streamHandler stream)
+        (simulateQ (view id tail) (liftComp ($ᵗ Seed : ProbComp Seed) World)) =
+        ($ᵗ Seed : ProbComp Seed) := by
+      rw [view_fixed,fixed,QueryImpl.simulateQ_add_liftComp_left,simulateQ_ofLift_eq_self]
+    rw [simulateQ_bind]
+    change (simulateQ _ (simulateQ (view id tail) _) >>= _) = _
+    rw [coins]
+    apply bind_congr
+    intro u
+    rw [simulateQ_bind,shared_step_fixed]
+    apply bind_congr
+    rintro ⟨r,next⟩
+    exact ih _ _ _
+
+/-- The equality covers the peer's final private reads, the freshness
+    check and the verifier. All of them use the same fixed stream. -/
+theorem shared_trial (id : String) (stream : Bytes → Raw tail) (d : Forgery.Key)
+    (scope : Scope) (a : Peer (streamProfile id stream) tail σ) (steps : Nat) :
+    let sp := streamProfile id stream
+    simulateQ (streamHandler stream)
+      (submit .shared sp d scope a steps >>= verifyBytes id tail) = (do
+        let (log,mem) ← directSessions id stream d.val.val a steps [] a.initial ⟨∅,[],[]⟩
+        let out ← simulateQ (streamHandler stream) (a.output log mem)
+        simulateQ (fixed sp) (check (parse sp (compressed d.val.val) scope log out))) := by
+  intro sp
+  rw [submit,bind_assoc,simulateQ_bind,shared_sessions_fixed]
+  apply bind_congr
+  rintro ⟨log,mem⟩
+  simp only [bind_assoc,pure_bind,simulateQ_bind]
+  apply bind_congr
+  intro out
+  rw [← verification_read,view_fixed]
+
 /-- This equality is pointwise in the entire stream. It makes no
     distributional assumption about a concrete XOF. -/
 theorem raw_trial (id : String) (stream : Bytes → Raw tail)
@@ -257,26 +455,12 @@ theorem raw_trial (id : String) (stream : Bytes → Raw tail)
     (d : Forgery.Key) (plan : Plan (streamProfile id stream)) :
     let sp := streamProfile id stream
     simulateQ (streamHandler stream)
-      (submit nonce sp d scope (fromPlayer tail (plain plan)) steps >>= verifyBytes sp.id tail) =
+      (submit (.separate nonce) sp d scope (fromPlayer tail (plain plan)) steps >>= verifyBytes sp.id tail) =
         Forgery.trial sp nonce scope steps (d,plan) := by
   intro sp
   rw [submit_view]
   change simulateQ _ (simulateQ (view id tail) _) = _
   rw [view_fixed,trial_fixed]
-
-/-- A query for another purpose or encoded output length cannot
-    consume a challenge slot, even with an arbitrary payload. -/
-theorem other_domain (id label : String) (width : Nat) (parts : List Bytes)
-    (short : (text label).size < 2^64) (fits : width < 2^64)
-    (away : label ≠ "schnorr/challenge" ∨ width ≠ 98) :
-    route id (Security.query id width label parts) = none := by
-  cases h : route id (Security.query id width label parts) with
-  | none => rfl
-  | some c =>
-    have same := route_sound h
-    unfold address at same
-    have eq := domain_inj short (by decide) fits (by decide) same.symm
-    exact (away.elim (fun ne => ne eq.1) (fun ne => ne eq.2)).elim
 
 open MeasureTheory
 
@@ -293,7 +477,7 @@ def drawPeer (keys : ProbComp Forgery.Key) {q qOut : Nat}
 /-- Use the same key and private setup for the two paths. Apply
     Jensen to the per-setup success probability after deducting the
     wide reduction cost, with subtraction truncated at zero. -/
-theorem raw_averaged_bound (nonce : NonceAlgorithm) (sp : Profile) (scope : Scope)
+theorem raw_averaged_bound (nonce : NonceSource) (sp : Profile) (scope : Scope)
     (steps q qOut : Nat) (keys : ProbComp Forgery.Key)
     (choose : Bytes → ProbComp (BoundedPeer sp tail q qOut σ)) :
     letI : MeasurableSpace (Forgery.Key × BoundedPeer sp tail q qOut σ) := ⊤

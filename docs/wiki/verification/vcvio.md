@@ -1924,6 +1924,9 @@ import MuSigRawLive
 open P521.Spec.Security.MuSig.Live.RawChallenge
 #print game
 #check raw_trial
+#check shared_trial
+#print axioms shared_step_fixed
+#print axioms shared_trial
 #print drawPeer
 #check raw_averaged_bound
 #print axioms compiled_check
@@ -1931,14 +1934,99 @@ open P521.Spec.Security.MuSig.Live.RawChallenge
 #print axioms raw_averaged_bound
 ```
 
+#### What if Bob guesses a nonce input?
+
+Suppose Bob reads a prefix at the exact input Alice will use for her
+first nonce. The input includes the seed and secret scalar. Here we
+ask what happens **if** the inputs agree. We have yet to bound how
+often Bob can arrange that event in this game.
+
+With `.shared`, Bob's raw read, a later `Probe` and Alice's `Begin`
+all consult the same byte table. Write $X(q)$ for the stored answer
+at address $q$. For slots $j=1,2$ the signer computes
+
+```math
+k_j = \mathrm{int}(X(q_j)[0:98]) \bmod n.
+```
+
+Which bytes can Bob read if the first scalar reduces to zero?
+Both responses stay in the table. The code reads the second slot
+before `sampled` checks the residues. Rejection creates no handle.
+
+```lean
+def beginShared (tail : Nat) (id : String) (d : Nat) (g : Roster) (i : Nat)
+    (m : Option Bytes) (st : State) : OracleComp (Source tail) (Reply × State) :=
+  match st.seeds with
+  | [] => pure (.rejected,st)
+  | u :: more => do
+    let s : Session := ⟨g,i,d,m,be 32 u.val⟩
+    let next := {st with seeds := more}
+    if s.valid then
+      let x ← nonceDraw tail id m .first s.fields
+      let y ← nonceDraw tail id m .second s.fields
+      return install next (sampled s x y)
+    else return (.rejected,next)
+```
+
+<details>
+<summary>Why did the challenge budget stay the same?</summary>
+
+The four nonce labels cannot parse as a challenge, even if the
+payload contains the bytes of an otherwise valid challenge. The
+budget counts only canonical challenge reads. A nonce query really
+does read bytes, and their wide reduction stays in the experiment.
+
+```lean
+theorem nonce_cost (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
+    (nonceDraw tail id m j parts).IsQueryBoundP (charge id tail) 0 := by
+  have away := other_domain id (label m j) 98 parts
+    (by cases m <;> cases j <;> simp only [label] <;> decide) (by decide)
+    (.inl (by cases m <;> cases j <;> simp only [label] <;> decide))
+  simp [nonceDraw,charge,SchnorrRoute.chargeRaw,onCell,away]
+```
+
+</details>
+
+Now compare the two fixed-stream results. `raw_trial` keeps the
+earlier nonce cache and recovers the reply-only game. In shared
+mode, `shared_step_fixed` identifies each reply and the updated state
+with the draft's `start` and `attempt` or a direct profile read.
+`shared_sessions_fixed` carries that equality through Bob's adaptive
+commands, including his private memory. Finally, `shared_trial`
+includes his last reads and the verifier.
+
+<details>
+<summary>Follow the last read in the fixed-stream proof</summary>
+
+```lean
+theorem shared_trial (id : String) (stream : Bytes → Raw tail) (d : Forgery.Key)
+    (scope : Scope) (a : Peer (streamProfile id stream) tail σ) (steps : Nat) :
+    let sp := streamProfile id stream
+    simulateQ (streamHandler stream)
+      (submit .shared sp d scope a steps >>= verifyBytes id tail) = (do
+        let (log,mem) ← directSessions id stream d.val.val a steps [] a.initial ⟨∅,[],[]⟩
+        let out ← simulateQ (streamHandler stream) (a.output log mem)
+        simulateQ (fixed sp) (check (parse sp (compressed d.val.val) scope log out))) := by
+  intro sp
+  rw [submit,bind_assoc,simulateQ_bind,shared_sessions_fixed]
+  apply bind_congr
+  rintro ⟨log,mem⟩
+  simp only [bind_assoc,pure_bind,simulateQ_bind]
+  apply bind_congr
+  intro out
+  rw [← verification_read,view_fixed]
+```
+
+The last rewrite uses `verification_read` to express the verifier as
+a challenge query, then `view_fixed` evaluates it with the same stream.
+
+</details>
+
 #### Which queries are still separate?
 
-For a fixed stream, `raw_trial` recovers the earlier reply-only
-experiment exactly. In the random byte game, only the **challenge**
-uses the new table across the peer, signer and verifier. A raw read
-of a nonce address does not inspect the signer's nonce cache. The
-nonce experiment still has its own Probe command. The roster and
-binding coefficient still use the fixed profile.
+In the random experiment the roster and binding coefficient still
+use the fixed profile. Fixing the stream in the compatibility theorem
+does not prove that a particular XOF behaves like a random oracle.
 
 The signer also still has its secret. A malicious-cosigner proof
 must simulate its replies from public information, unify the relevant

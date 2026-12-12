@@ -850,9 +850,27 @@ answer. The extra slots still cover the signer and final verifier.
 See [the proof for one setup](#proof-of-the-byte-experiment-bound)
 and [the average over setups](../../../lean-vcv/MuSigRawLive.lean).
 
-The signer still knows its private key. Its nonce queries use a
-separate cache. Roster weights and the binding coefficient use the
-fixed profile. Simulating the signer from its public key, sharing one
+Use `.shared` in `raw_live_bound` to run NonceGen and Probe on the
+same table as the peer and the challenge verifier. A valid NonceGen
+reads both slots before checking for zero. Each slot takes the first
+98 bytes of its own response. If a peer has already queried that
+input, the signer gets the existing bytes.
+
+```lean
+def nonceDraw (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
+    OracleComp (Source tail) Draw :=
+  (fun v : Raw tail => v.1) <$>
+    (liftM ((Source tail).query (.inr (Security.query id 98 (label m j) parts))) :
+      OracleComp (Source tail) _)
+```
+
+The [nonce labels](#proof-of-the-byte-experiment-bound) consume zero
+challenge slots. The experiment leaves nonce draws in their actual
+wide distribution. Choosing `.separate` recovers the earlier game
+with a private nonce cache and its own Probe interface.
+
+The signer still knows its private key. Roster weights and the
+binding coefficient use the fixed profile. Simulating the signer from its public key, sharing one
 XOF across all purposes and isolating the individual signer's scalar
 remain open.
 
@@ -1501,6 +1519,24 @@ theorem wide_live_bound (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key
 ### Proof of the byte experiment bound
 
 <details>
+<summary>Why does a nonce read consume zero challenge slots?</summary>
+
+The router compares the framed domain, including the label and output
+length. Both preprocessing labels and both message-bound labels differ
+from the Schnorr challenge label for every payload.
+
+```lean
+theorem nonce_cost (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
+    (nonceDraw tail id m j parts).IsQueryBoundP (charge id tail) 0 := by
+  have away := other_domain id (label m j) 98 parts
+    (by cases m <;> cases j <;> simp only [label] <;> decide) (by decide)
+    (.inl (by cases m <;> cases j <;> simp only [label] <;> decide))
+  simp [nonceDraw,charge,SchnorrRoute.chargeRaw,onCell,away]
+```
+
+</details>
+
+<details>
 <summary>Follow the two accepted paths back to their session histories</summary>
 
 The [byte adapter](../../../lean-vcv/MuSigRawFork.lean) gives the
@@ -1509,7 +1545,7 @@ store and scalar table throughout the interaction. The final read
 uses the scalar table left by the peer.
 
 ```lean
-theorem raw_live_bound (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
+theorem raw_live_bound (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
     (a : Peer sp tail σ) (steps q qOut : Nat) (budget : a.bounded q qOut) :
     let p := submit nonce sp d scope a steps
     let queries := steps*(q+1)+qOut

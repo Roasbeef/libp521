@@ -207,8 +207,11 @@ replacement of repeated answers.
   a bounded peer with private memory and `raw_averaged_bound` over
   setup choices.
   `raw_trial` recovers the reply-only experiment for a fixed stream.
-  The nonce cache remains separate. The roster and binding coefficient
-  still use the fixed profile. A shared XOF across those domains,
+  Choose `.shared` to put both nonce slots, probes and challenges in
+  the same byte table. `nonce_cost` proves that a probe consumes no
+  challenge slot. `shared_trial` follows a stateful peer through the
+  draft's signing and verification steps with a fixed stream. The
+  roster and binding coefficient still use the fixed profile. A shared XOF across those domains,
   public-key-only signing simulation and individual extraction remain open.
 * [MuSigTranscript](MuSigTranscript.lean) reconstructs the roster and
   round for a share from the ordered public bytes. `Transcript.read_iff` characterizes

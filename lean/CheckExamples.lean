@@ -25,7 +25,7 @@ def main : IO Unit := do
                   "combine_round","checked_combination","unique_share","local_slot_result",
                   "registration","register_rejected","registered_session",
                   "Target.CrossRelease","ordered_split","wide_live_bound",
-                  "prefixAt","raw_live_bound"]),
+                  "prefixAt","nonceDraw","nonce_cost","raw_live_bound"]),
       ("adaptor", ["adaptorNonce","preSign","preVerify","adapt","adaptChecked","extract","adapt_scalar",
                    "extract_scalar","presign_equation","adapt_equation","extract_equation"])] do
     let path := "../docs/wiki/specs/" ++ name ++ ".md"
