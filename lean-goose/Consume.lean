@@ -81,27 +81,33 @@ theorem wp_sign_incomplete (l r : Loc) (state : round) (msg : GoArray w8 32)
 
 -- This is a single-use resource. Proving that Start supplies it for
 -- the correct response and nonce roster is a separate obligation.
-def FinishOnce (state : round) (msg : List w8) (z : GoArray w8 66) (ok : Bool) : IProp GF :=
+-- Both callback outcomes return the input list for later combination.
+def FinishOnce (state : round)
+    (ns : List github_com.roasbeef.libp521.internal.curve.PublicNonce)
+    (msg : List w8) (z : GoArray w8 66) (ok : Bool) : IProp GF :=
   iprop(∀ (buf : GoSlice) (Φ : val → IProp GF),
-    buf ↦* msg -∗ ▷ (buf ↦* msg -∗ Φ (PairV #z #ok)) -∗
+    state.nonces' ↦* ns -∗ buf ↦* msg -∗
+    ▷ (state.nonces' ↦* ns -∗ buf ↦* msg -∗ Φ (PairV #z #ok)) -∗
       WP (App (App (Val #state.finish') (Val #state.nonces')) (Val #buf)) {{ Φ }})
 
 theorem wp_sign_ready (l r : Loc) (state : round) (msg : List w8) (len : msg.length = 32)
+    (ns : List github_com.roasbeef.libp521.internal.curve.PublicNonce)
     (shares : List (GoArray w8 66)) (z : GoArray w8 66) (ok : Bool)
     (live : state.finish' ≠ func.nil) (full : state.numNonces' = state.nonces'.len)
     (index : 0 ≤ sint.Z state.index' ∧ sint.Z state.index' < shares.length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
       isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
-      l ↦ Session.mk r ∗ r ↦ state ∗ state.shares' ↦* shares ∗ FinishOnce state msg z ok }}
+      l ↦ Session.mk r ∗ r ↦ state ∗ state.shares' ↦* shares ∗
+      state.nonces' ↦* ns ∗ FinishOnce state ns msg z ok }}
       (App (Val (l @!! go.GoType.PointerType Session.ty @!! go!"Sign")) (Val #(array.mk 32 msg)))
     {{ (p : Loc) (err : GoInterface), RET (PairV #p #err);
-      l ↦ Session.mk r ∗
+      l ↦ Session.mk r ∗ state.nonces' ↦* ns ∗
       if ok then ∃ bound : GoSlice,
         r ↦ {consumed state with group' := {state.group' with message' := bound}, numShares' := W64 1} ∗
         state.shares' ↦* shares.set (sint.Z state.index').toNat z ∗ bound ↦* msg ∗
         p ↦ PartialSignature.mk z ∗ ⌜err = interface.nil⌝
       else r ↦ consumed state ∗ state.shares' ↦* shares ∗ parseFailure p err (go!"partial signing failed") }} := by
-  wp_start as ⟨session,state,roster,callback⟩
+  wp_start as ⟨session,state,roster,pairs,callback⟩
   ihave %hl := typedPointsto_not_null _ _ _ $$ session
   ihave %hr := typedPointsto_not_null _ _ _ $$ state
   iStructNamed session
@@ -117,9 +123,9 @@ theorem wp_sign_ready (l r : Loc) (state : round) (msg : List w8) (len : msg.len
   -- branch receives that permission back.
   wp_bind (App (App (Val #state.finish') (Val #state.nonces')) _)
   iunfold FinishOnce at callback
-  iapply callback $$ src
+  iapply callback $$ pairs src
   imodintro
-  iintro src
+  iintro pairs src
   cases ok
   · wp_auto
     wp_apply errors.New.wp_proof _ as %err ⟨ptr,msg⟩
@@ -158,6 +164,7 @@ theorem wp_sign_ready (l r : Loc) (state : round) (msg : List w8) (len : msg.len
     · iapply typedPointsto_combine _ _ _ hl
       simp only [TypedPointsto.typedPointstoDef]
       iframe
+    iframe pairs
     iexists bound
     iframe
     iapply typedPointsto_combine _ _ _ hr

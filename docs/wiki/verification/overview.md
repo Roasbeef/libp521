@@ -622,12 +622,35 @@ They assume serialized access and ownership of the session and round.
 
 On every returning path the round has a nil callback. For the third
 case the caller must supply `FinishOnce`, which specifies one invocation
-and its result. This premise does not prove that the response is valid
-or that the underlying closure enforces atomic single use. The proof
-for `SigningGroup.Start` must supply that connection. The callback
-contract also leaves ownership of the nonce roster unspecified.
-A later combination proof will need a retained share or a stronger
-postcondition.
+and its result. The caller hands the callback the nonce roster and
+message. The contract requires the same bytes back on both outcomes.
+This lets `wp_sign_ready` return the roster for the combination step.
+Proving the contract for the actual callback remains open.
+
+### How the signing closure checks for reuse
+
+The [early rejection proof](../../../lean-goose/Start.lean) follows
+`SigningGroup.Start` up to the signer check. An invalid scalar, an
+out-of-range index or a roster entry different from the compressed
+public key gives the same result in either nonce mode. Go returns a
+zero nonce pair, a nil callback and false. This proof assumes the
+initialized generator table, a readable roster and Go equality for
+scalar, field and compressed-key arrays.
+
+The [atomic flag proofs](../../../lean-goose/NonceGuard.lean) cover
+the `used.Swap(true)` operation in the closure. `wp_nonce_swap`
+locates the transition at the underlying `SwapUint32` call. With
+exclusive ownership, `wp_nonce_swap_owned` returns the previous flag
+and leaves it set. Calling it again returns true.
+
+For concurrent callers, `nonce_guard_init` places a permission in
+an Iris invariant alongside the unused flag. `wp_claim_nonce` lets the
+caller that observes false take that permission. It closes the invariant
+with the flag set and the permission removed. A caller that observes
+true receives no permission. The application must choose an exclusive
+permission and connect the invariant to the flag allocated by `Start`.
+The atomic operation alone does not prove the callback's response
+equation or permit concurrent calls to the public session methods.
 
 ### Array copies in MuSig2
 

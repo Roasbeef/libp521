@@ -67,7 +67,7 @@ for the assumptions and input ranges behind the entries below.
 
 - `partial` has [`wp_partial`](../../../lean-goose/Partial.lean) for canonical scalar inputs and a parity bit.
 - Translated with proof open — `Profile.Group`, `SigningGroup.session`, `SigningGroup.checkPartial`, `SigningGroup.Combine`.
-- Translated with proof open — `SigningGroup.Start`, including the returned signing closure.
+- `SigningGroup.Start` remains open. [`wp_start_rejected`](../../../lean-goose/Start.lean) covers invalid scalars, invalid indices and roster key mismatches under array equality. The [atomic exchange proofs](../../../lean-goose/NonceGuard.lean) cover the flag operation separately. They add no library bodies to the count.
 
 ### [point.go](../../../internal/curve/point.go)
 
@@ -169,5 +169,5 @@ for the assumptions and input ranges behind the entries below.
 - `WithMessage` and `WithNonceReader` have [`wp_with_message` and `wp_nonce_reader`](../../../lean-goose/SessionOptions.lean).
 - `Session.PublicNonce` has [`wp_public_nonce`](../../../lean-goose/PublicNonce.lean) for an occupied local slot.
 - `Session.NumRegisteredNonces`, `Session.peer` and `Session.FinalSig` have [`wp_num_nonces`, `wp_peer` and `wp_final_sig`](../../../lean-goose/SessionRead.lean). The same file proves `peer_bounds` and `peer_distinct`.
-- `Session.Sign` has [`wp_sign_consumed`, `wp_sign_incomplete` and `wp_sign_ready`](../../../lean-goose/Consume.lean). The last requires the signing closure contract and a valid local share slot.
+- `Session.Sign` has [`wp_sign_consumed`, `wp_sign_incomplete` and `wp_sign_ready`](../../../lean-goose/Consume.lean). The last requires a valid local share slot and a signing closure contract that restores the nonce roster.
 - Translated with proof open — `PartialSignature.Encode`, `PartialSignature.Decode`, `Context.NewSession`, `Session.RegisterPubNonce`, `Session.CombineSig`.
