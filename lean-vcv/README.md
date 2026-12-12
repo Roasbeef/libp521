@@ -9,10 +9,10 @@ pre-fetch the Mathlib cache. [Security.lean](Security.lean) rejects
 dependencies on axioms other than `propext`, `Classical.choice` and
 `Quot.sound` for the listed results.
 
-These proofs **do not establish security of SHAKE256 or end-to-end
-security of the Go protocols**. There are two distinct kinds of results:
-a reduction in a normalized Schnorr game, and local facts about moving
-the actual profile to ideal games. They are not yet composed.
+These proofs **do not establish concrete SHAKE256 security or end-to-end
+security of all Go protocols**. They prove reductions for the stated
+random-oracle experiments and give byte-level bridges from the profile.
+The remaining cross-game assumptions are listed below.
 
 ## Schnorr with a sign-normalized nonce
 
@@ -37,14 +37,22 @@ by the message and **encoded** commitment, not by the original point.
   discrete-log relation with probability at least
   `e max(0, e/(qH+1) - 1/N)`. This is a reduction, not a hardness proof.
 
-Keys, nonces and challenges in that game are uniform over the full
-field, including zero. The lift must handle the identity, for instance
-with a reserved encoding. An instantiation for the actual curve must
-connect the abstract codec to even lifts, model invalid encodings and
-zero rejection, normalize the **key**, and bind the public key in the
-challenge. It must also relate the typed oracle to raw SHAKE requests.
-A fresh, independent scalar per signing query is not how repeated
-secret nonce transcripts behave.
+[P521Schnorr.lean](P521Schnorr.lean) instantiates the reduction with
+the verified P-521 group, its generator, x-only encoding, and normalized
+public key. It translates recovery of the normalized scalar to ordinary
+discrete-log recovery. [SchnorrCurve](../lean/SchnorrCurve.lean) relates
+the byte verifier to the group equation, shows that an accepted signature
+parses into valid points and a canonical scalar, and equates the checked
+signature from a wide draw to the normalized response (or rejection on
+zero). Identity is a reserved typed value, not a wire key or nonce.
+The typed security theorem still samples keys, nonces and challenges over
+the full field, including zero. It does not identify this distribution
+with that of the complete byte-level signer.
+
+[P521WideChallenge.lean](P521WideChallenge.lean) gives the exact
+one-draw total variation distance: for M = 256^98 and r = M mod n it is
+r(n-r)/(nM). This is for a fresh 98-byte answer, not an independent
+replacement of repeated answers.
 
 ## Exact profile and local game changes
 
@@ -81,3 +89,42 @@ secret nonce transcripts behave.
   baseline probes. Reading this as a random-oracle game requires an
   ideal table and independent replacement with the same stream law.
   It is not an adaptive HD-tree or related-key exposure proof.
+
+## Adaptive nonce and derivation games
+
+* [SchnorrReplay](SchnorrReplay.lean) compares a single lazy nonce oracle
+  with separate signing and probe caches over adaptive queries. The event
+  probability changes by at most the probability that the same address
+  is used by both sides, in either order. The private cache can be indexed
+  by the public mask, public key, and message for a fixed signing key;
+  identical masks still replay even if the auxiliary inputs differ.
+  [SchnorrHidden](SchnorrHidden.lean) shows that a logged overlapping probe
+  yields a discrete-log witness for the normalized P-521 public key using
+  only the public auxiliary inputs and raw probes. The probability
+  statement assumes the log covers flagged overlaps. It is not yet a
+  public-key-only simulation of the signing run.
+* [MuSigInteractive](MuSigInteractive.lean) extends the nonce hop to
+  adaptive begin, finish, and nonce probes, with byte-level nonce generation
+  on a shared lazy cache. Its independent-on-miss replacement preserves
+  actual replay, including mixed hits. Finish consumes the handle even
+  when the message or local nonce pair does not match; used handles cannot
+  revive. [MuSigAdaptiveBound](MuSigAdaptiveBound.lean) charges a prior
+  framed-address hit by at most sum_{i<s}(q0+2i)/2^256 for s monitored steps
+  and q0 initial entries, with an independent fresh seed after each
+  adaptive choice. This does not cover post-signing probes, scalar
+  collisions, or malicious-co-signer unforgeability for the custom transcript.
+* [HardenedAdaptiveSecurity](HardenedAdaptiveSecurity.lean) lets an
+  adversary see the parent xpub, query the raw XOF before choosing one
+  hardened index, obtain the full private child (or rejection), and query
+  again. In the balanced-prefix experiment the advantage is at most
+  discrete-log recovery from the simulated transcript.
+  [HardenedExtraction](../lean/HardenedExtraction.lean) bounds the
+  separate full-prefix distribution gap by less than 2^-264 and proves
+  exact parent-key recovery if a *normal* child's scalar is exposed with
+  the parent xpub. Multiple hardened exposures are not covered.
+
+The remaining end-to-end Schnorr step is to formally transport the
+adaptive shared byte-XOF game to the typed game, including the public-key
+challenge namespace and prefix-consistent probes, zero rejection, and
+replaying just the requests that reuse the same mask/message pair. No
+additional PRF assumption is introduced by these results.

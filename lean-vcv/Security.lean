@@ -1,9 +1,14 @@
+import SchnorrHidden
+import HardenedAdaptiveSecurity
+import MuSigAdaptiveBound
 import NormalizedSchnorr
 import SchnorrOracle
 import MuSigOracle
 import MuSigPrior
 import HDSecurity
 import WideScalar
+import P521Schnorr
+import P521WideChallenge
 
 /-! Reject unproved dependencies, including admissions in upstream
     security reductions. These are the ordinary Lean kernel axioms. -/
@@ -11,6 +16,20 @@ import WideScalar
 open Lean Elab Command in
 run_cmd do
   for name in [
+      ``P521.Spec.Security.Nonce.Request.candidate_of_hit,
+      ``P521.Spec.Security.Nonce.Request.address_eq_iff,
+      ``P521.Spec.Security.Nonce.shared_run,
+      ``P521.Spec.Security.Nonce.split_advantage,
+      ``P521.Spec.SchnorrCurve.nonceWitness_sound,
+      ``P521.Spec.SchnorrCurve.nonceWitness_complete,
+      ``P521.Spec.SchnorrCurve.nonce_overlap_charge,
+      ``P521.Spec.Security.MuSig.play_eq_replacement,
+      ``P521.Spec.Security.MuSig.play_preserves_spent,
+      ``P521.Spec.Security.MuSig.finish_rejected_message,
+      ``P521.Spec.Security.MuSig.finish_rejected_pair,
+      ``P521.Spec.Security.MuSig.cache_hit_bound,
+      ``P521.Spec.Security.MuSig.adaptive_hit_bound,
+      ``P521.Spec.HDOracle.adaptive_advantage,
       ``P521.NormalizedSchnorr.complete,
       ``P521.NormalizedSchnorr.sound,
       ``P521.NormalizedSchnorr.hvzk,
@@ -27,6 +46,10 @@ run_cmd do
       ``P521.Spec.Security.MuSig.run_replay,
       ``P521.Spec.Security.MuSig.store_other,
       ``P521.Spec.Security.MuSig.prior_hits,
+      ``P521.Spec.SchnorrCurve.normalized_dlog,
+      ``P521.Spec.SchnorrCurve.wire_valid,
+      ``P521.Spec.SchnorrCurve.p521_euf_cma,
+      ``P521.Spec.Security.challenge_tv,
       ``P521.Spec.HDOracle.master_advantage] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
