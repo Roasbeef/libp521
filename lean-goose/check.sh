@@ -42,7 +42,7 @@ done
 for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product Square \
         FieldMul FieldSquare Squares Inverse FieldSub \
         PointOps Element PointAdd ScalarOps PointChoose Lookup BuildRows PointMul \
-        ScalarMul Wide Encode Decode DecodeValue DecodeLoop ParseScalar \
+        ScalarMul Wide Encode Decode DecodeValue DecodeLoop ParseScalar PointEqual \
         SignedDigit MulBase Initialize KeyBytes ChainCode SignatureBytes Audit; do
     compile "$name"
 done

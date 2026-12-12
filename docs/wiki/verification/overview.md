@@ -345,8 +345,8 @@ proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 95 translated bodies, 42 have audited proofs under the
-stated input and semantics assumptions. Five more depend on array
-equality, and 48 have no refinement theorem yet. Another 20 remain
+stated input and semantics assumptions. Six more depend on array
+equality, and 47 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

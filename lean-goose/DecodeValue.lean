@@ -44,7 +44,7 @@ theorem read_value (x y : w8) (rest : List w8) (len : rest.length = 64) :
   exact (read_prefix _ (by simp [len]) 8 (by decide)).symm
 
 -- Equal-length word lists have unique base-2^64 expansions.
-private theorem unique_words (xs ys : List w64) (len : xs.length = ys.length)
+theorem unique_words (xs ys : List w64) (len : xs.length = ys.length)
     (eq : valOf xs = valOf ys) : xs = ys := by
   induction xs generalizing ys with
   | nil => simpa using len.symm

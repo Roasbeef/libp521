@@ -20,6 +20,21 @@ private theorem cast_sub (x y : Nat) (hy : y < p) :
   rw [minus,cast_mod,Nat.cast_sub (by omega),Nat.cast_add,
     ← modulus_eq,ZMod.natCast_self,add_zero]
 
+-- Compare the same reduced cross products that the Go method computes.
+-- The representation hypotheses exclude the all-zero triple.
+theorem equal_correct (a b : Triple) {q r : curve.Point}
+    (ha : represents a.coords q) (hb : represents b.coords r) :
+    (mul a.x b.z = mul b.x a.z ∧ mul a.y b.z = mul b.y a.z) ↔ q = r := by
+  have same (x y u v : Nat) :
+      mul x y = mul u v ↔ (x : K)*y = (u : K)*v := by
+    constructor
+    · intro h
+      simpa only [mul,cast_mod,Nat.cast_mul] using congrArg (fun m : Nat => (m : K)) h
+    · intro h
+      simpa only [mul,← Nat.cast_mul,ZMod.val_natCast,modulus_eq] using congrArg ZMod.val h
+  rw [same,same]
+  exact cross_products ha hb
+
 theorem sum_correct (a b : Triple) {q r : curve.Point}
     (ha : represents a.coords q) (hb : represents b.coords r) :
     represents (a.sum b).coords (q+r) := by
@@ -142,7 +157,7 @@ end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
+  for name in [``P521.Spec.Triple.equal_correct, ``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
       ``P521.Spec.Triple.mul_correct, ``P521.Spec.Triple.signedRow_correct,
       ``P521.Spec.Triple.generatorPower_correct, ``P521.Spec.Triple.mulBase_correct] do
     let deps ← liftCoreM (collectAxioms name)

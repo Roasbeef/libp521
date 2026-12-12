@@ -36,6 +36,20 @@ The Go proofs take canonical coordinates. The group proofs also require
 that the inputs represent curve points. They apply to equal inputs,
 opposites and the identity. Neither proof validates a wire encoding.
 
+## Comparing projective points
+
+Two triples can represent the same point with different values of $Z$.
+The [Go comparison](../../../lean-goose/PointEqual.lean) first checks
+$X_1 Z_2 = X_2 Z_1$ in the field. Only if that holds does it check
+$Y_1 Z_2 = Y_2 Z_1$. Each product has a unique nine-word encoding.
+The proof still assumes the Go rule for equality of these arrays.
+
+The [group theorem](../../../lean/PointBridge.lean) requires both
+triples to represent points. This matters at infinity. The valid
+triple $(0,1,0)$ compares equal to every nonzero scaling of itself.
+The invalid triple $(0,0,0)$ would pass both checks against every
+point, so callers must establish that representation invariant first.
+
 ## Four bits at a time
 
 Set both inputs to P. The mixed terms become 2XY, 2YZ and 2XZ.
