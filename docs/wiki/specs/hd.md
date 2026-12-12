@@ -10,9 +10,9 @@
 ## Abstract
 
 This experimental variant of [BIP 32](https://bips.dev/32/) uses
-[the shared encodings](expansion.md). Each private node (d,c) has a
-corresponding public node (dG,c). Both retain the same 64-byte chain
-code c. The sign of the point matters. Negating a parent before adding
+[the shared encodings](expansion.md). Each private node $(k,c)$ has a
+corresponding public node $(K,c)$ with $K=kG$. Both retain the same
+64-byte chain code $c$. The sign of the point matters. Negating a parent before adding
 a tweak would generally produce a different child.
 
 ## Motivation
@@ -22,6 +22,23 @@ private parent or its public counterpart. The 64 bytes produced by one
 HMAC-SHA512 invocation cannot hold even a full-width P-521 scalar, let
 alone an independent chain code. This proposal defines the derivation
 function and a provisional binary format for exporting a node.
+
+## Key derivation at a glance
+
+| [BIP 32](https://bips.dev/32/#specification-key-derivation) operation | Result | Lean |
+|---|---|---|
+| [Master key generation](#master-key-generation) | Extended private root $m$ | `master` |
+| [`N`](#neutering-and-key-extraction) | Corresponding extended public key | `neuter` |
+| [`CKDpriv`](#ckdpriv) | Private child, normal or hardened | `privateChild` |
+| [`CKDpub`](#ckdpub) | Public child, normal only | `publicChild` |
+| [Private parent to public child](#private-parent-to-public-child) | Public child, normal or hardened | `privateChild` then `neuter` |
+| [The key tree](#paths-and-wallet-branches) | Descendant at a path | `walk` |
+| [Key identifiers](#key-identifiers-and-parent-fingerprints) | Four-byte parent fingerprint | `fingerprint` |
+| [Serialization format](#provisional-binary-extended-keys) | Provisional 147-byte envelope | `writeNode`, `readNode` |
+
+A wallet holding $m$ can derive $m/7'/42$. A watch-only wallet can
+derive the same public key if it starts at $N(m/7')$. The hardened
+step is why handing it $M=N(m)$ alone would be insufficient.
 
 ## Specification
 
@@ -123,16 +140,38 @@ single SHA512 digest only supplies 512 bits. We reduce 98 bytes
 distance from uniform is at most n/2⁷⁸⁴ < 2⁻²⁶³. Expansion does not
 increase the entropy of a seed.
 
+### Extended keys
+
+Write $(k_{\mathrm{par}},c_{\mathrm{par}})$ for an extended private
+parent and $(K_{\mathrm{par}},c_{\mathrm{par}})$ for its public
+counterpart. Here $K_{\mathrm{par}}=\mathrm{point}(k_{\mathrm{par}})$.
+Use subscript $i$ for the child at index $i$. The chain code is
+always 64 bytes. Keep the full public point throughout derivation.
+The Lean excerpts use `d` for the same private scalar denoted by $k$ here.
+
+| BIP 32 notation | P-521 operation |
+|---|---|
+| `point(k)` | $kG$ |
+| `ser32(i)` | $\mathrm{U32}(i)$, including the hardened bit |
+| `serP(K)` | $C(K)$, a 67-byte compressed point |
+| `ser256(k)` counterpart | $S(k)$, a 66-byte scalar |
+| `parse256(IL)` counterpart | $\mathrm{INT}(I_L)\bmod n$ on the 98-byte expansion prefix |
+
+The last row applies only to newly expanded bytes. Importing an
+encoded private key always requires a canonical scalar in $[1,n)$.
+
 ### Splitting the stream
 
-Use a single 162-byte expansion for each root or child. The half-open
-ranges below count from zero. Retain all 64 chain-code bytes, including
-any leading zeros.
+BIP 32 splits a 64-byte HMAC result into $I_L$ and $I_R$. Here
+`Split(tag, parts)` makes one 162-byte expansion. The left part
+supplies the scalar and the right part becomes the new chain code.
+Keep all leading zeros. The ranges are half-open and start at zero.
 
 $$
 \begin{aligned}
-B&=D(162,t,\mathbf{x}),\\
-\mathrm{Split}(t,\mathbf{x})&=(\mathrm{INT}(B[0:98])\bmod n,\ B[98:162]).
+I&=D(162,\mathrm{tag},\mathbf{x}),\\
+I_L&=I[0:98], & I_R&=I[98:162],\\
+\mathrm{Split}(\mathrm{tag},\mathbf{x})&=(\mathrm{INT}(I_L)\bmod n,I_R).
 \end{aligned}
 $$
 
@@ -144,12 +183,14 @@ def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
 
 ### Master key generation
 
-Choose a seed of 32 through 64 bytes from a cryptographic random source.
-The input is the raw seed, without mnemonic text or hex encoding.
+**Seed → $m=(k,c)$.** The [Go entry point](../../../bip32/extendedkey.go)
+is `NewMaster(seed)`. Choose 32 through 64 bytes from a cryptographic
+random source. Supply the raw seed bytes without mnemonic text or
+hex encoding.
 Reject lengths outside that interval. Compute
 
 $$
-(d,c)=\mathrm{Split}(\text{hd/master},\mathrm{seed}).
+(k,c)=\mathrm{Split}(\text{hd/master},\mathrm{seed}).
 $$
 
 ```lean
@@ -160,12 +201,13 @@ def master (s : Profile) (seed : Bytes) : Option (Nat × Bytes) := do
   return (d,c)
 ```
 
-Fail if d = 0. Otherwise the extended private root is m = (d,c).
+Fail if $k=0$. Otherwise return $m=(k,c)$.
 For a newly generated wallet, a caller may start again with a fresh seed.
 Restoring an existing seed must report failure without changing the seed.
 
 ### Neutering and key extraction
 
+**`N((k, c))` → $(K,c)$.** Compute $K=kG$ and retain the chain code.
 Call $N(m)$ the public root $M$. Neutering an already
 public node returns the same public data. Preserve the depth, parent
 fingerprint and child number. Extract a signing secret only from a
@@ -173,7 +215,7 @@ private node. Extract a verification key from either node using the full
 point. Converting to x-only form belongs at the signature boundary.
 
 $$
-N(d,c)=(dG,c),\qquad N(P,c)=(P,c).
+N(k,c)=(kG,c),\qquad N(K,c)=(K,c).
 $$
 
 ```lean
@@ -184,21 +226,28 @@ def compressed (k : Nat) : Bytes :=
 def neuter (node : Nat × Bytes) := (compressed node.1, node.2)
 ```
 
-### Private child derivation, CKDpriv
+### CKDpriv
 
-Given a valid private node (d,c) and a U32 child index i, use exactly one
-of the following transcripts. Indices below 2³¹ are normal. The high bit
-selects hardened derivation and remains set in U32(i).
+**Private parent → private child.** `CKDpriv((k_par, c_par), i)` returns
+$(k_i,c_i)$ or fails. In Go, call `Derive(i)` on a private node.
+
+1. Require $0\le i<2^{32}$. Encode the entire index, including the
+   hardened bit, as $j=\mathrm{U32}(i)$.
+2. For a normal child, include the compressed parent key. For a
+   hardened child, include the parent scalar. Expand once and split.
 
 $$
-\begin{aligned}
-I&=\mathrm{U32}(i),\\
-(t,c')&=\begin{cases}
-\mathrm{Split}(\text{hd/normal},c,C(dG),I)&i<2^{31}\\
-\mathrm{Split}(\text{hd/hardened},c,S(d),I)&i\ge 2^{31},
-\end{cases}\\
-d'&=(d+t)\bmod n.\quad\text{Reject if } d'=0.
-\end{aligned}
+(t,c_i)=\begin{cases}
+\mathrm{Split}(\text{hd/normal},c_{\mathrm{par}},C(K_{\mathrm{par}}),j)&i<2^{31},\\
+\mathrm{Split}(\text{hd/hardened},c_{\mathrm{par}},S(k_{\mathrm{par}}),j)&i\ge 2^{31}.
+\end{cases}
+$$
+
+3. Compute $k_i$ below. Fail if $k_i=0$. Otherwise return the child
+   with the chain code from step 2.
+
+$$
+k_i=(k_{\mathrm{par}}+t)\bmod n.
 $$
 
 ```lean
@@ -217,21 +266,28 @@ def privateChild (s : Profile) (node : Nat × Bytes) (i : Nat) :
   return out
 ```
 
-There is no 00 prefix on S(d) inside the hardened transcript. The tag
-distinguishes these two cases. The padding byte used for storage below
+The hardened transcript omits the 00 prefix on $S(k_{\mathrm{par}})$.
+The tag distinguishes the two cases. The padding byte used for storage below
 is outside the scalar. A zero tweak is valid. A wide input at least n
 is reduced before addition. Never substitute another index on failure.
 
-### Public child derivation, CKDpub
+### CKDpub
 
-Given (P,c), validate P and reject i ≥ 2³¹ before expansion. Compute
+**Public parent → public child.** `CKDpub((K_par, c_par), i)` returns
+$(K_i,c_i)$ or fails. In Go, call `Derive(i)` on a public node.
+
+1. Validate $K_{\mathrm{par}}$ and require $0\le i<2^{31}$. A hardened
+   index fails before expansion.
+2. Use exactly the normal transcript from `CKDpriv` and add $tG$.
 
 $$
 \begin{aligned}
-(t,c')&=\mathrm{Split}(\text{hd/normal},c,C(P),\mathrm{U32}(i)),\\
-P'&=P+tG.\quad\text{Reject if }P'=\mathcal O.
+(t,c_i)&=\mathrm{Split}(\text{hd/normal},c_{\mathrm{par}},C(K_{\mathrm{par}}),\mathrm{U32}(i)),\\
+K_i&=K_{\mathrm{par}}+tG.
 \end{aligned}
 $$
+
+3. Fail if $K_i=\mathcal O$. Otherwise return $(K_i,c_i)$.
 
 ```lean
 def publicChild (s : Profile) (node : Bytes × Bytes) (i : Nat) :
@@ -244,21 +300,37 @@ def publicChild (s : Profile) (node : Bytes × Bytes) (i : Nat) :
   return (pack r,c)
 ```
 
-A private parent can derive a public child by applying N after CKDpriv,
-including for a hardened index. A public parent cannot recover a private
-child. For a normal index $i$, both paths use the same transcript
-and chain code, so $N(\mathrm{CKDpriv}(m,i))=\mathrm{CKDpub}(N(m),i)$.
+### Private parent to public child
+
+For any valid index, derive the private child and then neuter it.
+For a normal index the wallet can instead neuter the parent first.
+Both paths use the same $I_L$ and $I_R$, so the points and chain
+codes agree.
+
+$$
+N(\mathrm{CKDpriv}(m,i))=\mathrm{CKDpub}(N(m),i),\qquad 0\le i<2^{31}.
+$$
+
+For a hardened child only the left side is defined. In Lean, apply
+`neuter` to the successful result of `privateChild`.
 
 **Public derivation theorem.** For a common tweak, the private and
 public operations give the same point. This includes a zero result
 on the private side paired with infinity on the public side.
 
 $$
-((d+t)\bmod n)G=dG+tG.
+((k_{\mathrm{par}}+t)\bmod n)G=K_{\mathrm{par}}+tG.
 $$
+
+### Public parent to private child
+
+There is no such derivation. A watch-only wallet can compute a normal
+child's tweak and public key. It lacks the parent scalar needed to
+compute the child scalar.
 
 ### Paths and wallet branches
 
+Use `CKDpriv` for a private root and `CKDpub` for a public root.
 Apply child operations from left to right. A component j is a decimal
 integer in [0,2³¹). A trailing apostrophe adds 2³¹. An empty path keeps
 the initial node. Abort at the first failed component and report that
@@ -271,7 +343,7 @@ m/a'/1/j for change, with a the account number. This is an example
 layout. No Bitcoin address or script policy is assigned by this draft.
 
 $$
-M_0=M,\qquad M_j=\mathrm{CKD}(M_{j-1},i_j).
+A_0=\mathrm{root},\qquad A_j=\mathrm{CKD}(A_{j-1},i_j).
 $$
 
 ```lean
@@ -285,7 +357,7 @@ def walk {α : Type} (step : α → Nat → Option α) (root : α) :
 
 ### Key identifiers and parent fingerprints
 
-For either kind of node obtain $P$. The fingerprint is the first four
+For either kind of node obtain $K$. The fingerprint is the first four
 bytes of the 32-byte identifier. It identifies a candidate parent by
 public key only. It omits the chain code. Collisions are possible, so
 match the full expected node or rederive the child before trusting a
@@ -293,7 +365,7 @@ claimed relationship. A fingerprint is neither an address nor proof of
 origin.
 
 $$
-\mathrm{fp}(P)=D(32,\text{hd/id},C(P))[0:4].
+\mathrm{fp}(K)=D(32,\text{hd/id},C(K))[0:4].
 $$
 
 ```lean
@@ -317,7 +389,7 @@ checksum, encryption or authentication is implied.
 | 8 | 4 | Parent fingerprint, four zero bytes at the root |
 | 12 | 4 | U32(i), four zero bytes at the root |
 | 16 | 64 | Chain code |
-| 80 | 67 | Hex 00 followed by S(d) for private, C(P) for public |
+| 80 | 67 | Hex 00 followed by $S(k)$ for private, $C(K)$ for public |
 
 For each child increment depth by one, record the parent's fingerprint
 and copy the complete index. Deriving a child of a depth-255 node cannot
@@ -327,7 +399,7 @@ The bare derivation functions do not carry a depth counter.
 On import require exactly 147 bytes. Check magic, version, profile and
 kind before parsing the key. Reject nonzero parent metadata at depth
 zero. At positive depth, index zero and an all-zero fingerprint are
-possible. For private data check the padding byte and 1 ≤ d < n. For
+possible. For private data check the padding byte and $1 \le k < n$. For
 public data decode the compressed point above. Preserve the profile for
 all descendants. A public node can have a hardened child number if it
 was neutered after derivation. Protect private exports like the seed.
@@ -335,8 +407,8 @@ was neutered after derivation. Protect private exports like the seed.
 $$
 \begin{aligned}
 A&=\text{P521}\parallel\mathtt{01}\parallel\mathtt{01}\parallel\mathrm{kind}\parallel\mathrm{depth},\\
-E&=A\parallel F_{\mathrm{parent}}\parallel\mathrm{U32}(i)\parallel c\parallel K,\\
-K&=\begin{cases}\mathtt{00}\parallel S(d)&\mathrm{kind}=0\\C(P)&\mathrm{kind}=1.\end{cases}
+E&=A\parallel F_{\mathrm{parent}}\parallel\mathrm{U32}(i)\parallel c\parallel \mathrm{keydata},\\
+\mathrm{keydata}&=\begin{cases}\mathtt{00}\parallel S(k)&\mathrm{kind}=0\\C(K)&\mathrm{kind}=1.\end{cases}
 \end{aligned}
 $$
 
@@ -400,7 +472,7 @@ bias of the wider reduction assuming uniform input.
 
 For a normal child both parties hash exactly the same compressed point.
 If we took the even lift instead, a parent with odd y would contribute
-−P on the public side while the private side added the tweak to d.
+$-K$ on the public side while the private side added the tweak to $k$.
 A zero tweak leaves the point unchanged but the derived chain code still
 governs the next step. Returning an error at the requested index lets a
 wallet record any decision to advance.

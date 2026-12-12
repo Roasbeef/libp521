@@ -23,6 +23,29 @@ verifier as an individual signature. We agree on an ordered roster
 before generating nonces. Binding the message at this point means
 signers cannot publish nonce pairs before learning what they will sign.
 
+## General signing flow
+
+Alice and Bob agree on the ordered public keys and the message. In the
+first round each sends one public nonce pair. In the second each sends
+one partial signature. Anyone with both sets of messages can check the
+partials and produce a signature for the aggregate key.
+
+| Step | Algorithm | Lean |
+|---|---|---|
+| Set up the keys | [`IndividualPubkey` and optional `KeySort`](#individualpubkey-and-keysort) | `compressed`, `ordered` |
+| Agree on the signing key | [`KeyAgg` (AggregateKeys)](#keyagg) | `roster` |
+| Round 1, send a nonce pair | [`NonceGen`](#noncegen) | `start` |
+| Collect nonce pairs | [`NonceAgg`](#nonceagg) and [`GetSessionValues`](#getsessionvalues) | `prepare` |
+| Round 2, send a partial signature | [`Sign`](#sign) | `attempt`, `share` |
+| Check each partial signature | [`PartialSigVerify`](#partialsigverify) | `checkShare` |
+| Combine and verify | [`PartialSigAgg`](#partialsigagg) | `combine` |
+
+These are [BIP 327](https://bips.dev/327/#specification) algorithm
+names. The arguments below reflect this profile. In particular, keep
+the individual nonce pairs after aggregation. Each signer needs its
+own pair to check its position and every verifier needs the pairs to
+check the partial signatures.
+
 ## Specification
 
 Each algorithm gives the byte or group operations first, then the Lean
@@ -135,18 +158,18 @@ def hash (s : Profile) (label : String) (parts : List Bytes) :=
   num (derive s 98 label parts) % n
 ```
 
-### Inputs and ordering
+### IndividualPubkey and KeySort
 
-Each signer holds a distinct scalar 1 ≤ dᵢ < n and publishes Pᵢ = dᵢG
-as C(Pᵢ). The ordered list has at least two entries. Either agree on
-that list directly or sort all compressed encodings lexicographically
-by unsigned byte value before assigning positions. Indices below start
-at one. All signers must agree on the same message bytes, list order
-and profile. Reject failed point decodings. Use full points even when
-two signers have the same x coordinate and opposite parity.
+**`IndividualPubkey(sk)` → 67-byte public key.** Parse the 66-byte
+secret as $d_i$ and require $1 \le d_i < n$. Compute $P_i=d_iG$ and
+return $pk_i=C(P_i)$. In Lean this is `compressed dᵢ`. The parity byte
+distinguishes two keys with the same x coordinate and opposite signs.
 
-For sorted rosters compare complete byte strings, including the
-parity prefix. Reject duplicates in either ordering.
+**`KeySort(pubkeys)` → ordered public keys.** Either agree on the
+input order or compare all 67 bytes lexicographically as unsigned bytes.
+Apply this choice once, before assigning positions. Use that order for
+keys, nonce pairs and partial signatures. After duplicate rejection the
+sorted keys satisfy
 
 $$
 C(P_1)<_{\mathrm{lex}}\cdots<_{\mathrm{lex}} C(P_{\ell}).
@@ -157,10 +180,22 @@ def ordered (keys : List Bytes) (sort : Bool) :=
   if sort then keys.mergeSort (fun a b => decide (a.toList ≤ b.toList)) else keys
 ```
 
-### Roster
+### KeyAgg
 
-Let $\ell$ count signers and $m$ denote the message. Indices start at one. Lean uses
-zero-based positions, so the second signer has index `1`.
+**`KeyAgg(pubkeys)` → `keyagg_ctx`.** This is the operation often
+called `AggregateKeys`. The [Go context](../../../schnorr/musig2/context.go)
+runs it during `NewContext`. Its result is reusable across messages.
+
+1. Parse each compressed key. Require at least two keys and reject
+   duplicates. Let $\ell$ be the number of keys. Positions start at
+   one here and at zero in Lean and Go.
+2. **`HashKeys(pubkeys)`** returns $L$ by hashing the concatenation
+   as one framed input. **`GetSecondKey(pubkeys)`** selects $pk_2$.
+   Because the keys are distinct, this is always the first key that
+   differs from $pk_1$.
+3. **`KeyAggCoeff(pubkeys, pkᵢ)`** gives the unadjusted coefficient
+   $w_i$. Assign one to the second key. For every other key hash
+   $L$ and $pk_i$ as two framed inputs. Sum the weighted points.
 
 $$
 \begin{aligned}
@@ -170,9 +205,9 @@ Q_0&=\sum_i w_iP_i.
 \end{aligned}
 $$
 
-Reject any zero weight or infinite aggregate. Let $\epsilon(A)$ be
-$1$ for even $y(A)$ and $-1$ otherwise. Each signer checks its own
-point at its assigned position before generating nonces.
+4. Reject any zero weight or infinite aggregate. For a finite point
+   $A$, let $\epsilon(A)$ be $1$ for even $y(A)$ and $-1$ otherwise.
+   Normalize the aggregate once and apply its sign to every coefficient.
 
 $$
 Q=\epsilon(Q_0)Q_0,\qquad a_i=\epsilon(Q_0)w_i\bmod n.
@@ -197,15 +232,25 @@ def roster (s : Profile) (keys : List Bytes) : Option Roster := do
   return ⟨keys,weights.map (signed · q.y),l,be 66 q.x⟩
 ```
 
-The list hash takes the entire concatenation as **one** framed input.
-Each weight hash takes L and C(Pᵢ) as **two** framed inputs. Negating
-the aggregate changes aᵢ to (n−aᵢ) mod n, including the coefficient
-that started at one. The individual compressed points stay unchanged.
+Return the ordered keys, the adjusted coefficients $a_i$, the digest
+$L$ and the 66-byte aggregate key $X(Q)$. Lean calls this context
+`Roster`. **`GetXonlyPubkey(keyagg_ctx)`** reads its `pk` field.
+Go's `CombinedKey` lifts those bytes to the even point $Q$.
 
-### Round one
+**`GetSessionKeyAggCoeff(session_ctx, Pᵢ)`** finds the signer by
+compressed key. Fail if the key is absent. BIP 327 returns the raw
+coefficient $w_i$ here and accounts for aggregate parity in `Sign`.
+This draft stores and returns the adjusted $a_i$ instead. For example,
+if $Q_0$ has odd y, the second signer's coefficient becomes $n-1$.
+Leave the individual keys unchanged and apply the sign only once.
 
-Each invocation requires 32 fresh unpredictable bytes fᵢ. Never reuse
-this input with the same key. For j in {1,2}, compute
+### NonceGen
+
+**`NonceGen(sk, i, keyagg_ctx, m, fresh)` → (secnonce, pubnonce).**
+Check that `IndividualPubkey(sk)` matches the key at position $i$.
+Fix the message bytes $m$ now. Each invocation requires 32 fresh
+unpredictable bytes $f_i$. Never reuse this input with the same key.
+For $j \in \{1,2\}$, compute
 
 $$
 \begin{aligned}
@@ -235,22 +280,37 @@ def start (s : Profile) (g : Roster) (i d : Nat) (m fresh : Bytes) :
   return ⟨a,b,compressed a ++ compressed b,m,g,i⟩
 ```
 
-The tags are "musig/nonce1" and "musig/nonce2". Abort on zero. Publish
-C(Rᵢ₁) || C(Rᵢ₂). Keep both scalars private. The Go caller supplies the
-freshness input. The single-use closure prevents a second call on the
-same state. It cannot prevent a caller from recreating the same state
-with repeated randomness.
+The tags are `musig/nonce1` and `musig/nonce2`. Abort if either
+scalar is zero. Keep the two scalars, position, context, message
+and local pair in the private `secnonce` state. Send only the 134-byte
+`pubnonce` $N_i$. The Go caller supplies the randomness. A single-use
+closure prevents a second call on the same state. It cannot prevent
+recreating that state with repeated randomness.
 
-### Round two
+### NonceAgg
 
-Consume the nonce state before validating the roster of nonce pairs.
-Reject the wrong count, malformed points or a substituted local pair.
+**`NonceAgg(pubnonces)` → $(U,V)$.** Require exactly one 134-byte
+pair per signer in key order. Reject duplicates. Decode each half
+as a compressed point, then sum each column separately.
 
-Reject infinite $U$, $V$ or $T$ before encoding them.
+$$
+U=\sum_i R_{i1},\qquad V=\sum_i R_{i2}.
+$$
+
+Reject either sum at infinity. Retain the ordered pairs alongside
+the sums. The session context consists of the key aggregation context,
+the agreed message and these public nonce data.
+
+### GetSessionValues
+
+**`GetSessionValues(session_ctx)` → $(b,T,h,R,e)$.** Compute the
+binding coefficient $b$ and the effective nonce $T$. Reject infinity
+before reading its parity. Use the even representative $R$ in the
+Schnorr challenge. Lean's `prepare` performs both `NonceAgg` and this
+step. Its `Round.nonce` holds $T$ so a signer can recover $h$.
 
 $$
 \begin{aligned}
-U&=\sum_i R_{i1}, &V&=\sum_i R_{i2},\\
 b&=H(\text{musig/binding},C(U),C(V),X(Q),m), &T&=U+bV,\\
 h&=\epsilon(T), &R&=hT,\\
 e&=H(\text{schnorr/challenge},X(R),X(Q),m).
@@ -280,8 +340,17 @@ def prepare (s : Profile) (g : Roster) (m : Bytes) (raw : List Bytes) :
   return ⟨pairs,b,t,e⟩
 ```
 
-Return a share only after checking the equation below. The Lean round
-keeps $T$ in `nonce` so a signer can recover its original parity.
+### Sign
+
+**`Sign(secnonce, sk, session_ctx)` → 66-byte partial signature.**
+Consume the nonce state before checking any input, even on failure.
+Use the key aggregation context saved by `NonceGen`. Reject any
+conflicting context, even if the local key occupies the same slot.
+Check the message, local public key and local nonce pair against the
+saved state. Recompute the session values from the saved context,
+the agreed message and the ordered nonce pairs.
+Use $a_i$ from `KeyAgg` and $h$ from `GetSessionValues`. Return
+$S(s_i)$ only if [`PartialSigVerify`](#partialsigverify) succeeds.
 
 $$
 s_i=\big(h(k_{i1}+bk_{i2})+ea_id_i\big)\bmod n.
@@ -302,14 +371,17 @@ def share (s : Profile) (state : Secrets) (d : Nat) (m : Bytes)
   return sᵢ
 ```
 
-### Partial verification and combination
+The [state transition](#registration-and-failure) is `attempt`.
+It consumes the state and calls `share` for the calculation above.
 
-Given the complete ordered nonce pairs and public keys, recompute
-the adjusted coefficients, Q, U, V, b, h, R and e. For position i
-parse exactly 66 bytes as a scalar $s_i < n$. Check the share equation
-above using the two original commitments from that position. Zero is a
-permitted share if the equation holds. Reject any failure. A peer share
-must never replace the local share.
+### PartialSigVerify
+
+**`PartialSigVerify(psig, i, session_ctx)` → true or false.** Rebuild
+the session values from the ordered contributions. Parse exactly 66
+bytes as $s_i<n$. Use the public key and both original nonce points
+at position $i$. Accept zero if it satisfies the equation. Lean's
+`checkShare` implements the inner check, called `PartialSigVerifyInternal`
+in BIP 327. On success it returns the checked scalar for aggregation.
 
 $$
 s_iG\stackrel{?}{=}h(R_{i1}+bR_{i2})+ea_iP_i.
@@ -328,8 +400,13 @@ def checkShare (g : Roster) (r : Round) (i : Nat) (raw : Bytes) : Option Nat := 
   return sᵢ
 ```
 
-After every share passes, sum the responses and run
-[Schnorr verification](schnorr.md#verification) on the final bytes. The final signature is $(r,s)$ with $r=x(R)$.
+### PartialSigAgg
+
+**`PartialSigAgg(psigs, session_ctx)` → 132-byte signature.** Require
+one partial signature for every position and check each with
+`PartialSigVerify`. Sum the scalars modulo $n$. The final signature
+is $(r,s)$ with $r=x(R)$. Run [`Verify`](schnorr.md#verification)
+using `GetXonlyPubkey(keyagg_ctx)` and the same message.
 
 $$
 \begin{aligned}
@@ -375,8 +452,14 @@ nonce pairs, missing participants and extra contributions. Match each
 share to its signer and nonce pair. Abort if any verification equation
 fails. Never return an aggregate from a subset of the roster.
 
-The [Go session](../../../schnorr/musig2/session.go) accepts a 32-byte
-message. It registers peers in roster order, skipping the local signer.
+In the [Go session](../../../schnorr/musig2/session.go), call
+`NewSession` with `WithMessage` and `WithNonceReader` to run `NonceGen`.
+Send `PublicNonce()` and call `RegisterPubNonce` for each peer. After
+`Sign`, pass each peer's partial signature to `CombineSig`. Once
+aggregation succeeds, read the signature with `FinalSig()`.
+
+The Go session accepts a 32-byte message. It registers peers in roster
+order, skipping the local signer.
 The underlying equations admit arbitrary byte strings. A caller with a
 different message length must agree on a digest outside the Go session.
 The first Sign attempt consumes the pair even on message mismatch.
@@ -423,6 +506,13 @@ def attempt (s : Profile) (state : Option Secrets) (d : Nat)
 ```
 
 ## Worked two-party example
+
+For Alice and Bob, `KeyAgg([pk₁, pk₂])` assigns Bob the initial
+coefficient one. Each runs `NonceGen` once. After exchanging the two
+pairs they compute the same $U$, $V$ and $b$, then call `Sign` with
+their own nonce state. Each can run `PartialSigAgg` on the two
+checked responses. Reversing the keys at the first step would give
+Alice the coefficient one and also change $L$.
 
 The oracle below knows both private scalars d and f. It can compute
 the aggregate point as (w·d + f)G before normalizing parity. Likewise

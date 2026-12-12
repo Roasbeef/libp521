@@ -23,6 +23,20 @@ signatures. We retain the even-y convention and the equation $sG = R + eP$.
 The curve, scalar width and transcript change together. The same message
 bytes must reach both the nonce and challenge calculations.
 
+## Algorithms
+
+| [BIP 340](https://bips.dev/340/#specification) operation | Result in this draft | Lean |
+|---|---|---|
+| [`PubKey(sk)`](#public-key-generation) | 66-byte x-only key | `publicX` |
+| [Public key conversion](#public-key-conversion) | The same key from a compressed point | `unpack`, then `be 66` on x |
+| [`Sign(sk, m)`](#default-signing-algorithm) | 132-byte signature | `signChecked`, `schnorr` |
+| [`Verify(pk, m, sig)`](#verification) | True or false | `equation`, `verify` |
+| [`BatchVerify`](#randomized-batch-verification) | True, false or a sampling error | `coefficient`, `batch` |
+
+A signer computes `pk = PubKey(sk)` and `sig = Sign(sk, m)`. A verifier
+needs only `pk`, `m` and `sig`. The same `Verify` accepts the output of
+[MuSig2 partial signature aggregation](musig2.md#partialsigagg).
+
 ## Specification
 
 Each algorithm gives the byte or group operations first, then the Lean
@@ -137,12 +151,12 @@ def hash (s : Profile) (label : String) (parts : List Bytes) :=
 
 ### Public key generation
 
-Take a 66-byte secret encoding sk. Reject an incorrect length or an
-integer $d'$ outside $[1,n)$. Return the x coordinate of the point.
+**`PubKey(sk)` → pk.** Take a 66-byte secret encoding sk. Reject an
+incorrect length or an integer $d'$ outside $[1,n)$. Return the x coordinate of the point.
 There are two secret representatives $d'$ and $n-d'$ for the same public key.
 Both sign with the representative whose public point has even y.
 A verifier recovers that point by lifting INT(pk) with even parity.
-A compressed key has an extra byte and cannot be supplied as pk.
+Use the conversion below if the input is a compressed key.
 
 $$
 d'=\mathrm{INT}(sk),\quad 1\le d'<n,\quad P'=d'G,\quad pk=X(P').
@@ -154,16 +168,39 @@ def publicX (sk : Bytes) : Option Bytes := do
   return be 66 (base (num sk)).x
 ```
 
+### Public key conversion
+
+Given a 67-byte compressed key, validate it with `unpack` and return
+the last 66 bytes. In the other direction, `lift_x(pk)` denotes the
+even lift $\mathrm{lift}(pk,0)$. Re-encoding this point always gives
+a 02 prefix. Keep the original prefix for [HD derivation](hd.md#ckdpub)
+and [MuSig2 key aggregation](musig2.md#keyagg).
+
+$$
+\mathrm{bytes}(P)=X(P),\qquad
+\mathrm{lift\_x}(X(P))=\begin{cases}
+P&y(P)\text{ is even},\\
+-P&y(P)\text{ is odd}.
+\end{cases}
+$$
+
+In Lean the two directions are `be 66 point.x` after `unpack` and
+`liftX pk 0`. In Go use [`SerializePubKey` and `ParsePubKey`](../../../schnorr/signature.go).
+
 ### Default signing algorithm
 
-Inputs are sk, arbitrary message bytes m and exactly 32 auxiliary bytes
-aux. Reject invalid input lengths. Applications that omit aux in the Go
-API select 32 zero bytes. No implicit message prehash, text encoding or
-padding is applied. XOR below operates on two 66-byte strings.
+**`Sign(sk, m)` → sig.** The caller supplies a secret key and arbitrary
+message bytes. The default algorithm also takes 32 auxiliary bytes
+called `aux`. Lean makes that input explicit in
+`signChecked`. Go uses 32 zero bytes when the caller omits it.
+Reject invalid key or auxiliary lengths. Use the message bytes as
+given, without a prehash or padding.
 
-1. Validate the key as above. For a finite point $A$, let $\epsilon(A)$
-   be $1$ for even $y(A)$ and $-1$ otherwise. Normalize the secret
-   and derive the nonce candidate.
+1. Compute `pk = PubKey(sk)`, retaining $d'$ and $P'$ from that
+   calculation. For a finite point $A$, write $\epsilon(A)=1$ if
+   $y(A)$ is even and $-1$ otherwise.
+2. Normalize the secret. XOR its 66-byte encoding with the
+   [auxiliary mask](#why-xor-the-auxiliary-mask), then derive the nonce.
 
 $$
 \begin{aligned}
@@ -173,8 +210,7 @@ k'&=H(\text{schnorr/nonce},t,pk,m).
 \end{aligned}
 $$
 
-2. Reject $k'=0$. Normalize the nonce, compute the challenge and
-   return the signature only if verification succeeds.
+3. Reject $k'=0$. Normalize the nonce and compute the challenge and response.
 
 $$
 \begin{aligned}
@@ -183,6 +219,9 @@ r&=x(R), & e&=H(\text{schnorr/challenge},X(R),pk,m),\\
 s&=(k+ed)\bmod n, & \sigma&=X(R)\parallel S(s).
 \end{aligned}
 $$
+
+4. Set `sig` to the bytes $\sigma$ above. Fail if `Verify(pk, m, sig)`
+   returns false. Otherwise return `sig`.
 
 ```lean
 def signed (d parity : Nat) := if parity % 2 = 0 then d else (n-d)%n
@@ -223,7 +262,8 @@ calculation to keep the original vector oracle independent.
 
 ### Verification
 
-Verify(pk,m,sig) returns false on any decoding failure. All offsets
+**`Verify(pk, m, sig)` → true or false.** Write $\sigma$ for `sig`.
+Return false on any decoding failure. All offsets
 start at zero. A signature is a raw concatenation with no DER wrapper,
 recovery byte or hash-type suffix.
 
@@ -234,7 +274,7 @@ $$
 r=\mathrm{INT}(\sigma[0:66]),\qquad s=\mathrm{INT}(\sigma[66:132]).
 $$
 
-2. Lift the key to even parity and reconstruct the nonce point.
+2. Compute `P = lift_x(pk)` and reconstruct the nonce point.
    Hash the original 66 bytes of $r$, including any leading zeros.
 
 $$
@@ -324,22 +364,27 @@ resulting 67-byte public key.
 
 ### Randomized batch verification
 
-Reject an empty batch. For a singleton, return Verify without reading
-randomness. For two or more items, fix every equation before drawing
-coefficients. For each item, enforce the same lengths and bounds as
-Verify, compute P and e as above and set $R=\mathrm{lift}(\sigma[0:66],0)$. Reject
-the entire batch if either lift fails. The even lift encodes the same
-parity condition that Verify checks on the reconstructed point.
+**`BatchVerify(pubkeys, messages, signatures)` → true, false or error.**
+Pair the three lists by position. Require equal lengths. The
+[Go API](../../../schnorr/batch.go) takes these triples as `BatchItem`
+values and a separate randomness reader. Indices here start at zero.
 
-Set $a_0=1$. For each remaining item read exactly 66 fresh bytes
-$b_i$. Keep the low 521 bits and report an error for a short read or
-an out-of-range result. Do not resample.
+1. Reject an empty batch. For a singleton, return `Verify(pk, m, sig)`
+   without reading randomness.
+2. For each item apply the length and range checks from `Verify`.
+   Compute $P_i$ and $e_i$ as above. Set $R_i=\mathrm{lift}(\sigma_i[0:66],0)$.
+   Reject the entire batch if either lift fails. The even lift enforces
+   the parity that `Verify` checks on the reconstructed point.
+3. Fix all the equations before sampling any weights.
+   Set $a_0=1$. For each remaining item read exactly 66 fresh bytes
+   $b_i$. Keep the low 521 bits and report an error for a short read
+   or an out-of-range result. Do not resample.
 
 $$
 a_i=\mathrm{INT}(b_i)\bmod 2^{521},\qquad 1\le a_i<n.
 $$
 
-Accept if and only if
+4. Accept if and only if the weighted equation holds.
 
 $$
 \left(\sum_i a_i s_i\bmod n\right)G
