@@ -6,6 +6,7 @@ import SchnorrMemoVerify
 import HardenedMulti
 import HardenedDLog
 import MasterExposure
+import FreshDraw
 import HardenedWide
 import SchnorrPhysical
 import SchnorrFrontendSplice
@@ -153,6 +154,10 @@ run_cmd do
       ``P521.Spec.HDOracle.Multi.split_average,
       ``P521.Spec.HDOracle.Multi.master_wire,
       ``P521.Spec.HDOracle.Multi.master_gap,
+      ``P521.Spec.HDOracle.wide_zero,
+      ``P521.Spec.HDOracle.Multi.master_reject,
+      ``P521.Spec.Security.schnorr_reject,
+      ``P521.Spec.Security.MuSig.fresh_success,
       ``P521.Spec.HDOracle.Multi.master_wire_gap,
       ``P521.Spec.HDOracle.Multi.master_hardened,
       ``P521.Spec.HDOracle.Multi.exact_log,

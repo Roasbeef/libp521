@@ -240,6 +240,41 @@ EOF
 
 </details>
 
+### How often does a fresh draw reduce to zero?
+
+Write $M=nQ+r$ with $0\le r<n$. For P-521, $r>0$. Which of
+$0,n,2n,\ldots,Qn$ is too large to appear in a 98-byte draw?
+
+<details><summary>Show why there is one extra multiple</summary>
+
+None. Even $Qn=M-r$ is below $M$. Each complete block contributes
+one multiple of $n$ and the partial block starts with one more.
+[`wide_zero`](../../../lean-vcv/HardenedWide.lean) counts them exactly.
+
+$$
+\rho=\Pr[x\bmod n=0]=\frac{Q+1}{M}.
+$$
+
+The [Schnorr nonce](../../../lean-vcv/FreshDraw.lean) and the
+[HD master scalar](../../../lean-vcv/MasterExposure.lean) each use
+one such draw. For a valid MuSig2 session, both nonce draws must
+be nonzero. Look for the two cache hypotheses in
+[`fresh_success`](../../../lean-vcv/FreshDraw.lean).
+
+```lean
+theorem fresh_success {sp : Profile} {s : Session} {c : Cache}
+    (hs : s.valid) (first : c (s.request sp.id .first) = none)
+    (second : c (s.request sp.id .second) = none) :
+    Pr{let z ← run sp s c}[z.1.isSome] = (1 - zeroRate)^2 := by
+```
+
+With both misses, distinct addresses give independent draws. The
+probability of success is $(1-\rho)^2$. With a cached zero in one
+slot, replaying the request fails with certainty. The product rule
+doesn't apply to that replay.
+
+</details>
+
 ### What the typed reduction establishes
 
 The [typed experiment](../../../lean-vcv/P521Schnorr.lean) gives the
@@ -520,7 +555,7 @@ difference for any randomized test of the serialized result. Changing
 a wide reduction to a uniform scalar costs at most $\delta$. Removing
 zero from the uniform distribution costs at most $1/n$. The latter
 term is the probability of zero under uniform scalar sampling, not
-the exact rejection rate of the wide draw.
+the [exact rejection rate](#how-often-does-a-fresh-draw-reduce-to-zero) of the wide draw.
 
 </details>
 
@@ -757,6 +792,9 @@ open P521.Spec
 #print axioms SchnorrAdapter.wire_euf_cma
 #print axioms HDOracle.Multi.hardened_162
 #print axioms HDOracle.Multi.hardened_dlog
+#print axioms HDOracle.Multi.master_reject
+#print axioms Security.schnorr_reject
+#print axioms Security.MuSig.fresh_success
 #print axioms HDOracle.Multi.master_wire_gap
 #print axioms HDOracle.Multi.master_hardened
 #print axioms Security.MuSig.adaptive_transcript

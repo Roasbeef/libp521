@@ -17,6 +17,11 @@ security of all Go protocols**. They prove reductions for the stated
 random-oracle experiments and give byte-level bridges from the profile.
 The remaining cross-game assumptions are listed below.
 
+[FreshDraw](FreshDraw.lean) and [MasterExposure](MasterExposure.lean)
+use the [exact zero count](HardenedWide.lean) for a uniform 98-byte
+prefix. Each of the three protocols rejects zero. The MuSig2 product
+law requires cache misses at both nonce addresses.
+
 ## Schnorr with a sign-normalized nonce
 
 [NormalizedSchnorr.lean](NormalizedSchnorr.lean) changes the commitment

@@ -735,6 +735,12 @@ restart makes it unclear whether a pair was used, discard it and
 exchange fresh nonces. The Go API provides no durable nonce store or
 rollback protection.
 
+For a valid NonceGen request, assume both nonce addresses are absent
+from the ideal oracle cache. Put $M=256^{98}$, $Q=\lfloor M/n\rfloor$
+and $\rho=(Q+1)/M$. Then [`fresh_success`](../../../lean-vcv/FreshDraw.lean)
+gives probability $(1-\rho)^2$ that both nonce scalars are nonzero.
+A fresh seed alone does not establish the two cache misses.
+
 ## Open questions
 
 ### Should the aggregate preserve parity?

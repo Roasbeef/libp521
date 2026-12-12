@@ -749,6 +749,11 @@ The [hardened sibling experiment](../verification/vcvio.md#what-if-the-parent-co
 accounts for this cost once per master. It assumes a fresh master
 draw and excludes seed search and correlated master queries.
 
+For a valid seed length, [`master_reject`](../../../lean-vcv/MasterExposure.lean)
+gives the exact rejection probability $(Q+1)/M$ under the same
+independent-prefix assumption, where $Q=\lfloor M/n\rfloor$.
+The $1/n$ above accounts for excluding zero from a uniform scalar.
+
 ## Open questions
 
 * Should a future HKDF-SHA512 profile put the chain code in Extract

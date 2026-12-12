@@ -94,6 +94,27 @@ theorem master_gap (test : Option Secret → ProbComp Bool) :
     rw [success] at h
     simpa only [parents,map_eq_bind_pure_comp,bind_assoc,Function.comp_def,pure_bind,b] using h
 
+/-- The serialized constructor rejects exactly the multiples of the
+    group order. This includes one extra multiple in the final partial block
+    without assuming that the reduced scalar is uniform. -/
+theorem master_reject (seed : Bytes) (cc : Block 64)
+    (length : 32 ≤ seed.size ∧ seed.size ≤ 64)
+    (out : Wide → Option HD.Wire)
+    (runs : ∀ x, ∃ sp, Triple.masterTrace sp seed (out x) ∧
+      derive sp 162 "hd/master" [seed] = be 98 x.val ++ cc.val) :
+    Pr{let x ← $ᵗ Wide}[out x = none] =
+      ((256^98 / n + 1 : Nat) : ℝ≥0∞) / (256^98 : Nat) := by
+  have reject : (fun x => out x = none) = fun x : Wide => x.val % n = 0 := by
+    funext x
+    obtain ⟨sp,trace,answer⟩ := runs x
+    rw [master_wire sp seed _ trace x cc (fun _ => answer),ite_eq_left length,
+      reducedChallenge_eq]
+    by_cases h : (x.val : Scalar) = 0
+    · simp [root,h,← Nat.dvd_iff_mod_eq_zero,(ZMod.natCast_eq_zero_iff _ _).mp h]
+    · simp [root,h,← Nat.dvd_iff_mod_eq_zero,← ZMod.natCast_eq_zero_iff]
+  rw [reject]
+  exact wide_zero
+
 /-- A caller that observes the serialized result, including failure,
     can use any randomized test after the constructor returns. -/
 theorem master_wire_gap (seed : Bytes) (cc : Block 64)

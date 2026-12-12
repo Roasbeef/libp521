@@ -45,6 +45,19 @@ abbrev Wide := Fin (256^98)
 noncomputable def prefixLoss : ℝ≥0∞ :=
   ((256^98 % n : Nat) : ℝ≥0∞) / (256^98 : Nat)
 
+-- The incomplete block contains zero once more than a complete-block
+-- count alone would predict. A single draw includes the all-zero input.
+theorem wide_zero :
+    Pr{let x ← $ᵗ Wide}[x.val % n = 0] =
+      ((256^98 / n + 1 : Nat) : ℝ≥0∞) / (256^98 : Nat) := by
+  have hit (m : Nat) (pos : 0 < m) : Security.hits m (· == 0) = 1 := by
+    rw [Security.hits,← List.count_eq_countP]
+    exact List.count_eq_one_of_mem List.nodup_range (List.mem_range.mpr pos)
+  have count := draw_count (256^98) (fun x => x % n == 0)
+  rw [Security.residue_hits _ n (by decide : 0 < n) (· == 0),hit n (by decide : 0 < n),
+    hit _ (by decide),Nat.mul_one] at count
+  simpa only [beq_iff_eq] using count
+
 theorem prefix_gap (test : Nat → Bool) :
     ENNReal.absDiff Pr{let x ← $ᵗ Wide}[test x.val = true]
       Pr{let x ← $ᵗ FullBlocks}[test x.val = true] ≤ prefixLoss := by
