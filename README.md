@@ -3,7 +3,8 @@
 We're building a fixed-limb Go implementation of
 [secp521r1](docs/wiki/curves/secp521r1.md) with Lean 4 proofs. The
 library implements [Schnorr](docs/wiki/specs/schnorr.md),
-[HD derivation](docs/wiki/specs/hd.md) and [MuSig2](docs/wiki/specs/musig2.md).
+[HD derivation](docs/wiki/specs/hd.md), [MuSig2](docs/wiki/specs/musig2.md)
+and [adaptor signatures](docs/wiki/specs/adaptor.md).
 The Go library has no external dependencies and doesn't use `math/big`.
 
 **Experimental. Don't use real keys.** The protocol drafts have their
@@ -27,6 +28,7 @@ decisions, unresolved questions, executable examples and proof limits.
 | [P521-HD](docs/wiki/specs/hd.md) | BIP 32 | Split 162 bytes into a wide tweak input and a chain code. Preserve parent parity. |
 | [P521-Schnorr](docs/wiki/specs/schnorr.md) | BIP 340 | Use even lifts, 66-byte public keys and 132-byte signatures. |
 | [P521-MuSig2](docs/wiki/specs/musig2.md) | BIP 327 | Fix the roster, exchange nonces and bind the message at NonceGen or Sign. |
+| [P521-Adaptor](docs/wiki/specs/adaptor.md) | P521-Schnorr | Carry C(R) in a 133-byte pre-signature and complete to an unchanged 132-byte signature. |
 
 One signature and one x-only verification key total 198 bytes for
 both Schnorr and MuSig2. Carrying the 67-byte compressed key instead
@@ -282,7 +284,8 @@ separately.
 The [inventory](docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.
 
-Goose now [translates all 115 named library functions and methods](docs/wiki/verification/coverage.md).
+Goose now [translates all 128 named library functions and methods](docs/wiki/verification/coverage.md).
+The thirteen adaptor signature functions have no Goose proofs yet.
 The [context proofs](lean-goose/ContextKeys.lean) follow the local,
 aggregate and ordered signer keys. The [share I/O proofs](lean-goose/PartialIO.lean)
 check writer errors and short writes, and show that a failed decode
