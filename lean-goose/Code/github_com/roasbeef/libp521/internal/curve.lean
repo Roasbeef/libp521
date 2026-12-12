@@ -544,6 +544,115 @@ noncomputable def Profile.PreVerify.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore point.ty))) (Pair (Var "p") (Var "$r0"))))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))))
 
+/-- AdaptVerified completes the pre-signature only with the secret of the
+    adaptor point and returns the result only if Verify accepts it, as Sign
+    checks its own output. Checking tG = T first means a pre-signature made
+    under another adaptor point cannot be completed here, even when the
+    result would verify. Together with Verify this implies the
+    pre-verification equation, so PreVerify is not repeated.
+
+    go: adaptor.go:132:18 -/
+noncomputable def Profile.AdaptVerified.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "pk"
+  (Lam "msg"
+  (Lam "adaptor"
+  (Lam "pre"
+  (Lam "secret"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 132 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 132 go.byte)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc Profile.ty))) (Var "s"))
+  (Let "secret" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (Var "secret"))
+  (Let "pre" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 133 go.byte)))) (Var "pre"))
+  (Let "adaptor" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 67 go.byte)))) (Var "adaptor"))
+  (Let "msg" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "msg"))
+  (Let "pk" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (Var "pk"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "secret"))
+  (App (App (Val (GoInstruction (FuncResolve parseScalar []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "t" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve point.ty go!"compressed"))) (Let "$a0" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "t"))
+  (App (App (Val (GoInstruction (FuncResolve mulBase []))) (Val #())) (Var "$a0")))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "valid" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 67 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 67 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 133 go.byte)))) (Var "pre"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "secret"))
+  (App (App (App (Val (GoInstruction (FuncResolve Adapt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "sig" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 132 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 132 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 132 go.byte)))) (Var "sig"))
+  (Let "$r1" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 132 go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "pk"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "msg"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 132 go.byte)))) (Var "sig"))
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Profile.ty) go!"Verify"))) (Var "s")) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.ArrayType 132 go.byte)))) (LiteralValue []))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 132 go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 132 go.byte)))) (Pair (Var "sig") (Var "$r0")))))))))))))
+  (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "valid")))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.ArrayType 67 go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (Var "c")) (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (Var "adaptor"))))))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.ArrayType 132 go.byte)))) (LiteralValue []))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 132 go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "valid") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 67 go.byte)))) (Pair (Var "c") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "t") (Var "$r0")))))))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 132 go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))))))
+
 /-- go: base.go:8:6 -/
 noncomputable def buildRows.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -8165,8 +8274,9 @@ class Profile.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_id : ∀ (x : Profile) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Profile.underlying go!"id") (PairV #x #y) (Val #(({ x with id' := y } : Profile)))
   get_expand : ∀ (x : Profile), go.IsGoStepPureDetTagged under (StructFieldGet Profile.underlying go!"expand") #x (Val #(x.expand'))
   set_expand : ∀ (x : Profile) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Profile.underlying go!"expand") (PairV #x #y) (Val #(({ x with expand' := y } : Profile)))
-  method_set : go.MethodSetIs Profile.ty [(go!"Expand", (some (go.signature.Signature [go.int, go.string, (go.GoType.SliceType (go.GoType.SliceType go.byte))] true [(go.GoType.SliceType go.byte)]))), (go!"Group", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.ArrayType 67 go.byte)), (go.GoType.SliceType go.byte)] false [SigningGroup.ty, go.bool]))), (go!"PreSign", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 32 go.byte), (go.GoType.ArrayType 67 go.byte)] false [(go.GoType.ArrayType 133 go.byte), go.bool]))), (go!"PreVerify", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 67 go.byte), (go.GoType.ArrayType 133 go.byte)] false [go.bool]))), (go!"PrepareEquation", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 132 go.byte)] false [Equation.ty, go.bool]))), (go!"Sign", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 32 go.byte)] false [(go.GoType.ArrayType 132 go.byte), go.bool]))), (go!"Verify", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 132 go.byte)] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.challenge", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte)] false [scalar.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.hashScalar", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.SliceType go.byte))] true [scalar.ty])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Profile.ty) [(go!"Expand", (some (go.signature.Signature [go.int, go.string, (go.GoType.SliceType (go.GoType.SliceType go.byte))] true [(go.GoType.SliceType go.byte)]))), (go!"Group", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.ArrayType 67 go.byte)), (go.GoType.SliceType go.byte)] false [SigningGroup.ty, go.bool]))), (go!"PreSign", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 32 go.byte), (go.GoType.ArrayType 67 go.byte)] false [(go.GoType.ArrayType 133 go.byte), go.bool]))), (go!"PreVerify", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 67 go.byte), (go.GoType.ArrayType 133 go.byte)] false [go.bool]))), (go!"PrepareEquation", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 132 go.byte)] false [Equation.ty, go.bool]))), (go!"Sign", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 32 go.byte)] false [(go.GoType.ArrayType 132 go.byte), go.bool]))), (go!"Verify", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 132 go.byte)] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.challenge", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte)] false [scalar.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.hashScalar", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.SliceType go.byte))] true [scalar.ty])))]
+  method_set : go.MethodSetIs Profile.ty [(go!"AdaptVerified", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 67 go.byte), (go.GoType.ArrayType 133 go.byte), (go.GoType.ArrayType 66 go.byte)] false [(go.GoType.ArrayType 132 go.byte), go.bool]))), (go!"Expand", (some (go.signature.Signature [go.int, go.string, (go.GoType.SliceType (go.GoType.SliceType go.byte))] true [(go.GoType.SliceType go.byte)]))), (go!"Group", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.ArrayType 67 go.byte)), (go.GoType.SliceType go.byte)] false [SigningGroup.ty, go.bool]))), (go!"PreSign", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 32 go.byte), (go.GoType.ArrayType 67 go.byte)] false [(go.GoType.ArrayType 133 go.byte), go.bool]))), (go!"PreVerify", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 67 go.byte), (go.GoType.ArrayType 133 go.byte)] false [go.bool]))), (go!"PrepareEquation", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 132 go.byte)] false [Equation.ty, go.bool]))), (go!"Sign", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 32 go.byte)] false [(go.GoType.ArrayType 132 go.byte), go.bool]))), (go!"Verify", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 132 go.byte)] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.challenge", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte)] false [scalar.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.hashScalar", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.SliceType go.byte))] true [scalar.ty])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Profile.ty) [(go!"AdaptVerified", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 67 go.byte), (go.GoType.ArrayType 133 go.byte), (go.GoType.ArrayType 66 go.byte)] false [(go.GoType.ArrayType 132 go.byte), go.bool]))), (go!"Expand", (some (go.signature.Signature [go.int, go.string, (go.GoType.SliceType (go.GoType.SliceType go.byte))] true [(go.GoType.SliceType go.byte)]))), (go!"Group", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.ArrayType 67 go.byte)), (go.GoType.SliceType go.byte)] false [SigningGroup.ty, go.bool]))), (go!"PreSign", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 32 go.byte), (go.GoType.ArrayType 67 go.byte)] false [(go.GoType.ArrayType 133 go.byte), go.bool]))), (go!"PreVerify", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 67 go.byte), (go.GoType.ArrayType 133 go.byte)] false [go.bool]))), (go!"PrepareEquation", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 132 go.byte)] false [Equation.ty, go.bool]))), (go!"Sign", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 32 go.byte)] false [(go.GoType.ArrayType 132 go.byte), go.bool]))), (go!"Verify", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte), (go.GoType.ArrayType 132 go.byte)] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.challenge", (some (go.signature.Signature [(go.GoType.ArrayType 66 go.byte), (go.GoType.ArrayType 66 go.byte), (go.GoType.SliceType go.byte)] false [scalar.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.hashScalar", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.SliceType go.byte))] true [scalar.ty])))]
+  AdaptVerified_unfold : MethodUnfold Profile.ty go!"AdaptVerified" Profile.AdaptVerified.impl
   Expand_unfold : MethodUnfold Profile.ty go!"Expand" Profile.Expand.impl
   Group_unfold : MethodUnfold Profile.ty go!"Group" Profile.Group.impl
   PreSign_unfold : MethodUnfold Profile.ty go!"PreSign" Profile.PreSign.impl
@@ -8176,6 +8286,8 @@ class Profile.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   Verify_unfold : MethodUnfold Profile.ty go!"Verify" Profile.Verify.impl
   challenge_unfold : MethodUnfold Profile.ty go!"challenge" Profile.challenge.impl
   hashScalar_unfold : MethodUnfold Profile.ty go!"hashScalar" Profile.hashScalar.impl
+  ptr_AdaptVerified_unfold : MethodUnfold (go.GoType.PointerType Profile.ty) go!"AdaptVerified" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Profile.ty go!"AdaptVerified"))) (App (Val (GoInstruction (GoLoad Profile.ty))) (Var "$r"))))
   ptr_Expand_unfold : MethodUnfold (go.GoType.PointerType Profile.ty) go!"Expand" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Profile.ty go!"Expand"))) (App (Val (GoInstruction (GoLoad Profile.ty))) (Var "$r"))))
   ptr_Group_unfold : MethodUnfold (go.GoType.PointerType Profile.ty) go!"Group" (LamV "$r"
@@ -8203,6 +8315,7 @@ attribute [instance] Profile.TypeAssumptions.type_repr
   Profile.TypeAssumptions.set_expand
   Profile.TypeAssumptions.method_set
   Profile.TypeAssumptions.ptr_method_set
+  Profile.TypeAssumptions.AdaptVerified_unfold
   Profile.TypeAssumptions.Expand_unfold
   Profile.TypeAssumptions.Group_unfold
   Profile.TypeAssumptions.PreSign_unfold
@@ -8212,6 +8325,7 @@ attribute [instance] Profile.TypeAssumptions.type_repr
   Profile.TypeAssumptions.Verify_unfold
   Profile.TypeAssumptions.challenge_unfold
   Profile.TypeAssumptions.hashScalar_unfold
+  Profile.TypeAssumptions.ptr_AdaptVerified_unfold
   Profile.TypeAssumptions.ptr_Expand_unfold
   Profile.TypeAssumptions.ptr_Group_unfold
   Profile.TypeAssumptions.ptr_PreSign_unfold
