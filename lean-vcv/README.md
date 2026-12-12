@@ -143,21 +143,22 @@ the already sampled challenge.
 [SchnorrTypedAdapter](SchnorrTypedAdapter.lean) gives a public-key-only
 signing wrapper, including zero-to-failure, exact mask/message replay
 and signature decoding. [SchnorrAdapterBudget](SchnorrAdapterBudget.lean)
-counts queries for the non-eager wrapper; it does not claim the same
-count for the eager variant.
+proves the original wrapper's budget and the augmented eager budget
+of `qS` signing calls and `qH + qS + 1` hash calls.
 [SchnorrWireGame](SchnorrWireGame.lean) equates one frontend signature to
 the checked byte signer for a fixed XOF table, and
 [SchnorrWireLog](SchnorrWireLog.lean) records the actual mask and private
 address without adding reads. [SchnorrDynamicLog](SchnorrDynamicLog.lean)
 uses those masks as public data for the overlap scanner.
 
-The remaining end-to-end step is to compose the executed frontend with
-the wrapper: prove the private memoization correspondence and connect
-the two-role overlap flag to the complete execution log and public-only
-simulation. The existing public-table equality and local signing
-statements are not themselves that composition. No additional PRF
-assumption is introduced by these results.
+[SchnorrLogCoverage](SchnorrLogCoverage.lean) tracks the logs through
+the final verifier. For a nonzero scalar, `byte_forgery_or_witness`
+bounds the shared-table forgery probability by one event in the split
+game. Either the forgery succeeds or the public logs yield a scalar
+for `normal (d • generator)`. The verifier key `pk` is a separate input.
+A run satisfying both counts once. This step
+does not yet supply the signing oracle to the typed adversary.
 
-The [handoff](handoff/README.md) records the checked theorem entry points
-and preserves the unfinished physical-cache and frontend splice drafts
-outside the audited build.
+The [handoff](handoff/README.md) records the original PR checkpoint.
+The remaining composition must relate the memoized signer to the
+typed signing experiment and include the key distribution loss.

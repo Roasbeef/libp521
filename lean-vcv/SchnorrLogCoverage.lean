@@ -1,4 +1,4 @@
-import SchnorrWireLog
+import SchnorrWireExperiment
 import SchnorrDynamicLog
 
 /-! Provenance of the samples and logs in the actual split frontend. -/
@@ -236,6 +236,67 @@ theorem compiled_overlap_witness {tail : Nat} {α : Type}
     (trackedImpl id pk tail d) (Covered id d) (tracked_preserves id d pk)
     p _ (covered_empty id d) _ hr
   exact covered_witness id d hd _ inv hit
+
+-- The verifier either rejects without reading the oracle or queries
+-- one public challenge cell. Neither case adds a nonce-domain probe.
+private theorem verify_covered {tail : Nat} (id : String) (d : Scalar) (pk : XOnly)
+    (m : Msg) (sig : Bytes) (s : State tail) (c : Tables Bytes (Raw tail))
+    (inv : Covered id d (s,c)) (z : Bool × Tables Bytes (Raw tail))
+    (hz : z ∈ support (compiled id pk (verifyBody pk m sig) c)) :
+    Covered id d (s,z.2) := by
+  unfold verifyBody at hz
+  split at hz
+  · simp only [compiled_bind, compiled_pure, compiled_cell, bind_map_left,
+      mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
+    obtain ⟨⟨r,c'⟩,hr,rfl⟩ := hz
+    have eq := rawStep_record _ _ _ hr
+    dsimp only at eq
+    subst c'
+    exact recordCell _ _ _ _ _ inv
+  · simp only [compiled_pure, support_pure, Set.mem_singleton_iff] at hz
+    subst z
+    exact inv
+
+theorem byte_overlap_witness (id : String) (d : Scalar) (hd : d ≠ 0) (pk : XOnly)
+    (tail : Nat) (a : WireAdversary tail)
+    (z : (Bool × DynamicLog) × Tables Bytes (Raw tail))
+    (hz : z ∈ support ((simulateQ (rawHandler false) (byteGame id pk tail d a)).run Tables.empty))
+    (hit : Overlap z.2) :
+    (maskWitness id (normal (d • generator)) z.1.2.masks z.1.2.probes).isSome = true := by
+  change z ∈ support (compiled id pk (frontendGame id pk tail d a) Tables.empty) at hz
+  simp only [frontendGame, compiled_bind, compiled_pure, mem_support_bind_iff,
+    support_pure, Set.mem_singleton_iff] at hz
+  obtain ⟨⟨⟨⟨m,sig⟩,s⟩,c⟩,hr,⟨ok,t⟩,hv,rfl⟩ := hz
+  rw [tracked_run id d pk (a pk) (State.empty tail, Tables.empty), support_map] at hr
+  obtain ⟨⟨ans,st,cache⟩,hp,eq⟩ := hr
+  simp only [Prod.mk.injEq] at eq
+  obtain ⟨⟨rfl,rfl⟩,rfl⟩ := eq
+  have inv := OracleComp.simulateQ_run_preservesInv
+    (trackedImpl id pk tail d) (Covered id d) (tracked_preserves id d pk)
+    (a pk) _ (covered_empty id d) _ hp
+  exact covered_witness id d hd _ (verify_covered id d pk m sig _ _ inv (ok,t) hv) hit
+
+-- Charge the union as a single event, even when the forged signature
+-- verifies and the adversary also queried a private nonce address.
+theorem byte_forgery_or_witness (id : String) (d : Scalar) (hd : d ≠ 0) (pk : XOnly)
+    (tail : Nat) (a : WireAdversary tail) :
+    Pr{let z ← (simulateQ rawBare (byteGame id pk tail d a)).run ∅}[z.1.1 = true] ≤
+      Pr{let z ← (simulateQ (rawHandler false) (byteGame id pk tail d a)).run Tables.empty}[
+        z.1.1 = true ∨
+        (maskWitness id (normal (d • generator)) z.1.2.masks z.1.2.probes).isSome = true] := by
+  let program := byteGame id pk tail d a
+  have h := (raw_shared_run program Tables.empty).prEvent_eq (fun z => z.1.1 = true)
+  simp only [Tables.empty, Tables.shared, QueryCache.empty_apply, Option.or_none, prEvent_norm,
+    Prod.map, id_eq] at h
+  change Pr{let z ← (simulateQ rawBare program).run ∅}[z.1.1 = true] =
+    Pr{let z ← (simulateQ (rawHandler true) program).run Tables.empty}[z.1.1 = true] at h
+  rw [h]
+  refine (raw_agree.symm.dominatedUntilBad.prEvent_simulateQ_run_le_map_or_bad
+    (fun _ _ _ _ _ => trivial) (raw_preserves_overlap false) program Tables.empty trivial
+    (fun z => z.1.1 = true)).trans ?_
+  apply prEvent_mono_of_support
+  intro z hz win
+  exact win.imp_right (byte_overlap_witness id d hd pk tail a z hz)
 
 end
 end P521.Spec.SchnorrAdapter

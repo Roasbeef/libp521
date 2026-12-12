@@ -37,6 +37,8 @@ run_cmd do
       ``P521.Spec.SchnorrAdapter.witnessResponse_valid,
       ``P521.Spec.SchnorrAdapter.augmented_budget,
       ``P521.Spec.SchnorrAdapter.compiled_overlap_witness,
+      ``P521.Spec.SchnorrAdapter.byte_overlap_witness,
+      ``P521.Spec.SchnorrAdapter.byte_forgery_or_witness,
       ``P521.Spec.SchnorrAdapter.signBody_wire,
       ``P521.Spec.SchnorrAdapter.router_run,
       ``P521.Spec.SchnorrAdapter.eagerLookup_eq,

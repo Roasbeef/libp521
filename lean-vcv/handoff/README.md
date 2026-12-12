@@ -1,6 +1,7 @@
 # P-521 Schnorr proof handoff
 
-This is the stopping point for draft PR #1. Start with the repository's
+This records the original handoff for draft PR #1. See the
+[current proof inventory](../README.md) for subsequent work. Start with the repository's
 `lean-vcv` workspace (Lean 4.36.0 and the VCVio pin in its manifest):
 `cd lean-vcv && lake build Security`. The build audits theorems for
 unexpected axioms. The standalone arithmetic proofs and vectors retain
@@ -15,8 +16,8 @@ Lean 4.34.1.
 2. `SchnorrPrefixNonce.prefix_nonce_split` separates the roles up to a
    cross-role hit. `SchnorrLogCoverage.compiled_overlap_witness` proves
    that an overlap in the executed signing/probe prefix yields a
-   normalized-key witness from the actual mask and probe logs. The final
-   verification call still has to be composed into the whole game.
+   normalized-key witness from the actual mask and probe logs. The subsequent
+   `byte_overlap_witness` includes the final verification call.
 3. `SchnorrPrivateRelabel.relabel_roles_run` reindexes the split private
    cache by the public (mask, message) tag at a fixed key. The
    distribution change uses `SchnorrPrefixUniform.liftRaw_run`.
@@ -39,9 +40,8 @@ and the typed frontend translation in `SchnorrFrontendSplice` to connect
 the physical split game to the memoized game. Next, match the
 memoized/eager state to `P521Signature.runWithSigningOracle` over the
 actual adapter, keeping challenge completion and freshness in the
-relation. Lift the verified signing/probe overlap invariant through the
-last verification query (a public challenge cell, disjoint from the
-nonce namespace). Compose that with the union of forgery and overlap,
+relation. The final verification query and the union of forgery and witness recovery
+are now covered by `byte_forgery_or_witness`. Account for
 the fresh-cell statistical loss, the nonzero-key/identity loss, and the
 existing typed P-521 EUF-CMA bound.
 
