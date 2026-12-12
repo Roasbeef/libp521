@@ -809,6 +809,20 @@ array values, the initialized generator table and the expansion,
 array equality and slice conversion premises of its callees.
 Deriving the weights in `Profile.Group` remains separate.
 
+The [public collection proof](../../../lean-goose/CombineSig.lean)
+starts with a session under exclusive access. A nil share, a count of
+zero or an already full round yields an error before any store. With
+room for a peer, Go stores the response and increments the count.
+An incomplete round returns false and no error. The last response
+triggers `Combine` and, on success, the Schnorr signature parser.
+
+A rejected last response leaves the count full. Only a successful
+parse replaces the cached signature. The proof tracks these writes
+and preserves the caller’s share. It needs a read share of the keys
+and weights, full ownership of the nonce and response slices and the
+132-byte conversion in addition to the internal verifier’s premises.
+Establishing these resources from session construction remains open.
+
 ### How the signing closure checks for reuse
 
 The [early rejection proof](../../../lean-goose/Start.lean) follows
@@ -898,14 +912,14 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Fifty have conditional results.
+stated input and semantics assumptions. Fifty-one have conditional results.
 Fifteen need array equality alone and one needs the expansion callback
 alone. Seventeen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Ten need all three.
+both the callback and slice conversion. Eleven need all three.
 One requires the callback resources from `Start`. Three depend on caller I/O
 contracts. Of those, decoding also needs field equality and key
 generation needs array equality and slice conversion. The remaining
-seven translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
+six translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
 ## Replay

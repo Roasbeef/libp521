@@ -202,6 +202,9 @@ field equality and 66-byte slice conversion.
 The [combination proof](lean-goose/Combine.lean) follows each
 share through parsing, verification and addition, then checks
 the final Schnorr verification on the serialized sum.
+The [public collection proof](lean-goose/CombineSig.lean) tracks
+each peer slot and shows that a rejected last share leaves the
+round full without changing the cached signature.
 The [signing proof](lean-goose/Consume.lean)
 shows that `Sign` clears the shared callback even when the roster is
 incomplete. With a full roster and the callback resources from

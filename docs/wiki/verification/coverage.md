@@ -180,4 +180,5 @@ for the assumptions and input ranges behind the entries below.
 - `Session.RegisterPubNonce` has [`wp_register`](../../../lean-goose/Register.lean) under the count and ownership preconditions, array equality and slice conversion. It uses the [lookup proofs](../../../lean-goose/Search.lean) for the locally generated slice bodies.
 - `PartialSignature.Encode` has [`wp_partial_encode`](../../../lean-goose/PartialIO.lean) under the caller's `WriteOnce` contract.
 - `PartialSignature.Decode` has [`wp_partial_decode`](../../../lean-goose/PartialIO.lean) under Perennial's reader contract and field equality.
-- Translated with proof open — `Context.NewSession`, `Session.CombineSig`.
+- [`Session.CombineSig`](../../../lean-goose/CombineSig.lean) has proofs for nil shares, closed rounds and collection with an available slot. The last case assumes a readable weighted roster, expansion, array equality and slice conversion.
+- Translated with proof open — `Context.NewSession`.

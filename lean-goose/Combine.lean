@@ -103,6 +103,8 @@ theorem wp_check_entry (g : SigningGroup) (i : w64) (z : scalar) (t : round)
   exact wp_checkPartial g i z t kt atg ct kx ax cx (by simpa using kl) nw.1 nw.2 keys ws dq w
     lo keySlot weightSlot hz hw hb he bit convert66
 
+-- The session can retain a read share of the roster while owning
+-- all submitted responses and nonce pairs.
 theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
     (keys : List (GoArray w8 67)) (ws : List scalar) (ns : List PublicNonce)
     (shares : List ShareBytes) (dq : DFrac)
@@ -112,12 +114,13 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 98))
     (convert66 : SliceArraySpec (GF := GF) 66) (convert98 : SliceArraySpec (GF := GF) 98)
-    [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
-    {{ curveReady (GF := GF) ∗ g.keys' ↦*{dq} keys ∗ g.weights' ↦*{dq} ws ∗
+    [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
+    (rosterDQ : DFrac := dq) :
+    {{ curveReady (GF := GF) ∗ g.keys' ↦*{rosterDQ} keys ∗ g.weights' ↦*{rosterDQ} ws ∗
       pairs ↦*{dq} ns ∗ buf ↦*{dq} shares ∗ g.message' ↦* m }}
       (App (App (Val (g @!! SigningGroup.ty @!! go!"Combine")) (Val #pairs)) (Val #buf))
     {{ (out : GoArray w8 132) (ok : Bool), RET (PairV #out #ok);
-      g.keys' ↦*{dq} keys ∗ g.weights' ↦*{dq} ws ∗ pairs ↦*{dq} ns ∗
+      g.keys' ↦*{rosterDQ} keys ∗ g.weights' ↦*{rosterDQ} ws ∗ pairs ↦*{dq} ns ∗
       buf ↦*{dq} shares ∗ g.message' ↦* m ∗
       ⌜CombineResult sp g m keys ws ns shares out ok⌝ }} := by
   wp_start as ⟨#ready,roster,coeffs,nonceData,parts,msg⟩
@@ -225,7 +228,7 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
     wp_auto
     have hz : CanonicalScalar z := ⟨zl,by rw [zv]; exact small⟩
     wp_apply wp_check_entry g j z t key nonce w (kw key (List.getElem_mem klt))
-      (width nonce (List.getElem_mem ilt)) keys ws dq bounds.1 slotK slotW hz
+      (width nonce (List.getElem_mem ilt)) keys ws rosterDQ bounds.1 slotK slotW hz
       (weights w (List.getElem_mem wlt)) hb he bit convert66
       $$ [$ready $roster $coeffs] as ⟨roster,coeffs⟩
     cases accepted : partialEquation (readPoint key) (readPoint nonce.First')
