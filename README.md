@@ -24,7 +24,9 @@ forger with bounded signing and XOF queries in terms of the probability
 of solving a P-521 discrete logarithm. The
 [MuSig2 nonce game](lean-vcv/MuSigReplay.lean) replays an adaptive
 session history against one fixed table. The
-[public transcript proof](lean-vcv/MuSigSession.lean) follows a selected signer
+[handle history](docs/wiki/verification/vcvio.md#which-session-produced-this-share)
+links each successful local share to the pair issued for its session.
+The [public transcript proof](lean-vcv/MuSigSession.lean) follows a selected signer
 from a successful session trace to the share equation used in the
 [three-transcript reduction](lean-vcv/MuSigTranscript.lean). The
 [HD experiment](lean-vcv/TreeExposure.lean) follows paths that start

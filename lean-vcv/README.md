@@ -138,6 +138,17 @@ replacement of repeated answers.
   start on a constructed roster, `rejected_finish_iff` characterizes a
   rejected draft attempt and the resulting spent slot. These trace
   implications hold separately for each expansion profile.
+* [MuSigHistory](MuSigHistory.lean) reconstructs the public handle
+  list for a fixed strategy. Every successful share in either nonce
+  game has a matching start, with no intervening finish on that
+  handle. [MuSigIssued](MuSigIssued.lean) recovers the key and both
+  points from the issued slot. `Authorized.equation` gets a checked
+  row without requiring a completed aggregate signature.
+  `session_authorized` uses a successful session trace to add the
+  local start and finish when the strategy chooses those commands
+  consecutively. The public checks use the supplied roster. To infer
+  its construction from ordered keys, `Pending.roster` requires the caller to use
+  `roster` for its start commands.
 * [MuSigShare](MuSigShare.lean) derives the signed row equation from
   `checkShare`. Two rows with a common binding and distinct signed
   coefficients, or three independent rows, suffice for extraction

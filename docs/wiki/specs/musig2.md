@@ -752,6 +752,14 @@ seed draws and length fields that fit the framing. The experiment
 keeps the binding and challenge hashes fixed. Unforgeability against
 malicious co-signers remains open.
 
+The [public history proof](../verification/vcvio.md#which-session-produced-this-share)
+checks each successful share against the roster slot, message
+policy and pair from its own NonceGen call. A failed signing attempt
+also consumes an allocated handle. These properties hold in both
+nonce games, even when the caller interleaves sessions. The proof
+distinguishes handles. It does not require different sessions to
+produce distinct nonce points.
+
 ## Open questions
 
 ### Should the aggregate preserve parity?

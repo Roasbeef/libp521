@@ -1123,6 +1123,98 @@ specializes the shared trace to SHAKE256. An ideal run uses a
 profile built from its own sampled cache. Replaying both kinds of trace
 doesn't establish that they have the same distribution.
 
+### Which session produced this share?
+
+Open two sessions for the same signer. They receive handles 0 and 1.
+Try to finish 0 with the wrong message, finish 1 successfully, then
+retry 0 with the right message. Does finishing 1 change the answer
+for 0?
+
+The game stores nonce secrets. We can track the live handles without
+seeing those secrets. The strategy reconstructs each command from
+the earlier replies. For a successful start we record the roster,
+signer slot, optional message and public pair.
+
+```lean
+structure Issued where
+  group : Roster
+  slot : Nat
+  bound : Option Bytes
+  pair : Bytes
+```
+
+<details><summary>Trace both handles, then check the retry in Lean</summary>
+
+| Command | Reply | Public slots after the command |
+| --- | --- | --- |
+| Start the first session | Pair $A$ | $[A]$ |
+| Start the second session | Pair $B$ | $[A,B]$ |
+| Finish 0 with the wrong bound message | Rejected | $[\bot,B]$ |
+| Finish 1 successfully | Share $z$ | $[\bot,\bot]$ |
+| Retry 0 | Rejected | $[\bot,\bot]$ |
+
+[`Authorized.retry`](../../../lean-vcv/MuSigHistory.lean) allows any
+number of intervening replies. Histories put the newest reply first.
+Try changing the handle on the last command to 2. Which premise
+fails to establish that it's a retry?
+
+```sh
+lake env lean --stdin <<'EOF'
+import Security
+open P521 P521.Spec P521.Spec.Security.MuSig
+
+example (sp : Profile) (pk m m' z : Bytes) (a : Strategy)
+    (past : List Reply) (pairs pairs' : List Bytes) (reply : Reply)
+    (liveIndex : 0 < (handles a past).length)
+    (first : a past = .finish 0 m pairs)
+    (last : a (.finished z :: .rejected :: past) = .finish 0 m' pairs')
+    (ok : Authorized sp pk a (reply :: .finished z :: .rejected :: past)) :
+    reply = .rejected := by
+  exact Authorized.retry (between := [.finished z]) ok liveIndex first last
+EOF
+```
+
+Both commands must name the same allocated handle. A request for
+an unallocated index also rejects, but a later start can allocate
+that index. This argument concerns handles. Distinct handles could
+still hold identical public pairs if the signer repeated its seed
+and inputs.
+
+</details>
+
+What about the successful share $z$? [`transcript_authorized`](../../../lean-vcv/MuSigHistory.lean)
+covers every supported history in both nonce games from an empty
+state. It doesn't charge a prior-hit probability. Even if a fresh
+draw overwrites an old answer, the signer must use the pair stored
+in the handle it actually issued.
+
+```lean
+def Issued.Checked (t : Issued) (sp : Profile) (pk m : Bytes) (pairs : List Bytes)
+    (z : Bytes) : Prop :=
+  t.group.keys[t.slot]? = some pk ∧
+  (t.bound = none ∨ t.bound = some m) ∧
+  pairs[t.slot]? = some t.pair ∧
+  ∃ r, prepare sp t.group m pairs = some r ∧ checkShare t.group r t.slot z = some (num z)
+```
+
+[`Authorized.share`](../../../lean-vcv/MuSigHistory.lean) finds the
+earlier start with no intervening finish of that handle.
+[`Issued.accepts`](../../../lean-vcv/MuSigIssued.lean) decodes the
+key and both points from that slot. `Authorized.equation` gives
+the equation below **before any peer share is required**.
+
+The game lets the caller supply a roster. Reconstructing its
+weights and aggregate key requires the extra roster condition in
+`Pending.roster`. For a successful [Go session trace](../../../lean-goose/SessionWire.lean),
+`session_authorized` extends a history that already passes the public
+checks. The strategy must choose the matching start, then finish the
+newly allocated handle on its next command. The new slot ends up spent.
+
+The public checks allow arbitrary probe answers and don't explain
+rejections. Passing them alone doesn't show that the random oracle
+game could produce the history. We still need a proof that turns an
+aggregate forgery into multiple accepting shares.
+
 ### What if the same pair signs more than once?
 
 Take a share that passes `checkShare` at a slot with signer point $P$
@@ -1252,6 +1344,10 @@ open P521.Spec
 #print axioms Security.MuSig.fresh_replay_bound
 #print axioms Security.MuSig.session_replay
 #print axioms Security.MuSig.rejected_finish_iff
+#print axioms Security.MuSig.transcript_authorized
+#print axioms Security.MuSig.Authorized.retry
+#print axioms Security.MuSig.Authorized.equation
+#print axioms Security.MuSig.session_authorized
 #print axioms Security.MuSig.ShareFork.success_le_dlog
 #print axioms Security.MuSig.TranscriptFork.recorded_wins
 #print axioms Security.MuSig.TranscriptFork.success_le_dlog
