@@ -10,7 +10,7 @@ set_option exponentiation.threshold 2048
 
 -- Splitting the candidate signature uses the first 66 bytes even
 -- when its nonce coordinate begins with one or more zero bytes.
-private theorem split_candidate (sig : List w8) (r s : Bytes)
+theorem split_candidate (sig : List w8) (r s : Bytes)
     (size : r.size = 66) (wire : transcriptBytes sig = r ++ s) :
     transcriptBytes (sig.take 66) = r ∧ transcriptBytes (sig.drop 66) = s := by
   have parts := congrArg Array.toList wire

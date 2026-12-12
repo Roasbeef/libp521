@@ -39,6 +39,7 @@ import Roster
 import CollectRoster
 import PendingRegister
 import PendingSign
+import ShareWire
 import NewSession
 import NewContext
 import Group
@@ -94,6 +95,8 @@ run_cmd do
       ``Perennial.weights_canonical, ``Perennial.group_roster, ``Perennial.context_roster,
       ``Perennial.signer_weight, ``Perennial.new_round_roster,
       ``Perennial.wp_register_pending, ``Perennial.wp_sign_pending,
+      ``Perennial.split_candidate, ``Perennial.decoded_iff, ``Perennial.partial_equation_iff,
+      ``Perennial.checked_share_points, ``Perennial.combined_signature,
       ``Perennial.wp_newSession,
       ``Perennial.rosterOrder,
       ``Perennial.wp_newContext,

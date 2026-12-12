@@ -1106,6 +1106,15 @@ These results assume that the points correspond to the signer's
 scalars. Connecting those assumptions to the public session and its
 received nonce pairs remains open.
 
+[`checked_share_points`](../../../lean-goose/ShareWire.lean) recovers
+the signer key and both nonce parses from an accepted share. The
+[shared model](../../../lean/ShareModel.lean) records the byte
+subtraction in the compressed prefix, square root check and parity.
+[`decoded_share`](../../../lean/ShareExact.lean) derives three
+nonsingular points and their group equation for a canonical response
+and binding scalar. A successful parse alone gives no evidence that
+the sender knows the corresponding discrete logarithm.
+
 ### How Go combines the shares
 
 [`wp_combine`](../../../lean-goose/Combine.lean) starts with the
@@ -1123,6 +1132,12 @@ This theorem assumes one canonical weight per key, fixed-width
 array values, the initialized generator table and the expansion,
 array equality and slice conversion premises of its callees.
 The [roster proof](../../../lean-goose/Group.lean) derives the signed weights.
+
+[`combined_signature`](../../../lean-goose/ShareWire.lean) starts with
+a successful `CombineResult`. It recovers the checked prefix for the
+entire share list and shows that the actual output concatenates the
+round nonce coordinate and the reduced response sum. These exact
+halves satisfy `Triple.accepts` by the final verification in Go.
 
 [`combine_accepted`](../../../lean/AggregateCheck.lean) takes a list
 of shares that pass the projective checks, with their corresponding

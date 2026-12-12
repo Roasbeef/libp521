@@ -259,6 +259,9 @@ an in-range signer with canonical scalars and a parity bit. It assumes
 field equality and 66-byte slice conversion. Given matching key and
 nonce points, the [share proof](lean/ShareCheck.lean) shows why
 the signer’s response satisfies the partial verification equation.
+A [checked share](lean-goose/ShareWire.lean) supplies three successful
+point parses. The [decoding proof](lean/ShareExact.lean) derives
+the group equation from those parses and the cross products.
 The [combination proof](lean-goose/Combine.lean) follows each
 share through parsing, verification and addition, then checks
 the final Schnorr verification on the serialized sum. For a common

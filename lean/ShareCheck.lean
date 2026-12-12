@@ -1,18 +1,10 @@
+import ShareModel
 import PointBridge
 
 namespace P521.Spec.Triple
 
 set_option exponentiation.threshold 2048
 set_option maxHeartbeats 2000000
-
--- The signer weight already includes the aggregate key sign. Only
--- the combined nonce changes sign with the aggregate nonce parity.
-def shareCheck (key first second : Triple) (z b e w odd : Nat) : Prop :=
-  let r := first.sum (second.scanDigits b 130)
-  let signedR := if odd = 0 then r else (⟨r.x,(p-r.y)%p,r.z⟩ : Triple)
-  let lhs := accumulate z 105
-  let rhs := signedR.sum (key.scanDigits (e*w%n) 130)
-  mul lhs.x rhs.z = mul rhs.x lhs.z ∧ mul lhs.y rhs.z = mul rhs.y lhs.z
 
 theorem share_check_correct (key first second : Triple) (z b e w odd : Nat)
     {q u v : curve.Point} (hk : represents key.coords q)
