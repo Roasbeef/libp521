@@ -233,6 +233,9 @@ Other requests within the rules' domains produce a child trace.
 The [width proofs](lean/HDWidth.lean)
 show why a successful child can supply the next call's key and chain
 code. They cover the SHAKE256 draft profile.
+The [watch-only proof](lean/PublicAll.lean) compares the draft with
+public derivation traces for any 67-byte parent, including a malformed
+prefix or an x-coordinate that does not lift. It needs no parent secret.
 The [HD byte proofs](lean/HDBytes.lean) relate the split to
 `Spec.child` for hardened children. For normal children the
 [oracle proof](lean/OracleLoop.lean) establishes the same parent

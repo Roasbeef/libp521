@@ -1,13 +1,14 @@
 -- Keep every displayed definition and collapsed proof tied to its source.
 def main : IO Unit := do
   let sources ← ["Spec", "Drafts", "Group", "Coordinates", "Batch",
-      "HDTrace", "MasterExact", "MasterWalk", "HDPath", "DraftVerify", "DraftHD", "Envelope", "DraftBatch", "BatchCases", "DraftShare", "DraftAttempt", "DraftRound",
+      "HDTrace", "MasterExact", "MasterWalk", "PublicAll", "HDPath", "DraftVerify", "DraftHD", "Envelope", "DraftBatch", "BatchCases", "DraftShare", "DraftAttempt", "DraftRound",
       "DraftRoster", "SessionRound", "PairRecords"].mapM fun name =>
     IO.FS.readFile s!"{name}.lean"
   for (name,required) in [
       ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",
               "fingerprint","readNode","writeNode","public_derivation","neuter_path",
-              "normal_walk_exact","masterTrace","master_exact","walk_result","master_walk","nodeValid","node_export","node_roundtrip","node_canonical"]),
+              "normal_walk_exact","masterTrace","master_exact","walk_result","master_walk",
+              "finite_scalar","public_bytes","public_walk_bytes","nodeValid","node_export","node_roundtrip","node_canonical"]),
       ("schnorr", ["hash","publicX","schnorr","signChecked","equation","verify","coefficient",
                    "batch","normalize_key","schnorr_response","aggregate","complete","unique_weight",
                    "verify_iff","checked_exact","trace_checked","batch_agrees",

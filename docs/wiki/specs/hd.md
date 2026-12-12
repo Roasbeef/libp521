@@ -315,6 +315,17 @@ def publicChild (s : Profile) (node : Bytes × Bytes) (i : Nat) :
   return (pack r,c)
 ```
 
+**Watch-only inputs.** The [decoder proof](../../../lean/PublicAll.lean)
+starts with the supplied 67 bytes. For a normal index, a successful
+decode identifies a finite curve point $K$. Since $G$ generates the
+group, some $1\le k<n$ satisfies $K=kG$. The proof uses existence
+only. A watch-only wallet never needs to compute $k$.
+
+An invalid prefix, a coordinate $x\ge p$, or an $x$ with no lift
+fails public derivation. Go rejects an all-zero key first. For any other
+key a zero prefix selects private derivation. The public Go rule
+therefore takes a nonzero prefix. The draft's `publicChild` always expects a public encoding.
+
 ### Private parent to public child
 
 For any valid index, derive the private child and then neuter it.
@@ -833,6 +844,102 @@ theorem lift_recovers {x y : K} (h : curve.Nonsingular x y) :
     rw [e,ite_eq_left rfl]
   · dsimp only
     rw [e,parity_flip y hy,neg_neg,ite_eq_right (by omega)]
+```
+
+</details>
+
+<details>
+<summary>Watch-only decoding and public paths</summary>
+
+The first theorem uses the group order. The second compares a normal
+child with its public trace. The third handles the SHAKE256 path,
+including an empty path and the first failed call.
+
+```lean
+theorem finite_scalar (x y : K) (h : curve.Nonsingular x y) :
+    ∃ d : Nat, d < n ∧ d ≠ 0 ∧ base d = ⟨x.val,y.val,1⟩ := by
+  let _ := Fintype.ofFinite curve.Point
+  let f := fun d : Fin n => d.val • generator
+  have bij : Function.Bijective f := by
+    rw [Fintype.bijective_iff_injective_and_card,Fintype.card_fin,← Nat.card_eq_fintype_card,
+      cofactor_one]
+    refine ⟨?_,rfl⟩
+    intro a b eq
+    apply Fin.ext
+    exact nsmul_injOn_Iio_addOrderOf (x := generator)
+      (by rw [generator_order]; exact a.isLt) (by rw [generator_order]; exact b.isLt) eq
+  obtain ⟨d,eq⟩ := bij.2 (.some x y h)
+  change d.val • generator = _ at eq
+  refine ⟨d.val,d.isLt,?_,?_⟩
+  · intro zero
+    rw [zero] at eq
+    rw [zero_nsmul] at eq
+    exact Point.some_ne_zero _ eq.symm
+  rw [base_affine _ d.isLt,eq]
+  rfl
+
+theorem public_bytes (sp : Profile) (tag : UInt8) (bs cc : Bytes) (i : Nat)
+    (out : Option HD.Wire) (size : bs.size = 66) (low : i < 2^31)
+    (trace : Triple.publicTrace sp tag bs cc i out) :
+    out = publicChild sp (#[tag] ++ bs,cc) i := by
+  by_cases encoded : ∃ d, d < n ∧ d ≠ 0 ∧ compressed d = #[tag] ++ bs
+  · obtain ⟨d,small,nz,parent⟩ := encoded
+    have result := Triple.publicTrace_exact sp d tag bs cc i out small nz low parent trace
+    rw [← parent]
+    change out = publicChild sp (neuter (d,cc)) i
+    rw [normal_child_exact _ _ _ _ small nz low]
+    have width : i < 2^32 := lt_trans low (by decide)
+    simp only [privateChild,width,guard_true,pure_bind]
+    dsimp only at result
+    rw [result]
+    by_cases z : (child sp (d,cc) i).1 = 0 <;> simp [guard,z,neuter]
+  have invalid := malformed tag bs size encoded
+  simp only [publicChild,low,guard_true,pure_bind,invalid]
+  obtain ⟨t,chain,_,_,check⟩ := trace
+  dsimp only at check
+  have lift := Triple.lift_correct (num bs) (tag-2).toNat
+  dsimp only at lift
+  rw [ite_eq_right] at check
+  · exact check
+  intro good
+  have parsed := good.1
+  simp only [lift.1] at parsed
+  obtain ⟨v,small,point,bit⟩ := parsed
+  have ok := (tag_iff tag).mp (by rw [← bit]; omega)
+  have input : num bs = (num bs : K).val := by
+    rw [ZMod.val_natCast,modulus_eq,Nat.mod_eq_of_lt small]
+  exact encoded (encoding tag bs size _ v point input ok (bit.trans (parity tag ok)))
+
+theorem public_walk_bytes (parent : HD.Wire) (path : List Nat) (out : Option HD.Wire)
+    (width : parent.1.size = 67) (trace : HD.walk (HD.publicStep shake) parent path out) :
+    out = (walk (publicChild shake) parent path).toOption := by
+  induction path generalizing parent with
+  | nil => exact trace
+  | cons i tail ih =>
+    obtain ⟨next,step,rest⟩ := trace
+    rw [walk]
+    by_cases low : i < 2^31
+    · rw [HD.publicStep,ite_eq_left low] at step
+      obtain ⟨tag,bs,raw,child⟩ := step
+      have size : bs.size = 66 := by
+        rw [raw,Array.size_append] at width
+        change 1 + bs.size = 67 at width
+        omega
+      have eq := public_bytes shake tag bs parent.2 i next size low child
+      rw [← raw] at eq
+      rw [← eq]
+      cases next with
+      | none => exact rest
+      | some node =>
+        obtain ⟨head,body,key,_,len,_⟩ := HD.public_ready _ _ _ _ _ child
+        exact ih node (by simp [key,len]) rest
+    rw [HD.publicStep,ite_eq_right low] at step
+    subst next
+    have fail : publicChild shake parent i = none := by
+      simp only [publicChild,guard,ite_eq_right low]
+      rfl
+    rw [fail]
+    exact rest
 ```
 
 </details>

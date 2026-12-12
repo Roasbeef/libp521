@@ -448,6 +448,17 @@ private result. `public_ready` recovers a nonzero prefix and 66 bytes
 of x-coordinate. This argument uses the draft profile. Go still
 relies on the expansion contract for `SumSHAKE256`.
 
+The [watch-only proof](../../../lean/PublicAll.lean) removes the
+need to supply a discrete logarithm for a public parent. The generator
+has order $n$ and the curve has $n$ points, so the multiples indexed
+by $0$ through $n-1$ cover the group. Both decoders can only accept
+an encoding of a finite point. This reduces accepted inputs to
+`publicTrace_exact`. For any other fixed-width input both decoders
+reject. `public_walk_bytes` applies this argument along a path and
+includes hardened rejection. The Go rule for public parents requires
+a nonzero tag. Go rejects an all-zero key first. A zero tag on any
+other key selects the private branch.
+
 The [HD accessors](../../../lean-goose/NodePublic.lean) keep the
 parent intact. A zero prefix sends the scalar through `PublicKey`.
 Other prefixes pass through as stored. `Neuter` copies the chain code
