@@ -934,3 +934,29 @@ theorem combine_round (sp : Profile) (g : Roster) (m rx : Bytes) (xs : List RawS
 ```
 
 </details>
+
+<details>
+<summary>Recomputing the roster before combination</summary>
+
+[DraftRoster.lean](../../../lean/DraftRoster.lean) starts with the
+ordered key coefficients, including the second signer's unit
+coefficient. The calculation derives the adjusted weights and
+aggregate key before applying the previous result.
+
+```lean
+theorem checked_combination (sp : Profile) (pk m rx : Bytes) (xs : List RawSigner)
+    (b e odd total : Nat)
+    (size : 2 ≤ xs.length) (distinct : (keyBytes xs).eraseDups = keyBytes xs)
+    (hashes : coefficients sp (keyBytes xs) = xs.map RawSigner.coefficient)
+    (nz : ∀ s ∈ xs, s.coefficient ≠ 0)
+    (unique : (xs.map pairBytes).eraseDups = xs.map pairBytes)
+    (checked : checkedRound sp pk m rx xs b e odd total) :
+    (roster sp (keyBytes xs)).bind (fun g =>
+      combine sp g m (xs.map pairBytes) (xs.map responseBytes)) =
+        some (rx ++ be 66 total) := by
+  rw [roster_round sp pk m rx xs b e odd total size distinct hashes nz checked,
+    Option.bind_some]
+  exact combine_round sp _ m rx xs b e odd total rfl rfl unique checked
+```
+
+</details>

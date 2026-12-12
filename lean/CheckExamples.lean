@@ -1,7 +1,8 @@
 -- Keep every displayed definition and collapsed proof tied to its source.
 def main : IO Unit := do
   let sources ← ["Spec", "Drafts", "Group", "Coordinates", "Batch",
-      "HDPath", "DraftVerify", "DraftHD", "DraftBatch", "DraftShare", "DraftRound"].mapM fun name =>
+      "HDPath", "DraftVerify", "DraftHD", "DraftBatch", "DraftShare", "DraftRound",
+      "DraftRoster"].mapM fun name =>
     IO.FS.readFile s!"{name}.lean"
   for (name,required) in [
       ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",
@@ -13,7 +14,7 @@ def main : IO Unit := do
       ("musig2", ["hash","ordered","register","assemble","local_slot","roster","start","prepare",
                   "share","checkShare","combine","attempt",
                   "musigPair","aggregate_verified","consumed","checkShare_exact","combine_exact",
-                  "combine_round"])] do
+                  "combine_round","checked_combination"])] do
     let path := "../docs/wiki/specs/" ++ name ++ ".md"
     let page ← IO.FS.readFile path
     let mut displayed := ""

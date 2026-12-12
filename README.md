@@ -304,7 +304,10 @@ nonce sums used in the binding hash.
 [acceptance proof](lean/RoundExact.lean) that starts before the
 final Schnorr check. With a matching roster and distinct nonce
 pairs, the [draft round proof](lean/DraftRound.lean) derives the
-same signature from re-encoded points and shares. The
+same signature from re-encoded points and shares.
+The [roster proof](lean/DraftRoster.lean) reconstructs the aggregate
+key and signed weights from the checked round when the original
+coefficients follow the draft and the keys pass admission. The
 [two-signer oracle proof](lean/PairOracle.lean) checks the combined
 signature in both nonce modes under its scalar bounds.
 The [cache proof](lean-goose/CachedSignature.lean) rules out a

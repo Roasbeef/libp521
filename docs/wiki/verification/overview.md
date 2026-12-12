@@ -1295,6 +1295,14 @@ requires distinct re-encoded pairs and a roster with the matching
 compressed keys and adjusted weights. It checks every response in
 its slot and derives final acceptance from the share equations.
 
+[`checked_combination`](../../../lean/DraftRoster.lean) starts one
+step earlier. It requires at least two distinct re-encoded keys, the
+nonzero coefficients given by the ordered key hash rule, and distinct
+nonce pairs. The proof derives the aggregate key and adjusted weights
+by replaying the draft's `roster` function, then applies `combine_round`.
+These statements concern reconstructed inputs. Relating every
+original Go slice to the reconstructed byte strings is separate work.
+
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of
 zero or an already full round yields an error before any store. With
