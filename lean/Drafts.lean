@@ -108,23 +108,23 @@ def publicX (sk : Bytes) : Option Bytes := do
 structure Equation where
   key : J
   nonce : J
-  z : Nat
+  response : Nat
   e : Nat
 
-def equation (s : Profile) (pk m sig : Bytes) : Option Equation := do
+def equation (profile : Profile) (pk m sig : Bytes) : Option Equation := do
   guard (sig.size = 132)
   let key ← liftX pk 0
-  let r := sig.extract 0 66
-  let nonce ← liftX r 0
-  let z := num (sig.extract 66 132)
-  guard (z < n)
-  return ⟨key,nonce,z,hash s "schnorr/challenge" [r,pk,m]⟩
+  let rx := sig.extract 0 66
+  let nonce ← liftX rx 0
+  let s := num (sig.extract 66 132)
+  guard (s < n)
+  return ⟨key,nonce,s,hash profile "schnorr/challenge" [rx,pk,m]⟩
 
 def verify (s : Profile) (pk m sig : Bytes) : Bool :=
   match equation s pk m sig with
   | none => false
   | some t =>
-    let q := plus [base t.z,times (n-t.e) t.key]
+    let q := plus [base t.response,times (n-t.e) t.key]
     q.z != 0 && q.y % 2 == 0 && q.x == t.nonce.x
 
 def signChecked (s : Profile) (sk m aux : Bytes) : Option Bytes := do
@@ -151,7 +151,7 @@ def batch (s : Profile) (items : List (Bytes × Bytes × Bytes))
   let weights ← (draws.take (eqs.length-1)).mapM coefficient
   guard (weights.length+1 = eqs.length)
   let pairs := (1 :: weights).zip eqs
-  let lhs := base ((pairs.map fun (a,t) => a*t.z).sum % n)
+  let lhs := base ((pairs.map fun (a,t) => a*t.response).sum % n)
   let rhs := plus (pairs.flatMap fun (a,t) => [times a t.nonce,times (a*t.e) t.key])
   return lhs.z == rhs.z && (lhs.z == 0 || (lhs.x == rhs.x && lhs.y == rhs.y))
 
@@ -220,15 +220,15 @@ def prepare (s : Profile) (g : Roster) (m : Bytes) (raw : List Bytes) :
   return ⟨pairs,b,t,e⟩
 
 def checkShare (g : Roster) (r : Round) (i : Nat) (raw : Bytes) : Option Nat := do
-  let z := num raw
-  guard (raw.size = 66 ∧ z < n)
+  let sᵢ := num raw
+  guard (raw.size = 66 ∧ sᵢ < n)
   let (u,v) ← r.pairs[i]?
   let key ← unpack (← g.keys[i]?)
   let a ← g.weights[i]?
   let h := signed 1 r.nonce.y
-  let diff := plus [times h u,times (h*r.binding) v,times (r.challenge*a) key,base ((n-z)%n)]
+  let diff := plus [times h u,times (h*r.binding) v,times (r.challenge*a) key,base ((n-sᵢ)%n)]
   guard (diff.z = 0)
-  return z
+  return sᵢ
 
 def share (s : Profile) (state : Secrets) (d : Nat) (m : Bytes)
     (raw : List Bytes) : Option Bytes := do
@@ -239,16 +239,16 @@ def share (s : Profile) (state : Secrets) (d : Nat) (m : Bytes)
   let r ← prepare s g m raw
   let k := (state.first + r.binding*state.second)%n
   let a ← g.weights[i]?
-  let z := be 66 (response (signed k r.nonce.y) r.challenge (a*d))
-  let _ ← checkShare g r i z
-  return z
+  let sᵢ := be 66 (response (signed k r.nonce.y) r.challenge (a*d))
+  let _ ← checkShare g r i sᵢ
+  return sᵢ
 
 def combine (s : Profile) (g : Roster) (m : Bytes) (pairs shares : List Bytes) :
     Option Bytes := do
   guard (shares.length = g.keys.length)
   let r ← prepare s g m pairs
-  let zs ← shares.zipIdx.mapM fun (z,i) => checkShare g r i z
-  let sig := be 66 r.nonce.x ++ be 66 (zs.sum%n)
+  let responses ← shares.zipIdx.mapM fun (sᵢ,i) => checkShare g r i sᵢ
+  let sig := be 66 r.nonce.x ++ be 66 (responses.sum%n)
   guard (verify s g.pk m sig)
   return sig
 

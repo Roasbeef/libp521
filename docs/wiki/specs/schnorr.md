@@ -11,13 +11,15 @@
 
 This experimental variant of [BIP 340](https://bips.dev/340/) uses
 [the shared encoding and expansion rules](expansion.md). A public key is
-X(P). A signature is X(R) || S(z), 132 bytes. Messages are arbitrary byte
-strings. In the following equations scalar operations are modulo n.
+X(P). A signature $(r,s)$ consists of the nonce point's x coordinate
+$r=x(R)$ and a response scalar $s$. Its encoding $X(R) \parallel S(s)$
+occupies 132 bytes. Messages are arbitrary byte strings. Scalar
+operations in the following equations are modulo $n$.
 
 ## Motivation
 
 A verifier needs one byte-level rule for both single-party and aggregate
-signatures. We retain the even-y convention and the equation zG = R + eP.
+signatures. We retain the even-y convention and the equation $sG = R + eP$.
 The curve, scalar width and transcript change together. The same message
 bytes must reach both the nonce and challenge calculations.
 
@@ -136,14 +138,14 @@ def hash (s : Profile) (label : String) (parts : List Bytes) :=
 ### Public key generation
 
 Take a 66-byte secret encoding sk. Reject an incorrect length or an
-integer $d_0$ outside $[1,n)$. Return the x coordinate of the point.
-There are two secret representatives $d_0$ and $n-d_0$ for the same public key.
+integer $d'$ outside $[1,n)$. Return the x coordinate of the point.
+There are two secret representatives $d'$ and $n-d'$ for the same public key.
 Both sign with the representative whose public point has even y.
 A verifier recovers that point by lifting INT(pk) with even parity.
 A compressed key has an extra byte and cannot be supplied as pk.
 
 $$
-d_0=\mathrm{INT}(sk),\quad 1\le d_0<n,\quad P_0=d_0G,\quad pk=X(P_0).
+d'=\mathrm{INT}(sk),\quad 1\le d'<n,\quad P'=d'G,\quad pk=X(P').
 $$
 
 ```lean
@@ -165,20 +167,20 @@ padding is applied. XOR below operates on two 66-byte strings.
 
 $$
 \begin{aligned}
-d&=\epsilon(P_0)d_0\bmod n,\quad P=dG,\\
+d&=\epsilon(P')d'\bmod n,\quad P=dG,\\
 t&=S(d)\oplus D(66,\text{schnorr/aux},aux),\\
-k_0&=H(\text{schnorr/nonce},t,pk,m).
+k'&=H(\text{schnorr/nonce},t,pk,m).
 \end{aligned}
 $$
 
-2. Reject $k_0=0$. Normalize the nonce, compute the challenge and
+2. Reject $k'=0$. Normalize the nonce, compute the challenge and
    return the signature only if verification succeeds.
 
 $$
 \begin{aligned}
-R_0&=k_0G, & k&=\epsilon(R_0)k_0\bmod n,\quad R=kG,\\
-r&=X(R), & e&=H(\text{schnorr/challenge},r,pk,m),\\
-z&=(k+ed)\bmod n, & \sigma&=r\parallel S(z).
+R'&=k'G, & k&=\epsilon(R')k'\bmod n,\quad R=kG,\\
+r&=x(R), & e&=H(\text{schnorr/challenge},X(R),pk,m),\\
+s&=(k+ed)\bmod n, & \sigma&=X(R)\parallel S(s).
 \end{aligned}
 $$
 
@@ -225,43 +227,48 @@ Verify(pk,m,sig) returns false on any decoding failure. All offsets
 start at zero. A signature is a raw concatenation with no DER wrapper,
 recovery byte or hash-type suffix.
 
-1. Require $|pk|=66$ and $|\sigma|=132$. Let $r=\sigma[0:66]$ and
-   $z=\mathrm{INT}(\sigma[66:132])$. Reject $\mathrm{INT}(r)\ge p$
-   or $z\ge n$.
-2. Lift the key to even parity, then reconstruct the nonce.
+1. Require $|pk|=66$ and $|\sigma|=132$. Parse the two halves as
+   unsigned integers. Reject $r\ge p$ or $s\ge n$.
+
+$$
+r=\mathrm{INT}(\sigma[0:66]),\qquad s=\mathrm{INT}(\sigma[66:132]).
+$$
+
+2. Lift the key to even parity and reconstruct the nonce point.
+   Hash the original 66 bytes of $r$, including any leading zeros.
 
 $$
 \begin{aligned}
-P&=\mathrm{lift}(pk,0),&e&=H(\text{schnorr/challenge},r,pk,m),\\
-Q&=zG-eP.
+P&=\mathrm{lift}(pk,0),&e&=H(\text{schnorr/challenge},\sigma[0:66],pk,m),\\
+R&=sG-eP.
 \end{aligned}
 $$
 
-3. Accept exactly when $Q\ne\mathcal O$, $y(Q)$ is even and $X(Q)=r$.
-   The shared parser also lifts $r$ for the batch algorithm. A failed
-   lift cannot satisfy the single-signature check.
+3. Accept exactly when $R\ne\mathcal O$, $y(R)$ is even and $x(R)=r$.
+   The shared parser also lifts the first 66 bytes for the batch
+   algorithm. A failed lift cannot satisfy the single-signature check.
 
 ```lean
 structure Equation where
   key : J
   nonce : J
-  z : Nat
+  response : Nat
   e : Nat
 
-def equation (s : Profile) (pk m sig : Bytes) : Option Equation := do
+def equation (profile : Profile) (pk m sig : Bytes) : Option Equation := do
   guard (sig.size = 132)
   let key ← liftX pk 0
-  let r := sig.extract 0 66
-  let nonce ← liftX r 0
-  let z := num (sig.extract 66 132)
-  guard (z < n)
-  return ⟨key,nonce,z,hash s "schnorr/challenge" [r,pk,m]⟩
+  let rx := sig.extract 0 66
+  let nonce ← liftX rx 0
+  let s := num (sig.extract 66 132)
+  guard (s < n)
+  return ⟨key,nonce,s,hash profile "schnorr/challenge" [rx,pk,m]⟩
 
 def verify (s : Profile) (pk m sig : Bytes) : Bool :=
   match equation s pk m sig with
   | none => false
   | some t =>
-    let q := plus [base t.z,times (n-t.e) t.key]
+    let q := plus [base t.response,times (n-t.e) t.key]
     q.z != 0 && q.y % 2 == 0 && q.x == t.nonce.x
 ```
 
@@ -271,11 +278,15 @@ signature validity. Verify does not require aux or the signing nonce.
 
 ### Why verification recovers the nonce
 
-Let Pₑ be the even lift of pk. After key normalization dG = Pₑ.
-Likewise kG has even y and x coordinate INT(r). The order of G is n,
-so reducing z does not change zG. Substitution gives
-zG − ePₑ = kG + e(dG) − ePₑ = kG. Rejecting odd y disambiguates
-the other lift of the same x coordinate.
+Let $P$ be the even lift of $pk$. After key normalization $dG=P$.
+Likewise $kG$ has even y and x coordinate $r$. Since $G$ has order
+$n$, reducing $s$ modulo $n$ preserves the point $sG$.
+
+$$
+sG-eP = kG+e(dG)-eP = kG.
+$$
+
+Rejecting odd y disambiguates the other lift of the same x coordinate.
 
 **Response theorem.** For every normalized secret and nonce,
 
@@ -292,13 +303,20 @@ message bytes `6c696270353231` (ASCII `libp521`). The public key is
     8dd1ad3f164a3a4832051da6bd16b59fe21baeb490862c32ea05a5919d2ede37
     ad7d
 
-The resulting signature is
+Concatenate the following two 66-byte encodings to obtain the signature.
+The leading zero byte of $r$ is part of the challenge input.
+
+**Nonce coordinate $r$**
 
     0086964b2081eda54d6a4cf113ba6a79d33bec816257d45922c75d9b4b4e0b83
     15fa3a1dbe006f54091ef96921f9a651a52965734762db634e56292682935674
-    9c41015b41c49c8df5382492452386419d510bee0be42ef1f06cda982d05991c
-    2cc2b65e3fcc7ddb2f06247850f7a236338f9694c8cf3b9f557e75ba965f13c7
-    760a9042
+    9c41
+
+**Response scalar $s$**
+
+    015b41c49c8df5382492452386419d510bee0be42ef1f06cda982d05991c2cc2
+    b65e3fcc7ddb2f06247850f7a236338f9694c8cf3b9f557e75ba965f13c7760a
+    9042
 
 Verification accepts this tuple and rejects it with the empty message.
 Prepending a zero byte preserves the integer, but Verify rejects the
@@ -309,7 +327,7 @@ resulting 67-byte public key.
 Reject an empty batch. For a singleton, return Verify without reading
 randomness. For two or more items, fix every equation before drawing
 coefficients. For each item, enforce the same lengths and bounds as
-Verify, compute P and e as above and set R = lift(INT(r),even). Reject
+Verify, compute P and e as above and set $R=\mathrm{lift}(\sigma[0:66],0)$. Reject
 the entire batch if either lift fails. The even lift encodes the same
 parity condition that Verify checks on the reconstructed point.
 
@@ -324,7 +342,7 @@ $$
 Accept if and only if
 
 $$
-\left(\sum_i a_i z_i\bmod n\right)G
+\left(\sum_i a_i s_i\bmod n\right)G
 =\sum_i\left(a_i R_i+((a_i e_i)\bmod n)P_i\right).
 $$
 
@@ -342,7 +360,7 @@ def batch (s : Profile) (items : List (Bytes × Bytes × Bytes))
   let weights ← (draws.take (eqs.length-1)).mapM coefficient
   guard (weights.length+1 = eqs.length)
   let pairs := (1 :: weights).zip eqs
-  let lhs := base ((pairs.map fun (a,t) => a*t.z).sum % n)
+  let lhs := base ((pairs.map fun (a,t) => a*t.response).sum % n)
   let rhs := plus (pairs.flatMap fun (a,t) => [times a t.nonce,times (a*t.e) t.key])
   return lhs.z == rhs.z && (lhs.z == 0 || (lhs.x == rhs.x && lhs.y == rhs.y))
 ```
@@ -359,7 +377,7 @@ draws directly from the verifier's source for each additional item.
 [BIP 340](https://bips.dev/340/#batch-verification) describes expanding
 a seed derived from the batch.
 
-Write Eᵢ = zᵢG − Rᵢ − eᵢPᵢ. The test accepts when Σ aᵢEᵢ = O.
+Write $E_i=s_iG-R_i-e_iP_i$. The test accepts when $\sum_i a_iE_i=\mathcal O$.
 If only the first residual is nonzero, the test always rejects.
 Otherwise fix every coefficient except one with i > 0 and Eᵢ ≠ O.
 Since Eᵢ has prime order n, at most one of the n − 1 possible values
@@ -381,17 +399,37 @@ $$
 
 ## Rationale
 
-Negating d when P has odd y preserves its x coordinate and gives both
-sides the same representative. The second normalization does the same
-for R. The challenge includes the public key so a change of key changes
+If $P'$ has odd y, setting $d=n-d'$ preserves the x coordinate and
+gives $P=dG$ even y. Apply the same rule to $k'$ and $R'$ to obtain
+an even $R$. The challenge includes the public key so a change of key changes
 the challenge transcript. It also commits to the exact message length
 through the shared framing.
+
+### Why XOR the auxiliary mask?
+
+[BIP 340's default signer](https://bips.dev/340/#default-signing) also
+uses XOR. As footnote 10 explains, hashing the auxiliary input under its
+own tag guards against correlation with the secret. If a signer XORed
+two identical strings directly, for instance, they would cancel.
+Masking $S(d)$ before the nonce hash limits the operations in nonce
+derivation that handle the unmasked secret.
+
+Here $D$ expands 32 auxiliary bytes to match the 66 bytes of $S(d)$.
+Only the signer computes $t$. The verifier checks the signature
+equation independently of how the signer derived the nonce.
+
+With 32 zero bytes the signer still runs $D$. That gives a fixed mask
+and deterministic signing for a given key and message. Fresh,
+unpredictable auxiliary bytes vary the mask across signatures.
+Masking alone gives no guarantee against side channels.
+
+### Why two output lengths?
 
 D produces a 66-byte mask for the secret encoding. H produces a 98-byte
 integer before reduction for both the nonce and challenge. A single
 SHA512 digest would leave part of the scalar range unreachable. The mask
-is never decoded as a scalar. The verifier checks r against p and z
-against n, which differ even though both encodings occupy 66 bytes.
+is never decoded as a scalar. The verifier checks $r$ against $p$ and $s$
+against $n$, which differ even though both encodings occupy 66 bytes.
 
 ## Compatibility and security considerations
 

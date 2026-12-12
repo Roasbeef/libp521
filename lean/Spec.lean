@@ -139,10 +139,10 @@ def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes) :
   let e := hash s "schnorr/challenge" [rx,pk,m]
   let share := fun (x y t : Nat) =>
     response (signed ((x+c*y)%n) r.y) e (signed t q.y)
-  let z := share a1 a2 (w*d%n)
-  let z' := share b1 b2 f
+  let s₁ := share a1 a2 (w*d%n)
+  let s₂ := share b1 b2 f
   [("aggregate",pk), ("nonceA",compressed a1 ++ compressed a2),
-   ("nonceB",compressed b1 ++ compressed b2), ("shareA",be 66 z),
-   ("shareB",be 66 z'), ("combined",rx ++ be 66 ((z+z')%n))]
+   ("nonceB",compressed b1 ++ compressed b2), ("shareA",be 66 s₁),
+   ("shareB",be 66 s₂), ("combined",rx ++ be 66 ((s₁+s₂)%n))]
 
 end P521.Spec

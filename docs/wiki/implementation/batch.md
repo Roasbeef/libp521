@@ -27,8 +27,8 @@ individual verification.
 
 ## Why the weights matter
 
-Take two copies of a valid signature and change the responses to z + 1
-and z − 1 modulo n. Each fails alone. With both weights set to one,
+Take two copies of a valid signature and change the responses to $s + 1$
+and $s - 1$ modulo n. Each fails alone. With both weights set to one,
 the two changes cancel. With weights one and two, the residual is −G.
 Run `go test ./schnorr -run TestBatchCancellation` to see both cases.
 The [draft](../specs/schnorr.md#randomized-batch-verification) gives the

@@ -104,13 +104,13 @@ theorem affine_residues (x y z : Nat) {q : curve.Point}
 -- A verified share commits to one adjusted nonce and one weighted key.
 -- Summing the equations works for any roster length and any challenge.
 structure Share where
-  z : Nat
+  response : Nat
   nonce : curve.Point
   key : curve.Point
 
 theorem aggregate_verified (xs : List Share) (e : Nat)
-    (valid : ∀ s ∈ xs, s.z • generator = s.nonce + e • s.key) :
-    ((xs.map Share.z).sum % n) • generator - e • (xs.map Share.key).sum =
+    (valid : ∀ s ∈ xs, s.response • generator = s.nonce + e • s.key) :
+    ((xs.map Share.response).sum % n) • generator - e • (xs.map Share.key).sum =
       (xs.map Share.nonce).sum := by
   rw [reduce_action generator generator_annihilated,sub_eq_iff_eq_add]
   induction xs with

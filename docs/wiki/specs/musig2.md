@@ -284,7 +284,7 @@ Return a share only after checking the equation below. The Lean round
 keeps $T$ in `nonce` so a signer can recover its original parity.
 
 $$
-z_i=\big(h(k_{i1}+bk_{i2})+ea_id_i\big)\bmod n.
+s_i=\big(h(k_{i1}+bk_{i2})+ea_id_i\big)\bmod n.
 $$
 
 ```lean
@@ -297,45 +297,45 @@ def share (s : Profile) (state : Secrets) (d : Nat) (m : Bytes)
   let r ← prepare s g m raw
   let k := (state.first + r.binding*state.second)%n
   let a ← g.weights[i]?
-  let z := be 66 (response (signed k r.nonce.y) r.challenge (a*d))
-  let _ ← checkShare g r i z
-  return z
+  let sᵢ := be 66 (response (signed k r.nonce.y) r.challenge (a*d))
+  let _ ← checkShare g r i sᵢ
+  return sᵢ
 ```
 
 ### Partial verification and combination
 
 Given the complete ordered nonce pairs and public keys, recompute
 the adjusted coefficients, Q, U, V, b, h, R and e. For position i
-parse exactly 66 bytes as a scalar zᵢ < n. Check the share equation
+parse exactly 66 bytes as a scalar $s_i < n$. Check the share equation
 above using the two original commitments from that position. Zero is a
 permitted share if the equation holds. Reject any failure. A peer share
 must never replace the local share.
 
 $$
-z_iG\stackrel{?}{=}h(R_{i1}+bR_{i2})+ea_iP_i.
+s_iG\stackrel{?}{=}h(R_{i1}+bR_{i2})+ea_iP_i.
 $$
 
 ```lean
 def checkShare (g : Roster) (r : Round) (i : Nat) (raw : Bytes) : Option Nat := do
-  let z := num raw
-  guard (raw.size = 66 ∧ z < n)
+  let sᵢ := num raw
+  guard (raw.size = 66 ∧ sᵢ < n)
   let (u,v) ← r.pairs[i]?
   let key ← unpack (← g.keys[i]?)
   let a ← g.weights[i]?
   let h := signed 1 r.nonce.y
-  let diff := plus [times h u,times (h*r.binding) v,times (r.challenge*a) key,base ((n-z)%n)]
+  let diff := plus [times h u,times (h*r.binding) v,times (r.challenge*a) key,base ((n-sᵢ)%n)]
   guard (diff.z = 0)
-  return z
+  return sᵢ
 ```
 
 After every share passes, sum the responses and run
-[Schnorr verification](schnorr.md#verification) on the final bytes.
+[Schnorr verification](schnorr.md#verification) on the final bytes. The final signature is $(r,s)$ with $r=x(R)$.
 
 $$
 \begin{aligned}
-z&=\left(\sum_i z_i\right)\bmod n, &\sigma&=X(R)\parallel S(z),\\
+s&=\left(\sum_i s_i\right)\bmod n, &\sigma&=X(R)\parallel S(s),\\
 Q'&=\mathrm{lift}(X(Q),0), &e'&=H(\text{schnorr/challenge},X(R),X(Q),m),\\
-W&=zG-e'Q'.
+W&=sG-e'Q'.
 \end{aligned}
 $$
 
@@ -344,8 +344,8 @@ def combine (s : Profile) (g : Roster) (m : Bytes) (pairs shares : List Bytes) :
     Option Bytes := do
   guard (shares.length = g.keys.length)
   let r ← prepare s g m pairs
-  let zs ← shares.zipIdx.mapM fun (z,i) => checkShare g r i z
-  let sig := be 66 r.nonce.x ++ be 66 (zs.sum%n)
+  let responses ← shares.zipIdx.mapM fun (sᵢ,i) => checkShare g r i sᵢ
+  let sig := be 66 r.nonce.x ++ be 66 (responses.sum%n)
   guard (verify s g.pk m sig)
   return sig
 ```
@@ -364,7 +364,7 @@ same lift and final equation with the received bytes.
 $B_i=h(R_{i1}+bR_{i2})$. For any list of verified shares,
 
 $$
-\left(\sum_i z_i\bmod n\right)G-e\sum_i A_i=\sum_i B_i.
+\left(\sum_i s_i\bmod n\right)G-e\sum_i A_i=\sum_i B_i.
 $$
 
 ### Registration and failure
@@ -457,11 +457,11 @@ def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes) :
   let e := hash s "schnorr/challenge" [rx,pk,m]
   let share := fun (x y t : Nat) =>
     response (signed ((x+c*y)%n) r.y) e (signed t q.y)
-  let z := share a1 a2 (w*d%n)
-  let z' := share b1 b2 f
+  let s₁ := share a1 a2 (w*d%n)
+  let s₂ := share b1 b2 f
   [("aggregate",pk), ("nonceA",compressed a1 ++ compressed a2),
-   ("nonceB",compressed b1 ++ compressed b2), ("shareA",be 66 z),
-   ("shareB",be 66 z'), ("combined",rx ++ be 66 ((z+z')%n))]
+   ("nonceB",compressed b1 ++ compressed b2), ("shareA",be 66 s₁),
+   ("shareB",be 66 s₂), ("combined",rx ++ be 66 ((s₁+s₂)%n))]
 ```
 
 Use scalars 3 and 5 in that order. Encode the message integer 1 and
@@ -601,8 +601,8 @@ theorem lift_recovers {x y : K} (h : curve.Nonsingular x y) :
 
 ```lean
 theorem aggregate_verified (xs : List Share) (e : Nat)
-    (valid : ∀ s ∈ xs, s.z • generator = s.nonce + e • s.key) :
-    ((xs.map Share.z).sum % n) • generator - e • (xs.map Share.key).sum =
+    (valid : ∀ s ∈ xs, s.response • generator = s.nonce + e • s.key) :
+    ((xs.map Share.response).sum % n) • generator - e • (xs.map Share.key).sum =
       (xs.map Share.nonce).sum := by
   rw [reduce_action generator generator_annihilated,sub_eq_iff_eq_add]
   induction xs with
