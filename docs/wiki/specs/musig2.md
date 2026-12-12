@@ -825,9 +825,36 @@ also gives this bound for the mean win probability over signing keys
 and player choices with a common budget. The two traces keep the
 same setup, message, aggregate key and nonce, with distinct challenges.
 
-The signer still knows its private key. Simulating it from the public
-key, exposing arbitrary XOF prefixes and isolating the individual
-signer's scalar remain open.
+### What if a peer reads the XOF bytes?
+
+The [byte experiment](../verification/vcvio.md#can-a-peer-read-the-challenge-bytes)
+allows arbitrary inputs and prefixes up to $98+t$ bytes for any fixed
+$t\ge 0$. At a canonical challenge address the signer reduces the
+first 98 bytes. A peer that already read 32 bytes can check that
+prefix against a longer answer. The peer carries private memory
+between commands and into its final output. It can retain the prefix
+without querying the oracle again.
+
+```lean
+def prefixAt (tail : Nat) (x : Bytes) (len : Fin (98+tail+1)) :
+    OracleComp (Source tail) Bytes :=
+  (fun v : Raw tail => rawPrefix v len.val) <$>
+    (liftM ((Source tail).query (.inr x)) : OracleComp (Source tail) _)
+```
+
+The same bound applies with $p$ measured in this byte experiment.
+The player budgets $q$ and $v$ count reads of canonical challenge
+addresses, even when the player chose the bytes before constructing
+a roster. Repeated reads count against the budget but reuse the same
+answer. The extra slots still cover the signer and final verifier.
+See [the proof for one setup](#proof-of-the-byte-experiment-bound)
+and [the average over setups](../../../lean-vcv/MuSigRawLive.lean).
+
+The signer still knows its private key. Its nonce queries use a
+separate cache. Roster weights and the binding coefficient use the
+fixed profile. Simulating the signer from its public key, sharing one
+XOF across all purposes and isolating the individual signer's scalar
+remain open.
 
 ## Open questions
 
@@ -1466,6 +1493,47 @@ theorem wide_live_bound (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key
     tsub_le_iff_right.mpr (wide_gap p queries (program_cost _ _ _ _ _ _ _ _ budget))
   exact (mul_le_mul' le (tsub_le_tsub_right (ENNReal.div_le_div_right le _) _)).trans
     (live_bound nonce sp d scope a steps q qOut budget)
+```
+
+</details>
+
+
+### Proof of the byte experiment bound
+
+<details>
+<summary>Follow the two accepted paths back to their session histories</summary>
+
+The [byte adapter](../../../lean-vcv/MuSigRawFork.lean) gives the
+uniform replay bound. Each path in that replay retains the byte
+store and scalar table throughout the interaction. The final read
+uses the scalar table left by the peer.
+
+```lean
+theorem raw_live_bound (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
+    (a : Peer sp tail σ) (steps q qOut : Nat) (budget : a.bounded q qOut) :
+    let p := submit nonce sp d scope a steps
+    let queries := steps*(q+1)+qOut
+    let ε := Pr{let b ← game sp.id p}[b = true] - ↑(queries+1) * drawEpsilon
+    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+      Pr{let result ← replay (wrap (compile sp.id p)) queries}[success result ∧
+        ∃ x y, result = some (x,y) ∧ historyOf nonce sp d scope a steps x ∧
+          historyOf nonce sp d scope a steps y] := by
+  intro p queries ε
+  refine (byte_bound sp.id p queries (submit_cost _ _ _ _ _ _ _ _ budget)).trans
+    (prEvent_mono_of_support _ _ _ ?_)
+  rintro _ mem ⟨ok,x,y,rfl,_⟩
+  let first := main (wrap (compile sp.id p))
+  obtain ⟨path,i,loc,second,_,hx,_,_,hy,rfl,rfl⟩ :=
+    contextFork_success first (nmaForkBudget queries) (.inr ()) (select queries) mem
+  have good (path : PFunctor.FreeM.Path first)
+      (sel : select queries (PFunctor.FreeM.output _ path) = some i) :
+      historyOf nonce sp d scope a steps (PFunctor.FreeM.output _ path) := by
+    apply recover _ _ _ _ _ _ _ _ (Fork.verified_of_forkPoint_eq_some Bytes sel)
+    have reach := mem_support_replayFirstPath first path
+    have image := Set.mem_image_of_mem (PFunctor.FreeM.output first) reach
+    rw [← support_map,map_output_replayFirstPath] at image
+    exact image
+  exact ⟨ok,_,_,rfl,good path hx,good second.path hy⟩
 ```
 
 </details>

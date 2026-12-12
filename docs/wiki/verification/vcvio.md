@@ -1771,11 +1771,179 @@ open P521.Spec.Security.MuSig.Live
 #print axioms averaged_bound
 ```
 
-The signer still has the secret key. A proof for malicious cosigners
-must simulate its replies using public information, handle raw XOF
-queries across domains, and relate the aggregate scalar to the
-individual signer. The roster and binding coefficient still use the
-fixed profile. The choice of freshness rule remains open.
+### Can a peer read the challenge bytes?
+
+Yes, in [the byte game](../../../lean-vcv/MuSigRawLive.lean). Suppose
+Bob reads 32 bytes at a candidate challenge address. He later submits
+his nonce pair to Alice. If her round uses that address, she computes
+the challenge from the first 98 bytes. Bob asks for 110 bytes after
+seeing Alice's share. What has to agree?
+
+Bob can save the first answer in his private memory $\sigma$ and
+consult it when he sees Alice's reply. His next action receives
+that memory and the public command and reply history. Bob has no
+direct access to Alice's seed tape or stored nonce scalars.
+
+```lean
+structure Peer (sp : Profile) (tail : Nat) (σ : Type) where
+  initial : σ
+  act : History → σ → OracleComp (Source tail) (Command × σ)
+  output : History → σ → OracleComp (Source tail) Target
+  built : ∀ log mem g i m next, (Command.begin g i m,next) ∈ support (act log mem) →
+    roster sp g.keys = some g
+```
+
+Fix a bound of $98+t$ bytes with $t\ge12$. The table stores one
+response $B$ per input. Write $B[:j]$ for its first $j$ bytes. Bob
+gets $B[:32]$ and $B[:110]$, while Alice uses
+
+$$
+e=\mathrm{num}(B[:98])\bmod n.
+$$
+
+The input itself encodes the requested protocol width, 98. Asking
+for another prefix keeps that input unchanged. Changing the width
+inside the frame creates a different address.
+
+```lean
+def prefixAt (tail : Nat) (x : Bytes) (len : Fin (98+tail+1)) :
+    OracleComp (Source tail) Bytes :=
+  (fun v : Raw tail => rawPrefix v len.val) <$>
+    (liftM ((Source tail).query (.inr x)) : OracleComp (Source tail) _)
+```
+
+<details>
+<summary>What if Bob changes the aggregate key, or gives a malformed length?</summary>
+
+The [router](../../../lean-vcv/MuSigRaw.lean) decodes both coordinates,
+takes the remaining message and reconstructs the entire framed input.
+Only an exact byte match counts. A new valid key makes a new address.
+A malformed frame can still get a random answer, but it cannot select
+a scalar query. The peer can choose which roster to use later.
+
+```lean
+def address (id : String) (h : Cell) : Bytes :=
+  Security.query id 98 "schnorr/challenge" [h.2.2.val,h.2.1.val,h.1]
+
+def route (id : String) (x : Bytes) : Option Cell :=
+  (guess id x).filter fun h => address id h == x
+
+theorem other_domain (id label : String) (width : Nat) (parts : List Bytes)
+    (short : (text label).size < 2^64) (fits : width < 2^64)
+    (away : label ≠ "schnorr/challenge" ∨ width ≠ 98) :
+    route id (Security.query id width label parts) = none := by
+  cases h : route id (Security.query id width label parts) with
+  | none => rfl
+  | some c =>
+    have same := route_sound h
+    unfold address at same
+    have eq := domain_inj short (by decide) fits (by decide) same.symm
+    exact (away.elim (fun ne => ne eq.1) (fun ne => ne eq.2)).elim
+```
+
+</details>
+
+#### How do we replay a scalar while keeping the bytes?
+
+Sampling a uniform scalar and serializing it as 66 bytes would
+discard information Bob can observe. Instead, on a new challenge
+address the adapter draws a scalar $e$, samples a uniform 98-byte
+preimage of $e$ under reduction and appends $t$ independent bytes.
+It caches the whole result. Here is the miss path.
+
+```lean
+def fill (id : String) (tail : Nat) (x : Bytes) : OracleComp World (Raw tail) :=
+  match route id x with
+  | none => liftComp ($ᵗ Raw tail : ProbComp _) World
+  | some h => do
+    let e ← OracleSpec.query (spec := World) (.inr (tag h))
+    liftComp (SchnorrAdapter.liftWithTail tail e) World
+```
+
+[`Aligned`](../../../lean-vcv/MuSigRaw.lean) says the two tables agree
+at every canonical address. The option on each side matters. Before
+the first query both lookups must be empty.
+
+```lean
+def Aligned (id : String) (s : Store tail) (t : Table) : Prop :=
+  ∀ h, t.1 (tag h) = (s (address id h)).map (fun v => reducedChallenge v.1)
+```
+
+<details>
+<summary>Which part of the proof pays for replacing the draw?</summary>
+
+[`compiled_check`](../../../lean-vcv/MuSigRawFork.lean) establishes
+equality in distribution with the reweighted byte table. It includes
+the case in which verification makes the first read. The comparison
+with the original uniform bytes happens in `byte_gap`.
+
+```lean
+theorem compiled_check (id : String) (p : ByteProgram tail sp pk) :
+    (fun x => x.verified) <$> main (wrap (compile id p)) =ᵈ
+      Prod.fst <$> (simulateQ (byteHandler id tail) (p >>= verifyBytes id tail)).run ∅ := by
+  rw [← check_managed]
+  refine (Fork.simulateQ_uniformImpl_evalDistEq _).symm.trans ?_
+  rw [simulateQ_map]
+  change Prod.fst <$> play (compile id p >>= check) (∅,[]) =ᵈ _
+  rw [compile,bind_map_left,play_bind,map_bind,simulateQ_bind,StateT.run_bind,map_bind]
+  exact joint id p ∅ (∅,[]) (fun _ => rfl)
+
+theorem byte_gap (id : String) (p : ByteProgram tail sp pk) (q : Nat)
+    (cost : p.IsQueryBoundP (charge id tail) q) :
+    Pr{let b ← game id p}[b = true] ≤
+      Pr{let x ← main (wrap (compile id p))}[x.verified = true] + ↑(q+1) * drawEpsilon := by
+  have bound : (p >>= verifyBytes id tail).IsQueryBoundP (charge id tail) (q+1) := by
+    apply isQueryBoundP_bind cost
+    rintro (_ | c) _ <;> simp [verifyBytes,ask,charge,SchnorrRoute.chargeRaw]
+  let : MeasurableSpace (Bool × Store tail) := ⊤
+  have gap := SchnorrRoute.liftRaw_run tail (onCell id) _ bound
+  have eq := (compiled_check id p).prEvent_eq (· = true)
+  simp only [prEvent_map] at eq
+  rw [game,prEvent_map,eq]
+  exact (prEvent_le_prEvent_add_measureETVDist _
+    ((simulateQ (byteHandler id tail) (p >>= verifyBytes id tail)).run ∅)
+    (fun z => z.1 = true) Measurable.of_discrete).trans (add_le_add le_rfl gap)
+```
+
+</details>
+
+Use the same budget $L=u(q+1)+v+1$ as above, counting only canonical
+challenge reads against the player limits. Even a read of a short
+prefix counts. The loss is at most $L\delta$ for the entire first
+run. The [draft proof](../specs/musig2.md#proof-of-the-byte-experiment-bound)
+specializes the replay bound to a peer with live sessions. Both
+accepted traces carry a history with a fresh output. The two paths
+may have different histories after the replay point.
+
+Try this in `lean-vcv`. Compare the handler in `raw_trial` with the
+random table in `game`. Then find where `drawPeer` samples the
+player in the averaged theorem.
+
+```lean
+import MuSigRawLive
+open P521.Spec.Security.MuSig.Live.RawChallenge
+#print game
+#check raw_trial
+#print drawPeer
+#check raw_averaged_bound
+#print axioms compiled_check
+#print axioms raw_live_bound
+#print axioms raw_averaged_bound
+```
+
+#### Which queries are still separate?
+
+For a fixed stream, `raw_trial` recovers the earlier reply-only
+experiment exactly. In the random byte game, only the **challenge**
+uses the new table across the peer, signer and verifier. A raw read
+of a nonce address does not inspect the signer's nonce cache. The
+nonce experiment still has its own Probe command. The roster and
+binding coefficient still use the fixed profile.
+
+The signer also still has its secret. A malicious-cosigner proof
+must simulate its replies from public information, unify the relevant
+XOF domains and relate the aggregate scalar to the individual signer.
+The choice of freshness rule remains open.
 
 ## Replay and check the boundary
 

@@ -3,7 +3,8 @@ def main : IO Unit := do
   let sources ← ["Spec", "Drafts", "Group", "Coordinates", "Batch",
       "HDTrace", "MasterExact", "MasterWalk", "PublicAll", "AccountPath", "HDPath", "DraftVerify", "DraftHD", "Envelope", "DraftBatch", "BatchCases", "BatchSingle", "BatchBound", "BatchMask", "DraftCount", "WireCount", "DraftShare", "DraftAttempt", "DraftRound",
       "DraftRoster", "SessionRound", "Registration", "PairRecords", "Adaptor", "AdaptorGroup",
-      "../lean-vcv/MuSigScope", "../lean-vcv/MuSigWide"].mapM fun name =>
+      "../lean-vcv/MuSigScope", "../lean-vcv/MuSigWide",
+      "../lean-vcv/MuSigRawLive"].mapM fun name =>
     IO.FS.readFile s!"{name}.lean"
   for (name,required) in [
       ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",
@@ -23,7 +24,8 @@ def main : IO Unit := do
                   "checkShare_exact","combine_exact",
                   "combine_round","checked_combination","unique_share","local_slot_result",
                   "registration","register_rejected","registered_session",
-                  "Target.CrossRelease","ordered_split","wide_live_bound"]),
+                  "Target.CrossRelease","ordered_split","wide_live_bound",
+                  "prefixAt","raw_live_bound"]),
       ("adaptor", ["adaptorNonce","preSign","preVerify","adapt","adaptChecked","extract","adapt_scalar",
                    "extract_scalar","presign_equation","adapt_equation","extract_equation"])] do
     let path := "../docs/wiki/specs/" ++ name ++ ".md"
