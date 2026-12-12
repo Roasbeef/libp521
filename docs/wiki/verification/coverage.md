@@ -21,7 +21,9 @@ for the assumptions and input ranges behind the entries below.
 ### [base.go](../../../internal/curve/base.go)
 
 - `signedDigit` has [`wp_signedDigit`](../../../lean-goose/SignedDigit.lean).
-- Translated with proof open — `buildRows`, `lookupBase`, `mulBase`.
+- `lookupBase` has [`wp_lookupBase` and `wp_signed_row`](../../../lean-goose/Lookup.lean).
+- `buildRows` has [`wp_buildRows`](../../../lean-goose/BuildRows.lean).
+- Translated with proof open — `mulBase`.
 
 ### [batch.go](../../../internal/curve/batch.go)
 

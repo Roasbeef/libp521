@@ -59,5 +59,15 @@ def scanDigits (a : Triple) (k : Nat) : Nat → Triple
   | 0 => if k = 0 then ⟨0,1,0⟩ else a
   | n+1 => (scanDigits a (k/16) n).twice.twice.twice.twice.sum (a.row (k%16))
 
+-- The last loop of lookupBase selects Y or its additive inverse.
+def signedRow (a : Triple) (d sign : Nat) : Triple :=
+  let r := a.row d
+  if sign = 0 then r else ⟨r.x,(p-r.y%p)%p,r.z⟩
+
+-- Doubling the last multiple of a row advances its weight by 32.
+def generatorPower : Nat → Triple
+  | 0 => ⟨G.x,G.y,1⟩
+  | i+1 => ((generatorPower i).row 16).twice
+
 end Triple
 end P521.Spec

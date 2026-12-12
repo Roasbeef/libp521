@@ -41,7 +41,7 @@ for pkg in $packages; do
 done
 for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product Square \
         FieldMul FieldSquare Squares Inverse FieldSub \
-        PointOps Element PointAdd ScalarOps PointChoose Lookup PointMul ScalarMul Wide SignedDigit KeyBytes ChainCode SignatureBytes Audit; do
+        PointOps Element PointAdd ScalarOps PointChoose Lookup BuildRows PointMul ScalarMul Wide SignedDigit KeyBytes ChainCode SignatureBytes Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

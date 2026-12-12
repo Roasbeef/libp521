@@ -1,4 +1,5 @@
 import Window
+import Coordinates
 import PointModel
 
 namespace P521.Spec.Triple
@@ -83,12 +84,39 @@ theorem mul_correct (a : Triple) {q : curve.Point} (ha : represents a.coords q)
     (k : Nat) (hk : k < 2^521) : represents (a.scanDigits k 130).coords (k • q) :=
   scanDigits_correct a ha k 130 hk
 
+theorem signedRow_correct (a : Triple) {q : curve.Point} (ha : represents a.coords q)
+    (d sign : Nat) :
+    represents (a.signedRow d sign).coords (if sign = 0 then d • q else -(d • q)) := by
+  have h := row_correct a ha d
+  unfold signedRow
+  dsimp only
+  split
+  · exact h
+  · have neg (y : Nat) : (((p-y%p)%p : Nat) : K) = -(y : K) := by
+      rw [cast_mod,Nat.cast_sub (Nat.mod_lt _ (by decide : 0 < p)).le,
+        cast_mod,← modulus_eq,ZMod.natCast_self,zero_sub]
+    simp only [coords,neg]
+    exact negate_coordinates h
+
+theorem generatorPower_correct (i : Nat) :
+    represents (generatorPower i).coords ((32^i : Nat) • generator) := by
+  induction i with
+  | zero =>
+    rw [pow_zero,one_smul]
+    exact ⟨1,one_ne_zero,by simp [scale,coords,generatorPower,xyz,generator]⟩
+  | succ i ih =>
+    have h := twice_correct _ (row_correct _ ih 16)
+    rw [← mul_smul,← mul_smul] at h
+    rw [generatorPower,pow_succ']
+    exact h
+
 end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
-      ``P521.Spec.Triple.mul_correct] do
+      ``P521.Spec.Triple.mul_correct, ``P521.Spec.Triple.signedRow_correct,
+      ``P521.Spec.Triple.generatorPower_correct] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

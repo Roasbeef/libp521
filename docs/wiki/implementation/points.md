@@ -98,6 +98,11 @@ initialization. Row i holds the first sixteen positive multiples of
 Every invocation reads the same table, including key generation,
 the nonce points and the public tweak in child derivation.
 
+The [builder proof](../../../lean-goose/BuildRows.lean) checks all
+105 rows on return. The [lookup proof](../../../lean-goose/Lookup.lean)
+assumes the caller supplies one of these rows. We still need to connect
+that assumption to the global table and its lifetime.
+
 Starting at the low end of the scalar, take five bits d and a carry c
 from the preceding row. Set s = ⌊d/16⌋. The signed digit is d+c−32s,
 and the next carry is s. For example, d = 31 and c = 1 contribute

@@ -240,7 +240,28 @@ second read supplies the high bits. The proof establishes the bounds
 on both reads and shows that OR combines disjoint bits. The resulting
 magnitude and carry use the same [definitions](../../../lean/Spec.lean)
 as the [generator recurrence](../../../lean/FixedBase.lean).
-The caller still needs to establish its loop invariant and table contents.
+
+[The fixed-base lookup proof](../../../lean-goose/Lookup.lean) covers
+magnitudes 0 through 16 and either sign bit. In a row of sixteen points
+with nine-limb coordinates and canonical Y, `wp_lookupBase` shows that
+the scan preserves the row. Magnitude $d>0$ selects slot $d-1$, and
+zero selects infinity. The sign loop selects $Y$ or $-Y \bmod p$.
+Even a negative zero digit represents infinity.
+
+Given a row encoding the model's sixteen positive multiples,
+`wp_signed_row` connects the output coordinates to
+[`Triple.signedRow_correct`](../../../lean/PointBridge.lean). The
+caller still needs to establish its loop invariant and access to the
+table.
+
+[BuildRows.lean](../../../lean-goose/BuildRows.lean) proves that a call
+to `buildRows` returns an owned 105-row table. Each row contains the
+first sixteen positive multiples of its base. Doubling the last slot
+produces the next base. [`generatorPower_correct`](../../../lean/PointBridge.lean)
+shows that row $i$ starts at $32^i G$. The proof starts with the
+package initialization predicate. Relating this result to the global
+`generatorRows` during initialization and preserving it for concurrent
+readers remain open.
 
 The [chain code proofs](../../../lean-goose/ChainCode.lean) cover the
 nil receiver and a caller holding a share of an extended key.
@@ -257,9 +278,9 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 36 have audited proofs under the
+methods. Of the 95 translated bodies, 38 have audited proofs under the
 stated input and semantics assumptions, one has the additional array
-premise, and 58 have no refinement theorem yet. Another 20 remain
+premise, and 56 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
