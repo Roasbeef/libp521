@@ -171,7 +171,10 @@ Goose now [translates all 115 named library functions and methods](docs/wiki/ver
 The [MuSig2 session proofs](lean-goose/SessionRead.lean) cover peer
 indexing, nonce counts and the final signature pointer. The
 [nonce encoding proof](lean-goose/PublicNonce.lean) checks the two
-67-byte commitments appear in order. The [signing proof](lean-goose/Consume.lean)
+67-byte commitments appear in order. The [registration proof](lean-goose/Register.lean)
+checks both commitments, rejects a duplicate pair and updates the
+next peer slot under the equality and conversion assumptions.
+The [signing proof](lean-goose/Consume.lean)
 shows that `Sign` clears the shared callback even when the roster is
 incomplete. For a full roster, the callback result remains a premise.
 The [signer checks](lean-goose/Start.lean) cover invalid inputs

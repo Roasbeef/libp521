@@ -31,11 +31,14 @@ import SessionInit
 import Consume
 import NonceGuard
 import Start
+import Register
 import Lean
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``Perennial.wp_nonce_swap, ``Perennial.wp_nonce_swap_owned,
+  for name in [``Perennial.wp_slice_index, ``Perennial.wp_slice_contains,
+      ``Perennial.wp_register,
+      ``Perennial.wp_nonce_swap, ``Perennial.wp_nonce_swap_owned,
       ``Perennial.nonce_guard_init, ``Perennial.wp_claim_nonce,
       ``Perennial.wp_start_rejected,
       ``Perennial.wp_musig_init, ``Perennial.wp_sign_consumed,

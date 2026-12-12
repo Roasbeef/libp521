@@ -492,7 +492,11 @@ order, skipping the local signer.
 The underlying equations admit arbitrary byte strings. A caller with a
 different message length must agree on a digest outside the Go session.
 The first Sign attempt consumes the pair even on message mismatch.
-Registration errors before signing do not themselves call Sign.
+The [Go registration proof](../../../lean-goose/Register.lean) checks
+that a full roster, a malformed encoding or a repeated pair leaves the
+nonce count and roster unchanged. Registration errors before signing
+do not themselves call Sign. The [proof assumptions](../verification/overview.md#registering-a-peer-nonce)
+include Go array equality and slice conversion.
 
 **Local slot theorem.** Register each peer pair before signing.
 For both nonce pairs and responses, insert the local contribution

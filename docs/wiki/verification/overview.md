@@ -604,6 +604,36 @@ local slot contains two 67-byte commitments. It returns their 134 bytes
 in order and preserves the roster. Proving that the constructor fills
 the slot and that signing consumes the nonce exactly once remains open.
 
+### Registering a peer nonce
+
+The pinned Perennial package declares `slices.Index` and
+`slices.Contains` without their bodies. We [generate both bodies](../../../lean-goose/SearchCode.lean)
+from the local Go standard library. Replay compares the two definitions
+and imports the existing Perennial package for its types, names and
+initializer. The [lookup proofs](../../../lean-goose/Search.lean)
+assume the Go function names resolve to those generated bodies and
+that Go equality agrees with equality of the element values.
+`wp_slice_index` proves that every earlier element differs from the
+query, or that the entire slice lacks the query when the result is
+$-1$. `wp_slice_contains` uses that result to prove membership.
+
+The [registration proof](../../../lean-goose/Register.lean) starts
+with a count between one and the roster length, inclusive. It assumes
+ownership of the session, round and nonce list. It also needs the
+67- and 66-byte slice conversions and equality for field elements
+and nonce pairs. A full roster returns an error before reading the
+commitments. Otherwise Go validates the two compressed points and
+uses `slices.Contains` to reject a duplicate pair. Each error preserves
+the list and count.
+
+Success writes exactly one pair at the peer index and increments the
+count. The returned flag says whether that increment filled the roster.
+This theorem describes a single transition. The constructor and the
+sequence of registrations must still establish that every target slot
+was vacant. The [three-signer test](../../../protocols_test.go) checks
+both malformed prefixes, duplicate registration and a full roster
+before completing a signature.
+
 ### What a failed signing attempt consumes
 
 A copy of `Session` still points at the same round. The
@@ -683,11 +713,11 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Thirty-five have conditional results.
+stated input and semantics assumptions. Thirty-six have conditional results.
 Fourteen need array equality alone and one needs the expansion callback
-alone. Thirteen need both array equality and slice conversion. Three need
+alone. Fourteen need both array equality and slice conversion. Three need
 both the callback and slice conversion. Three need all three.
-One requires the signing closure contract. The remaining 22 translated
+One requires the signing closure contract. The remaining 21 translated
 bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

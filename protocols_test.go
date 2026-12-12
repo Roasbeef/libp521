@@ -146,10 +146,30 @@ func TestThreeSigners(t *testing.T) {
 				continue
 			}
 
+			// A bad prefix in either commitment must leave the
+			// same slot available for the peer's valid pair.
+			for _, offset := range []int{0, p521.PubKeyBytesLenCompressed} {
+				bad := peer.PublicNonce()
+				bad[offset] = 4
+				before := s.NumRegisteredNonces()
+				done, err := s.RegisterPubNonce(bad)
+				if err == nil || done || s.NumRegisteredNonces() != before {
+					t.Fatalf("bad nonce at byte %d changed registration", offset)
+				}
+			}
+
 			done, err := s.RegisterPubNonce(peer.PublicNonce())
 			check(t, err)
 			if done != (s.NumRegisteredNonces() == 3) {
 				t.Fatal("registration state")
+			}
+
+			// The first retry is a duplicate. Once all peers
+			// have registered, the full roster check runs first.
+			before := s.NumRegisteredNonces()
+			retry, err := s.RegisterPubNonce(peer.PublicNonce())
+			if err == nil || retry || s.NumRegisteredNonces() != before {
+				t.Fatal("repeated nonce changed registration")
 			}
 		}
 

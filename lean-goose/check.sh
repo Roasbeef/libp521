@@ -25,6 +25,26 @@ packages="$base/internal/curve $base $base/bip32 $base/schnorr $base/schnorr/mus
 "$out/goose" -out "$out/Code" -configdir "$root/lean-goose/Code" \
     -dir "$root" -lean-root crypto/sha3= crypto/sha3
 cmp "$root/lean-goose/Code/crypto/sha3.lean" "$out/Code/crypto/sha3.lean"
+# Perennial already supplies the package and its initialization proof.
+# Compare only the two additional function definitions from Goose so
+# that importing these bodies cannot replace the pinned package model.
+"$out/goose" -out "$out/extra" -configdir "$root/lean-goose/Code" \
+    -dir "$root" -lean-root slices= slices
+{
+    cat <<'HEADER'
+-- These two bodies extend the pinned slices package.
+import Perennial.Code.slices
+
+namespace Perennial.slices
+noncomputable section
+HEADER
+    sed -n '/^\/-- Index returns/,/^noncomputable instance info/ {
+        /^noncomputable instance info/!p
+    }' "$out/extra/slices.lean"
+    echo 'end'
+    echo 'end Perennial.slices'
+} > "$out/SearchCode.lean"
+cmp "$root/lean-goose/SearchCode.lean" "$out/SearchCode.lean"
 translate() {
     "$out/$1" -out "$out/$2" -configdir "$root/lean-goose/Code" \
         -dir "$root" -lean-root crypto/sha3= -lean-root github.com/roasbeef/libp521= ./internal/curve . ./bip32 ./schnorr ./schnorr/musig2
@@ -55,7 +75,8 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes \
         KeyInit KeyMethods NodeKind PrivateNode Frame Expand BindMessage Partial EvenKey Signature \
         XOnly HashScalar Split ParsePoint Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master \
-        CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume NonceGuard Start Audit; do
+        CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume NonceGuard Start \
+        SearchCode Search Register Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."
