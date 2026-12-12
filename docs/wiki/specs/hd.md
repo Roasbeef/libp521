@@ -456,7 +456,10 @@ A successful export must recover the same depth, parent fingerprint,
 index, chain code and key. Checking only that the parser accepts the
 result would miss a serializer that swapped two fields. The
 [envelope proof](../../../lean/Envelope.lean) also checks exactly
-when export succeeds. Both statements apply to the draft codec.
+when export succeeds. Conversely, importing and then exporting an
+accepted encoding must reproduce all 147 bytes. A private key starts
+with zero and a public key with 02 or 03, so the key data alone
+recovers the kind. These statements apply to the draft codec.
 
 ```lean
 def nodeValid (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) : Prop :=
@@ -575,6 +578,50 @@ theorem node_export (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes)
     · simp [guard,root]
   · exact iff_of_false (fun h => shape h.1) fun h =>
       shape ⟨h.1,h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2.1⟩
+```
+
+</details>
+
+<details>
+<summary>Lean proof of canonical import</summary>
+
+```lean
+theorem node_canonical (raw : Bytes) (depth : Nat) (parent : Bytes) (i : Nat)
+    (chain key : Bytes) (ok : readNode raw = some (depth,parent,i,chain,key)) :
+    writeNode depth parent i chain key = some raw := by
+  obtain ⟨len,magic,kind⟩ := header _ _ ok
+  have parts := read_fields _ _ ok
+  simp only [Prod.mk.injEq] at parts
+  obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := parts
+  have width : (raw.extract 12 16).size = 4 := by simp [len]
+  have idx := num_bound (raw.extract 12 16)
+  rw [width] at idx
+  have valid : raw[7]!.toNat < 256 ∧ (raw.extract 8 12).size = 4 ∧
+      num (raw.extract 12 16) < 2^32 ∧ (raw.extract 16 80).size = 64 ∧
+      (raw.extract 80 147).size = 67 :=
+    ⟨UInt8.toNat_lt _,by simp [len],idx,by simp [len],by simp [len]⟩
+  have fixed : be 4 (num (raw.extract 12 16)) = raw.extract 12 16 := by
+    rw [← width,Triple.be_num]
+  have head : text "P521" ++ #[(1 : UInt8),1,raw[6]!,raw[7]!] = raw.extract 0 8 := by
+    rw [show text "P521" ++ #[(1 : UInt8),1,raw[6]!,raw[7]!] =
+      text "P521" ++ #[(1 : UInt8),1] ++ #[raw[6]!] ++ #[raw[7]!] by rfl,← magic,
+      one_byte raw 6 (by omega),one_byte raw 7 (by omega),Array.extract_append_extract]
+    exact Array.extract_append_extract
+  have whole : raw.extract 0 8 ++ raw.extract 8 12 ++ raw.extract 12 16 ++
+      raw.extract 16 80 ++ raw.extract 80 147 = raw := by
+    rw [Array.extract_append_extract]
+    change raw.extract 0 12 ++ _ ++ _ ++ _ = _
+    rw [Array.extract_append_extract]
+    change raw.extract 0 16 ++ _ ++ _ = _
+    rw [Array.extract_append_extract]
+    change raw.extract 0 80 ++ _ = _
+    rw [Array.extract_append_extract]
+    change raw.extract 0 147 = raw
+    rw [← len,Array.extract_size]
+  unfold writeNode guard
+  rw [ite_eq_left valid]
+  simp only [Option.pure_def,Option.bind_eq_bind,Option.bind_some,kind,UInt8.ofNat_toNat,
+    head,fixed,whole,ok]
 ```
 
 </details>

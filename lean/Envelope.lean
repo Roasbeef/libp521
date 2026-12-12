@@ -117,12 +117,101 @@ theorem node_export (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes)
   · exact iff_of_false (fun h => shape h.1) fun h =>
       shape ⟨h.1,h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2.1⟩
 
+private theorem num_bound (bs : Bytes) : num bs < 256^bs.size := by
+  rw [← (show bs.toList.toArray = bs from Array.toArray_toList)]
+  generalize bs.toList = xs
+  rw [num,← Array.foldl_toList,List.toList_toArray,List.size_toArray]
+  induction xs using List.reverseRecOn with
+  | nil => decide
+  | append_singleton xs x ih =>
+    rw [List.foldl_append,List.foldl_cons,List.foldl_nil,List.length_append,
+      List.length_singleton,pow_succ]
+    have small := x.toNat_lt
+    omega
+
+private theorem accepted_guard {p : Prop} [Decidable p] {u : Unit}
+    (ok : (guard p : Option Unit) = some u) : p := by
+  by_contra bad
+  simp [guard,bad] at ok
+
+private theorem header (raw : Bytes) (value : Nat × Bytes × Nat × Bytes × Bytes)
+    (ok : readNode raw = some value) :
+    raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[1,1] ∧
+      (if (raw.extract 80 147)[0]! = 0 then (0 : UInt8) else 1) = raw[6]! := by
+  unfold readNode at ok
+  obtain ⟨_,head,rest⟩ := Option.bind_eq_some_iff.mp ok
+  obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp rest
+  have headerOk := accepted_guard head
+  refine ⟨headerOk.1,headerOk.2,?_⟩
+  dsimp only at rest
+  split at rest
+  · rename_i priv
+    obtain ⟨_,valid,_⟩ := Option.bind_eq_some_iff.mp rest
+    rw [ite_eq_left (accepted_guard valid).1,priv]
+  · obtain ⟨_,pub,rest⟩ := Option.bind_eq_some_iff.mp rest
+    obtain ⟨_,parsed,_⟩ := Option.bind_eq_some_iff.mp rest
+    unfold unpack at parsed
+    obtain ⟨_,_,parsed⟩ := Option.bind_eq_some_iff.mp parsed
+    obtain ⟨_,tag,_⟩ := Option.bind_eq_some_iff.mp parsed
+    have good := accepted_guard tag
+    rw [accepted_guard pub,ite_eq_right]
+    intro zero
+    simp [zero] at good
+
+private theorem one_byte (raw : Bytes) (i : Nat) (h : i < raw.size) :
+    #[raw[i]!] = raw.extract i (i+1) := by
+  apply Array.ext
+  · simp; omega
+  intro j hj _
+  have eq : j = 0 := by simp at hj; omega
+  subst j
+  simp [getElem!_pos raw i h]
+
+-- A successful import determines the original header, including the
+-- key kind. Re-export therefore preserves the complete byte string.
+theorem node_canonical (raw : Bytes) (depth : Nat) (parent : Bytes) (i : Nat)
+    (chain key : Bytes) (ok : readNode raw = some (depth,parent,i,chain,key)) :
+    writeNode depth parent i chain key = some raw := by
+  obtain ⟨len,magic,kind⟩ := header _ _ ok
+  have parts := read_fields _ _ ok
+  simp only [Prod.mk.injEq] at parts
+  obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := parts
+  have width : (raw.extract 12 16).size = 4 := by simp [len]
+  have idx := num_bound (raw.extract 12 16)
+  rw [width] at idx
+  have valid : raw[7]!.toNat < 256 ∧ (raw.extract 8 12).size = 4 ∧
+      num (raw.extract 12 16) < 2^32 ∧ (raw.extract 16 80).size = 64 ∧
+      (raw.extract 80 147).size = 67 :=
+    ⟨UInt8.toNat_lt _,by simp [len],idx,by simp [len],by simp [len]⟩
+  have fixed : be 4 (num (raw.extract 12 16)) = raw.extract 12 16 := by
+    rw [← width,Triple.be_num]
+  have head : text "P521" ++ #[(1 : UInt8),1,raw[6]!,raw[7]!] = raw.extract 0 8 := by
+    rw [show text "P521" ++ #[(1 : UInt8),1,raw[6]!,raw[7]!] =
+      text "P521" ++ #[(1 : UInt8),1] ++ #[raw[6]!] ++ #[raw[7]!] by rfl,← magic,
+      one_byte raw 6 (by omega),one_byte raw 7 (by omega),Array.extract_append_extract]
+    exact Array.extract_append_extract
+  have whole : raw.extract 0 8 ++ raw.extract 8 12 ++ raw.extract 12 16 ++
+      raw.extract 16 80 ++ raw.extract 80 147 = raw := by
+    rw [Array.extract_append_extract]
+    change raw.extract 0 12 ++ _ ++ _ ++ _ = _
+    rw [Array.extract_append_extract]
+    change raw.extract 0 16 ++ _ ++ _ = _
+    rw [Array.extract_append_extract]
+    change raw.extract 0 80 ++ _ = _
+    rw [Array.extract_append_extract]
+    change raw.extract 0 147 = raw
+    rw [← len,Array.extract_size]
+  unfold writeNode guard
+  rw [ite_eq_left valid]
+  simp only [Option.pure_def,Option.bind_eq_bind,Option.bind_some,kind,UInt8.ofNat_toNat,
+    head,fixed,whole,ok]
+
 end P521.Spec
 
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.node_export, ``P521.Spec.node_roundtrip] do
+  for name in [``P521.Spec.node_export, ``P521.Spec.node_roundtrip, ``P521.Spec.node_canonical] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

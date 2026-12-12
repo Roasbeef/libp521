@@ -734,7 +734,11 @@ The draft also specifies a binary envelope. [`node_export`](../../../lean/Envelo
 checks when the encoder succeeds, including the root metadata rule,
 index and depth bounds, and validation of private and public keys.
 `node_roundtrip` proves that importing any successful export recovers
-all five fields. These results concern the executable draft only.
+all five fields. Conversely, `node_canonical` proves that re-exporting
+a successful import reproduces the original 147 bytes. The private
+padding byte and public point prefix determine the kind byte, which
+the parser does not return separately. These results concern the
+executable draft only.
 
 [`normal_traces`](../../../lean/HDTotal.lean) constructs both walks
 from a valid parent and a normal path. Each step supplies the compressed

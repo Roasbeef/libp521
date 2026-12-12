@@ -237,7 +237,8 @@ intermediate child. The [existence proof](lean/HDTotal.lean)
 constructs both traces from a valid parent and the index list.
 The [executable walks](lean/DraftHD.lean) also agree on the first
 failing index. The [draft envelope proof](lean/Envelope.lean)
-characterizes successful exports and recovers all five fields on import.
+characterizes successful exports, recovers all five fields on import
+and reproduces every accepted encoding byte for byte.
 The Go package has no envelope codec.
 Goose and mathlib check the implications
 separately.
