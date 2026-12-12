@@ -154,7 +154,9 @@ equality and slice conversion assumptions are listed in the
 
 The [batch row proof](lean-goose/Prepare.lean) checks the response
 bound and both even point lifts before deriving the challenge.
-Weighting the rows and checking their sum remain open.
+The [bucket proof](lean-goose/MultiScalar.lean) follows the four-bit
+digits through all 131 windows of the projective sum. Weighting
+the rows and linking the recurrence to the group remain open.
 
 The [HD split](lean-goose/Split.lean) and [hash-to-scalar](lean-goose/HashScalar.lean)
 proofs depend on the expansion callback and Go slice-to-array

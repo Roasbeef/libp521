@@ -10,7 +10,7 @@ open P521
 set_option exponentiation.threshold 2048
 set_option maxHeartbeats 6000000
 -- Four divides 64, so the shift and mask never need a second limb.
-private theorem windowValue (xs : List w64) (j : Nat) (v : w64)
+theorem windowValue (xs : List w64) (j : Nat) (v : w64)
     (hv : xs[4*j/64]? = some v) :
     ((v >>> (4*j%64)) &&& W64 15).toNat =
       decodeWords (array.mk 9 xs) / 16^j % 16 := by

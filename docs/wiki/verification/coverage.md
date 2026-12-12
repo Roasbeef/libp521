@@ -32,7 +32,8 @@ for the assumptions and input ranges behind the entries below.
 ### [batch.go](../../../internal/curve/batch.go)
 
 - `Profile.PrepareEquation` has [`wp_prepareEquation`](../../../lean-goose/Prepare.lean) under field equality, slice conversion and expansion.
-- Translated with proof open — `CheckBatchNonConst`, `multiScalarNonConst`.
+- `multiScalarNonConst` has [`wp_multiScalar`](../../../lean-goose/MultiScalar.lean) for canonical terms under field equality.
+- Translated with proof open — `CheckBatchNonConst`.
 
 ### [encoding.go](../../../internal/curve/encoding.go)
 
