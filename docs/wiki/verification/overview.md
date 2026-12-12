@@ -1505,6 +1505,16 @@ signature bytes in `combinedInputs`.
 draft returns those bytes. The two builds check the shared predicate
 separately. These results cover successful rounds.
 
+[`registered_session`](../../../lean/Registration.lean) starts from the
+same successful session trace as `session_exact`. Remove the pair at
+the local index and pass each remaining pair to the draft's `register`
+in order. The successful signing attempt supplies the two point parses,
+the exact count and the absence of duplicate pairs. Every registration
+therefore succeeds and `assemble` recovers the original list. This
+reconstructs a valid sequence of calls. The trace does not record
+rejected submissions or their timing. For any individual submission,
+`register_rejected` characterizes exactly when the draft returns `none`.
+
 [`local_slot_result`](../../../lean/SessionRound.lean) takes the
 ordered inputs and checked round, plus start and finish traces for
 one signer. The nonce pair must occupy that signer's slot and the

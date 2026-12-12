@@ -296,6 +296,9 @@ next peer slot under the equality and conversion assumptions.
 The [roster invariant](lean-goose/Roster.lean) shows that successful
 registrations preserve earlier pairs and skip the local signer.
 Each later peer slot stays empty until its turn. The
+[draft replay](lean/Registration.lean) removes the local pair from
+a successful session trace, registers the peers in order and restores
+the exact list used to sign. The
 [pending session proof](lean-goose/PendingNonce.lean) follows the
 original local commitments through publication and shows that signing
 a conflicting message consumes a message-bound nonce pair.

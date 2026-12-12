@@ -2,7 +2,7 @@
 def main : IO Unit := do
   let sources ← ["Spec", "Drafts", "Group", "Coordinates", "Batch",
       "HDTrace", "MasterExact", "MasterWalk", "PublicAll", "AccountPath", "HDPath", "DraftVerify", "DraftHD", "Envelope", "DraftBatch", "BatchCases", "BatchSingle", "BatchBound", "BatchMask", "DraftCount", "WireCount", "DraftShare", "DraftAttempt", "DraftRound",
-      "DraftRoster", "SessionRound", "PairRecords"].mapM fun name =>
+      "DraftRoster", "SessionRound", "Registration", "PairRecords"].mapM fun name =>
     IO.FS.readFile s!"{name}.lean"
   for (name,required) in [
       ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",
@@ -20,7 +20,8 @@ def main : IO Unit := do
                   "musigPair","pair_records","aggregate_verified","consumed","attempt_exact","attempt_finish",
                   "attempt_success","assembled_success",
                   "checkShare_exact","combine_exact",
-                  "combine_round","checked_combination","unique_share","local_slot_result"])] do
+                  "combine_round","checked_combination","unique_share","local_slot_result",
+                  "registration","register_rejected","registered_session"])] do
     let path := "../docs/wiki/specs/" ++ name ++ ".md"
     let page ← IO.FS.readFile path
     let mut displayed := ""
