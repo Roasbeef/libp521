@@ -40,6 +40,7 @@ import NewSession
 import NewContext
 import Group
 import PublicBatch
+import WeightWire
 import WeightedRows
 import MultiScalar
 import Scan
@@ -78,6 +79,8 @@ run_cmd do
       ``Perennial.private_child_trace, ``Perennial.normal_input,
       ``Perennial.public_child_trace, ``Perennial.public_parent_input,
       ``Perennial.prepareRow_exact,
+      ``Perennial.rawEquation_eq, ``Perennial.weighted_trace, ``Perennial.valid_draws,
+      ``Perennial.prepared_at, ``Perennial.successful_batch,
       ``Perennial.roster_from_session,
       ``Perennial.NonceRoster.register_wire,
       ``Perennial.NonceRoster.full,

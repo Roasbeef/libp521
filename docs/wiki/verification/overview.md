@@ -928,6 +928,23 @@ distinction and the running sum while visiting buckets 15 down to 1.
 It uses field equality to justify skipping additions at infinity.
 The returned point encodes `scanTerms`, the projective recurrence.
 
+### How the stored equations determine the result
+
+After the last successful draw,
+[`successful_batch`](../../../lean-goose/WeightWire.lean) uses
+`prepared` and `BatchResult` from the public postcondition. It
+recovers a prepared input for every weighted row and checks the
+coefficient bounds, including the first coefficient of one. The
+[shared check](../../../lean/WeightModel.lean) keeps the nonce and
+key terms in order and compares both cross products.
+
+[`prepared_batch_exact`](../../../lean/WeightExact.lean) derives the
+point representations from preparation and applies the weighted
+equation. For these coefficients, the returned Boolean is true
+exactly when the weighted residuals sum to zero. Goose and mathlib
+check the two implications in separate builds. A zero sum alone
+does not establish that every signature is valid.
+
 ### When batch verification reads randomness
 
 The [public proofs](../../../lean-goose/PublicBatch.lean) separate
