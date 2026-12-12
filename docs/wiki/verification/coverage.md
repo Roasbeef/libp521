@@ -36,14 +36,16 @@ for the assumptions and input ranges behind the entries below.
 - `ValidScalar` has [`wp_ValidScalar`](../../../lean-goose/ParseScalar.lean) conditional on array equality.
 - `AddScalars` has [`wp_AddScalars`](../../../lean-goose/ParseScalar.lean) conditional on array equality.
 - `PublicKey` has [`wp_PublicKey`](../../../lean-goose/PublicKey.lean) conditional on field and scalar array equality after curve initialization.
-- Translated with proof open — `ValidPoint`, `ValidSignature`, `SigningGroup.Bind`, `AddGenerator`.
+- `SigningGroup.Bind` has [`wp_bind_message`](../../../lean-goose/BindMessage.lean) for a readable message slice.
+- Translated with proof open — `ValidPoint`, `ValidSignature`, `AddGenerator`.
 - `ReduceWide` has [`wp_ReduceWide`](../../../lean-goose/Encode.lean).
 
 ### [expand.go](../../../internal/curve/expand.go)
 
 - `reduceWide` has [`wp_reduceWide`](../../../lean-goose/Wide.lean).
 - `frame` has [`wp_frame`](../../../lean-goose/Frame.lean) for a destination with owned capacity and a separately readable field.
-- Translated with proof open — `Profile.Expand`, `Profile.hashScalar`.
+- `Profile.Expand` has [`wp_expand`](../../../lean-goose/Expand.lean) for a nonnegative output size, conditional on the expansion callback contract.
+- Translated with proof open — `Profile.hashScalar`.
 - Outside the translation — `ShakeProfile`.
 
 ### [field.go](../../../internal/curve/field.go)

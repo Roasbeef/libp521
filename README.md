@@ -124,4 +124,8 @@ the proof currently covers only invalid seed lengths.
 
 The [framing proof](lean-goose/Frame.lean) connects the Go length prefix
 and payload to one field in the [Lean transcript](lean/Spec.lean).
-The complete expansion function remains open.
+The [expansion proof](lean-goose/Expand.lean) follows the header and
+every field through the Go loop. Its result depends on the supplied
+primitive producing the specified bytes and length. The
+[MuSig2 message copy](lean-goose/BindMessage.lean) preserves the
+caller’s input and replaces only the group’s message slice.

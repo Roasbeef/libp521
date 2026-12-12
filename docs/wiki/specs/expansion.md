@@ -19,6 +19,11 @@ Each length must fit its encoding. An empty field contributes eight zero
 bytes. Omitting it changes the transcript. Including L separates a 66-byte
 request from the first 66 bytes of a 98-byte request.
 
+The [Go transcript proof](../../../lean-goose/Expand.lean) matches the
+bytes passed to the callback against [`derive`](../../../lean/Spec.lean).
+It assumes the callback implements the chosen expansion primitive for
+the requested size. Verifying the SHAKE256 implementation remains open.
+
 H(t,...) interprets D(98,t,...) as an unsigned big-endian integer and
 reduces it modulo the group order n. There are 784 input bits. For
 uniform input the statistical distance from uniform is at most

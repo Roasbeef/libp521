@@ -237,8 +237,8 @@ that suffix. The statement covers any nine words, so inputs above
 
 Combining these results gives the complete `ReduceWide` byte contract.
 For every 98-byte input $b$, the returned 66 bytes equal
-$\operatorname{be}_{66}(\operatorname{num}(b) \bmod n)$. The transcript
-and expansion that supply $b$ still need their own proofs.
+$\operatorname{be}_{66}(\operatorname{num}(b) \bmod n)$. The expansion callback and
+the conversion of the result slice to a fixed array still need proofs.
 
 The [reader proof](../../../lean-goose/Decode.lean) follows the two
 loads in Go's `BigEndian.Uint16` after its bounds check. The
@@ -410,7 +410,29 @@ overflow in append as divergence. Both lengths fit when
 The proof establishes the bytes on return and leaves termination
 and allocation success open.
 
-Sequencing fields in `Profile.Expand` and applying SHAKE256 remain open.
+[Expand.lean](../../../lean-goose/Expand.lean) follows the domain string,
+profile identifier and purpose through the three calls to `frame`.
+The requested byte count follows as one big-endian word. After $j$
+iterations, the buffer contains this header followed by the first
+$j$ framed fields in order. The proof returns the caller's shares of
+both the slice headers and their contents. An empty list leaves just
+the header. An empty field adds eight zero bytes.
+
+The proof requires a nonnegative Go size and byte encodings of the
+profile identifier and purpose that agree with the Lean strings.
+`ExpansionSpec` requires the supplied function to return an owned
+slice containing exactly the selected primitive's output and the
+requested number of bytes. Under that assumption, `wp_expand` gives
+[`Spec.derive`](../../../lean/Spec.lean). The callback contract for
+Go's SHAKE256 remains open.
+
+The [message binding proof](../../../lean-goose/BindMessage.lean)
+covers `SigningGroup.Bind` for any message, including an empty slice.
+The result preserves the profile, roster, coefficients, list digest
+and aggregate key. The caller retains its input share and receives
+ownership of the copied bytes. This statement covers the copy itself.
+The timing of that call and the single use of nonce pairs still need
+session proofs.
 
 The [chain code proofs](../../../lean-goose/ChainCode.lean) cover the
 nil receiver and a caller holding a share of an extended key.
@@ -427,9 +449,10 @@ respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 95 translated bodies, 43 have audited proofs under the
+methods. Of the 95 translated bodies, 44 have audited proofs under the
 stated input and semantics assumptions. Fourteen more depend on array
-equality, and 38 still lack a proof for all inputs. Another 20 remain
+equality and one on the expansion callback. Another 36 still lack a
+proof for all inputs. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
