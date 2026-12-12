@@ -217,7 +217,9 @@ The [master key proof](lean-goose/Master.lean) follows the seed through
 expansion and splitting. The [constructor trace](lean-goose/MasterWire.lean)
 covers bad seed lengths, a zero scalar and the returned node. The
 [draft proof](lean/MasterExact.lean) matches those results and uses
-the returned bytes as the root of a private path.
+the returned bytes as the root of a private path. The
+[walk proof](lean/MasterWalk.lean) matches the executable draft on
+mixed normal and hardened paths, including a failed constructor.
 The [HD accessor proofs](lean-goose/NodePublic.lean)
 cover neutering and extraction of both key types. The [child proofs](lean-goose/Derive.lean)
 follow both normal and hardened derivation through the split, key

@@ -28,6 +28,7 @@ shared definitions. The body count stays the same.
 
 | Operation | Go result | Model or session theorem |
 | --- | --- | --- |
+| Seed and private path | [Constructor](../../../lean-goose/MasterWire.lean) and [child calls](../../../lean-goose/ChildCalls.lean) | [`master_walk`](../../../lean/MasterWalk.lean) |
 | HD master | [`wp_master_trace`](../../../lean-goose/MasterWire.lean) | [`master_exact` and `master_path`](../../../lean/MasterExact.lean) |
 | Derive calls | [`wp_private_step` and `wp_public_step`](../../../lean-goose/ChildCalls.lean) | [`private_ready` and `public_ready`](../../../lean/HDWidth.lean) |
 | Private child | [`private_child_trace`](../../../lean-goose/HDWire.lean) | [`privateTrace_exact`](../../../lean/HDExact.lean) |

@@ -205,6 +205,21 @@ Fail if $k=0$. Otherwise return $m=(k,c)$.
 For a newly generated wallet, a caller may start again with a fresh seed.
 Restoring an existing seed must report failure without changing the seed.
 
+The [Go constructor](../../../lean-goose/MasterWire.lean) tests the
+encoded scalar against 66 zero bytes. The draft tests the number
+before encoding it. The tests agree because reduction gives $0\le k<n$
+and 66 bytes can represent every such value.
+
+```lean
+def masterTrace (sp : Profile) (seed : Bytes) (result : Option (Bytes × Bytes)) : Prop :=
+  if 32 ≤ seed.size ∧ seed.size ≤ 64 then
+    ∃ d chain : Bytes,
+      let node := split sp "hd/master" [seed]
+      d = be 66 node.1 ∧ chain = node.2 ∧
+        result = if d = Array.replicate 66 (0 : UInt8) then none else some (d,chain)
+  else result = none
+```
+
 ### Neutering and key extraction
 
 **`N((k, c))` → $(K,c)$.** Compute $K=kG$ and retain the chain code.
@@ -354,6 +369,23 @@ def walk {α : Type} (step : α → Nat → Option α) (root : α) :
     | none => .error i
     | some next => walk step next rest
 ```
+
+**From a seed to a private child.** Let $P$ contain 32-bit indices,
+including any hardened steps. Evaluate `master` once and apply
+`privateChild` in order until a call fails or the path ends.
+
+$$
+\mathrm{Result}(\mathrm{seed},P) =
+\begin{cases}
+\bot & \text{if master generation or any step fails},\\
+(S(k),c) & \text{if the walk ends at } (k,c).
+\end{cases}
+$$
+
+[The path theorem](../../../lean/MasterWalk.lean) gives this result
+for the sequence of constructor and child traces. The Go caller
+chooses each index and stops on the first error. The theorem compares
+the final bytes and drops the index carried by the draft's error.
 
 **Agreement along a normal path.** Let $P$ be a list of normal
 indices. Starting from a valid private node $m$, both walks produce
@@ -702,6 +734,74 @@ Replay the master, hardened and normal nodes with
 Each block comes from the linked Lean module. The group statements
 apply to mathematical points. They do not establish that the Go or
 executable Lean byte decoders implement those points.
+
+<details>
+<summary>From the Go seed and child traces to the private walk</summary>
+
+The statements live in `P521.Spec.HD`. The first theorem compares
+the encoded root with `master`. The next two connect `derivePath`
+to the executable walk and include a failed constructor.
+
+```lean
+theorem master_exact (sp : Profile) (seed : Bytes) (out : Option Wire)
+    (trace : Triple.masterTrace sp seed out) :
+    out = (master sp seed).map (wire (be 66)) ∧
+      ∀ node, master sp seed = some node → valid node := by
+  unfold Triple.masterTrace at trace
+  by_cases size : 32 ≤ seed.size ∧ seed.size ≤ 64
+  · rw [ite_eq_left size] at trace
+    obtain ⟨d,chain,first,last,result⟩ := trace
+    obtain ⟨eq,test⟩ := master_valid sp seed d chain first last
+    obtain ⟨scalar,small⟩ := split_tweak _ _ _ _ first
+    have enc : be 66 (num d) = d := (congrArg (be 66) scalar).trans first.symm
+    have derive : master sp seed = (if num d = 0 then none else some (num d,chain)) := by
+      by_cases z : num d = 0 <;> simp [master,guard,size,← eq,z]
+    rw [derive,result]
+    by_cases zero : d = Array.replicate 66 (0 : UInt8)
+    · have z : num d = 0 := by
+        by_contra nz
+        exact test.mp ⟨small,nz⟩ zero
+      rw [ite_eq_left zero,ite_eq_left z]
+      simp
+    have good := test.mpr zero
+    simp [zero,good.2,wire,enc,good]
+  rw [ite_eq_right size] at trace
+  simp [trace,master,guard,size]
+
+theorem walk_result (sp : Profile) (parent : Node) (path : List Nat)
+    (indices : ∀ i ∈ path, i < 2^32) :
+    derivePath sp parent path = (Spec.walk (privateChild sp) parent path).toOption := by
+  induction path generalizing parent with
+  | nil => rfl
+  | cons i rest ih =>
+    have width := indices i (by simp)
+    rw [derivePath,Spec.walk]
+    simp only [privateChild,width,guard_true,pure_bind]
+    by_cases zero : (child sp parent i).1 = 0
+    · simp [guard,zero,Except.toOption]
+    simp only [zero,ne_eq,not_false_eq_true,guard_true,pure_bind,ite_false]
+    exact ih _ (fun j hj => indices j (by simp [hj]))
+
+theorem master_walk (sp : Profile) (seed : Bytes) (path : List Nat)
+    (root out : Option Wire) (indices : ∀ i ∈ path, i < 2^32)
+    (start : Triple.masterTrace sp seed root)
+    (steps : match root with
+      | none => out = none
+      | some node => walk (privateStep sp) node path out) :
+    out = ((master sp seed).bind fun node =>
+      (Spec.walk (privateChild sp) node path).toOption).map (wire (be 66)) := by
+  cases root with
+  | none =>
+    have eq := (master_exact _ _ _ start).1
+    cases h : master sp seed with
+    | none => exact steps
+    | some node => simp [h] at eq
+  | some node =>
+    rw [master_path sp seed node path out start indices steps]
+    simp only [walk_result _ _ _ indices]
+```
+
+</details>
 
 <details>
 <summary>Why lifting a valid coordinate recovers the requested point</summary>

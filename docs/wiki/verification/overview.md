@@ -429,6 +429,9 @@ It uses the scalar bound from wide reduction to show that testing
 `master_path` starts a private walk from the returned bytes. It
 requires a trace for each attempted child and 32-bit indices.
 The empty path returns the original scalar encoding and chain code.
+[`master_walk`](../../../lean/MasterWalk.lean) includes constructor
+failure and matches the executable draft after dropping the failing
+index. A successful root requires traces for the attempted steps.
 
 The [Derive rules](../../../lean-goose/ChildCalls.lean) keep the
 parent and connect the Go return value to a child trace. Normal
