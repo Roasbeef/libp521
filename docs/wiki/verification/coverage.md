@@ -205,7 +205,11 @@ targets.
 
 ## schnorr
 
-### [adaptor.go](../../../schnorr/adaptor.go)
+### [batch.go](../../../schnorr/batch.go)
+
+- [`BatchVerify`](../../../lean-goose/PublicBatch.lean) has empty, singleton and multi-item proofs. The last assumes separate item ownership, a bounded batch, reader and expansion contracts, array equality and slice conversion.
+
+### [presignature.go](../../../schnorr/presignature.go)
 
 Goose translates these bodies. None has a proof yet.
 
@@ -215,10 +219,6 @@ Goose translates these bodies. None has a proof yet.
 - `PreSignature.Verify` has no proof.
 - `PreSignature.Adapt` has no proof.
 - `PreSignature.Extract` has no proof.
-
-### [batch.go](../../../schnorr/batch.go)
-
-- [`BatchVerify`](../../../lean-goose/PublicBatch.lean) has empty, singleton and multi-item proofs. The last assumes separate item ownership, a bounded batch, reader and expansion contracts, array equality and slice conversion.
 
 ### [signature.go](../../../schnorr/signature.go)
 

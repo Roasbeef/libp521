@@ -39,7 +39,7 @@ with the same 132 bytes and the same verifier.
 | [`Adapt(pre, t)`](#completion) | 132-byte signature | `adapt` |
 | [`Extract(pre, sig, T)`](#extraction) | 66-byte secret or failure | `extract` |
 
-The Go [schnorr package](../../../schnorr/adaptor.go) exposes these as
+The Go [schnorr package](../../../schnorr/presignature.go) exposes these as
 `PreSign`, `PreSignature.Verify`, `PreSignature.Adapt` and
 `PreSignature.Extract`. The definitions below share
 [Adaptor.lean](../../../lean/Adaptor.lean) with the notation of the
@@ -274,7 +274,7 @@ Unforgeability and the other security properties are open. See the
 ## Reference implementation and tests
 
 [internal/curve/adaptor.go](../../../internal/curve/adaptor.go)
-implements the algorithms and [schnorr/adaptor.go](../../../schnorr/adaptor.go)
+implements the algorithms and [schnorr/presignature.go](../../../schnorr/presignature.go)
 wraps them in the public API. Run
 `go test -run 'Adaptor|PreSign|PreVerify|Adapt|Extract' ./internal/curve ./schnorr`
 for both nonce parities, the vectors and the rejection cases.

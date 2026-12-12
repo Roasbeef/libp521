@@ -23,7 +23,7 @@ The exported packages handle key ownership, wire formats and call order.
 For several signatures, [BatchVerify](batch.md) takes the same typed
 keys and signatures and a caller-supplied source of randomness.
 
-For a payment point, [schnorr.PreSign](../../../schnorr/adaptor.go)
+For a payment point, [schnorr.PreSign](../../../schnorr/presignature.go)
 takes the adaptor point as a compressed `p521.PublicKey` and returns a
 133-byte `PreSignature`. Check a received one with its Verify method
 before relying on it. Adapt takes the adaptor secret as a

@@ -44,7 +44,7 @@ $\{(T,t) : T=tG\}$ on P-521, and an ordinary signature scheme, here
 | Witness extractability, game | Argued below as a reduction to unforgeability. Not checked. | This page |
 | aEUF-CMA | Open. Sketch only. | This page |
 | Pre-signature unforgeability | Open. | This page |
-| Go matches the draft | Tested on vectors and random cases. No Goose proof of any adaptor function. | [Go tests](../../../schnorr/adaptor_test.go), [coverage](coverage.md#adaptorgo) |
+| Go matches the draft | Tested on vectors and random cases. No Goose proof of any adaptor function. | [Go tests](../../../schnorr/presignature_test.go), [coverage](coverage.md#adaptorgo) |
 
 Every theorem named above passes the build's axiom check, which allows
 only `propext`, `Classical.choice` and `Quot.sound`. None uses `sorry`.
