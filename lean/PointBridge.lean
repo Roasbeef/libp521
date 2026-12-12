@@ -37,7 +37,7 @@ theorem equal_correct (a b : Triple) {q r : curve.Point}
 
 -- A solution of the cubic has nonzero y. The no-root certificate
 -- rules out the only way the two choices of sign could coincide.
-private theorem of_cubic (x y : K) (h : y^2 = x^3-3*x+curve.a₆) :
+theorem of_cubic (x y : K) (h : y^2 = x^3-3*x+curve.a₆) :
     curve.Nonsingular x y := by
   rw [WeierstrassCurve.Affine.nonsingular_iff,WeierstrassCurve.Affine.equation_iff]
   constructor
@@ -368,7 +368,7 @@ end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.Triple.accepts_correct, ``P521.Spec.Triple.schnorr_nonce_correct, ``P521.Spec.Triple.nonce_matches_correct,
+  for name in [``P521.Spec.Triple.of_cubic, ``P521.Spec.Triple.accepts_correct, ``P521.Spec.Triple.schnorr_nonce_correct, ``P521.Spec.Triple.nonce_matches_correct,
       ``P521.Spec.Triple.publicKey_correct,
       ``P521.Spec.Triple.lift_correct, ``P521.Spec.Triple.equal_correct, ``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
       ``P521.Spec.Triple.mul_correct, ``P521.Spec.Triple.signedRow_correct,

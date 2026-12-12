@@ -216,7 +216,8 @@ The [HD byte proofs](lean/HDBytes.lean) relate the split to
 [oracle proof](lean/OracleLoop.lean) establishes the same parent
 encoding for the Jacobian and projective calculations. It also
 checks the draft's `times` and `plus` for arbitrary curve points,
-including infinity.
+including infinity. The [draft decoder proof](lean/DraftLift.lean)
+checks the 66-byte coordinate, square root and requested parity.
 For both private paths, the [Go proof](lean-goose/HDWire.lean)
 and the [model proof](lean/HDExact.lean) share a
 [trace](lean/HDTrace.lean) of the parent input, split and child bytes.

@@ -1,0 +1,111 @@
+import BatchInput
+import Drafts
+
+namespace P521.Spec
+open WeierstrassCurve.Affine
+
+set_option exponentiation.threshold 2048
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 6000
+
+private theorem squares (a i : Nat) (bound : a < p) :
+    (List.range i).foldl (fun y _ => y*y%p) a = a^(2^i)%p := by
+  induction i with
+  | zero => rw [List.range_zero,List.foldl_nil,pow_zero,pow_one,Nat.mod_eq_of_lt bound]
+  | succ i ih =>
+    rw [List.range_succ,List.foldl_append,ih,List.foldl_cons,List.foldl_nil,
+      Nat.mul_mod_mod,Nat.mod_mul_mod,← sq,← pow_mul,← pow_succ]
+
+private theorem cast_sub (a b : Nat) : (sub a b : K) = (a : K)-b := by
+  have lt := Nat.mod_lt b (by decide : 0 < p)
+  rw [sub,← modulus_eq,ZMod.natCast_mod,Nat.cast_sub (by rw [modulus_eq]; omega),
+    Nat.cast_add,ZMod.natCast_self,add_zero,ZMod.natCast_mod]
+
+-- The square-root loop runs for 519 steps. With either parity, the
+-- recovered ordinate is exactly the one on the supplied point.
+theorem liftX_recovers (bs : Bytes) (x y : K) (h : curve.Nonsingular x y)
+    (size : bs.size = 66) (input : num bs = x.val) :
+    liftX bs (y.val%2) = some ⟨x.val,y.val,1⟩ := by
+  let u := sub (x.val^3 + coeffB) (3*x.val)
+  have bound : u < p := Nat.mod_lt _ (by decide)
+  have hx : x.val < p := modulus_eq ▸ x.val_lt
+  have cast : (u : K) = x^3-3*x+curve.a₆ := by
+    unfold u
+    rw [cast_sub,Nat.cast_add,Nat.cast_mul,Nat.cast_pow,ZMod.natCast_zmod_val,Nat.cast_ofNat]
+    change _ = x^3-3*x+(coeffB : K)
+    ring
+  let r := u^(2^519)%p
+  have hr : r < p := Nat.mod_lt _ (by decide)
+  have root : (r : K) = (x^3-3*x+curve.a₆)^(2^519 : Nat) := by
+    unfold r
+    rw [← modulus_eq,ZMod.natCast_mod,Nat.cast_pow,cast]
+  have rv : (r : K).val = r := by rw [ZMod.val_natCast,modulus_eq,Nat.mod_eq_of_lt hr]
+  have choose : (if r%2 = y.val%2 then r else sub 0 r) = y.val := by
+    have recover := lift_recovers h
+    dsimp only at recover
+    rw [← root,rv] at recover
+    split at recover
+    · rename_i eq
+      rw [ite_eq_left eq,← rv,recover]
+    · rename_i ne
+      rw [ite_eq_right ne,← recover,← zero_sub,← Nat.cast_zero (R := K),← cast_sub,
+        ZMod.val_natCast,modulus_eq,Nat.mod_eq_of_lt (show sub 0 r < p from Nat.mod_lt _ (by decide))]
+  have check : y.val*y.val%p = u := by
+    have eq : ((y.val*y.val : Nat) : K) = (u : K) := by
+      rw [Nat.cast_mul,ZMod.natCast_zmod_val,← sq,cubic h,cast]
+    simpa only [ZMod.val_natCast,modulus_eq,Nat.mod_eq_of_lt bound] using congrArg ZMod.val eq
+  unfold liftX
+  simp only [input,size,hx,and_self,guard_true,pure_bind]
+  rw [squares _ _ bound,choose]
+  rw [check]
+  simp only [u,and_self,guard_true,pure_bind]
+  rfl
+
+-- A successful lift checks the curve equation after choosing the
+-- sign. The no-root proof excludes the singular case.
+theorem liftX_sound (bs : Bytes) (parity : Nat) (q : J)
+    (ok : liftX bs parity = some q) :
+    bs.size = 66 ∧ ∃ x y : K, curve.Nonsingular x y ∧ num bs = x.val ∧
+      y.val%2 = parity ∧ q = ⟨x.val,y.val,1⟩ := by
+  let x := num bs
+  let u := sub (x^3+coeffB) (3*x)
+  let r := u^(2^519)%p
+  let y := if r%2 = parity then r else sub 0 r
+  have bu : u < p := Nat.mod_lt _ (by decide)
+  have by' : y < p := by
+    unfold y
+    split <;> exact Nat.mod_lt _ (by decide)
+  have vy : (y : K).val = y := by rw [ZMod.val_natCast,modulus_eq,Nat.mod_eq_of_lt by']
+  unfold liftX guard at ok
+  dsimp only at ok
+  by_cases valid : bs.size = 66 ∧ num bs < p
+  case neg =>
+    rw [ite_eq_right valid] at ok
+    contradiction
+  rw [ite_eq_left valid,pure_bind,squares _ _ bu] at ok
+  by_cases good : y*y%p = u ∧ y%2 = parity
+  case neg =>
+    rw [ite_eq_right good] at ok
+    contradiction
+  rw [ite_eq_left good,pure_bind] at ok
+  have vx : (x : K).val = x := by rw [ZMod.val_natCast,modulus_eq,Nat.mod_eq_of_lt valid.2]
+  refine ⟨valid.1,x,y,?_,vx.symm,by rw [vy]; exact good.2,?_⟩
+  · apply Triple.of_cubic
+    have eq := congrArg (fun v : Nat => (v : K)) good.1
+    unfold u at eq
+    simp only [← modulus_eq,ZMod.natCast_mod,cast_sub,Nat.cast_mul,Nat.cast_pow,Nat.cast_add,
+      Nat.cast_ofNat] at eq
+    change _ = _ - _ + (coeffB : K)
+    linear_combination eq
+  · rw [vx,vy]
+    exact (Option.some.inj ok).symm
+
+end P521.Spec
+
+open Lean Elab Command in
+run_cmd do
+  for name in [``P521.Spec.liftX_recovers, ``P521.Spec.liftX_sound] do
+    let deps ← liftCoreM (collectAxioms name)
+    let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
+    unless extra.isEmpty do
+      throwError "{name} uses unexpected axioms {extra}"

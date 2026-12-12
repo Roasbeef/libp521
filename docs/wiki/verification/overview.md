@@ -117,6 +117,14 @@ Jacobian sum through the list, then checks its affine coordinates.
 Both statements start with points on the curve. They include infinity,
 an empty sum and cancellation.
 
+The [draft decoder](../../../lean/DraftLift.lean) squares the
+curve polynomial 519 times and selects a root with the requested
+parity. `liftX_recovers` proves recovery for either sign of a finite
+point given its canonical 66-byte x coordinate. `liftX_sound` works
+backwards from a successful decode to the input width, canonical x,
+curve equation and parity. This also rules out success for parity
+values above one.
+
 For a valid secret and nonzero nonce, `oracle_signature` splits
 the vector generator’s signature into two 66-byte halves and proves
 that they satisfy the acceptance predicate. The proof works for
