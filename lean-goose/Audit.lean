@@ -37,6 +37,8 @@ import SignPublic
 import SignWire
 import Roster
 import CollectRoster
+import PendingRegister
+import PendingSign
 import NewSession
 import NewContext
 import Group
@@ -89,6 +91,9 @@ run_cmd do
       ``Perennial.signed_roster, ``Perennial.ShareRoster.submit,
       ``Perennial.ShareRoster.full, ``Perennial.ShareRoster.collected,
       ``Perennial.freeze_roster, ``Perennial.wp_sign_roster, ``Perennial.wp_collect_roster,
+      ``Perennial.weights_canonical, ``Perennial.group_roster, ``Perennial.context_roster,
+      ``Perennial.signer_weight, ``Perennial.new_round_roster,
+      ``Perennial.wp_register_pending, ``Perennial.wp_sign_pending,
       ``Perennial.wp_newSession,
       ``Perennial.rosterOrder,
       ``Perennial.wp_newContext,

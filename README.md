@@ -245,6 +245,12 @@ sums, the binding hash and the challenge under the expansion, equality
 and slice conversion assumptions.
 The [context constructor proof](lean-goose/NewContext.lean) checks
 the optional sort, local signer lookup and group construction.
+The [context resources](lean-goose/ContextRoster.lean) supply the
+ordered keys and canonical coefficients. A successful
+[session](lean-goose/OpenRound.lean) keeps the callback and original
+message through [registration](lean-goose/PendingRegister.lean).
+The [full round](lean-goose/PendingSign.lean) supplies the state for
+signing and the nonce order for subsequent collection.
 The [roster proof](lean-goose/Group.lean) follows duplicate rejection,
 the ordered list digest and signed weights through key aggregation.
 The [partial signature check](lean-goose/CheckPartial.lean) covers

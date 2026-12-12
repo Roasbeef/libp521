@@ -810,6 +810,29 @@ On success the local response occupies the signer's slot. A failed
 attempt consumes the callback and leaves the response list unchanged.
 The proof starts with a full nonce list and a live callback.
 
+### From context construction to signing
+
+[`context_roster`](../../../lean-goose/ContextRoster.lean) starts with
+the successful postcondition of `NewContext` and 67-byte input keys.
+It recovers the sorted or original order, matching local signer,
+equal slice lengths and a canonical coefficient at every position.
+The group keeps its own copy of the keys. Freezing that copy and the
+weights lets the callback and collector read both lists.
+
+[`new_round_roster`](../../../lean-goose/OpenRound.lean) takes the
+successful nonce generation branch of `NewSession`. Its pending
+round owns the callback, the original message, the nonce list and
+the empty response slots. The hash inputs distinguish a preprocessed
+nonce from one generated with a known message.
+
+[`wp_register_pending`](../../../lean-goose/PendingRegister.lean)
+preserves this state on rejection. On success it also records the
+peer pair and the new count. Once the nonce list is full,
+[`wp_sign_pending`](../../../lean-goose/PendingSign.lean) consumes the
+callback and returns the nonce order needed by the collector. On
+success the response list starts with one occupied slot. These rules
+apply to sequential calls with exclusive session ownership.
+
 ### How Go constructs a signing session
 
 [`wp_newSession`](../../../lean-goose/NewSession.lean) follows the
