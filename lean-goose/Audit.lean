@@ -57,6 +57,7 @@ import Admission
 import StartWire
 import SessionWire
 import SessionCalls
+import AbortedRound
 import WeightedRows
 import MultiScalar
 import Scan
@@ -105,6 +106,10 @@ run_cmd do
       ``Perennial.round_agreement, ``Perennial.session_trace,
       ``Perennial.open_session_source, ``Perennial.wp_session_sign,
       ``Perennial.wp_session_submit, ``Perennial.wp_session_final,
+      ``Perennial.abort_alias, ``Perennial.wp_abort_incomplete,
+      ``Perennial.wp_abort_retry, ``Perennial.wp_abort_submit,
+      ``Perennial.wp_abort_final, ``Perennial.wp_signed_retry,
+      ``Perennial.wp_abort_register,
       ``Perennial.roster_from_session,
       ``Perennial.NonceRoster.register_wire,
       ``Perennial.NonceRoster.full,

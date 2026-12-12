@@ -1419,6 +1419,21 @@ read. These rules require exclusive session access. Only
 Expansion, array operations and package semantics retain their existing
 assumptions.
 
+What if the last nonce arrives after the first signing attempt?
+[`wp_abort_incomplete`](../../../lean-goose/AbortedRound.lean)
+keeps the public nonce slots, a nil callback, zero shares and an
+empty cache. `abort_alias` transfers those facts between two handles
+that point to the same round. `wp_abort_register` allows a late peer
+to fill its slot. Even with a full roster, `wp_abort_retry` rejects
+another signing attempt, `wp_abort_submit` rejects a non-nil share
+and `wp_abort_final` returns nil. Each preserves the same facts.
+
+The [session test](../../../protocols_test.go) also tries a second
+message through a copy after a successful local signature. In that
+case `wp_signed_retry` preserves the local share and transcript, so
+the original handle can still collect the peer response. Both paths
+require serialized access to the shared round.
+
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of
 zero or an already full round yields an error before any store. With

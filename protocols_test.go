@@ -351,9 +351,21 @@ func TestPreprocessedSession(t *testing.T) {
 	if _, err := incomplete.Sign(msg); err == nil {
 		t.Fatal("signed without peer nonce")
 	}
-	_, err = copySession.RegisterPubNonce(peer.PublicNonce())
+
+	// Late registration fills the last slot, but the first attempt
+	// consumed the callback shared by both handles.
+	full, err := copySession.RegisterPubNonce(peer.PublicNonce())
 	check(t, err)
-	if _, err := copySession.Sign(msg); err == nil {
+	if !full || incomplete.NumRegisteredNonces() != 2 {
+		t.Fatal("late registration did not complete the shared roster")
+	}
+	if sig, err := copySession.Sign(msg); err == nil || sig != nil {
 		t.Fatal("reused nonce after incomplete signing attempt")
+	}
+	if done, err := incomplete.CombineSig(y); err == nil || done {
+		t.Fatal("accepted a peer share without a local share")
+	}
+	if incomplete.FinalSig() != nil || copySession.FinalSig() != nil {
+		t.Fatal("cached a signature after incomplete signing")
 	}
 }

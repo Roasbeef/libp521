@@ -43,6 +43,7 @@ shared definitions. The body count stays the same.
 | Local response | [`finish_trace`](../../../lean-goose/FinishWire.lean) | [`finish_exact`](../../../lean/FinishExact.lean) |
 | Share verification | [`checked_share_points`](../../../lean-goose/ShareWire.lean) | [`decoded_share`](../../../lean/ShareExact.lean) |
 | MuSig2 signing and collection with a full nonce roster | [`wp_session_sign`, `wp_session_submit`, `wp_session_final`](../../../lean-goose/SessionCalls.lean) | [Session trace](../../../lean/SessionModel.lean) |
+| Incomplete signing, late registration and retries through copies | [`wp_abort_incomplete`, `wp_abort_register`, `wp_abort_retry`, `wp_signed_retry`](../../../lean-goose/AbortedRound.lean) | [`abort_alias`, `wp_abort_submit`, `wp_abort_final`](../../../lean-goose/AbortedRound.lean) |
 | Successful MuSig2 session results | [`session_trace`](../../../lean-goose/SessionWire.lean) | [`session_exact`](../../../lean/SessionExact.lean) |
 | Successful MuSig2 combination | [`combined_inputs`](../../../lean-goose/Admission.lean) | [`combined_result`](../../../lean/DraftInputs.lean) |
 | Ordered MuSig2 inputs | [`ordered_round`](../../../lean-goose/OriginalRound.lean) | [`original_combination`](../../../lean/DraftInputs.lean) |

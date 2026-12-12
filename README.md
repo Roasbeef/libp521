@@ -352,6 +352,9 @@ message and signer order from `Sign` through each `CombineSig` call.
 The [public collection proof](lean-goose/CombineSig.lean) tracks
 each peer slot and shows that a rejected last share leaves the
 round full without changing the cached signature.
+The [retry proof](lean-goose/AbortedRound.lean) covers a session
+copy that registers the missing nonce after a failed `Sign`. The
+roster can fill, but neither handle can sign or collect a share.
 The [signing proof](lean-goose/Consume.lean)
 shows that `Sign` clears the shared callback even when the roster is
 incomplete. With a full roster and the callback resources from
