@@ -1,4 +1,5 @@
 import DraftVerify
+import BatchDraws
 import WeightExact
 
 namespace P521.Spec.Batch
@@ -167,12 +168,26 @@ theorem batch_agrees {α : Type} (scalar : α → Nat) (point : α → Triple)
   congr 1
   exact Bool.eq_iff_iff.mpr (by rw [decide_eq_true_eq,accepted])
 
+-- The caller supplies the reader transcript. The Go theorem checks
+-- every position and derives the masked weights from those bytes.
+theorem ordered_result {α : Type} (scalar : α → Nat) (point : α → Triple)
+    (ts : List α) (ok : Bool) (items : List WireItem) (draws : List Bytes)
+    (rows : List WeightedRow) (weights : List Nat)
+    (trace : orderedDraws items draws rows weights)
+    (check : weightedCheck scalar point ts rows ok) :
+    batch shake items draws = some ok := by
+  obtain ⟨len,position,count,sampled,order,bounds⟩ := trace
+  apply batch_agrees scalar point ts ok items draws weights rows _ _ order bounds check
+  · exact List.forall₂_iff_get.mpr ⟨len,position⟩
+  · rw [← count,Nat.add_sub_cancel,List.take_length]
+    exact sampled
+
 end P521.Spec.Batch
 
 open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.Batch.draft_prepare, ``P521.Spec.Batch.batch_result,
-      ``P521.Spec.Batch.batch_agrees] do
+      ``P521.Spec.Batch.batch_agrees, ``P521.Spec.Batch.ordered_result] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

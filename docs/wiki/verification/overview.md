@@ -1053,8 +1053,17 @@ preparation result, including rejection. For a completed sample,
 `batch_agrees` compares the executable draft with the projective
 check. It requires a position-by-position match between inputs and
 rows, with the first weight set to one and the remaining weights
-in draw order. The membership conclusion of `successful_batch`
-alone is insufficient to supply that ordering.
+in draw order.
+
+[`ordered_batch`](../../../lean-goose/BatchOrder.lean) supplies
+those positions by indexing the zipped Go rows and coefficients.
+For every complete 66-byte draw, `mask_exact` identifies the first
+byte mask with reduction modulo $2^{521}$. `sample_exact` covers
+both acceptance and rejection of that value. With all reads
+successful and all draws accepted, the [shared transcript](../../../lean/BatchDraws.lean)
+retains the original draw bytes. `ordered_result` then proves that
+the executable draft returns the same boolean as the weighted
+check. These remain separate Goose and mathlib implications.
 
 ### When batch verification reads randomness
 

@@ -54,7 +54,7 @@ translate() {
 }
 translate goose Code
 translate proofgen GeneratedProof
-for name in Field Shake Spec PointModel BucketModel SignTrace HDTrace PublicTrace RowModel WeightModel ShareModel RoundModel FinishModel; do
+for name in Field Shake Spec PointModel BucketModel SignTrace HDTrace PublicTrace RowModel WeightModel ShareModel RoundModel FinishModel Drafts BatchDraws; do
     lean -DwarningAsError=true --root="$root/lean" -o "$out/$name.olean" "$root/lean/$name.lean"
 done
 compile() {
@@ -78,7 +78,7 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume NonceGuard Start CheckPartial SigningRound \
         Combine NonceGen SignFromStart ContextKeys PartialIO NewPrivateKey Sign SignPublic SignWire SchnorrResult Prepare RowWire \
         ChildIndex Derive HDWire PublicWire CombineSig MultiScalar Scan WeightedRows PublicBatch WeightWire Group NewSession SearchCode Search Register NewContext Roster ShareRoster SignRoster CollectRoster \
-        ContextRoster OpenRound PendingRegister PendingSign PendingNonce ShareWire RoundWire CheckedRound CachedSignature FinishWire Collection Audit; do
+        ContextRoster OpenRound PendingRegister PendingSign PendingNonce ShareWire RoundWire CheckedRound CachedSignature FinishWire Collection BatchOrder Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

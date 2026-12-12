@@ -51,6 +51,7 @@ import NewContext
 import Group
 import PublicBatch
 import WeightWire
+import BatchOrder
 import WeightedRows
 import MultiScalar
 import Scan
@@ -92,6 +93,8 @@ run_cmd do
       ``Perennial.prepareRow_exact,
       ``Perennial.rawEquation_eq, ``Perennial.weighted_trace, ``Perennial.valid_draws,
       ``Perennial.prepared_at, ``Perennial.successful_batch,
+      ``Perennial.mask_exact, ``Perennial.sample_exact, ``Perennial.samples_exact,
+      ``Perennial.ordered_batch,
       ``Perennial.roster_from_session,
       ``Perennial.NonceRoster.register_wire,
       ``Perennial.NonceRoster.full,

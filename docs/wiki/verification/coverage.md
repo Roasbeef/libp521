@@ -34,6 +34,7 @@ shared definitions. The body count stays the same.
 | Public Schnorr verification | [`wp_public_accepts`](../../../lean-goose/SchnorrResult.lean) | [`verify_iff`](../../../lean/DraftVerify.lean) and [`Triple.accepts_correct`](../../../lean/PointBridge.lean) |
 | Schnorr signing | [`signResult_trace`](../../../lean-goose/SignWire.lean) | [`signTrace_exact`](../../../lean/SignExact.lean) |
 | Batch preparation | [`prepareRow_exact`](../../../lean-goose/RowWire.lean) | [`prepare_exact`](../../../lean/RowExact.lean) |
+| Ordered batch inputs | [`ordered_batch`](../../../lean-goose/BatchOrder.lean) | [`ordered_result`](../../../lean/DraftBatch.lean) |
 | Completed batch draws | [`successful_batch`](../../../lean-goose/WeightWire.lean) | [`prepared_batch_exact`](../../../lean/WeightExact.lean) |
 | Session construction | [`context_roster`](../../../lean-goose/ContextRoster.lean) | [`new_round_roster`](../../../lean-goose/OpenRound.lean) |
 | Nonce registration | [`wp_register_pending`](../../../lean-goose/PendingRegister.lean) | [`NonceRoster.next_empty`](../../../lean-goose/Roster.lean) |
