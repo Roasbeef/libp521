@@ -181,6 +181,13 @@ replacement of repeated answers.
   this game. `master_runs` provides the required traces with a separate
   programmed profile for each fresh prefix. The sibling setup gets
   its own table.
+* [MasterShared](MasterShared.lean) programs the original master
+  expansion into the sibling table before any probe. Under an
+  independent uniform secret seed of `w` bytes and a reference log
+  bound of `q`, [MasterGuess](MasterGuess.lean) charges at most
+  `q / 256^w` for this change. `opening_trace` identifies the parent
+  on the programmed table. `shared_hardened` includes this loss in
+  the discrete-log reduction.
 
 [SchnorrRoute](SchnorrRoute.lean) routes the real public auxiliary and
 key-bound challenge addresses to typed cells in a bounded random XOF.

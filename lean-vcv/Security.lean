@@ -7,6 +7,8 @@ import HardenedMulti
 import HardenedDLog
 import MasterExposure
 import SiblingWire
+import MasterGuess
+import MasterShared
 import FreshDraw
 import HardenedWide
 import SchnorrPhysical
@@ -164,6 +166,14 @@ run_cmd do
       ``P521.Spec.HDOracle.Multi.child_reply,
       ``P521.Spec.HDOracle.Multi.fresh_eq,
       ``P521.Spec.HDOracle.Multi.wire_eq,
+      ``P521.Spec.HDOracle.Multi.programmed_master,
+      ``P521.Spec.HDOracle.Multi.guess_bound,
+      ``P521.Spec.HDOracle.Multi.until_probe,
+      ``P521.Spec.HDOracle.Multi.opening_trace,
+      ``P521.Spec.HDOracle.Multi.reference_eq,
+      ``P521.Spec.HDOracle.Multi.master_change,
+      ``P521.Spec.HDOracle.Multi.master_gap_shared,
+      ``P521.Spec.HDOracle.Multi.shared_hardened,
       ``P521.Spec.HDOracle.Multi.master_runs,
       ``P521.Spec.HDOracle.Multi.wire_hardened,
       ``P521.Spec.HDOracle.Multi.master_hardened,

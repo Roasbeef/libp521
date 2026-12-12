@@ -98,12 +98,16 @@ def masterBytes (cc : Block 64) (x : Wide) : Option HD.Wire :=
   let key := be 66 node.1
   if key = Array.replicate 66 (0 : UInt8) then none else some (key,node.2)
 
-/-- Witness the family of traces in the ideal experiment. Only the
-    master address is programmed. This is not an assumption that a
-    fixed hash function realizes every prefix for the same seed. -/
-theorem master_runs (baseProfile : Profile) (seed : Bytes) (cc : Block 64)
+def masterStream (s : Profile) (seed : Bytes) (cc : Block 64) (x : Wide) : Stream :=
+  fun len => (be 98 x.val ++ cc.val ++ s.expand (query s "hd/master" [seed]) len).extract 0 len
+
+/-- Keep the exact profile that realizes a trace, so the sibling game
+    can make further probes at the programmed address. -/
+theorem programmed_master (baseProfile : Profile) (seed : Bytes) (cc : Block 64)
     (length : 32 ≤ seed.size ∧ seed.size ≤ 64) (x : Wide) :
-    ∃ sp, Triple.masterTrace sp seed (masterBytes cc x) ∧
+    let sp := program baseProfile (query baseProfile "hd/master" [seed])
+      (masterStream baseProfile seed cc x)
+    Triple.masterTrace sp seed (masterBytes cc x) ∧
       derive sp 162 "hd/master" [seed] = be 98 x.val ++ cc.val := by
   let buf := be 98 x.val ++ cc.val
   let addr := HDOracle.query baseProfile "hd/master" [seed]
@@ -116,9 +120,19 @@ theorem master_runs (baseProfile : Profile) (seed : Bytes) (cc : Block 64)
     have front := Array.extract_append_left (as := buf) (bs := baseProfile.expand addr 162)
     rw [Array.extract_size,size] at front
     exact front
-  refine ⟨sp,?_,answer⟩
+  refine ⟨?_,answer⟩
+  change Triple.masterTrace sp seed _
   rw [masterTrace,ite_eq_left length,split_decode,answer]
   exact ⟨_,_,rfl,rfl,rfl⟩
+
+/-- Witness the family of traces in the ideal experiment. Only the
+    master address is programmed. This is not an assumption that a
+    fixed hash function realizes every prefix for the same seed. -/
+theorem master_runs (baseProfile : Profile) (seed : Bytes) (cc : Block 64)
+    (length : 32 ≤ seed.size ∧ seed.size ≤ 64) (x : Wide) :
+    ∃ sp, Triple.masterTrace sp seed (masterBytes cc x) ∧
+      derive sp 162 "hd/master" [seed] = be 98 x.val ++ cc.val := by
+  exact ⟨_,programmed_master baseProfile seed cc length x⟩
 
 /-- A family of valid-length master traces drives the public experiment.
     The random oracle setup for siblings sees only the resulting xpub. -/

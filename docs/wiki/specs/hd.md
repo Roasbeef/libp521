@@ -749,6 +749,13 @@ The [hardened sibling experiment](../verification/vcvio.md#what-if-the-parent-co
 accounts for this cost once per master. It assumes a fresh master
 draw and excludes seed search and correlated master queries.
 
+The [shared-table experiment](../verification/vcvio.md#can-a-probe-read-the-master-draw)
+also lets the strategy query the master address. With a uniform
+independent secret seed of $w$ bytes and at most $q$ raw probes in
+each reference run, [`shared_hardened`](../../../lean-vcv/MasterShared.lean)
+adds at most $q/256^w$ to the bound. The allowed length range alone
+doesn't imply that a seed is uniform.
+
 For a valid seed length, [`master_reject`](../../../lean-vcv/MasterExposure.lean)
 gives the exact rejection probability $(Q+1)/M$ under the same
 independent-prefix assumption, where $Q=\lfloor M/n\rfloor$.

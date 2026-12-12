@@ -625,6 +625,79 @@ the master address separately for each prefix. The sibling experiment
 still gets its table from the public setup. This construction does
 not join those tables into a single oracle.
 
+### Can a probe read the master draw?
+
+Yes. [`coupledMaster`](../../../lean-vcv/MasterShared.lean) compares
+two games with the same parent, setup, sibling draws and strategy.
+The shared game puts the 162 master bytes at the framed seed address
+before any probe. The reference game leaves that table entry alone.
+Both reject a zero master. The first bit below is the shared result.
+
+```lean
+def coupledMaster (w : Nat) (cc : Block 64) (setup : PublicSetup) (k : Nat) :
+    ProbComp (Bool × Bool) := do
+  let o ← openings cc setup k
+  let z ← $ᵗ SeedDraw w
+  return (shared (be w z.val) cc o,(reference o).1)
+
+def ProbeBudget (cc : Block 64) (setup : PublicSetup) (k q : Nat) : Prop :=
+  ∀ o ∈ support (openings cc setup k), (reference o).2.length ≤ q
+```
+
+**Try it.** Make the first command a probe for one byte at a guessed
+master address. Then ask for a hardened child. Can that child call
+change the master entry? Would asking for all 162 bytes count as a
+different seed guess?
+
+<details><summary>Follow the two writes and the probe log</summary>
+
+The labels `hd/master` and `hd/hardened` force different addresses.
+Programming the child leaves the master entry alone. Asking for one
+byte or 162 at the same address tests the same seed. Both requests
+count against the log budget. Even a zero-length probe would count,
+so the bound can overestimate the chance of a difference.
+
+[`until_probe`](../../../lean-vcv/MasterShared.lean) uses induction on
+the strategy. If the address is absent from the reference log, both
+runs get the same replies and follow the same branches.
+
+```lean
+theorem until_probe (parent : HD.Wire) (tail : Index → Bytes)
+    (seed : Bytes) (r : Stream) (a : Strategy) (s : Profile)
+    (log : List Bytes) (cache : Cache) (xs : List Raw) :
+    let fresh := wireFresh parent tail
+    let normal := play fresh s log cache xs a
+    masterAddr s seed ∉ normal.2 →
+      masterAddr s seed ∉ log ∧
+      play fresh (program s (masterAddr s seed) r) log cache xs a = normal := by
+```
+
+The log belongs to the reference run. We can fix that log before
+sampling the seed. [`guess_bound`](../../../lean-vcv/MasterGuess.lean)
+uses the last $w$ bytes of the framed address to show that one entry
+matches at most one candidate of width $w$.
+
+</details>
+
+For a uniform independent secret seed of $32\le w\le64$ bytes and at
+most $q$ raw probes on every supported reference run,
+[`shared_hardened`](../../../lean-vcv/MasterShared.lean) proves
+
+$$
+\left|\Pr_{\rm shared}[B]-\Pr_{\rm sim}[B]\right|
+\leq \frac{q}{256^w}+\delta+\frac1n+k\frac rM+
+\Pr[\text{the solver returns }d].
+$$
+
+For $w=32$ and $q=2^{20}$ the first term is $2^{-236}$. It bounds
+only the cost of sharing the master entry. The sibling budget $k$
+still counts distinct hardened children of one parent. The experiment
+fixes the chain code, samples the prefix independently, and assumes
+the seed is independent of the public setup and its coins. The
+caller supplies the rest of the table and stream tails. Interpreting
+them as an ideal XOF requires consistent random streams. A length
+check alone cannot establish seed entropy.
+
 ### What changes for a normal child?
 
 Now change `m/7'` to `m/7`. The xpub and index suffice to compute the
@@ -839,6 +912,7 @@ open P521.Spec
 #print axioms HDOracle.Multi.master_wire_gap
 #print axioms HDOracle.Multi.master_hardened
 #print axioms HDOracle.Multi.wire_hardened
+#print axioms HDOracle.Multi.shared_hardened
 #print axioms Security.MuSig.adaptive_transcript
 #print axioms Security.MuSig.ShareFork.success_le_dlog
 #print axioms Security.MuSig.TranscriptFork.recorded_wins
