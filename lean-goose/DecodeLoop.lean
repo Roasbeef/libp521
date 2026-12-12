@@ -11,7 +11,7 @@ set_option exponentiation.threshold 2048
 
 -- The decoder initializes the high word before filling the low words.
 private def partialWords (bs : List w8) (top : w64) (i : Nat) :=
-  array.mk 9 (readLimbs bs i ++ (List.replicate (8-i) (zero_val w64) ++ [top]))
+  array.mk 9 (readLimbs bs 58 i ++ (List.replicate (8-i) (zero_val w64) ++ [top]))
 
 private theorem nextWord (bs : List w8) (top : w64) (i : Nat) (hi : i < 8) :
     (partialWords bs top i).arr.set i (leToU64 ((bs.drop (58-8*i)).take 8).reverse) =
@@ -82,28 +82,14 @@ theorem wp_decode (bs : List w8) (len : bs.length = 66)
       word
     rw [ite_eq_left bound]
     wp_auto
-    let suffix := bs.drop (58-8*i)
-    have size : (suffix.take 8).length = 8 := by simp [suffix,len]; omega
-    icases (ownSlice_split_all k (inputSlice in_ptr) (DFrac.own 1) bs
-      ⟨bound.1,bound.2.1⟩).1 $$ buf with ⟨L,R⟩
-    let dest := slice.slice (inputSlice in_ptr) w8 k (W64 66)
-    ihave pre : (isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗
-        dest ↦* (suffix.take 8 ++ suffix.drop 8)) $$ [R]
-    · isplitr
-      · iPkgInit
-      rw [List.take_append_drop,← show bs.drop (sint.nat k) = suffix by rw [off]]
-      iexact R
-    rw [show slice.mk (arrayIndexRef w8 (sint.Z k) in_ptr) (W64 66-k) (W64 66-k) = dest by rfl]
-    wp_apply wp_BigEndian_Uint64 dest _ (DFrac.own 1) _ size $$ pre as R
-    ihave buf : (inputSlice in_ptr ↦* bs : IProp GF) $$ [L R]
-    · iapply (ownSlice_split_all k (inputSlice in_ptr) (DFrac.own 1) bs ⟨bound.1,bound.2.1⟩).2
-      rw [List.take_append_drop,← show bs.drop (sint.nat k) = suffix by rw [off]]
-      iframe
+    rw [show slice.mk (arrayIndexRef w8 (sint.Z k) in_ptr) (W64 66-k) (W64 66-k) =
+      slice.slice (inputSlice in_ptr) w8 k (W64 66) by rfl]
+    wp_apply wp_readSuffix (inputSlice in_ptr) bs k _ ⟨bound.1,bound.2.1⟩ off
+      (by omega) $$ [$buf] as buf
     rw [ite_eq_left range]
     wp_apply writeWord x_ptr _ (partialWords bs hi i).arr _ range $$ x as x
     have step := nextWord bs hi i lt
     simp only [partialWords] at step
-    unfold suffix
     rw [idx,Int.toNat_natCast,step]
     wp_for_post
     iframe
@@ -115,12 +101,12 @@ theorem wp_decode (bs : List w8) (len : bs.length = 66)
   · have done : i = 8 := by word
     subst i
     wp_apply readWord x_ptr _ (partialWords bs hi 8).arr (by decide) $$ x as x
-    have length := readLimbs_length bs 8
-    have high : (readLimbs bs 8 ++ (List.replicate (8-8) (zero_val w64) ++ [hi]))[8]?.getD
+    have length := readLimbs_length bs 58 8
+    have high : (readLimbs bs 58 8 ++ (List.replicate (8-8) (zero_val w64) ++ [hi]))[8]?.getD
         (W64 0) = hi := by
       rw [List.getElem?_append_right (by omega),length]
       rfl
-    have value : Limbs.valOf (readLimbs bs 8 ++ [hi]) = wideValue bs := by
+    have value : Limbs.valOf (readLimbs bs 58 8 ++ [hi]) = wideValue bs := by
       rw [eq]
       exact read_value a b rest (by simp [eq] at len; omega)
     have good := canonical_words _ hi length
@@ -138,7 +124,7 @@ theorem wp_decode (bs : List w8) (len : bs.length = 66)
     · have small : hi.toNat ≤ 511 := by word
       haveI := go.tagged_steps _ _ _ _ (go.is_strictly_comparable
         (t := field.ty) (V := field)
-        (array.mk 9 (readLimbs bs 8 ++ (List.replicate (8-8) (zero_val w64) ++ [hi])))
+        (array.mk 9 (readLimbs bs 58 8 ++ (List.replicate (8-8) (zero_val w64) ++ [hi])))
         primeWords)
       wp_apply wp_prime
       wp_if_destruct

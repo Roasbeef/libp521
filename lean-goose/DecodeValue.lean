@@ -5,43 +5,44 @@ noncomputable section
 open P521 Limbs
 set_option exponentiation.threshold 2048
 
--- Reading from the end of the input produces the least significant
--- limb first. The remaining prefix still includes the two high bytes.
-def readLimbs (bs : List w8) : Nat → List w64
+-- Starting at byte offset k, read successive words toward the front
+-- of the buffer. The decoder and both wide reduction loops use this order.
+def readLimbs (bs : List w8) (k : Nat) : Nat → List w64
   | 0 => []
-  | i+1 => readLimbs bs i ++ [leToU64 ((bs.drop (58-8*i)).take 8).reverse]
+  | i+1 => readLimbs bs k i ++ [leToU64 ((bs.drop (k-8*i)).take 8).reverse]
 
-theorem readLimbs_length (bs : List w8) (i : Nat) : (readLimbs bs i).length = i := by
+theorem readLimbs_length (bs : List w8) (k i : Nat) : (readLimbs bs k i).length = i := by
   induction i with
   | zero => rfl
   | succ i ih => simp [readLimbs,ih]
 
-private theorem read_prefix (bs : List w8) (len : bs.length = 66) (i : Nat) (hi : i ≤ 8) :
-    wideValue bs = valOf (readLimbs bs i) + W^i * wideValue (bs.take (66-8*i)) := by
+-- The unread prefix and the i complete low words recover the original prefix.
+theorem read_prefix (bs : List w8) (k i : Nat) (len : k + 8 ≤ bs.length) (hi : 8*i ≤ k + 8) :
+    wideValue (bs.take (k+8)) =
+      valOf (readLimbs bs k i) + W^i * wideValue (bs.take (k+8-8*i)) := by
   induction i with
-  | zero =>
-    rw [show 66-8*0 = bs.length by omega,List.take_length]
-    change _ = 0 + 1 * _
-    simp
+  | zero => simp [readLimbs,valOf,value]
   | succ i ih =>
-    have split : bs.take (66-8*i) =
-        bs.take (58-8*i) ++ (bs.drop (58-8*i)).take 8 := by
-      rw [show 66-8*i = 58-8*i+8 by omega,List.take_add]
+    have split : bs.take (k+8-8*i) =
+        bs.take (k-8*i) ++ (bs.drop (k-8*i)).take 8 := by
+      rw [show k+8-8*i = k-8*i+8 by omega,List.take_add]
     specialize ih (by omega)
     rw [split,word_value _ _ (by simp; omega)] at ih
-    rw [readLimbs, Limbs.snoc,readLimbs_length,show 66-8*(i+1) = 58-8*i by omega,
+    rw [readLimbs, Limbs.snoc,readLimbs_length,show k+8-8*(i+1) = k-8*i by omega,
       Nat.pow_succ, Nat.mul_assoc,Nat.mul_comm W (wideValue _),Nat.add_assoc,
       Nat.add_comm (W^i * _),← Nat.mul_add]
     exact ih
 
 theorem read_value (x y : w8) (rest : List w8) (len : rest.length = 64) :
-    valOf (readLimbs (x::y::rest) 8 ++ [W64 (uint.Z (readShort x y))]) =
+    valOf (readLimbs (x::y::rest) 58 8 ++ [W64 (uint.Z (readShort x y))]) =
       wideValue (x::y::rest) := by
   rw [Limbs.snoc,readLimbs_length]
   have cast (v : w16) : (W64 (uint.Z v)).toNat = v.toNat := by
     simp [W64,uint.Z] <;> omega
   rw [cast,short_value]
-  exact (read_prefix _ (by simp [len]) 8 (by decide)).symm
+  have eq := read_prefix (x::y::rest) 58 8 (by simp [len]) (by decide)
+  rw [List.take_of_length_le (by simp [len])] at eq
+  exact eq.symm
 
 -- Equal-length word lists have unique base-2^64 expansions.
 theorem unique_words (xs ys : List w64) (len : xs.length = ys.length)

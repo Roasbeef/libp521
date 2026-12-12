@@ -69,11 +69,8 @@ func (a scalar) bit(i int) uint64 {
 	return (a[i/64] >> uint(i%64)) & 1
 }
 
-func (a scalar) mul(b scalar) (z scalar) {
-	for i := 520; i >= 0; i-- {
-		z = z.add(z)
-		z = z.choose(z.add(a), b.bit(i))
-	}
-
-	return z
+// mul returns the product in the ordinary scalar representation. The
+// first product introduces a factor of R, which the second cancels.
+func (a scalar) mul(b scalar) scalar {
+	return mont(mont(a, power1152()), b)
 }
