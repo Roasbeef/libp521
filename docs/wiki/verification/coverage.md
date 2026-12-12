@@ -177,9 +177,9 @@ for the assumptions and input ranges behind the entries below.
 - `WithMessage` and `WithNonceReader` have [`wp_with_message` and `wp_nonce_reader`](../../../lean-goose/SessionOptions.lean).
 - `Session.PublicNonce` has [`wp_public_nonce`](../../../lean-goose/PublicNonce.lean) for an occupied local slot.
 - `Session.NumRegisteredNonces`, `Session.peer` and `Session.FinalSig` have [`wp_num_nonces`, `wp_peer` and `wp_final_sig`](../../../lean-goose/SessionRead.lean). The same file proves `peer_bounds` and `peer_distinct`.
-- `Session.Sign` has [`wp_sign_consumed`, `wp_sign_incomplete` and `wp_sign_ready`](../../../lean-goose/Consume.lean). For a valid slot, [`wp_sign_from_start`](../../../lean-goose/SignFromStart.lean) instantiates the relational proof with the returned `NonceCalls` contract, a canonical weight and fixed-width nonce pairs. Building this state in `NewSession` remains open.
+- `Session.Sign` has [`wp_sign_consumed`, `wp_sign_incomplete` and `wp_sign_ready`](../../../lean-goose/Consume.lean). For a valid slot, [`wp_sign_from_start`](../../../lean-goose/SignFromStart.lean) instantiates the relational proof with the returned `NonceCalls` contract, a canonical weight and fixed-width nonce pairs.
 - `Session.RegisterPubNonce` has [`wp_register`](../../../lean-goose/Register.lean) under the count and ownership preconditions, array equality and slice conversion. It uses the [lookup proofs](../../../lean-goose/Search.lean) for the locally generated slice bodies.
 - `PartialSignature.Encode` has [`wp_partial_encode`](../../../lean-goose/PartialIO.lean) under the caller's `WriteOnce` contract.
 - `PartialSignature.Decode` has [`wp_partial_decode`](../../../lean-goose/PartialIO.lean) under Perennial's reader contract and field equality.
 - [`Session.CombineSig`](../../../lean-goose/CombineSig.lean) has proofs for nil shares, closed rounds and collection with an available slot. The last case assumes a readable weighted roster, expansion, array equality and slice conversion.
-- Translated with proof open — `Context.NewSession`.
+- [`wp_newSession`](../../../lean-goose/NewSession.lean) covers `Context.NewSession` under the option, reader, expansion, equality and conversion contracts. It requires equal roster lengths and an empty initial group message.

@@ -682,8 +682,30 @@ The caller supplies that callback's resources, a valid weight at the
 signer slot, fixed-width nonce pairs and the matching public session
 state. The public proof returns the response equation on success or
 the failure condition on error. A later combination proof also needs
-its own share of the keys and weights. Constructing this state and
-distributing those shares in `NewSession` remains open.
+its own share of the keys and weights. Connecting peer registration to a full
+roster and distributing these permissions across calls remain open.
+
+### How Go constructs a signing session
+
+[`wp_newSession`](../../../lean-goose/NewSession.lean) follows the
+option functions in order. The last reader and message settings win.
+A missing reader fails before any read. If `io.ReadFull` fails, the
+constructor returns its error and a nil session. The reader contract
+tracks the bytes consumed even on failure. It makes no freshness claim.
+
+With 32 bytes available, Go copies a supplied message before `Start`.
+Omitting the message selects the preprocessing domain. The proof
+requires an initially empty group message and returns the context
+with that message intact. Both a signer mismatch and failed nonce
+generation return an error without exposing a session.
+
+On success the local slot contains the new pair. Every other slot and
+every share starts at zero. The counters start at one nonce and zero
+shares. The final signature pointer is nil. The proof returns the
+callback contract from `Start` for use by `Sign`. The local store is
+in bounds because the context and group rosters have equal lengths.
+The theorem assumes this equality, the setter and reader contracts,
+expansion, array comparison and slice conversion.
 
 ### How Go generates a key and signs a message
 
@@ -990,14 +1012,16 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Fifty-six have conditional results.
+stated input and semantics assumptions. Fifty-seven have conditional results.
 Seventeen need array equality alone and one needs the expansion callback
 alone. Seventeen need both array equality and slice conversion. Three need
 both the callback and slice conversion. Thirteen need all three.
-One requires the callback resources from `Start`. Four depend on caller I/O
+One requires the callback resources from `Start`. Five depend on caller I/O
 contracts. Of those, decoding also needs field equality and key
 generation needs array equality and slice conversion. Batch verification
-needs both plus expansion. Only `Context.NewSession` still lacks a body proof. In particular, we still need to relate the remaining array loops to the arithmetic, and the
+and session construction need both plus expansion. Every body has a
+theorem for its stated input domain. We still need to relate the
+remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
 ## Replay
