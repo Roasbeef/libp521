@@ -50,6 +50,12 @@ two public nonce pairs, two encoded shares and final signature through
 the [public API](../implementation/packages.md). The replay script
 regenerates every transcript.
 
+The [preprocessing transcript](../../../testdata/preprocess.txt) uses
+the same keys and digest with fresh inputs 10 and 11. Both sessions
+omit `WithMessage`. The digest first enters the signing flow at `Sign`.
+`TestPreprocessedSession` also pairs an early nonce with a peer that
+already knows the digest.
+
 ## Derivation transcripts and node encodings
 
 [hd.txt](../../../testdata/hd.txt) records six fields at each node on

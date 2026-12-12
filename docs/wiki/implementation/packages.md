@@ -40,7 +40,23 @@ if err != nil {
 }
 ```
 
-Here msg is a 32-byte array and random is a cryptographic io.Reader.
+Here `msg` is a 32-byte array and `random` is a cryptographic `io.Reader`.
+If the Lightning commitment digest will only be known later, create
+the session without `WithMessage` and exchange the nonce pair now.
+
+```go
+session, err := ctx.NewSession(musig2.WithNonceReader(random))
+if err != nil {
+    return err
+}
+pubNonce := session.PublicNonce()
+```
+
+Keep that session for one signing operation. Once you have checked the
+transaction, pass its digest to `session.Sign(msg)`. A peer can use
+either mode. Discard abandoned sessions, including any that might
+have been consumed before a restart.
+
 Supply fresh randomness on every attempt. Repeating the stream can
 recreate a nonce pair even across separate processes.
 

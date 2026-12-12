@@ -123,8 +123,8 @@ func TestThreeSigners(t *testing.T) {
 		check(t, err)
 		aggregate, err = ctx.CombinedKey()
 		check(t, err)
-		if _, err := ctx.NewSession(nonce(1)); err == nil {
-			t.Fatal("missing message")
+		if _, err := ctx.NewSession(nonce(1)); err != nil {
+			t.Fatalf("preprocess without a message: %v", err)
 		}
 		if _, err := ctx.NewSession(bound); err == nil {
 			t.Fatal("missing reader")
@@ -206,7 +206,18 @@ func TestThreeSigners(t *testing.T) {
 // TestSessionVectors checks the public session transcript against the
 // independent Lean oracle, including both partial signatures.
 func TestSessionVectors(t *testing.T) {
-	data, err := os.ReadFile("testdata/session.txt")
+	t.Run("bound", func(t *testing.T) {
+		checkSessionVector(t, "session", 8, 9, musig2.WithMessage([32]byte{31: 1}))
+	})
+	t.Run("preprocessed", func(t *testing.T) {
+		checkSessionVector(t, "preprocess", 10, 11)
+	})
+}
+
+func checkSessionVector(t *testing.T, name string, first, second byte,
+	opts ...musig2.SessionOption) {
+
+	data, err := os.ReadFile("testdata/" + name + ".txt")
 	check(t, err)
 	var got bytes.Buffer
 	record := func(name string, b []byte) {
@@ -223,10 +234,9 @@ func TestSessionVectors(t *testing.T) {
 	check(t, err)
 	record("aggregate", schnorr.SerializePubKey(key))
 
-	msg := [32]byte{31: 1}
-	sa, err := alice.NewSession(musig2.WithMessage(msg), nonce(8))
+	sa, err := alice.NewSession(append(opts, nonce(first))...)
 	check(t, err)
-	sb, err := bob.NewSession(musig2.WithMessage(msg), nonce(9))
+	sb, err := bob.NewSession(append(opts, nonce(second))...)
 	check(t, err)
 	ra, rb := sa.PublicNonce(), sb.PublicNonce()
 	record("nonceA", ra[:])
@@ -236,6 +246,7 @@ func TestSessionVectors(t *testing.T) {
 	check(t, err)
 	_, err = sb.RegisterPubNonce(ra)
 	check(t, err)
+	msg := [32]byte{31: 1}
 	za, err := sa.Sign(msg)
 	check(t, err)
 	zb, err := sb.Sign(msg)
@@ -253,5 +264,76 @@ func TestSessionVectors(t *testing.T) {
 	record("combined", sa.FinalSig().Serialize())
 	if !bytes.Equal(data, got.Bytes()) {
 		t.Fatal("session differs from Lean transcript")
+	}
+}
+
+// TestPreprocessedSession exchanges a nonce before the next commitment
+// digest is available. The peer already knows the digest at NonceGen.
+func TestPreprocessedSession(t *testing.T) {
+	a, b := signer(t, 3), signer(t, 5)
+	roster := musig2.WithKnownSigners([]*p521.PublicKey{a.PubKey(), b.PubKey()})
+	alice, err := musig2.NewContext(a, false, roster)
+	check(t, err)
+	bob, err := musig2.NewContext(b, false, roster)
+	check(t, err)
+	key, err := alice.CombinedKey()
+	check(t, err)
+
+	if _, err := alice.NewSession(); err == nil {
+		t.Fatal("preprocessing without randomness")
+	}
+	if _, err := alice.NewSession(musig2.WithNonceReader(
+		bytes.NewReader(make([]byte, 31)),
+	)); err == nil {
+		t.Fatal("short nonce reader")
+	}
+
+	early, err := alice.NewSession(nonce(12))
+	check(t, err)
+	published := early.PublicNonce()
+	alias := *early
+
+	// A known all-zero digest must still select the bound transcript.
+	// Repeat a test fixture solely to isolate the domain separation.
+	var msg [32]byte
+	fixed, err := alice.NewSession(nonce(12), musig2.WithMessage(msg))
+	check(t, err)
+	if fixed.PublicNonce() == published {
+		t.Fatal("absent message confused with an all-zero digest")
+	}
+
+	peer, err := bob.NewSession(nonce(13), musig2.WithMessage(msg))
+	check(t, err)
+	_, err = peer.RegisterPubNonce(published)
+	check(t, err)
+	_, err = early.RegisterPubNonce(peer.PublicNonce())
+	check(t, err)
+	x, err := early.Sign(msg)
+	check(t, err)
+	if _, err := alias.Sign([32]byte{1}); err == nil {
+		t.Fatal("signed another digest through a session copy")
+	}
+	y, err := peer.Sign(msg)
+	check(t, err)
+	_, err = early.CombineSig(y)
+	check(t, err)
+	_, err = peer.CombineSig(x)
+	check(t, err)
+	if !early.FinalSig().IsEqual(peer.FinalSig()) ||
+		!early.FinalSig().Verify(msg[:], key) {
+
+		t.Fatal("mixed session signature")
+	}
+
+	incomplete, err := alice.NewSession(nonce(14))
+	check(t, err)
+	copySession := *incomplete
+	if _, err := incomplete.Sign(msg); err == nil {
+		t.Fatal("signed without peer nonce")
+	}
+	_, err = copySession.RegisterPubNonce(peer.PublicNonce())
+	check(t, err)
+	if _, err := copySession.Sign(msg); err == nil {
+		t.Fatal("reused nonce after incomplete signing attempt")
 	}
 }

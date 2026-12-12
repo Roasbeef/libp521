@@ -12,7 +12,7 @@ between SHAKE256, HKDF-SHA512 and other primitives remains open.
 
 1. [X-only Schnorr](../specs/schnorr.md) defines the verifier shared by both signing schemes.
 2. [HD derivation](../specs/hd.md) retains the sign of each parent key.
-3. [MuSig2](../specs/musig2.md) binds the roster and message before round one.
+3. [MuSig2](../specs/musig2.md) fixes the roster before round one and supports nonce preprocessing before the message is known.
 
 These are experimental adaptations. Bitcoin's current BIP formats
 aren't interchangeable with them. Start with the [Lean vectors](../specs/vectors.md)

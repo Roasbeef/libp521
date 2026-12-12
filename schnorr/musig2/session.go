@@ -49,7 +49,8 @@ type sessionOptions struct {
 // SessionOption configures a single nonce pair.
 type SessionOption func(*sessionOptions)
 
-// WithMessage binds the message before either public nonce is released.
+// WithMessage includes the message in nonce generation. Omit it to
+// exchange public nonces before the signing message is known.
 func WithMessage(msg [32]byte) SessionOption {
 	return func(o *sessionOptions) { o.msg = &msg }
 }
@@ -67,10 +68,9 @@ type Session struct {
 }
 
 type round struct {
-	msg       [32]byte
 	group     curve.SigningGroup
 	index     int
-	finish    func([]curve.PublicNonce) ([66]byte, bool)
+	finish    func([]curve.PublicNonce, []byte) ([66]byte, bool)
 	nonces    []curve.PublicNonce
 	shares    [][66]byte
 	numNonces int
@@ -78,15 +78,16 @@ type round struct {
 	final     *schnorr.Signature
 }
 
-// NewSession requires WithMessage and WithNonceReader. The local nonce is
-// already in its roster slot when the session is returned.
+// NewSession requires WithNonceReader. Without WithMessage, the first
+// Sign attempt fixes the message. The local nonce already occupies its
+// roster slot when the session is returned.
 func (c *Context) NewSession(opts ...SessionOption) (*Session, error) {
 	var o sessionOptions
 	for _, opt := range opts {
 		opt(&o)
 	}
-	if o.msg == nil || o.r == nil {
-		return nil, errors.New("message and nonce reader required")
+	if o.r == nil {
+		return nil, errors.New("nonce reader required")
 	}
 
 	var fresh [32]byte
@@ -94,15 +95,19 @@ func (c *Context) NewSession(opts ...SessionOption) (*Session, error) {
 		return nil, err
 	}
 
-	g := c.group.Bind(o.msg[:])
+	g := c.group
+	if o.msg != nil {
+		g = g.Bind(o.msg[:])
+	}
+
 	d := [66]byte(c.key.Serialize())
-	own, finish, ok := g.Start(c.index, d, fresh)
+	own, finish, ok := g.Start(c.index, d, fresh, o.msg == nil)
 	if !ok {
 		return nil, errors.New("nonce generation failed")
 	}
 
 	r := &round{
-		msg: *o.msg, group: g, index: c.index, finish: finish,
+		group: g, index: c.index, finish: finish,
 		nonces:    make([]curve.PublicNonce, len(c.keys)),
 		shares:    make([][66]byte, len(c.keys)),
 		numNonces: 1,
@@ -164,15 +169,17 @@ func (s *Session) Sign(msg [32]byte) (*PartialSignature, error) {
 	if finish == nil {
 		return nil, errors.New("nonce pair already consumed")
 	}
-	if msg != s.msg || s.numNonces != len(s.nonces) {
-		return nil, errors.New("wrong message or incomplete nonce set")
+	if s.numNonces != len(s.nonces) {
+		return nil, errors.New("incomplete nonce set")
 	}
 
-	z, ok := finish(s.nonces)
+	z, ok := finish(s.nonces, msg[:])
 	if !ok {
 		return nil, errors.New("partial signing failed")
 	}
 
+	// CombineSig must verify against the same message used by Sign.
+	s.group = s.group.Bind(msg[:])
 	s.shares[s.index] = z
 	s.numShares = 1
 	return &PartialSignature{z: z}, nil

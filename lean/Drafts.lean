@@ -183,18 +183,21 @@ structure Secrets where
   first : Nat
   second : Nat
   pair : Bytes
-  message : Bytes
+  message : Option Bytes
   group : Roster
   position : Nat
 
-def start (s : Profile) (g : Roster) (i d : Nat) (m fresh : Bytes) :
+def start (s : Profile) (g : Roster) (i d : Nat) (m : Option Bytes) (fresh : Bytes) :
     Option Secrets := do
   guard (0 < d ∧ d < n ∧ fresh.size = 32)
   let key ← g.keys[i]?
   guard (compressed d = key)
-  let nonce := fun tag => hash s tag [fresh,be 66 d,key,g.digest,g.pk,m]
-  let a := nonce "musig/nonce1"
-  let b := nonce "musig/nonce2"
+  let fields := [fresh,be 66 d,key,g.digest,g.pk]
+  let nonce := fun j => match m with
+    | some msg => hash s ("musig/nonce" ++ j) (fields ++ [msg])
+    | none => hash s ("musig/pre/nonce" ++ j) fields
+  let a := nonce "1"
+  let b := nonce "2"
   guard (a ≠ 0 ∧ b ≠ 0)
   return ⟨a,b,compressed a ++ compressed b,m,g,i⟩
 
@@ -234,7 +237,8 @@ def share (s : Profile) (state : Secrets) (d : Nat) (m : Bytes)
     (raw : List Bytes) : Option Bytes := do
   let i := state.position
   let g := state.group
-  guard (m = state.message ∧ raw[i]? = some state.pair)
+  guard (state.message = none ∨ state.message = some m)
+  guard (raw[i]? = some state.pair)
   guard (0 < d ∧ d < n ∧ g.keys[i]? = some (compressed d))
   let r ← prepare s g m raw
   let k := (state.first + r.binding*state.second)%n
@@ -282,6 +286,12 @@ theorem local_slot (count i : Nat) (own : Bytes) (peers xs : List Bytes)
     rfl
   · simp [assemble,ok] at h
 
+theorem wrong_message (s : Profile) (state : Secrets) (d : Nat)
+    (m fixed : Bytes) (pairs : List Bytes) (bound : state.message = some fixed)
+    (different : fixed ≠ m) :
+    attempt s (some state) d m pairs = (none,none) := by
+  simp [attempt,share,bound,different,guard]
+
 theorem consumed (s : Profile) (state : Option Secrets) (d : Nat)
     (m : Bytes) (pairs : List Bytes) :
     (attempt s state d m pairs).1 = none := by
@@ -291,7 +301,7 @@ end P521.Spec
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.local_slot, ``P521.Spec.consumed] do
+  for name in [``P521.Spec.local_slot, ``P521.Spec.wrong_message, ``P521.Spec.consumed] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

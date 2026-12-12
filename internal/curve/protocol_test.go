@@ -72,20 +72,20 @@ func TestMuSig(t *testing.T) {
 			t.Fatal("roster")
 		}
 		nonces := make([]PublicNonce, count)
-		finish := make([]func([]PublicNonce) ([66]byte, bool), count)
+		finish := make([]func([]PublicNonce, []byte) ([66]byte, bool), count)
 		shares := make([][66]byte, count)
 		for i := range keys {
-			nonces[i], finish[i], ok = g.Start(i, scalar{uint64(i + 1)}.bytes(), [32]byte{byte(i + 1)})
+			nonces[i], finish[i], ok = g.Start(i, scalar{uint64(i + 1)}.bytes(), [32]byte{byte(i + 1)}, false)
 			if !ok {
 				t.Fatal("nonce")
 			}
 		}
 		for i := range keys {
-			shares[i], ok = finish[i](nonces)
+			shares[i], ok = finish[i](nonces, g.message)
 			if !ok {
 				t.Fatal("partial")
 			}
-			if _, ok := finish[i](nonces); ok {
+			if _, ok := finish[i](nonces, g.message); ok {
 				t.Fatal("nonce reused")
 			}
 		}
@@ -97,16 +97,38 @@ func TestMuSig(t *testing.T) {
 		if _, ok := g.Combine(nonces, shares); ok {
 			t.Fatal("invalid share")
 		}
-		replacement, once, ok := g.Start(0, scalar{1}.bytes(), [32]byte{9})
+		replacement, once, ok := g.Start(0, scalar{1}.bytes(), [32]byte{9}, false)
 		if !ok {
 			t.Fatal("replacement")
 		}
-		if _, ok := once(nonces); ok {
+		if _, ok := once(nonces, g.message); ok {
 			t.Fatal("accepted replaced nonce")
 		}
 		nonces[0] = replacement
-		if _, ok := once(nonces); ok {
+		if _, ok := once(nonces, g.message); ok {
 			t.Fatal("reused after abort")
 		}
+	}
+}
+
+// TestNonceMessagePresence isolates the two NonceGen domains using the
+// same test input. A known empty message still has a framed field.
+func TestNonceMessagePresence(t *testing.T) {
+	secret := scalar{3}.bytes()
+	a, _ := PublicKey(secret)
+	b, _ := PublicKey(scalar{5}.bytes())
+	g, ok := ShakeProfile().Group([][67]byte{a, b}, nil)
+	if !ok {
+		t.Fatal("roster")
+	}
+
+	fresh := [32]byte{1}
+	empty, _, ok := g.Start(0, secret, fresh, false)
+	if !ok {
+		t.Fatal("empty message")
+	}
+	early, _, ok := g.Start(0, secret, fresh, true)
+	if !ok || early.First == empty.First || early.Second == empty.Second {
+		t.Fatal("missing message must have a separate nonce domain")
 	}
 }

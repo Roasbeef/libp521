@@ -14,6 +14,8 @@ lean -DwarningAsError=true --run Vectors.lean > "$out/shake256.txt"
 cmp "$out/shake256.txt" ../testdata/shake256.txt
 lean -DwarningAsError=true --run Vectors.lean session > "$out/session.txt"
 cmp "$out/session.txt" ../testdata/session.txt
+lean -DwarningAsError=true --run Vectors.lean preprocess > "$out/preprocess.txt"
+cmp "$out/preprocess.txt" ../testdata/preprocess.txt
 lean -DwarningAsError=true --run Vectors.lean hd > "$out/hd.txt"
 cmp "$out/hd.txt" ../testdata/hd.txt
 lean -DwarningAsError=true --run GenerateOrder.lean > "$out/Order.lean"

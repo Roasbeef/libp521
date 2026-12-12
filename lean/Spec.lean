@@ -117,7 +117,8 @@ namespace P521.Spec
 
 -- This two-party oracle knows both scalars, so it can aggregate before
 -- multiplying by G. The Go signers only exchange points and responses.
-def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes) :
+def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
+    (preprocess : Bool := false) :
     List (String × Bytes) :=
   let a := compressed d
   let b := compressed f
@@ -126,7 +127,8 @@ def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes) :
   let q := base ((w*d+f)%n)
   let pk := be 66 q.x
   let nonce := fun (i : String) (seed : Bytes) (x : Nat) (key : Bytes) =>
-    hash s ("musig/nonce" ++ i) [seed,be 66 x,key,l,pk,m]
+    if preprocess then hash s ("musig/pre/nonce" ++ i) [seed,be 66 x,key,l,pk]
+    else hash s ("musig/nonce" ++ i) [seed,be 66 x,key,l,pk,m]
   let a1 := nonce "1" seedA d a
   let a2 := nonce "2" seedA d a
   let b1 := nonce "1" seedB f b

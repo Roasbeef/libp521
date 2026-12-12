@@ -25,7 +25,12 @@ def hdRecord (label : String) (parts : List Bytes) (node : Nat × Bytes)
    (label ++ ".public",envelope 1 pk)]
 
 def main (args : List String) : IO Unit := do
-  -- The public Session API binds a fixed 32-byte message.
+  -- Use separate fresh inputs for each nonce generation mode.
+  if args == ["preprocess"] then
+    for (name,bytes) in musigPair shake 3 5 (be 32 1) (be 32 10) (be 32 11) true do
+      IO.println s!"{name} {hexBytes bytes}"
+    return
+
   if args == ["session"] then
     for (name,bytes) in musigPair shake 3 5 (be 32 1) (be 32 8) (be 32 9) do
       IO.println s!"{name} {hexBytes bytes}"

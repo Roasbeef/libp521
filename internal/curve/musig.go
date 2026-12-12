@@ -2,8 +2,8 @@ package curve
 
 import "sync/atomic"
 
-// A SigningGroup fixes the ordered roster, message and expansion profile
-// before any signer publishes a nonce.
+// A SigningGroup fixes the ordered roster and expansion profile.
+// Bind supplies the message used for signing and verification.
 type SigningGroup struct {
 	suite   Profile
 	keys    [][67]byte
@@ -120,7 +120,8 @@ func (g SigningGroup) checkPartial(i int, n PublicNonce, z scalar, t round) bool
 // Start requires 32 fresh unpredictable bytes per call. The returned
 // closure shares its consumption flag across copies, even on failure.
 func (g SigningGroup) Start(i int, secret [66]byte,
-	fresh [32]byte) (PublicNonce, func([]PublicNonce) ([66]byte, bool), bool) {
+	fresh [32]byte, preprocess bool) (PublicNonce,
+	func([]PublicNonce, []byte) ([66]byte, bool), bool) {
 
 	d, ok := parseScalar(secret)
 	if !ok || d == (scalar{}) || i < 0 || i >= len(g.keys) {
@@ -132,12 +133,18 @@ func (g SigningGroup) Start(i int, secret [66]byte,
 		return PublicNonce{}, nil, false
 	}
 
-	k1 := g.suite.hashScalar("musig/nonce1",
-		fresh[:], secret[:], pk[:], g.list[:], g.pk[:], g.message,
-	)
-	k2 := g.suite.hashScalar("musig/nonce2",
-		fresh[:], secret[:], pk[:], g.list[:], g.pk[:], g.message,
-	)
+	// An unknown message has its own domain. In particular, it differs
+	// from a known message whose encoding happens to be empty.
+	fields := [][]byte{fresh[:], secret[:], pk[:], g.list[:], g.pk[:]}
+	tag := "musig/nonce"
+	if preprocess {
+		tag = "musig/pre/nonce"
+	} else {
+		fields = append(fields, g.message)
+	}
+
+	k1 := g.suite.hashScalar(tag+"1", fields...)
+	k2 := g.suite.hashScalar(tag+"2", fields...)
 	a, first := mulBase(k1).compressed()
 	c, second := mulBase(k2).compressed()
 	if !first || !second {
@@ -146,16 +153,25 @@ func (g SigningGroup) Start(i int, secret [66]byte,
 
 	own := PublicNonce{a, c}
 	var used atomic.Bool
-	finish := func(nonces []PublicNonce) ([66]byte, bool) {
+	finish := func(nonces []PublicNonce, msg []byte) ([66]byte, bool) {
 		if used.Swap(true) || len(nonces) != len(g.keys) || nonces[i] != own {
 			return [66]byte{}, false
 		}
-		t, ok := g.session(nonces)
+
+		// Only the first caller can reach the message binding step.
+		bound := g
+		if preprocess {
+			bound = g.Bind(msg)
+		} else if string(msg) != string(g.message) {
+			return [66]byte{}, false
+		}
+
+		t, ok := bound.session(nonces)
 		if !ok {
 			return [66]byte{}, false
 		}
 		z := partial(k1, k2, d, g.weights[i], t)
-		if !g.checkPartial(i, own, z, t) {
+		if !bound.checkPartial(i, own, z, t) {
 			return [66]byte{}, false
 		}
 		return z.bytes(), true

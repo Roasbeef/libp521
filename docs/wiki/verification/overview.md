@@ -94,6 +94,13 @@ The [executable examples](../specs/vectors.md) cover successful
 transcripts under the SHAKE256 profile. They use a Jacobian oracle.
 We haven't proved that oracle or the Keccak permutation correct.
 
+The [MuSig2 model](../../../lean/Drafts.lean) stores an optional
+message with the nonce pair. The `wrong_message` theorem proves that
+a conflicting digest consumes the state and returns no share.
+`consumed` covers both nonce generation modes, including failure.
+These statements concern the pure transition. Proving that copies
+of a Go session enforce that transition remains open.
+
 [Batch.lean](../../../lean/Batch.lean) proves that valid equations pass
 the weighted check and that at most one weight can cancel a given
 nonzero residual with all other terms fixed. The proof starts with

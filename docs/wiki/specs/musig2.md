@@ -12,7 +12,7 @@
 This experimental subset of [BIP 327](https://bips.dev/327/) uses
 [the shared encodings](expansion.md) and produces an ordinary
 [Schnorr signature](schnorr.md). It requires distinct keys, fixes the
-message before round one, omits key tweaks and aborts on aggregate
+roster before round one, omits key tweaks and aborts on aggregate
 infinity. These restrictions and transcript changes need independent
 review. We make no claim that the BIP 327 security argument carries over.
 
@@ -20,13 +20,22 @@ review. We make no claim that the BIP 327 security argument carries over.
 
 A set of signers wants a single signature accepted by the same P-521
 verifier as an individual signature. We agree on an ordered roster
-before generating nonces. Binding the message at this point means
-signers cannot publish nonce pairs before learning what they will sign.
+before generating nonces. We can exchange nonce pairs before we know
+the message. [BIP 327 calls this preprocessing](https://bips.dev/327/#nonce-generation).
+
+For example, two Lightning peers can exchange public nonces for their
+next commitment while the transaction is still undecided. Once both
+peers have checked the update and computed its signing digest, they
+can send partial signatures without another nonce exchange. Each
+signing attempt needs its own pair, including separate attempts for
+different commitment transactions. This draft still requires the
+signer roster up front.
 
 ## General signing flow
 
-Alice and Bob agree on the ordered public keys and the message. In the
-first round each sends one public nonce pair. In the second each sends
+Alice and Bob agree on the ordered public keys. In round one each
+sends one public nonce pair. They must agree on the message before
+computing `GetSessionValues`. In the second round each sends
 one partial signature. Anyone with both sets of messages can check the
 partials and produce a signature for the aggregate key.
 
@@ -248,40 +257,56 @@ Leave the individual keys unchanged and apply the sign only once.
 
 **`NonceGen(sk, i, keyagg_ctx, m, fresh)` → (secnonce, pubnonce).**
 Check that `IndividualPubkey(sk)` matches the key at position $i$.
-Fix the message bytes $m$ now. Each invocation requires 32 fresh
+Supply the message $m$ if known. Otherwise pass $\bot$ to request
+preprocessing. An absent message differs from a present empty string
+and from a 32-byte all-zero digest. Each invocation requires 32 fresh
 unpredictable bytes $f_i$. Never reuse this input with the same key.
-For $j \in \{1,2\}$, compute
+
+For $j \in \{1,2\}$, let $F_i$ be the following list of inputs to frame individually.
+The comma after $F_i$ appends a field to that list.
 
 $$
 \begin{aligned}
-k_{ij}&=H(\mathrm{tag}_j,f_i,S(d_i),C(P_i),L,X(Q),m),\\
+F_i &= (f_i,S(d_i),C(P_i),L,X(Q)),\\
+k_{ij} &= \begin{cases}
+H(\mathrm{tag}_j,F_i,m) & m\ne\bot,\\
+H(\mathrm{pretag}_j,F_i) & m=\bot,
+\end{cases}\\
 R_{ij}&=k_{ij}G,\qquad N_i=C(R_{i1})\parallel C(R_{i2}).
 \end{aligned}
 $$
+
+Use `musig/nonce1` and `musig/nonce2` for known messages. For
+preprocessing use `musig/pre/nonce1` and `musig/pre/nonce2` and omit
+the message field entirely. Each signer chooses locally. Both modes
+produce the same wire format and require the same checks.
 
 ```lean
 structure Secrets where
   first : Nat
   second : Nat
   pair : Bytes
-  message : Bytes
+  message : Option Bytes
   group : Roster
   position : Nat
 
-def start (s : Profile) (g : Roster) (i d : Nat) (m fresh : Bytes) :
+def start (s : Profile) (g : Roster) (i d : Nat) (m : Option Bytes) (fresh : Bytes) :
     Option Secrets := do
   guard (0 < d ∧ d < n ∧ fresh.size = 32)
   let key ← g.keys[i]?
   guard (compressed d = key)
-  let nonce := fun tag => hash s tag [fresh,be 66 d,key,g.digest,g.pk,m]
-  let a := nonce "musig/nonce1"
-  let b := nonce "musig/nonce2"
+  let fields := [fresh,be 66 d,key,g.digest,g.pk]
+  let nonce := fun j => match m with
+    | some msg => hash s ("musig/nonce" ++ j) (fields ++ [msg])
+    | none => hash s ("musig/pre/nonce" ++ j) fields
+  let a := nonce "1"
+  let b := nonce "2"
   guard (a ≠ 0 ∧ b ≠ 0)
   return ⟨a,b,compressed a ++ compressed b,m,g,i⟩
 ```
 
-The tags are `musig/nonce1` and `musig/nonce2`. Abort if either
-scalar is zero. Keep the two scalars, position, context, message
+Abort if either scalar is zero. Keep the two scalars, position,
+context, optional message
 and local pair in the private `secnonce` state. Send only the 134-byte
 `pubnonce` $N_i$. The Go caller supplies the randomness. A single-use
 closure prevents a second call on the same state. It cannot prevent
@@ -346,8 +371,10 @@ def prepare (s : Profile) (g : Roster) (m : Bytes) (raw : List Bytes) :
 Consume the nonce state before checking any input, even on failure.
 Use the key aggregation context saved by `NonceGen`. Reject any
 conflicting context, even if the local key occupies the same slot.
-Check the message, local public key and local nonce pair against the
-saved state. Recompute the session values from the saved context,
+Check the local public key and nonce pair against the saved state.
+If `NonceGen` saved a message, reject a different one. Otherwise bind
+the message now. In either case, use the actual message in both the
+binding coefficient and the Schnorr challenge. Recompute the session values from the saved context,
 the agreed message and the ordered nonce pairs.
 Use $a_i$ from `KeyAgg` and $h$ from `GetSessionValues`. Return
 $S(s_i)$ only if [`PartialSigVerify`](#partialsigverify) succeeds.
@@ -361,7 +388,8 @@ def share (s : Profile) (state : Secrets) (d : Nat) (m : Bytes)
     (raw : List Bytes) : Option Bytes := do
   let i := state.position
   let g := state.group
-  guard (m = state.message ∧ raw[i]? = some state.pair)
+  guard (state.message = none ∨ state.message = some m)
+  guard (raw[i]? = some state.pair)
   guard (0 < d ∧ d < n ∧ g.keys[i]? = some (compressed d))
   let r ← prepare s g m raw
   let k := (state.first + r.binding*state.second)%n
@@ -453,7 +481,8 @@ share to its signer and nonce pair. Abort if any verification equation
 fails. Never return an aggregate from a subset of the roster.
 
 In the [Go session](../../../schnorr/musig2/session.go), call
-`NewSession` with `WithMessage` and `WithNonceReader` to run `NonceGen`.
+`NewSession` with `WithNonceReader` to run `NonceGen`. Add `WithMessage`
+when the digest is known. Omit it to preprocess.
 Send `PublicNonce()` and call `RegisterPubNonce` for each peer. After
 `Sign`, pass each peer's partial signature to `CombineSig`. Once
 aggregation succeeds, read the signature with `FinalSig()`.
@@ -525,7 +554,8 @@ odd y, and `response k e d` computes (k+e·d) mod n. The local name
 `c` denotes the binding coefficient b above.
 
 ```lean
-def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes) :
+def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
+    (preprocess : Bool := false) :
     List (String × Bytes) :=
   let a := compressed d
   let b := compressed f
@@ -534,7 +564,8 @@ def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes) :
   let q := base ((w*d+f)%n)
   let pk := be 66 q.x
   let nonce := fun (i : String) (seed : Bytes) (x : Nat) (key : Bytes) =>
-    hash s ("musig/nonce" ++ i) [seed,be 66 x,key,l,pk,m]
+    if preprocess then hash s ("musig/pre/nonce" ++ i) [seed,be 66 x,key,l,pk]
+    else hash s ("musig/nonce" ++ i) [seed,be 66 x,key,l,pk,m]
   let a1 := nonce "1" seedA d a
   let a2 := nonce "2" seedA d a
   let b1 := nonce "1" seedB f b
@@ -571,9 +602,11 @@ The signature is
     e3b8f03b
 
 The [session transcript](../../../testdata/session.txt) also contains
-both nonce pairs and shares. A second example in the
+both nonce pairs and shares. The [preprocessing transcript](../../../testdata/preprocess.txt)
+uses freshness inputs 10 and 11. Both signers learn the same message
+at `Sign` and verify under the same aggregate key. The
 [short-message transcript](../../../testdata/shake256.txt) exercises
-the same formulas on the seven bytes of ASCII `libp521`.
+the message-bound formulas on the seven bytes of ASCII `libp521`.
 
 ## Rationale
 
@@ -596,6 +629,13 @@ commitments. The Go session shares its consumption state across copies.
 Serialize session access. That state cannot survive a restored process
 snapshot or make a repeated random stream safe. Discard the session on
 abort and start a new one with fresh randomness.
+
+When preprocessing, associate the session with exactly one intended
+signing operation. A published pair does not authorize a particular
+update. Validate the commitment and digest before signing. If a
+restart makes it unclear whether a pair was used, discard it and
+exchange fresh nonces. The Go API provides no durable nonce store or
+rollback protection.
 
 ## Open questions
 
@@ -641,7 +681,7 @@ changing the shared Schnorr verifier. No alternative is enabled here.
 [aggregate_verified](../../../lean/Coordinates.lean) combines any list of
 valid share equations given adjusted nonces and keys. It leaves generation,
 message binding and single use to separate proofs. Run
-`go test -run 'TestSessionVectors|TestThreeSigners' .` for the
+`go test -run 'TestSessionVectors|TestPreprocessedSession|TestThreeSigners' .` for the
 [two-party transcript](vectors.md) and three-party state transitions.
 
 ## Proofs
@@ -725,11 +765,17 @@ theorem local_slot (count i : Nat) (own : Bytes) (peers xs : List Bytes)
 </details>
 
 <details>
-<summary>A signing attempt consumes the state</summary>
+<summary>A signing attempt consumes the state and rejects a conflicting digest</summary>
 
 [Drafts.lean](../../../lean/Drafts.lean)
 
 ```lean
+theorem wrong_message (s : Profile) (state : Secrets) (d : Nat)
+    (m fixed : Bytes) (pairs : List Bytes) (bound : state.message = some fixed)
+    (different : fixed ≠ m) :
+    attempt s (some state) d m pairs = (none,none) := by
+  simp [attempt,share,bound,different,guard]
+
 theorem consumed (s : Profile) (state : Option Secrets) (d : Nat)
     (m : Bytes) (pairs : List Bytes) :
     (attempt s state d m pairs).1 = none := by
