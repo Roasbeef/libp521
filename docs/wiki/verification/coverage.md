@@ -130,7 +130,7 @@ for the assumptions and input ranges behind the entries below.
 - `NewMaster` has [`wp_newMaster`](../../../lean-goose/Master.lean) conditional on expansion, slice conversion and array equality. [`wp_newMaster_bad_length`](../../../lean-goose/PrivateNode.lean) covers both length errors.
 - `split` has [`wp_split`](../../../lean-goose/Split.lean) conditional on the expansion callback and slice conversion.
 - `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.ECPrivKey` and `ExtendedKey.ECPubKey` have [`wp_node_public`, `wp_neuter`, `wp_ecPrivKey` and `wp_ecPubKey`](../../../lean-goose/NodePublic.lean) conditional on array equality and slice conversion. Each has a separate nil receiver proof.
-- Translated with proof open — `ExtendedKey.Derive`.
+- `ExtendedKey.Derive` has [five branch proofs](../../../lean-goose/Derive.lean) under expansion, array equality and slice conversion. [ChildIndex.lean](../../../lean-goose/ChildIndex.lean) proves the four-byte index encoding.
 
 ## Root key package
 

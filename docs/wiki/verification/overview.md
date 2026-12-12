@@ -574,8 +574,21 @@ nil receiver and a caller holding a share of an extended key.
 `ChainCode` returns nil in the first case. In the second, the caller
 retains the key and receives full ownership of a separate 64-byte
 slice containing the stored chain code. This proves the copy contract.
-The master node uses the last 64 bytes from the expansion. The
-child derivation proof remains open.
+The master node uses the last 64 bytes from the expansion.
+
+The [child derivation proofs](../../../lean-goose/Derive.lean)
+cover nil and zero parents, a hardened request from a public parent,
+normal derivation and hardened private derivation. Both normal paths
+hash the compressed key. The hardened path borrows only the 66-byte
+scalar after the padding byte. The [index proof](../../../lean-goose/ChildIndex.lean)
+connects Go’s big-endian append to $\mathrm{be}(4,i)$, including bit 31.
+
+For each split, the proof tracks the tweak and child chain code and
+returns ownership of the parent unchanged. It follows private addition
+through zero rejection and public addition through compression failure.
+The statements assume expansion, array equality and slice conversion.
+Identifying the coordinate formulas with the abstract group operations
+in `Spec.child` remains a separate obligation.
 
 The [key](../../../lean-goose/KeyBytes.lean) and
 [signature](../../../lean-goose/SignatureBytes.lean) serialization proofs
@@ -885,14 +898,14 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Forty-nine have conditional results.
+stated input and semantics assumptions. Fifty have conditional results.
 Fifteen need array equality alone and one needs the expansion callback
 alone. Seventeen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Nine need all three.
+both the callback and slice conversion. Ten need all three.
 One requires the callback resources from `Start`. Three depend on caller I/O
 contracts. Of those, decoding also needs field equality and key
 generation needs array equality and slice conversion. The remaining
-eight translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
+seven translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
 ## Replay

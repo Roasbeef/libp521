@@ -34,6 +34,8 @@ import ContextKeys
 import PartialIO
 import NewPrivateKey
 import SignPublic
+import ChildIndex
+import Derive
 import Prepare
 import NonceGuard
 import Start
@@ -60,6 +62,14 @@ run_cmd do
       ``Perennial.wp_new_private_nil, ``Perennial.wp_new_private,
       ``Perennial.evenCanonical, ``Perennial.wp_profile_sign,
       ``Perennial.wp_sign_nil_key, ``Perennial.wp_sign_public,
+      ``Perennial.wp_append32,
+      ``Perennial.wp_global_append32,
+      ``Perennial.child_index_bytes,
+      ``Perennial.wp_derive_nil,
+      ``Perennial.wp_derive_zero,
+      ``Perennial.wp_derive_hardened_public,
+      ``Perennial.wp_derive_normal,
+      ``Perennial.wp_derive_hardened,
       ``Perennial.wp_prepareEquation,
       ``Perennial.wp_partial_encode, ``Perennial.wp_partial_decode,
       ``Perennial.wp_combined_nil, ``Perennial.wp_combined_key,
