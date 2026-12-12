@@ -27,11 +27,15 @@ import CustomNonce
 import SessionRead
 import SessionOptions
 import PublicNonce
+import SessionInit
+import Consume
 import Lean
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``Perennial.wp_customNonce, ``Perennial.wp_known_signers,
+  for name in [``Perennial.wp_musig_init, ``Perennial.wp_sign_consumed,
+      ``Perennial.wp_sign_incomplete, ``Perennial.wp_sign_ready,
+      ``Perennial.wp_customNonce, ``Perennial.wp_known_signers,
       ``Perennial.wp_nonce_reader, ``Perennial.wp_with_message,
       ``Perennial.wp_num_signers, ``Perennial.wp_final_sig, ``Perennial.wp_num_nonces,
       ``Perennial.peer_bounds, ``Perennial.peer_distinct, ``Perennial.wp_peer,

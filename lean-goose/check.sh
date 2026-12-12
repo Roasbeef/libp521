@@ -15,7 +15,7 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 go build -o "$out/" ./goose/cmd/goose ./goose/cmd/proofgen
 lake build Perennial.Proof.math.bits.Mul64 Perennial.Proof.math.bits.Link Perennial.Proof.encoding.binary.Results Perennial.Proof.errors.Base Perennial.Proof.io.Link \
-    Perennial.Proof.sync.atomic.Link Perennial.Proof.bytes.Base Perennial.Proof.slices.Base
+    Perennial.Proof.sync.atomic.Link Perennial.Proof.bytes.initialize Perennial.Proof.slices.Link
 deps=$(lake env printenv LEAN_PATH)
 export LEAN_PATH="$out:$deps"
 base=github_com/roasbeef/libp521
@@ -55,7 +55,7 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes \
         KeyInit KeyMethods NodeKind PrivateNode Frame Expand BindMessage Partial EvenKey Signature \
         XOnly HashScalar Split ParsePoint Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master \
-        CustomNonce SessionRead SessionOptions PublicNonce Audit; do
+        CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

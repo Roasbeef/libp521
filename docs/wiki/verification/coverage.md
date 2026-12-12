@@ -3,8 +3,9 @@
 This inventory counts named functions and methods in the library,
 including generated arithmetic. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
-outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean)
-and [key package initializers](../../../lean-goose/KeyInit.lean)
+outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean),
+[key package initializers](../../../lean-goose/KeyInit.lean)
+and [MuSig2 initializer](../../../lean-goose/SessionInit.lean)
 have separate proofs conditional on the external SHA-3 package
 initializer and contribute no named Go declarations to the count.
 
@@ -168,4 +169,5 @@ for the assumptions and input ranges behind the entries below.
 - `WithMessage` and `WithNonceReader` have [`wp_with_message` and `wp_nonce_reader`](../../../lean-goose/SessionOptions.lean).
 - `Session.PublicNonce` has [`wp_public_nonce`](../../../lean-goose/PublicNonce.lean) for an occupied local slot.
 - `Session.NumRegisteredNonces`, `Session.peer` and `Session.FinalSig` have [`wp_num_nonces`, `wp_peer` and `wp_final_sig`](../../../lean-goose/SessionRead.lean). The same file proves `peer_bounds` and `peer_distinct`.
-- Translated with proof open — `PartialSignature.Encode`, `PartialSignature.Decode`, `Context.NewSession`, `Session.RegisterPubNonce`, `Session.Sign`, `Session.CombineSig`.
+- `Session.Sign` has [`wp_sign_consumed`, `wp_sign_incomplete` and `wp_sign_ready`](../../../lean-goose/Consume.lean). The last requires the signing closure contract and a valid local share slot.
+- Translated with proof open — `PartialSignature.Encode`, `PartialSignature.Decode`, `Context.NewSession`, `Session.RegisterPubNonce`, `Session.CombineSig`.

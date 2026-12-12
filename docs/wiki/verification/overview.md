@@ -581,9 +581,10 @@ proofs say nothing about whether a parser accepts those bytes.
 
 ### MuSig2 session state
 
-These proofs start with the MuSig2 package initialized. The
-`KeyInit` proofs above reach Schnorr. Proving the additional initialization
-step for MuSig2 is separate from proving its methods.
+The [MuSig2 initializer](../../../lean-goose/SessionInit.lean)
+calls the linked initializers for its seven imports and preserves
+the curve table in `musigReady`. It inherits the SHA-3 initialization
+assumption from the curve package.
 
 The [option proofs](../../../lean-goose/SessionOptions.lean) distinguish
 what each closure captures. `WithKnownSigners` keeps a slice header.
@@ -602,6 +603,31 @@ The [nonce proof](../../../lean-goose/PublicNonce.lean) assumes the
 local slot contains two 67-byte commitments. It returns their 134 bytes
 in order and preserves the roster. Proving that the constructor fills
 the slot and that signing consumes the nonce exactly once remains open.
+
+### What a failed signing attempt consumes
+
+A copy of `Session` still points at the same round. The
+[signing proofs](../../../lean-goose/Consume.lean) follow the write
+that clears `finish` in that round before Go checks the nonce count.
+They assume serialized access and ownership of the session and round.
+
+* If `finish` was already nil, `wp_sign_consumed` returns the exact
+  reuse error.
+* If the nonce count differs from the roster length, a live callback
+  is cleared. `wp_sign_incomplete` returns the incomplete-set error.
+* With a live callback, a full roster and an in-bounds share index,
+  `wp_sign_ready` handles both possible callback outcomes. Failure
+  preserves the shares. Success binds a copy of the message, writes
+  the local response and sets the share count to one.
+
+On every returning path the round has a nil callback. For the third
+case the caller must supply `FinishOnce`, which specifies one invocation
+and its result. This premise does not prove that the response is valid
+or that the underlying closure enforces atomic single use. The proof
+for `SigningGroup.Start` must supply that connection. The callback
+contract also leaves ownership of the nonce roster unspecified.
+A later combination proof will need a retained share or a stronger
+postcondition.
 
 ### Array copies in MuSig2
 
@@ -634,10 +660,11 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Thirty-four have conditional results.
+stated input and semantics assumptions. Thirty-five have conditional results.
 Fourteen need array equality alone and one needs the expansion callback
 alone. Thirteen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Three need all three. The remaining 23 translated
+both the callback and slice conversion. Three need all three.
+One requires the signing closure contract. The remaining 22 translated
 bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

@@ -102,7 +102,8 @@ The [fixed-base loop](lean-goose/MulBase.lean) returns coordinates
 representing $kG$ for a 521-bit scalar. The [curve initializer proof](lean-goose/Initialize.lean)
 establishes the immutable table that the loop reads. The
 [key package initializers](lean-goose/KeyInit.lean) carry that table
-through the root, BIP32 and Schnorr packages. All four proofs assume
+through the root, BIP32 and Schnorr packages. The [MuSig2 initializer](lean-goose/SessionInit.lean)
+uses the same table. All five proofs assume
 the external SHA-3 package initialization contract.
 
 The [field decoding model](lean-goose/DecodeValue.lean) proves that
@@ -170,5 +171,8 @@ Goose now [translates all 115 named library functions and methods](docs/wiki/ver
 The [MuSig2 session proofs](lean-goose/SessionRead.lean) cover peer
 indexing, nonce counts and the final signature pointer. The
 [nonce encoding proof](lean-goose/PublicNonce.lean) checks the two
-67-byte commitments appear in order. Session transitions and one-time
-nonce consumption remain open.
+67-byte commitments appear in order. The [signing proof](lean-goose/Consume.lean)
+shows that `Sign` clears the shared callback even when the roster is
+incomplete. For a full roster, the callback result remains a premise.
+Proving that `SigningGroup.Start` supplies it and enforces single use
+remains open.
