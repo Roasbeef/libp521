@@ -154,7 +154,9 @@ to a [shared signing predicate](lean/SignTrace.lean). The
 [exact result](lean/SignExact.lean) identifies successful output with
 the executable Schnorr specification and characterizes signing errors.
 The [public wrapper](lean-goose/SignPublic.lean) handles an empty option
-list and repeated `CustomNonce` options. The reader, expansion, array
+list and repeated `CustomNonce` options. The [public proofs](lean-goose/SchnorrResult.lean)
+give the shared predicates directly for the returned signature bytes
+and verification boolean. The reader, expansion, array
 equality and slice conversion assumptions are listed in the
 [proof inventory](docs/wiki/verification/coverage.md).
 

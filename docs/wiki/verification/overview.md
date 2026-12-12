@@ -939,6 +939,15 @@ list of options satisfying the [`CustomNonce` contract](../../../lean-goose/Cust
 The last option supplies the 32 auxiliary bytes. An empty list
 selects all zeros. A nil key fails before applying any option.
 
+The [public postconditions](../../../lean-goose/SchnorrResult.lean)
+relate the calls directly to the predicates used by the curve proofs.
+For a non-nil key, `wp_public_sign_trace` returns a `signTrace` with
+either the exact bytes at the result pointer or no bytes and the
+signing error. For non-nil inputs of the expected widths,
+`wp_public_accepts` proves that the returned boolean is true exactly
+when the key tag is nonzero and `Triple.accepts` holds for the two
+halves of the signature. The two builds still run separately.
+
 ### How the verifier prepares a batch row
 
 [`wp_prepareEquation`](../../../lean-goose/Prepare.lean) splits the
