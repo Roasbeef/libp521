@@ -1135,6 +1135,32 @@ in draw order.
 
 [`ordered_batch`](../../../lean-goose/BatchOrder.lean) supplies
 those positions by indexing the zipped Go rows and coefficients.
+[`wp_batch_return`](../../../lean-goose/BatchReturn.lean) applies
+the public rule to batches of at least two items, with the same
+size bound and reader contract. Its separation logic precondition
+requires separate ownership of the keys, signatures and message
+buffers. Repeated byte values are allowed. Reusing the same key or
+signature pointer in several positions is tested in Go but remains
+outside this ownership proof.
+
+A nil key, a zero key tag or a nil
+signature can reject the batch before any read. There is no wire
+encoding for a missing object, so the rule keeps this case separate.
+For wire inputs [`many_exact`](../../../lean/BatchOutcomeExact.lean)
+interprets the [return trace](../../../lean/BatchOutcome.lean).
+
+* A malformed equation yields `some false` and consumes no draws.
+* With all rows prepared, a missing reader yields `none` with no
+  draws. A short read adds the partial string, even an empty string
+  at EOF. A rejected coefficient adds the entire 66-byte draw.
+  Both failures yield `none` and Go returns false with an error.
+* A complete set of accepted draws yields `some ok`, where `ok` is
+  the result of the weighted check.
+
+The reader state advances by the concatenation of these byte strings.
+The original `wp_batch_many` rule also retains the specific error
+and the caller's reader evidence.
+
 For every complete 66-byte draw, `mask_exact` identifies the first
 byte mask with reduction modulo $2^{521}$. `sample_exact` covers
 both acceptance and rejection of that value. With all reads

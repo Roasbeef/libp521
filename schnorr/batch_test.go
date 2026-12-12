@@ -115,6 +115,40 @@ func TestBatchValidation(t *testing.T) {
 	checkBatch(t, items, bytes.NewReader(draw[:]), false)
 }
 
+// TestBatchReadFailure checks the bytes consumed before a later
+// draw fails. An invalid coefficient must leave the next draw unread.
+func TestBatchReadFailure(t *testing.T) {
+	items := make([]BatchItem, 4)
+	for i := range items {
+		items[i] = signedItem(t, byte(i+1), nil)
+	}
+	first := [66]byte{65: 1}
+
+	for _, n := range []int{0, 1, 65} {
+		buf := append(first[:], make([]byte, n)...)
+		r := bytes.NewReader(buf)
+		want := io.ErrUnexpectedEOF
+		if n == 0 {
+			want = io.EOF
+		}
+
+		ok, err := BatchVerify(items, r)
+		if ok || err != want || r.Len() != 0 {
+			t.Fatalf("read %d bytes, got %v, %v, %d unread",
+				n, ok, err, r.Len())
+		}
+	}
+
+	// Masking the second draw removes every set bit.
+	buf := [3 * 66]byte{65: 1, 66: 0xfe, 197: 3}
+	r := bytes.NewReader(buf[:])
+	ok, err := BatchVerify(items, r)
+	if ok || err == nil || r.Len() != 66 {
+		t.Fatalf("rejected draw returned %v, %v, %d unread",
+			ok, err, r.Len())
+	}
+}
+
 type changingReader struct{ msg []byte }
 
 func (r changingReader) Read(p []byte) (int, error) {

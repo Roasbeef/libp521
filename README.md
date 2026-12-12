@@ -189,7 +189,12 @@ and the [curve proof](lean/WeightExact.lean) use a
 [shared check](lean/WeightModel.lean) to connect the returned Boolean
 to the weighted residual sum. The [draft comparison](lean/DraftBatch.lean)
 uses the [input order and draw bytes](lean-goose/BatchOrder.lean)
-from the Go result. The [draft case analysis](lean/BatchCases.lean)
+from the Go result. For two or more items, the
+[return proof](lean-goose/BatchReturn.lean) retains the bytes read
+before each exit. The [draft result](lean/BatchOutcomeExact.lean)
+distinguishes signature rejection from a sampling failure. A missing
+key or signature is a Go input error that returns false with nil error.
+The [draft case analysis](lean/BatchCases.lean)
 covers empty and singleton batches, malformed equations and failed
 coefficient sampling. Both builds check the [same transcript](lean/BatchDraws.lean).
 [One failing signature](lean/BatchSingle.lean) forces rejection in

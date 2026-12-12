@@ -52,6 +52,7 @@ import Group
 import PublicBatch
 import WeightWire
 import BatchOrder
+import BatchReturn
 import OriginalRound
 import Admission
 import StartWire
@@ -102,6 +103,7 @@ run_cmd do
       ``Perennial.rawEquation_eq, ``Perennial.weighted_trace, ``Perennial.valid_draws,
       ``Perennial.prepared_at, ``Perennial.successful_batch,
       ``Perennial.mask_exact, ``Perennial.sample_exact, ``Perennial.samples_exact,
+      ``Perennial.batch_return, ``Perennial.wp_batch_return,
       ``Perennial.ordered_batch, ``Perennial.ordered_round,
       ``Perennial.distinct_keys_wire, ``Perennial.distinct_pairs_wire,
       ``Perennial.combined_inputs, ``Perennial.start_trace,

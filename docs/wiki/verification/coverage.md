@@ -44,6 +44,7 @@ shared definitions. The body count stays the same.
 | Successful byte draws | [`mask_exact` and `sample_exact`](../../../lean-goose/BatchOrder.lean) | [`assignment_count` and `byte_bound`](../../../lean/BatchMask.lean) |
 | Invalid batch, successful sampling | [`ordered_batch`](../../../lean-goose/BatchOrder.lean) | [`ordered_bound`](../../../lean/BatchBound.lean) |
 | At most one failed signature | [`ordered_batch`](../../../lean-goose/BatchOrder.lean) | [`single_failure`](../../../lean/BatchSingle.lean) |
+| All exits for two or more batch items | [`wp_batch_return`](../../../lean-goose/BatchReturn.lean) | [`many_exact`](../../../lean/BatchOutcomeExact.lean) for wire inputs |
 | Completed batch draws | [`successful_batch`](../../../lean-goose/WeightWire.lean) | [`prepared_batch_exact`](../../../lean/WeightExact.lean) |
 | Session construction | [`context_roster`](../../../lean-goose/ContextRoster.lean) | [`new_round_roster`](../../../lean-goose/OpenRound.lean) |
 | Matched signer nonce generation | [`start_trace`](../../../lean-goose/StartWire.lean) | [`start_exact` and `start_finish`](../../../lean/DraftStart.lean) |
