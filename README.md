@@ -139,8 +139,18 @@ caller’s input and replaces only the group’s message slice.
 The signing proofs cover [Schnorr key normalization](lean-goose/EvenKey.lean),
 [MuSig2 response arithmetic](lean-goose/Partial.lean) and
 [signature encoding](lean-goose/Signature.lean). The MuSig2 proof
-takes the session coefficients and parity bit as inputs. Deriving
-them from the transcript remains open.
+takes the session coefficients and parity bit as inputs. The
+[round proof](lean-goose/SigningRound.lean) derives those inputs
+from the nonce pairs and message for an existing group.
+
+The [key-generation proof](lean-goose/NewPrivateKey.lean) follows
+one 66-byte read, masks the first byte and checks the scalar range.
+The [Schnorr signing proof](lean-goose/Sign.lean) follows the XOR
+loop, nonce derivation, response and final verification. The
+[public wrapper](lean-goose/SignPublic.lean) handles an empty option
+list and repeated `CustomNonce` options. The reader, expansion, array
+equality and slice conversion assumptions are listed in the
+[proof inventory](docs/wiki/verification/coverage.md).
 
 The [HD split](lean-goose/Split.lean) and [hash-to-scalar](lean-goose/HashScalar.lean)
 proofs depend on the expansion callback and Go slice-to-array

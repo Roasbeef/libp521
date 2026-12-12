@@ -76,7 +76,8 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         KeyInit KeyMethods NodeKind PrivateNode Frame Expand BindMessage Partial EvenKey Signature \
         XOnly HashScalar Split ParsePoint Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master \
         CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume NonceGuard Start CheckPartial SigningRound \
-        Combine NonceGen SignFromStart ContextKeys PartialIO SearchCode Search Register Audit; do
+        Combine NonceGen SignFromStart ContextKeys PartialIO NewPrivateKey Sign SignPublic \
+        SearchCode Search Register Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

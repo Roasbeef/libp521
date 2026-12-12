@@ -117,7 +117,7 @@ for the assumptions and input ranges behind the entries below.
 - `signature` has [`wp_signature`](../../../lean-goose/Signature.lean) for a 66-byte coordinate and nine response words.
 - `Profile.challenge` has [`wp_challenge`](../../../lean-goose/Challenge.lean) conditional on expansion and slice conversion.
 - `Profile.Verify` has [`wp_verify`](../../../lean-goose/Verify.lean) conditional on array equality, slice conversion and expansion. The same file lifts `point.neg` to projective triples with `wp_negativeTriple`.
-- Translated with proof open — `Profile.Sign`.
+- `Profile.Sign` has [`wp_profile_sign`](../../../lean-goose/Sign.lean) under expansion, array equality and slice conversion.
 
 ## bip32
 
@@ -141,7 +141,7 @@ for the assumptions and input ranges behind the entries below.
 - `PublicKey.IsEqual` has [`wp_public_equal`](../../../lean-goose/KeyMethods.lean) conditional on Go equality for `[67]byte`, with separate proofs for nil receivers and arguments.
 - `ParsePrivateKey` and `ParsePubKey` have [`wp_parsePrivate` and `wp_parsePublic`](../../../lean-goose/ParseKeys.lean). Both require array equality and slice conversion at the expected length. The separate length error proofs need neither.
 - `PrivKeyFromBytes` has [`wp_key_pair_length` and `wp_key_pair`](../../../lean-goose/KeyPair.lean). The latter uses the initialized table, array equality and slice conversion.
-- Translated with proof open — `NewPrivateKey`.
+- `NewPrivateKey` has [`wp_new_private_nil` and `wp_new_private`](../../../lean-goose/NewPrivateKey.lean) under the reader contract, array equality and slice conversion.
 
 ## schnorr
 
@@ -157,7 +157,7 @@ for the assumptions and input ranges behind the entries below.
 - `ParsePubKey` and `ParseSignature` have [`wp_parseX` and `wp_parseSignature`](../../../lean-goose/ParseKeys.lean) conditional on array equality and slice conversion. The separate length error proofs need neither.
 - `Signature.Verify` has [`wp_public_verify`](../../../lean-goose/VerifyPublic.lean) conditional on expansion, slice conversion and array equality, with separate proofs for nil signatures and keys.
 - `CustomNonce` has [`wp_customNonce`](../../../lean-goose/CustomNonce.lean) for the returned option and its repeated application.
-- Translated with proof open — `Sign`.
+- `Sign` has [`wp_sign_nil_key` and `wp_sign_public`](../../../lean-goose/SignPublic.lean) under the same premises as `Profile.Sign` for options satisfying the `CustomNonce` contract.
 
 ## schnorr/musig2
 

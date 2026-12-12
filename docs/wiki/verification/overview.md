@@ -60,7 +60,9 @@ prove n prime. Since G is finite, [Group.lean](../../../lean/Group.lean)
 concludes its order is exactly n. The group proofs establish the bit
 loop invariant, parity normalization, public derivation and response
 equations for Schnorr and a pair of MuSig2 signers. They take the
-challenge and adjusted scalars as inputs. The Go computation of those inputs remains open.
+challenge and adjusted scalars as inputs. The Go proofs below track their
+computation in the formula model. The link between the two models
+remains open.
 
 [Projective](../../../lean/Projective.lean) establishes polynomial
 identities for the complete addition formula. [Complete](../../../lean/Complete.lean)
@@ -98,8 +100,9 @@ The [MuSig2 model](../../../lean/Drafts.lean) stores an optional
 message with the nonce pair. The `wrong_message` theorem proves that
 a conflicting digest consumes the state and returns no share.
 `consumed` covers both nonce generation modes, including failure.
-These statements concern the pure transition. Proving that copies
-of a Go session enforce that transition remains open.
+These statements concern the pure transition. The Go proofs track the shared
+callback pointer under serialized access. Relating every reachable
+public session state to this transition remains open.
 
 [Batch.lean](../../../lean/Batch.lean) proves that valid equations pass
 the weighted check and that at most one weight can cancel a given
@@ -229,7 +232,7 @@ method returns ab mod n for canonical scalars. With j bits left, the
 accumulator represents a · ⌊b / 2ʲ⌋ mod n. Each iteration doubles that
 value and uses the next bit to select whether to add a. At j = 0 the
 signed Go index is −1, so the loop exits before another array read.
-Scalar parsing remains open.
+The [scalar parser](../../../lean-goose/ParseScalar.lean) checks the order bound under the field equality premise.
 
 [Wide.lean](../../../lean-goose/Wide.lean) proves the two nested Go loops
 in `reduceWide`. For every 98-byte array, the nine output words represent
@@ -533,8 +536,8 @@ covers `SigningGroup.Bind` for any message, including an empty slice.
 The result preserves the profile, roster, coefficients, list digest
 and aggregate key. The caller retains its input share and receives
 ownership of the copied bytes. This statement covers the copy itself.
-The timing of that call and the single use of nonce pairs still need
-session proofs.
+The callback proof below tracks when the copy occurs and which
+call consumes the nonce under exclusive ownership.
 
 The [Schnorr normalization proof](../../../lean-goose/EvenKey.lean)
 starts with a canonical scalar and the initialized generator table.
@@ -555,8 +558,9 @@ s_i=((-1)^u k + e a d)\bmod n.
 $$
 
 The adjusted weight already accounts for aggregate key parity.
-Only the nonce term changes sign here. Deriving the session values
-from the roster, nonce pairs and message remains open.
+Only the nonce term changes sign here. The round proof derives the
+binding coefficient, challenge and parity for an existing group.
+Computing the roster weights remains open.
 
 The [signature encoding proof](../../../lean-goose/Signature.lean)
 splits the 132-byte destination into equal halves and tracks both
@@ -601,8 +605,8 @@ shows that the selected index lies in the roster and skips the local
 slot. `peer_distinct` shows the selected indices increase strictly.
 The [nonce proof](../../../lean-goose/PublicNonce.lean) assumes the
 local slot contains two 67-byte commitments. It returns their 134 bytes
-in order and preserves the roster. Proving that the constructor fills
-the slot and that signing consumes the nonce exactly once remains open.
+in order and preserves the roster. The constructor still needs to establish
+that this slot contains the pair returned by `Start`.
 
 ### Registering a peer nonce
 
@@ -663,6 +667,35 @@ state. The public proof returns the response equation on success or
 the failure condition on error. A later combination proof also needs
 its own share of the keys and weights. Constructing this state and
 distributing those shares in `NewSession` remains open.
+
+### How Go generates a key and signs a message
+
+[`wp_new_private`](../../../lean-goose/NewPrivateKey.lean) follows
+one call to `io.ReadFull`. A nil reader fails before that call.
+On failure Go returns a nil key and the error from `io.ReadFull`. With 66 bytes
+available, Go keeps only the low bit of the first byte and passes the
+candidate to `ParsePrivateKey`. Zero and values at or above the order
+fail without a retry. This proof assumes the caller's reader contract.
+It makes no claim about the entropy of the returned bytes.
+
+[`wp_profile_sign`](../../../lean-goose/Sign.lean) checks the
+secret before computing the even representative. After $j$ iterations
+of the masking loop, exactly the first $j$ bytes equal the serialized
+representative XOR the auxiliary expansion. The remaining bytes
+retain their original values. The proof relates the completed buffer
+to the bytewise XOR in the [Schnorr draft](../specs/schnorr.md).
+
+A zero nonce fails. Otherwise Go normalizes the nonce, computes the
+challenge and serializes the response. The final verifier sees those
+exact bytes. A failed self-check returns an all-zero signature and
+false. The proof assumes expansion at 66 and 98 bytes, fixed-array
+equality and slice conversion. Connecting this formula model to the
+group equation remains separate.
+
+[`wp_sign_public`](../../../lean-goose/SignPublic.lean) handles a
+list of options satisfying the [`CustomNonce` contract](../../../lean-goose/CustomNonce.lean).
+The last option supplies the 32 auxiliary bytes. An empty list
+selects all zeros. A nil key fails before applying any option.
 
 ### Which keys a context returns
 
@@ -840,11 +873,14 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Forty-five have conditional results.
+stated input and semantics assumptions. Forty-eight have conditional results.
 Fifteen need array equality alone and one needs the expansion callback
 alone. Seventeen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Six need all three.
-One requires the callback resources from `Start`. Two depend on the caller I/O contracts, one of which also needs field equality. The remaining 12 translated
+both the callback and slice conversion. Eight need all three.
+One requires the callback resources from `Start`. Three depend on caller I/O
+contracts. Of those, decoding also needs field equality and key
+generation needs array equality and slice conversion. The remaining
+nine translated
 bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
