@@ -964,6 +964,16 @@ array values, the initialized generator table and the expansion,
 array equality and slice conversion premises of its callees.
 The [roster proof](../../../lean-goose/Group.lean) derives the signed weights.
 
+[`combine_accepted`](../../../lean/AggregateCheck.lean) takes a list
+of shares that pass the projective checks, with their corresponding
+points and a shared binding coefficient. It assumes the weighted key
+sum is the even aggregate key and the combined nonce is finite.
+The challenge hashes the two x coordinates and the message. The proof
+sums both nonce columns separately, applies the nonce sign and reduces
+the response after each addition. The resulting pair of 66-byte halves
+satisfies `Triple.accepts` for either nonce parity. The theorem does
+not establish that a particular Go session supplies those inputs.
+
 The [public collection proof](../../../lean-goose/CombineSig.lean)
 starts with a session under exclusive access. A nil share, a count of
 zero or an already full round yields an error before any store. With

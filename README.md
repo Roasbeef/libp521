@@ -225,7 +225,9 @@ nonce points, the [share proof](lean/ShareCheck.lean) shows why
 the signer’s response satisfies the partial verification equation.
 The [combination proof](lean-goose/Combine.lean) follows each
 share through parsing, verification and addition, then checks
-the final Schnorr verification on the serialized sum.
+the final Schnorr verification on the serialized sum. For a common
+challenge and matching aggregate points, the [group proof](lean/AggregateCheck.lean)
+shows that checked shares yield an accepted Schnorr signature.
 The [public collection proof](lean-goose/CombineSig.lean) tracks
 each peer slot and shows that a rejected last share leaves the
 round full without changing the cached signature.
