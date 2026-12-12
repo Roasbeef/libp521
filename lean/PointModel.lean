@@ -85,3 +85,24 @@ def accumulate (k : Nat) : Nat → Triple
 
 end Triple
 end P521.Spec
+
+namespace P521.Spec.Triple
+
+set_option exponentiation.threshold 2048
+
+-- Keep the two signature halves separate. The Go proof supplies the
+-- split at byte 66. Both the challenge and the final comparison use
+-- the original bytes of r, including any leading zeros.
+def accepts (sp : Profile) (pk m r sBytes : Bytes) : Prop :=
+  let x := num pk
+  let rhs := (((x*x%p + p - 3)%p*x)%p + coeffB)%p
+  let y := rhs^(2^519)%p
+  let key : Triple := ⟨x,if y%2 = 0 then y else (p-y)%p,1⟩
+  let s := num sBytes
+  let e := hash sp "schnorr/challenge" [r,pk,m]
+  let t := key.scanDigits e 130
+  let nonce := (accumulate s 105).sum ⟨t.x,(p-t.y)%p,t.z⟩
+  (x < p ∧ y*y%p = rhs) ∧ num r < p ∧ s < n ∧
+    nonce.z ≠ 0 ∧ nonce.y*nonce.z^(p-2)%p%2 = 0 ∧ be 66 (nonce.x*nonce.z^(p-2)%p) = r
+
+end P521.Spec.Triple

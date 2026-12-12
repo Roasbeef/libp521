@@ -140,6 +140,7 @@ run_cmd do
       ``Perennial.wp_verify_nil_key, ``Perennial.wp_verify_nil_signature,
       ``Perennial.wp_public_verify,
       ``Perennial.wp_addGenerator, ``Perennial.wp_negativeTriple, ``Perennial.wp_verify,
+      ``Perennial.verifyTriple_iff, ``Perennial.public_verify_iff,
       ``Perennial.wp_key_pair_length, ``Perennial.wp_key_pair,
       ``Perennial.wp_partial, ``Perennial.wp_evenKey, ``Perennial.wp_signature,
       ``Perennial.wp_expand, ``Perennial.wp_bind_message,

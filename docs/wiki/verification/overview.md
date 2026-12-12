@@ -522,13 +522,21 @@ Otherwise the wrapper drops the tag and invokes the internal verifier
 with the SHAKE256 profile. The proof restores ownership of the public
 key, signature and message and retains the internal verifier's assumptions.
 
-For a triple representing $P$ and scalars below $n$, the
-[group proofs](../../../lean/PointBridge.lean) show how to interpret
-the result. `schnorr_nonce_correct` identifies the sum as $sG-eP$.
-`nonce_matches_correct` rejects infinity and requires even affine $y$
-and an exact match for the 66 bytes encoding $x$. These separate lemmas
-do not yet establish a single refinement from the public
-`Signature.Verify` method to the draft.
+For a 66-byte key coordinate and a 132-byte signature,
+[`public_verify_iff`](../../../lean-goose/Verify.lean) relates the exact
+return expression of `wp_public_verify` to a nonzero tag and
+[`Triple.accepts`](../../../lean/PointModel.lean). Go splits the
+signature after byte 66. The challenge uses the original first half,
+including leading zeros.
+
+[`accepts_correct`](../../../lean/PointBridge.lean) proves both
+directions of the acceptance rule in mathlib. The key coordinate must
+be below $p$ and lift to an even point $P$. With $r < p$ and $s < n$,
+the verifier accepts exactly when $sG-eP$ is finite, has even $y$
+and encodes its $x$ as the original bytes of $r$. The challenge $e$
+uses the same profile and message in both proofs. Goose and mathlib
+check the shared predicate in separate builds. The Go assumptions
+above still apply.
 
 The [generator addition proof](../../../lean-goose/AddGenerator.lean)
 covers both decoders, including a zero tweak. It returns the compressed

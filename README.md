@@ -174,9 +174,10 @@ proof follows the nonce coordinate, public key and message through
 the same hash-to-scalar contract.
 
 The [internal Schnorr verification proof](lean-goose/Verify.lean)
-tracks the Go decision under all three assumptions. Separate
-[group proofs](lean/PointBridge.lean) identify the reconstructed
-nonce as $sG-eP$ and check its parity and x encoding. The [public verifier](lean-goose/VerifyPublic.lean)
+tracks the Go decision under all three assumptions. The [shared acceptance
+predicate](lean/PointModel.lean) connects the return value to the
+[group equation](lean/PointBridge.lean). Verification requires a
+finite $sG-eP$ with even $y$ and the exact 66-byte encoding of $x$. The [public verifier](lean-goose/VerifyPublic.lean)
 selects the SHAKE256 profile and returns the internal decision for
 non-nil inputs with a nonzero key tag.
 

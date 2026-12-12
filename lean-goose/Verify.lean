@@ -32,6 +32,29 @@ def verifyTriple (sp : Spec.Profile) (pk m sig : List w8) : Bool :=
     nonceMatches ((Triple.accumulate s 105).sum (negativeTriple (key.scanDigits e 130))) r
   else false
 
+-- The mathematical verifier takes the same two byte strings that
+-- Go obtains by splitting the signature at byte 66.
+theorem verifyTriple_iff (sp : Spec.Profile) (pk m sig : List w8) :
+    verifyTriple sp pk m sig = true ↔
+      Triple.accepts sp (transcriptBytes pk) (transcriptBytes m)
+        (transcriptBytes (sig.take 66)) (transcriptBytes (sig.drop 66)) := by
+  unfold verifyTriple
+  have both (a : Prop) [Decidable a] (b : Bool) :
+      (if a then b else false) = true ↔ a ∧ b = true := by
+    split <;> simp_all
+  rw [both]
+  simp only [nonceMatches,decide_eq_true_eq, _root_.and_assoc]
+  unfold CanLift liftTriple negativeTriple rootValue rhsValue Triple.accepts wideValue transcriptBytes
+  simp only [Nat.zero_le, _root_.true_and, _root_.and_assoc]
+
+-- This is the return expression of wp_public_verify. A zero tag
+-- denotes an uninitialized key. Other tags drop out of the transcript.
+theorem public_verify_iff (tag : w8) (pk m sig : List w8) :
+    (if tag = W8 0 then false else verifyTriple Spec.shake pk m sig) = true ↔
+      tag ≠ W8 0 ∧ Triple.accepts Spec.shake (transcriptBytes pk) (transcriptBytes m)
+        (transcriptBytes (sig.take 66)) (transcriptBytes (sig.drop 66)) := by
+  split <;> simp_all [verifyTriple_iff]
+
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]

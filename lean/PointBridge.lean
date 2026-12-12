@@ -307,11 +307,68 @@ theorem nonce_matches_correct (a b : Triple) {q : curve.Point}
     rw [pair.1,pair.2]
     simp [ne_eq,inf,Point.zero_def]
 
+-- The verifier accepts exactly the finite, even nonce obtained from
+-- sG - eP. Quantifying over the key ordinate also covers lift failure.
+open WeierstrassCurve.Affine in
+theorem accepts_correct (sp : Profile) (pk m r sBytes : Bytes) :
+    let x := num pk
+    let s := num sBytes
+    let e := hash sp "schnorr/challenge" [r,pk,m]
+    accepts sp pk m r sBytes ↔
+      x < p ∧ num r < p ∧ s < n ∧
+      ∃ y : K, ∃ h : curve.Nonsingular x y, y.val%2 = 0 ∧
+        match s • generator - e • (Point.some _ _ h : curve.Point) with
+        | .zero => False
+        | .some u v _ => v.val%2 = 0 ∧ be 66 u.val = r := by
+  intro x s e
+  let rhs := (((x*x%p + p - 3)%p*x)%p + coeffB)%p
+  let root := rhs^(2^519)%p
+  let key : Triple := ⟨x,if root%2 = 0 then root else (p-root)%p,1⟩
+  let t := key.scanDigits e 130
+  let neg : Triple := ⟨t.x,(p-t.y)%p,t.z⟩
+  have lift : ((x < p ∧ root*root%p = rhs) ↔
+      ∃ v : K, x < p ∧ curve.Nonsingular x v ∧ v.val%2 = 0) ∧
+      (∀ v : K, curve.Nonsingular x v → v.val%2 = 0 → key.y = v.val) := by
+    unfold key root rhs
+    have hl := lift_correct x 0
+    simp only [Nat.zero_le,true_and] at hl
+    dsimp only
+    exact hl
+  have check (y : K) (h : curve.Nonsingular x y) (even : y.val%2 = 0) (hs : s < n) :
+      represents ((accumulate s 105).sum neg).coords
+        (s • generator - e • (Point.some _ _ h : curve.Point)) := by
+    have rep : represents key.coords (Point.some _ _ h) := by
+      refine ⟨1,one_ne_zero,?_⟩
+      have eq : key.y = y.val := lift.2 y h even
+      simp only [coords,eq,xyz,scale,one_mul,ZMod.natCast_zmod_val]
+      change (⟨(x : K),y,((1 : Nat) : K)⟩ : XYZ K) = _
+      rw [Nat.cast_one]
+    exact schnorr_nonce_correct key rep s e hs (Nat.mod_lt _ (by decide : 0 < n))
+  have matchNonce (a b : Triple) (q : curve.Point) (h : represents (a.sum b).coords q) :
+      let t := a.sum b
+      (t.z ≠ 0 ∧ t.y*t.z^(p-2)%p%2 = 0 ∧ be 66 (t.x*t.z^(p-2)%p) = r) ↔
+        (fun z : curve.Point => match z with
+          | .zero => False
+          | .some u v _ => v.val%2 = 0 ∧ be 66 u.val = r) q := by
+    cases q <;> exact nonce_matches_correct a b h r
+  unfold accepts
+  dsimp only
+  change ((x < p ∧ root*root%p = rhs) ∧ num r < p ∧ s < n ∧
+    let a := (accumulate s 105).sum neg
+    a.z ≠ 0 ∧ a.y*a.z^(p-2)%p%2 = 0 ∧ be 66 (a.x*a.z^(p-2)%p) = r) ↔ _
+  constructor
+  · rintro ⟨valid,hr,hs,nonce⟩
+    obtain ⟨y,hx,h,even⟩ := lift.1.mp valid
+    exact ⟨hx,hr,hs,y,h,even,(matchNonce _ _ _ (check y h even hs)).mp nonce⟩
+  · rintro ⟨hx,hr,hs,y,h,even,nonce⟩
+    exact ⟨lift.1.mpr ⟨y,hx,h,even⟩,hr,hs,
+      (matchNonce _ _ _ (check y h even hs)).mpr nonce⟩
+
 end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.Triple.schnorr_nonce_correct, ``P521.Spec.Triple.nonce_matches_correct,
+  for name in [``P521.Spec.Triple.accepts_correct, ``P521.Spec.Triple.schnorr_nonce_correct, ``P521.Spec.Triple.nonce_matches_correct,
       ``P521.Spec.Triple.publicKey_correct,
       ``P521.Spec.Triple.lift_correct, ``P521.Spec.Triple.equal_correct, ``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
       ``P521.Spec.Triple.mul_correct, ``P521.Spec.Triple.signedRow_correct,
