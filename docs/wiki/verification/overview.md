@@ -430,6 +430,21 @@ It uses the scalar bound from wide reduction to show that testing
 requires a trace for each attempted child and 32-bit indices.
 The empty path returns the original scalar encoding and chain code.
 
+The [Derive rules](../../../lean-goose/ChildCalls.lean) keep the
+parent and connect the Go return value to a child trace. Normal
+private derivation requires a valid scalar and a finite parent point.
+Hardened private derivation takes the original nonzero bytes directly.
+A hardened public request returns the specified error before expansion.
+
+Why can we apply the rules again? [`shake_size`](../../../lean/HDWidth.lean)
+counts the bytes emitted by the Lean squeeze loop across block
+boundaries. Splitting 162 bytes at offset 98 leaves 64 bytes for the
+chain code. `master_ready` and `private_ready` recover the scalar
+width, nonzero encoding, range and finite point for each successful
+private result. `public_ready` recovers a nonzero prefix and 66 bytes
+of x-coordinate. This argument uses the draft profile. Go still
+relies on the expansion contract for `SumSHAKE256`.
+
 The [HD accessors](../../../lean-goose/NodePublic.lean) keep the
 parent intact. A zero prefix sends the scalar through `PublicKey`.
 Other prefixes pass through as stored. `Neuter` copies the chain code

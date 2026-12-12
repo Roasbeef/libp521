@@ -77,7 +77,7 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         XOnly HashScalar Split ParsePoint Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master \
         CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume NonceGuard Start CheckPartial SigningRound \
         Combine NonceGen SignFromStart ContextKeys PartialIO NewPrivateKey Sign SignPublic SignWire SchnorrResult Prepare RowWire \
-        ChildIndex Derive HDWire MasterWire PublicWire CombineSig MultiScalar Scan WeightedRows PublicBatch WeightWire Group NewSession SearchCode Search Register NewContext Roster ShareRoster SignRoster CollectRoster \
+        ChildIndex Derive HDWire MasterWire PublicWire ChildCalls CombineSig MultiScalar Scan WeightedRows PublicBatch WeightWire Group NewSession SearchCode Search Register NewContext Roster ShareRoster SignRoster CollectRoster \
         ContextRoster OpenRound PendingRegister PendingSign PendingNonce ShareWire RoundWire CheckedRound CachedSignature FinishWire Collection BatchOrder OriginalRound Admission StartWire SessionWire SessionCalls AbortedRound Audit; do
     compile "$name"
 done

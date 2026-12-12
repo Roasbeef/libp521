@@ -29,6 +29,7 @@ shared definitions. The body count stays the same.
 | Operation | Go result | Model or session theorem |
 | --- | --- | --- |
 | HD master | [`wp_master_trace`](../../../lean-goose/MasterWire.lean) | [`master_exact` and `master_path`](../../../lean/MasterExact.lean) |
+| Derive calls | [`wp_private_step` and `wp_public_step`](../../../lean-goose/ChildCalls.lean) | [`private_ready` and `public_ready`](../../../lean/HDWidth.lean) |
 | Private child | [`private_child_trace`](../../../lean-goose/HDWire.lean) | [`privateTrace_exact`](../../../lean/HDExact.lean) |
 | Public child | [`public_child_trace`](../../../lean-goose/PublicWire.lean) | [`publicTrace_exact`](../../../lean/PublicExact.lean) |
 | Public Schnorr signing | [`wp_public_sign_trace`](../../../lean-goose/SchnorrResult.lean) | [`trace_checked`](../../../lean/DraftVerify.lean) |

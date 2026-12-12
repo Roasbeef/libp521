@@ -67,6 +67,7 @@ import Derive
 import HDWire
 import MasterWire
 import PublicWire
+import ChildCalls
 import Prepare
 import RowWire
 import NonceGuard
@@ -196,6 +197,7 @@ run_cmd do
       ``Perennial.wp_parseSignature_length, ``Perennial.wp_parseSignature,
       ``Perennial.wp_shakeProfile, ``Perennial.wp_newMaster,
       ``Perennial.zero_wire, ``Perennial.wp_master_trace,
+      ``Perennial.wp_private_step, ``Perennial.wp_public_step,
       ``Perennial.wp_node_public_nil, ``Perennial.wp_node_public,
       ``Perennial.wp_neuter_nil, ``Perennial.wp_neuter,
       ``Perennial.wp_ecPrivKey_nil, ``Perennial.wp_ecPrivKey,

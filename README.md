@@ -225,6 +225,12 @@ addition and rejection paths. For a valid parent and the same tweak,
 the [point proof](lean/HDPoint.lean) shows that the public child
 matches the compressed point of the private child. A zero private
 child corresponds to infinity on the public path.
+The [Derive call proofs](lean-goose/ChildCalls.lean) preserve the
+parent. A hardened public request returns an error before expansion.
+Other requests within the rules' domains produce a child trace.
+The [width proofs](lean/HDWidth.lean)
+show why a successful child can supply the next call's key and chain
+code. They cover the SHAKE256 draft profile.
 The [HD byte proofs](lean/HDBytes.lean) relate the split to
 `Spec.child` for hardened children. For normal children the
 [oracle proof](lean/OracleLoop.lean) establishes the same parent
