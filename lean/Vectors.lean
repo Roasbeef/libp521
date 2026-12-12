@@ -32,7 +32,7 @@ def adaptorRecords : List (String × Bytes) := Id.run do
   for (label,t) in [("even",5),("odd",7)] do
     let tp := compressed t
     let pre := (preSign shake (be 66 3) m (be 32 4) tp).getD #[]
-    let sig := (adapt pre (be 66 t)).getD #[]
+    let sig := (adaptChecked shake (be 66 (base 3).x) m tp pre (be 66 t)).getD #[]
     out := out ++ [(label ++ ".adaptor",tp),(label ++ ".presignature",pre),
       (label ++ ".signature",sig),(label ++ ".secret",(extract pre sig tp).getD #[])]
   return out

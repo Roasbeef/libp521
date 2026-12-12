@@ -45,6 +45,12 @@ def adapt (pre t : Bytes) : Option Bytes := do
   guard ((tag = 2 ∨ tag = 3) ∧ z < n ∧ 0 < y ∧ y < n)
   return pre.extract 1 67 ++ be 66 ((z + signed y tag) % n)
 
+def adaptChecked (s : Profile) (pk m tp pre t : Bytes) : Option Bytes := do
+  guard (t.size = 66 ∧ compressed (num t) = tp)
+  let sig ← adapt pre t
+  guard (verify s pk m sig)
+  return sig
+
 def extract (pre sig tp : Bytes) : Option Bytes := do
   guard (pre.size = 133 ∧ sig.size = 132)
   let tag := pre[0]!.toNat

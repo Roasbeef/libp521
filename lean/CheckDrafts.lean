@@ -81,6 +81,12 @@ def checkAdaptor : Option Bool := do
     extract pre (sig.set! 1 (sig[1]! ^^^ 1)) tp == none &&
     extract (pre.set! 0 ((4 : UInt8) + pre[0]! % 2)) sig tp == none &&
     adapt (pre.set! 0 ((4 : UInt8) + pre[0]! % 2)) (be 66 7) == none &&
+    adaptChecked shake pk m tp pre (be 66 7) == some sig &&
+    (adaptChecked shake pk m tp pre (be 66 8)).isNone &&
+    (adaptChecked shake pk m (compressed 8) pre (be 66 8)).isNone &&
+    (adaptChecked shake pk #[] tp pre (be 66 7)).isNone &&
+    (adaptChecked shake ((publicX (be 66 5)).getD #[]) m tp pre (be 66 7)).isNone &&
+    (adaptChecked shake pk m tp (pre.set! 100 (pre[100]! ^^^ 1)) (be 66 7)).isNone &&
     !preVerify shake pk m tp (tp ++ be 66 (hash shake "schnorr/challenge" [tp.extract 1 67,pk,m] * a % n))
 
 def main : IO Unit := do
