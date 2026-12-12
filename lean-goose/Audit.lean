@@ -7,8 +7,8 @@ import BuildRows
 import ScalarMul
 import ParseScalar
 import Initialize
-import ChainCode
-import SignatureBytes
+import KeyMethods
+import NodeKind
 import Lean
 
 open Lean Elab Command in
@@ -30,6 +30,11 @@ run_cmd do
       ``Perennial.wp_point_neg, ``Perennial.wp_field_triple,
       ``Perennial.wp_field_sub, ``Perennial.wp_field_add, ``Perennial.Limbs.field_add,
       ``Perennial.Limbs.scalar_add, ``Perennial.Limbs.scalar_neg,
+      ``Perennial.wp_keys_init, ``Perennial.wp_bip32_init, ``Perennial.wp_schnorr_init,
+      ``Perennial.wp_pubKey_nil, ``Perennial.wp_pubKey,
+      ``Perennial.wp_public_equal_nil, ``Perennial.wp_public_equal_other_nil, ``Perennial.wp_public_equal,
+      ``Perennial.wp_signature_equal_nil, ``Perennial.wp_signature_equal_other_nil,
+      ``Perennial.wp_signature_equal, ``Perennial.wp_isPrivate_nil, ``Perennial.wp_isPrivate,
       ``Perennial.wp_private_bytes, ``Perennial.wp_public_bytes,
       ``Perennial.wp_signature_bytes, ``Perennial.wp_chainCode_nil, ``Perennial.wp_chainCode,
       ``Perennial.wp_signedDigit, ``Perennial.wp_scalar_bit,

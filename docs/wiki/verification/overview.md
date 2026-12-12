@@ -286,8 +286,18 @@ integers at least $n$. For a valid scalar $k$, the
 [group theorem](../../../lean/PointBridge.lean) uses the order of
 the generator to rule out $kG=0$ and identifies the two affine
 residues used by compression. The Go proof assumes equality for
-both named array types, `field` and `scalar`. Propagating the
-initialization fact into callers outside the curve package remains open.
+both named array types, `field` and `scalar`.
+The [root method](../../../lean-goose/KeyMethods.lean) returns nil for
+a nil receiver and preserves the caller's share of the private key
+when deriving a public key. Excluding infinity for valid scalars
+still uses the separate group theorem.
+
+The same file covers both nil arguments and shared reads of non-nil
+keys and signatures in `IsEqual`. The comparisons assume Go equality
+for `[67]byte` and `[132]byte`, respectively. The
+[HD node proof](../../../lean-goose/NodeKind.lean) uses the first
+assumption to distinguish an all-zero key from a private key with a
+zero prefix.
 
 The [infinity test](../../../lean-goose/Parameters.lean) proves the
 translated method returns the result of comparing Z with the zero array.
@@ -343,7 +353,12 @@ initialization contracts. The ordinary arithmetic predicate alone does
 not authorize table reads. The existing `GetIsPkgInitProp` instance
 for the curve names the weaker predicate. Callers that use `mulBase`
 must adapt their package map to carry `curveReady` through their own
-initializers. Those proofs remain open.
+initializers.
+
+[KeyInit.lean](../../../lean-goose/KeyInit.lean) proves this step for
+the root, BIP32 and Schnorr packages. Each initializer uses the same
+package map. The caller supplies the initialization token, the entries
+for the four packages and the standard library import contracts.
 
 [MulBase.lean](../../../lean-goose/MulBase.lean) uses a share of the
 global pointer and a table satisfying `built ts 105`.
@@ -376,8 +391,8 @@ proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 95 translated bodies, 42 have audited proofs under the
-stated input and semantics assumptions. Nine more depend on array
-equality, and 44 have no refinement theorem yet. Another 20 remain
+stated input and semantics assumptions. Thirteen more depend on array
+equality, and 40 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

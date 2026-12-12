@@ -14,7 +14,7 @@ cmp lean-toolchain "$root/lean/lean-toolchain"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 go build -o "$out/" ./goose/cmd/goose ./goose/cmd/proofgen
-lake build Perennial.Proof.math.bits.Mul64 Perennial.Proof.math.bits.Link Perennial.Proof.encoding.binary.Results Perennial.Proof.errors.Base Perennial.Proof.io.Base
+lake build Perennial.Proof.math.bits.Mul64 Perennial.Proof.math.bits.Link Perennial.Proof.encoding.binary.Results Perennial.Proof.errors.Base Perennial.Proof.io.Link
 deps=$(lake env printenv LEAN_PATH)
 export LEAN_PATH="$out:$deps"
 base=github_com/roasbeef/libp521
@@ -43,7 +43,8 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         FieldMul FieldSquare Squares Inverse FieldSub \
         PointOps Element PointAdd ScalarOps PointChoose Lookup BuildRows PointMul \
         ScalarMul Wide Encode Decode DecodeValue DecodeLoop ParseScalar PointEqual Lift \
-        SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes Audit; do
+        SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes \
+        KeyInit KeyMethods NodeKind Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

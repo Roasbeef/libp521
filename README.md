@@ -96,8 +96,9 @@ through a shared model of the three output coordinates. The
 uses both operations to build the table and process all 521 bits.
 The [fixed-base loop](lean-goose/MulBase.lean) returns coordinates
 representing $kG$ for a 521-bit scalar. The [curve initializer proof](lean-goose/Initialize.lean)
-establishes the immutable table that the loop reads. Downstream packages
-still need to carry this initialization fact through their own proofs.
+establishes the immutable table that the loop reads. The
+[key package initializers](lean-goose/KeyInit.lean) carry that table
+through the root, BIP32 and Schnorr packages.
 
 The [field decoding model](lean-goose/DecodeValue.lean) proves that
 the nine limbs preserve the input integer and that the range checks
@@ -112,3 +113,8 @@ The [internal public key proof](lean-goose/PublicKey.lean) follows a
 66-byte input through scalar parsing, fixed-base multiplication and
 [compressed encoding](lean-goose/Compressed.lean). It also assumes
 Go equality for scalar arrays and starts with the initialized table.
+
+The [key method proofs](lean-goose/KeyMethods.lean) follow
+`PrivateKey.PubKey` into the curve package and cover public key and
+signature equality. Those comparisons and the [HD key type check](lean-goose/NodeKind.lean)
+still assume Go equality for fixed-size byte arrays.

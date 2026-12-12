@@ -4,7 +4,8 @@ This inventory counts named functions and methods in the library,
 including generated arithmetic. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
 outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean)
-has a separate proof and contributes no named Go declaration to the count.
+and [key package initializers](../../../lean-goose/KeyInit.lean)
+have separate proofs and contribute no named Go declarations to the count.
 
 The [replay procedure](overview.md#replay) regenerates the
 [curve](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean),
@@ -108,7 +109,8 @@ for the assumptions and input ranges behind the entries below.
 ### [extendedkey.go](../../../bip32/extendedkey.go)
 
 - `ExtendedKey.ChainCode` has [`wp_chainCode_nil` and `wp_chainCode`](../../../lean-goose/ChainCode.lean).
-- Translated with proof open — `split`, `privateKey`, `NewMaster`, `ExtendedKey.IsPrivate`, `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`, `ExtendedKey.ECPrivKey`, `ExtendedKey.ECPubKey`.
+- `ExtendedKey.IsPrivate` has [`wp_isPrivate`](../../../lean-goose/NodeKind.lean) conditional on Go equality for `[67]byte`, with separate proofs for nil receivers.
+- Translated with proof open — `split`, `privateKey`, `NewMaster`, `ExtendedKey.publicKey`, `ExtendedKey.Neuter`, `ExtendedKey.Derive`, `ExtendedKey.ECPrivKey`, `ExtendedKey.ECPubKey`.
 
 ## Root key package
 
@@ -116,7 +118,9 @@ for the assumptions and input ranges behind the entries below.
 
 - `PrivateKey.Serialize` has [`wp_private_bytes`](../../../lean-goose/KeyBytes.lean).
 - `PublicKey.SerializeCompressed` has [`wp_public_bytes`](../../../lean-goose/KeyBytes.lean).
-- Translated with proof open — `ParsePrivateKey`, `NewPrivateKey`, `PrivKeyFromBytes`, `PrivateKey.PubKey`, `ParsePubKey`, `PublicKey.IsEqual`.
+- `PrivateKey.PubKey` has [`wp_pubKey`](../../../lean-goose/KeyMethods.lean) conditional on Go equality for field and scalar arrays, with separate proofs for nil receivers.
+- `PublicKey.IsEqual` has [`wp_public_equal`](../../../lean-goose/KeyMethods.lean) conditional on Go equality for `[67]byte`, with separate proofs for nil receivers and arguments.
+- Translated with proof open — `ParsePrivateKey`, `NewPrivateKey`, `PrivKeyFromBytes`, `ParsePubKey`.
 
 ## schnorr
 
@@ -127,7 +131,8 @@ for the assumptions and input ranges behind the entries below.
 ### [signature.go](../../../schnorr/signature.go)
 
 - `Signature.Serialize` has [`wp_signature_bytes`](../../../lean-goose/SignatureBytes.lean).
-- Translated with proof open — `ParsePubKey`, `SerializePubKey`, `ParseSignature`, `Signature.IsEqual`, `Signature.Verify`, `CustomNonce`, `Sign`.
+- `Signature.IsEqual` has [`wp_signature_equal`](../../../lean-goose/KeyMethods.lean) conditional on Go equality for `[132]byte`, with separate proofs for nil receivers and arguments.
+- Translated with proof open — `ParsePubKey`, `SerializePubKey`, `ParseSignature`, `Signature.Verify`, `CustomNonce`, `Sign`.
 
 ## schnorr/musig2
 
