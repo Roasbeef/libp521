@@ -24,7 +24,10 @@ encoding used in normal derivation and the Schnorr oracle for valid
 secrets and nonzero nonces.
 
 For MuSig2 the oracle knows both secrets, so it can sum scalars before
-multiplying by G. The Go implementation adds the public points. Agreement
+multiplying by G. Its [combined signature proof](../../../lean/PairOracle.lean)
+covers both nonce modes for nonzero aggregate key and nonce scalars
+and a second secret below the order. The Go implementation adds
+the public points. Agreement
 checks these examples across different algorithms. It leaves the
 universal group law, rejection behavior and fault handling to separate
 proofs and tests.

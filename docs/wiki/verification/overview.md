@@ -113,8 +113,21 @@ result at infinity.
 For a valid secret and nonzero nonce, `oracle_signature` splits
 the vector generator’s signature into two 66-byte halves and proves
 that they satisfy the acceptance predicate. The proof works for
-any expansion profile. The Keccak permutation and the complete
-two-secret MuSig2 oracle still need separate proofs.
+any expansion profile. The Keccak permutation remains outside this proof.
+
+[`pair_signature`](../../../lean/PairOracle.lean) checks the
+`aggregate` and `combined` records emitted by `musigPair`. For either
+nonce mode, the combined signature satisfies `Triple.accepts` under the
+emitted key when the aggregate key and combined nonce scalars are
+nonzero and the second secret is below $n$. Only the second secret
+needs this bound for the algebra because the oracle reduces the first
+weighted secret before applying the key sign. Both secrets must still
+be valid signing keys in Go.
+
+The proof combines the two scalar responses in $\mathbb{Z}/n$ and
+uses the verified Jacobian loop for the aggregate points. The oracle
+has no rejection branch. This theorem does not establish validity of
+the other four records or a correspondence with every public Go session.
 
 The [MuSig2 model](../../../lean/Drafts.lean) stores an optional
 message with the nonce pair. The `wrong_message` theorem proves that
