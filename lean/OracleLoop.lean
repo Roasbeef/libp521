@@ -110,6 +110,92 @@ theorem base_correct (k : Nat) (small : k < 2^521) (x y : K)
   dsimp only at expand
   rw [expand,normalize,normalize,← eq.1,← eq.2.1,last]
 
+-- The draft uses a zero triple for infinity and ordinary coordinates
+-- for finite points after the final inversion.
+def affinePoint : curve.Point → J
+  | .zero => ⟨0,0,0⟩
+  | .some x y _ => ⟨x.val,y.val,1⟩
+
+theorem affine_correct (a : J) (q : curve.Point) (rep : a.encodes q) :
+    affine a = affinePoint q := by
+  obtain ⟨bound,eq⟩ := rep
+  cases q with
+  | zero =>
+    have hz : a.z = 0 := by
+      split at eq
+      · assumption
+      simp [xyz] at eq
+    have vanish (x k : Nat) (hx : x = 0) (hk : k ≠ 0) : x^k%p = 0 := by
+      rw [hx,zero_pow hk,Nat.zero_mod]
+    have inv : inverse a.z = 0 :=
+      (inverse_eq _).trans (vanish _ _ hz (by decide : p-2 ≠ 0))
+    simp [affine,affinePoint,inv]
+  | some x y h =>
+    split at eq
+    · simp [xyz] at eq
+    rename_i live
+    simp only [xyz,Projective.XYZ.mk.injEq] at eq
+    have nz : (a.z : K) ≠ 0 := by
+      intro zero
+      apply live
+      simpa only [ZMod.val_natCast,modulus_eq,Nat.mod_eq_of_lt bound,ZMod.val_zero]
+        using congrArg ZMod.val zero
+    have last := normalize a.z a.z 1
+    rw [pow_one,pow_one,div_self nz,ZMod.val_one] at last
+    simp only [affine,affinePoint,normalize,← eq.1,← eq.2.1,last]
+
+theorem mixed_correct (a : J) (q r : curve.Point) (ha : a.encodes q) :
+    (mixed a (affinePoint r)).encodes (q+r) := by
+  cases r with
+  | zero =>
+    rw [← WeierstrassCurve.Affine.Point.zero_def,add_zero]
+    exact ha
+  | some x y h =>
+    let b := affinePoint (.some x y h)
+    have bx : (b.x : K) = x := ZMod.natCast_zmod_val x
+    have by' : (b.y : K) = y := ZMod.natCast_zmod_val y
+    have g : curve.Nonsingular (b.x : K) (b.y : K) := by rwa [bx,by']
+    have result := J.mixed_finite a b q ha rfl g
+    simp only [bx,by'] at result
+    exact result
+
+theorem times_correct (k : Nat) (q : curve.Point) :
+    times k (affinePoint q) = affinePoint (k • q) := by
+  have step (a : Prop) [Decidable a] (b c : J) :
+      (if a then pure (ForInStep.yield b) else pure (ForInStep.yield c) : Id _) =
+        pure (ForInStep.yield (if a then b else c)) := by split <;> rfl
+  simp only [times,Std.Legacy.Range.forIn_eq_forIn_range',step,List.forIn_pure_yield_eq_foldl,
+    pure_bind,Id.run_pure]
+  have same : (k%n) • q = k • q := by
+    conv => rhs; rw [← Nat.mod_add_div k n,add_smul,Nat.mul_comm,mul_smul,
+      show n • q = 0 from all_killed q,nsmul_zero,add_zero]
+  rw [← same]
+  apply affine_correct
+  apply scan_bits (k%n) (lt_trans (Nat.mod_lt _ prime_n.pos) (by decide)) _
+    double (fun a => mixed a (affinePoint q)) (fun a z => a.encodes (z • q))
+  · rw [zero_nsmul]
+    exact ⟨by decide,rfl⟩
+  · intro a z h
+    rw [two_mul,add_smul]
+    exact J.double_correct a _ h
+  · intro a z h
+    rw [succ_nsmul]
+    exact mixed_correct a _ _ h
+
+theorem plus_correct (points : List curve.Point) :
+    plus (points.map affinePoint) = affinePoint points.sum := by
+  suffices aux : ∀ (xs : List curve.Point) (a : J) (q : curve.Point), a.encodes q →
+      ((xs.map affinePoint).foldl mixed a).encodes (q + xs.sum) by
+    apply affine_correct
+    simpa only [zero_add] using aux points ⟨1,1,0⟩ 0 ⟨by decide,rfl⟩
+  intro xs
+  induction xs with
+  | nil => simp
+  | cons r tail ih =>
+    intro a q ha
+    rw [List.map_cons,List.foldl_cons,List.sum_cons,← add_assoc]
+    exact ih _ _ (mixed_correct a q r ha)
+
 -- The generator is the same in both models. For every legal
 -- secret the compressed encoding agrees, including its prefix.
 theorem compressed_agreement (d : Nat) (small : d < n) (nonzero : d ≠ 0) :
@@ -183,7 +269,8 @@ end P521.Spec
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.inverse_eq, ``P521.Spec.base_correct, ``P521.Spec.base_infinity,
+  for name in [``P521.Spec.affine_correct, ``P521.Spec.mixed_correct,
+      ``P521.Spec.times_correct, ``P521.Spec.plus_correct, ``P521.Spec.inverse_eq, ``P521.Spec.base_correct, ``P521.Spec.base_infinity,
       ``P521.Spec.normal_agreement, ``P521.Spec.oracle_signature] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)

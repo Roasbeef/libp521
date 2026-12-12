@@ -1,4 +1,5 @@
 import HDBytes
+import Drafts
 
 namespace P521.Spec.J
 open WeierstrassCurve.Affine Projective
@@ -71,8 +72,10 @@ theorem double_correct (a : J) (q : curve.Point) (ha : a.encodes q) :
 
 -- Equal x coordinates mean either a doubling or a vertical line.
 -- Only the first case calls double. The other produces Z = 0.
-theorem addG_correct (a : J) (q : curve.Point) (ha : a.encodes q) :
-    (addG a).encodes (q+generator) := by
+theorem mixed_finite (a b : J) (q : curve.Point) (ha : a.encodes q)
+    (bz : b.z = 1) (g : curve.Nonsingular (b.x : K) (b.y : K)) :
+    (mixed a b).encodes (q + Point.some _ _ g) := by
+  have live : b.z ≠ 0 := by rw [bz]; decide
   cases q with
   | zero =>
     have hz : a.z = 0 := by
@@ -80,18 +83,17 @@ theorem addG_correct (a : J) (q : curve.Point) (ha : a.encodes q) :
       split at eq
       · assumption
       simp [xyz] at eq
-    rw [addG,ite_eq_left hz,← Point.zero_def,zero_add]
-    refine ⟨by decide,?_⟩
-    rw [ite_eq_right (by decide : G.z ≠ 0)]
-    simp only [generator,xyz,show G.z = 1 by rfl,Nat.cast_one,one_pow,div_one]
+    rw [mixed,ite_eq_right live,ite_eq_left hz,← Point.zero_def,zero_add]
+    refine ⟨by rw [bz]; decide,?_⟩
+    rw [ite_eq_right live]
+    simp only [xyz,bz,Nat.cast_one,one_pow,div_one]
   | some x y h =>
     obtain ⟨nz,hx,hy⟩ := finite ha
     have nonzero : a.z ≠ 0 := mt (cast_zero _ ha.1).mpr nz
-    let u := (G.x : K)
-    let v := (G.y : K)
-    have g : curve.Nonsingular u v := generator_nonsingular
-    let d := Spec.sub (G.x*a.z^2) a.x
-    let t := Spec.sub (G.y*a.z^3) a.y
+    let u := (b.x : K)
+    let v := (b.y : K)
+    let d := Spec.sub (b.x*a.z^2) a.x
+    let t := Spec.sub (b.y*a.z^3) a.y
     have hd : (d : K) = (u-x)*(a.z : K)^2 := by
       unfold d u
       rw [cast_minus,Nat.cast_mul,Nat.cast_pow,hx,sub_mul]
@@ -104,11 +106,11 @@ theorem addG_correct (a : J) (q : curve.Point) (ha : a.encodes q) :
     have ty : t = 0 ↔ y = v := by
       rw [← cast_zero t (Nat.mod_lt _ (by decide)),ht,mul_eq_zero]
       simp [nz,sub_eq_zero,eq_comm]
-    rw [addG,ite_eq_right nonzero]
+    rw [mixed,ite_eq_right live,ite_eq_right nonzero]
     dsimp only
     by_cases same : x = u ∧ y = v
     · rw [ite_eq_left (And.intro (dx.mpr same.1) (ty.mpr same.2))]
-      have eq : Point.some _ _ h = generator := by
+      have eq : Point.some _ _ h = Point.some _ _ g := by
         obtain ⟨rfl,rfl⟩ := same
         rfl
       rw [← eq]
@@ -120,7 +122,7 @@ theorem addG_correct (a : J) (q : curve.Point) (ha : a.encodes q) :
         have sq : y^2 = v^2 := by rw [cubic h,cubic g,eq]
         exact (sq_eq_sq_iff_eq_or_eq_neg.mp sq).resolve_left (fun e => same ⟨eq,e⟩)
       have vert : y = curve.negY u v := by rwa [neg_y]
-      rw [generator,Point.add_of_Y_eq eq vert]
+      rw [Point.add_of_Y_eq eq vert]
       have zero : a.z*d%p = 0 := by rw [dx.mpr eq,mul_zero,Nat.zero_mod]
       rw [ite_eq_left zero]
       rfl
@@ -128,18 +130,26 @@ theorem addG_correct (a : J) (q : curve.Point) (ha : a.encodes q) :
     have live : a.z*d%p ≠ 0 := by
       rw [ne_eq,← cast_zero _ (Nat.mod_lt _ (by decide)),cast_mod,Nat.cast_mul,hd]
       exact mul_ne_zero nz (mul_ne_zero ne (pow_ne_zero _ nz))
-    rw [ite_eq_right live,show generator = Point.some u v g by rfl,secant_coordinates h g eq]
+    rw [ite_eq_right live,secant_coordinates h g eq]
     simp only [result,XYZ.mk.injEq,cast_minus,cast_mod,Nat.cast_mul,Nat.cast_add,Nat.cast_pow,
       Nat.cast_ofNat,hx,hy]
     have ne' := sub_ne_zero.mpr eq
     unfold u v at *
     refine ⟨?_,?_,trivial⟩ <;> field_simp <;> ring
 
+theorem addG_correct (a : J) (q : curve.Point) (ha : a.encodes q) :
+    (addG a).encodes (q+generator) := by
+  have eq : mixed a G = addG a := by
+    rw [mixed,ite_eq_right (by decide : G.z ≠ 0)]
+    rfl
+  rw [← eq,generator]
+  exact mixed_finite a G q ha rfl generator_nonsingular
+
 end P521.Spec.J
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.J.double_correct, ``P521.Spec.J.addG_correct] do
+  for name in [``P521.Spec.J.double_correct, ``P521.Spec.J.mixed_finite, ``P521.Spec.J.addG_correct] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

@@ -97,7 +97,7 @@ the generator table separately from the imported packages.
 The [executable examples](../specs/vectors.md) cover successful
 transcripts under the SHAKE256 profile. They use a Jacobian oracle.
 The [Jacobian proof](../../../lean/Jacobian.lean) checks the
-oracle’s doubling and mixed addition with $G$. The oracle represents
+oracle’s doubling and mixed addition with any finite affine point. The oracle represents
 a finite point by $X=xZ^2$ and $Y=yZ^3$. Its formula for equal
 $x$ coordinates branches on whether the ordinates agree. Equal
 points double. Opposite points give $Z=0$.
@@ -109,6 +109,13 @@ point as the corresponding multiple of $G$ and the inverse accumulator
 as the corresponding power modulo $p$. For $k < 2^{521}$, normalization
 returns the affine coordinates of $kG$ with $Z=1$ or the all-zero
 result at infinity.
+
+The draft's `times` loop first reduces the multiplier modulo $n$.
+`times_correct` uses the group order to show that this leaves the
+multiple unchanged for every point. `plus_correct` follows the running
+Jacobian sum through the list, then checks its affine coordinates.
+Both statements start with points on the curve. They include infinity,
+an empty sum and cancellation.
 
 For a valid secret and nonzero nonce, `oracle_signature` splits
 the vector generator’s signature into two 66-byte halves and proves
