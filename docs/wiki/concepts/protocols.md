@@ -1,4 +1,4 @@
-# Three BIP-style proposals for P-521
+# BIP-style proposals for P-521
 
 These local drafts follow the [BIP process guide](https://bips.dev/3/)
 for their technical sections. None has an assigned BIP number or
@@ -13,6 +13,7 @@ between SHAKE256, HKDF-SHA512 and other primitives remains open.
 1. [X-only Schnorr](../specs/schnorr.md) defines the verifier shared by both signing schemes.
 2. [HD derivation](../specs/hd.md) retains the sign of each parent key.
 3. [MuSig2](../specs/musig2.md) fixes the roster before round one and supports nonce preprocessing before the message is known.
+4. [Adaptor signatures](../specs/adaptor.md) pre-sign under a payment point and complete to an ordinary Schnorr signature. Its [security notes](../verification/adaptor-security.md) are a work in progress.
 
 These are experimental adaptations. Bitcoin's current BIP formats
 aren't interchangeable with them. Start with the [Lean vectors](../specs/vectors.md)

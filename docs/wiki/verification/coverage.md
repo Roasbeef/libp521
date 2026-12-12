@@ -67,6 +67,19 @@ shared definitions. The body count stays the same.
 
 ## internal/curve
 
+### [adaptor.go](../../../internal/curve/adaptor.go)
+
+Goose translates these bodies. None has a proof yet. The
+[adaptor draft](../specs/adaptor.md) and its
+[algebraic theorems](../../../lean/AdaptorGroup.lean) are the intended
+targets.
+
+- `preSignature` has no proof.
+- `Profile.PreSign` has no proof.
+- `Profile.PreVerify` has no proof.
+- `Adapt` has no proof.
+- `Extract` has no proof.
+
 ### [base.go](../../../internal/curve/base.go)
 
 - `signedDigit` has [`wp_signedDigit`](../../../lean-goose/SignedDigit.lean).
@@ -191,6 +204,17 @@ shared definitions. The body count stays the same.
 - `NewPrivateKey` has [`wp_new_private_nil` and `wp_new_private`](../../../lean-goose/NewPrivateKey.lean) under the reader contract, array equality and slice conversion.
 
 ## schnorr
+
+### [adaptor.go](../../../schnorr/adaptor.go)
+
+Goose translates these bodies. None has a proof yet.
+
+- `ParsePreSignature` has no proof.
+- `PreSignature.Serialize` has no proof.
+- `PreSign` has no proof.
+- `PreSignature.Verify` has no proof.
+- `PreSignature.Adapt` has no proof.
+- `PreSignature.Extract` has no proof.
 
 ### [batch.go](../../../schnorr/batch.go)
 
