@@ -170,7 +170,7 @@ for the assumptions and input ranges behind the entries below.
 - `Context.CombinedKey` has [`wp_combined_nil` and `wp_combined_key`](../../../lean-goose/ContextKeys.lean) for nil, empty and populated contexts under array equality and slice conversion.
 - `Context.PubKey` has [`wp_context_key`](../../../lean-goose/ContextKeys.lean) for a valid signer with a finite product, under array equality.
 - `Context.SigningKeys` has [`wp_signing_keys`](../../../lean-goose/ContextKeys.lean) for fixed-width keys under array equality and slice conversion.
-- Translated with proof open — `NewContext`.
+- [`wp_newContext`](../../../lean-goose/NewContext.lean) follows `NewContext` through option selection, copying, optional sorting, signer lookup and aggregation under the documented ownership and primitive assumptions.
 
 ### [session.go](../../../schnorr/musig2/session.go)
 

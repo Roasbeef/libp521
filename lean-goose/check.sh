@@ -15,7 +15,7 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 go build -o "$out/" ./goose/cmd/goose ./goose/cmd/proofgen
 lake build Perennial.Golang.Theory.IfJoin Perennial.Proof.math.bits.Mul64 Perennial.Proof.math.bits.Link Perennial.Proof.encoding.binary.Results Perennial.Proof.errors.Base Perennial.Proof.io.Link \
-    Perennial.Proof.sync.atomic.Link Perennial.Proof.bytes.initialize Perennial.Proof.slices.Link
+    Perennial.Proof.sync.atomic.Link Perennial.Proof.bytes.initialize Perennial.Proof.bytes.Compare Perennial.Proof.slices.Link
 deps=$(lake env printenv LEAN_PATH)
 export LEAN_PATH="$out:$deps"
 base=github_com/roasbeef/libp521
@@ -77,7 +77,7 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         XOnly HashScalar Split ParsePoint Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master \
         CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume NonceGuard Start CheckPartial SigningRound \
         Combine NonceGen SignFromStart ContextKeys PartialIO NewPrivateKey Sign SignPublic Prepare \
-        ChildIndex Derive CombineSig MultiScalar WeightedRows PublicBatch Group SearchCode Search Register Audit; do
+        ChildIndex Derive CombineSig MultiScalar WeightedRows PublicBatch Group SearchCode Search Register NewContext Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

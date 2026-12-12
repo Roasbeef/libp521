@@ -780,8 +780,25 @@ according to the low bit of the affine y coordinate. The theorem
 returns the aggregate x coordinate, list digest, signed weights
 and copies of the roster and message. The caller retains the inputs.
 It assumes array equality, slice conversion and expansion at 64 and
-98 bytes. It starts with the supplied order. Context construction and
-sorting remain separate.
+98 bytes. It starts with the supplied order.
+
+### How Go constructs a signer context
+
+[`wp_newContext`](../../../lean-goose/NewContext.lean) applies
+options satisfying the `WithKnownSigners` contract. The last roster
+wins. Go rejects invalid local keys and missing signer pointers
+before sorting the copied encodings. Without sorting, the input order
+is preserved. With sorting, the result is a permutation ordered by
+all 67 unsigned bytes. The proof uses Perennial’s `slices.SortFunc`
+theorem and its lexicographic model of the assembly-backed
+`bytes.Compare`. It does not verify the assembly.
+
+The [index proof](../../../lean-goose/Search.lean) locates the
+local signer in this order. A missing local key or a failed group
+calculation returns an error. The proof assumes separate ownership
+of the supplied signer objects, at most $2^{62}$ entries, the group
+premises and the 67-byte conversion. An aliased signer list requires
+a separate argument.
 
 ### Which keys a context returns
 
@@ -973,14 +990,14 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 115 translated bodies, 58 have audited proofs under the
-stated input and semantics assumptions. Fifty-five have conditional results.
+stated input and semantics assumptions. Fifty-six have conditional results.
 Seventeen need array equality alone and one needs the expansion callback
 alone. Seventeen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Twelve need all three.
+both the callback and slice conversion. Thirteen need all three.
 One requires the callback resources from `Start`. Four depend on caller I/O
 contracts. Of those, decoding also needs field equality and key
 generation needs array equality and slice conversion. Batch verification
-needs both plus expansion. The remaining two translated bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
+needs both plus expansion. Only `Context.NewSession` still lacks a body proof. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
 ## Replay

@@ -201,6 +201,8 @@ next peer slot under the equality and conversion assumptions.
 The [round proof](lean-goose/SigningRound.lean) follows both nonce
 sums, the binding hash and the challenge under the expansion, equality
 and slice conversion assumptions.
+The [context constructor proof](lean-goose/NewContext.lean) checks
+the optional sort, local signer lookup and group construction.
 The [roster proof](lean-goose/Group.lean) follows duplicate rejection,
 the ordered list digest and signed weights through key aggregation.
 The [partial signature check](lean-goose/CheckPartial.lean) covers
