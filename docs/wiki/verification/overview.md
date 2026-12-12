@@ -736,8 +736,19 @@ A zero nonce fails. Otherwise Go normalizes the nonce, computes the
 challenge and serializes the response. The final verifier sees those
 exact bytes. A failed self-check returns an all-zero signature and
 false. The proof assumes expansion at 66 and 98 bytes, fixed-array
-equality and slice conversion. Connecting this formula model to the
-group equation remains separate.
+equality and slice conversion.
+
+The [response proof](../../../lean/Response.lean) starts from two
+`evenEncoding` relations, one for the secret and one for the nonce.
+For each nonzero scalar below $n$, `even_correct` shows that the signed
+scalar generates the even point with the original $x$ coordinate.
+`num_be` proves that decoding a big-endian value recovers it when it
+fits the chosen width. Thus the verifier recovers both coordinates
+and the response scalar from their 66-byte encodings.
+`response_accepted` applies the group equation to those bytes. It
+covers every message and expansion profile. Connecting the Go
+`EvenResult` values and the split of its candidate signature to these
+inputs remains a separate step.
 
 [`wp_sign_public`](../../../lean-goose/SignPublic.lean) handles a
 list of options satisfying the [`CustomNonce` contract](../../../lean-goose/CustomNonce.lean).

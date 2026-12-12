@@ -147,7 +147,9 @@ The [key-generation proof](lean-goose/NewPrivateKey.lean) follows
 one 66-byte read, masks the first byte and checks the scalar range.
 The [Schnorr signing proof](lean-goose/Sign.lean) follows the XOR
 loop, nonce derivation, response and final verification. The
-[public wrapper](lean-goose/SignPublic.lean) handles an empty option
+[response theorem](lean/Response.lean) proves that the verifier
+accepts the two encoded halves for a valid secret and nonzero nonce.
+The [public wrapper](lean-goose/SignPublic.lean) handles an empty option
 list and repeated `CustomNonce` options. The reader, expansion, array
 equality and slice conversion assumptions are listed in the
 [proof inventory](docs/wiki/verification/coverage.md).
