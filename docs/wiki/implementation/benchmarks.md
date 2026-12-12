@@ -238,7 +238,9 @@ verification, `benchstat` reported p = 0.093. All other rows had
 p = 0.002. Allocation counts stayed the same, with zero allocations in
 the first three rows.
 
-To repeat the comparison, copy just
+To repeat the comparison on this branch, use `1a5db03` for the bit
+loops and `0e4abc3` for Montgomery. The Go sources and module files
+match the two measured revisions, respectively. Copy just
 [`BenchmarkScalar`](../../../internal/curve/mont_test.go) and its
 `testing` import into a test file in the baseline's `internal/curve`
 package. Run each command once per sample in both trees, reversing the

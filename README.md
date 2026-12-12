@@ -82,7 +82,7 @@ comparison. The [raw samples and method](docs/wiki/implementation/benchmarks.md)
 cover earlier iterations and host variation.
 
 We also compared the [Montgomery scalar arithmetic](internal/curve/mont.go)
-with the bit loops at `ef8fadc` on an M4 Max. Multiplying two scalars
+with the previous bit loops on an M4 Max. Multiplying two scalars
 modulo the group order went from 32.8 µs to 240 ns. Internal Schnorr
 signing took 11.7% less time and weighted verification of 32 signatures
 took 19.9% less. The result for a single verification was inconclusive.
