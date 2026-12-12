@@ -233,6 +233,20 @@ For every 98-byte input $b$, the returned 66 bytes equal
 $\operatorname{be}_{66}(\operatorname{num}(b) \bmod n)$. The transcript
 and expansion that supply $b$ still need their own proofs.
 
+The [reader proof](../../../lean-goose/Decode.lean) follows the two
+loads in Go's `BigEndian.Uint16` after its bounds check. The
+[limb model](../../../lean-goose/DecodeValue.lean) then reads eight
+64-bit chunks from the end of the input. After $i$ reads the input
+integer equals the value of the low limbs plus $2^{64i}$ times the
+integer in the remaining prefix. At $i=8$ the prefix holds two bytes.
+
+Why does `decode` compare the high limb with 511 and then check for
+equality with the prime? The first check rules out every value at
+least $2^{521}$. That leaves exactly one out-of-range value,
+$p=2^{521}-1$. The theorem `canonical_words` proves this equivalence
+for Lean arrays. Connecting the Go loop to the model and establishing
+the Go array equality rule remain separate obligations.
+
 The [infinity test](../../../lean-goose/Parameters.lean) proves the
 translated method returns the result of comparing Z with the zero array.
 It assumes `go.IsStrictlyComparable field.ty field`, the Go equality rule

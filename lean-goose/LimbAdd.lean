@@ -74,7 +74,7 @@ theorem sub_eq (xs ys : List w64) (c : w64) (len : xs.length = ys.length)
 
 set_option exponentiation.threshold 2048
 
-private theorem snoc (xs : List w64) (v : w64) :
+theorem snoc (xs : List w64) (v : w64) :
     valOf (xs ++ [v]) = valOf xs + W^xs.length * v.toNat := by
   induction xs with
   | nil => simp [valOf,value]

@@ -98,3 +98,8 @@ The [fixed-base loop](lean-goose/MulBase.lean) returns coordinates
 representing $kG$ for a 521-bit scalar. The [curve initializer proof](lean-goose/Initialize.lean)
 establishes the immutable table that the loop reads. Downstream packages
 still need to carry this initialization fact through their own proofs.
+
+The [field decoding model](lean-goose/DecodeValue.lean) proves that
+the nine limbs preserve the input integer and that the range checks
+accept exactly the integers below $p$. The Go decoding loop and the
+semantics of Go array equality remain open.

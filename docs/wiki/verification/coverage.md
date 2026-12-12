@@ -50,7 +50,7 @@ for the assumptions and input ranges behind the entries below.
 - `field.squares` has [`wp_field_squares`](../../../lean-goose/Squares.lean).
 - `field.inverse` has [`wp_field_inverse`](../../../lean-goose/Inverse.lean).
 - `field.bytes` has [`wp_field_bytes`](../../../lean-goose/Encode.lean).
-- Translated with proof open — `decode`.
+- `decode` has a [limb model and range criterion](../../../lean-goose/DecodeValue.lean). The translated body and Go array equality rule remain open.
 
 ### [musig.go](../../../internal/curve/musig.go)
 
