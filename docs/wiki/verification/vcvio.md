@@ -449,6 +449,49 @@ Setup supplies a tail per index. A random-XOF interpretation of either
 game requires consistent sampling and enough tail bytes for every
 probe. Neither game follows a path to a new parent.
 
+### Does a matching candidate solve the discrete log?
+
+Fix the chain code and sample the parent uniformly from the nonzero
+scalars. Given $P=dG$, the [solver](../../../lean-vcv/HardenedDLog.lean)
+can construct the parent xpub and run the simulator. It passes the
+whole compressed point to the simulator.
+
+```lean
+def solver (cc : Bytes) (setup : PublicSetup) (k : Nat) : DLogAdversary Scalar Point :=
+  fun _ p => if p = 0 then pure 0 else do
+    let result ← simulate (pack (affinePoint p),cc) setup k
+    return (result.2.getD 0 : Nat)
+```
+
+**Try it.** If the simulator reports $n-d$ instead of $d$, the two
+points have the same x coordinate. Can the candidate pass the check?
+
+<details><summary>Show why the parity bit matters</summary>
+
+No. [`exact_log`](../../../lean-vcv/HardenedDLog.lean) unpacks both
+compressed keys. Equality gives both affine coordinates, so a matching
+candidate $a$ satisfies $aG=dG$. The generator has order $n$ and the
+two scalars are canonical. Hence $a=d$. For nonzero $d$, the opposite
+point has the other parity.
+
+</details>
+
+VCVio also tests the solver on the identity. The first branch returns
+zero and always wins there. If the average success on nonzero inputs
+is $p$, including zero gives $(1+(n-1)p)/n$, which is at least $p$.
+So [`hardened_dlog`](../../../lean-vcv/HardenedDLog.lean) gives
+
+$$
+\left|\Pr_{\rm real}[B]-\Pr_{\rm sim}[B]\right|
+\leq k\frac{r}{M}+\Pr[\text{the solver returns }d].
+$$
+
+The earlier recovery bound still applies to other parent distributions.
+This specialization doesn't prove that a master key derived from a
+particular seed source has the uniform distribution.
+
+### What changes for a normal child?
+
 Now change `m/7'` to `m/7`. The xpub and index suffice to compute the
 normal tweak $t$. For a successful derivation with child scalar $z$,
 [`normal_recover_parent`](../../../lean/HardenedExtraction.lean#L252-L263)
@@ -654,6 +697,7 @@ open P521.Spec
 #check HDOracle.Multi.hardened_162
 #print axioms SchnorrAdapter.wire_euf_cma
 #print axioms HDOracle.Multi.hardened_162
+#print axioms HDOracle.Multi.hardened_dlog
 #print axioms Security.MuSig.adaptive_transcript
 #print axioms Security.MuSig.ShareFork.success_le_dlog
 #print axioms Security.MuSig.TranscriptFork.recorded_wins

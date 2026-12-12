@@ -4,6 +4,7 @@ import SchnorrMemoLog
 import SchnorrTrial
 import SchnorrMemoVerify
 import HardenedMulti
+import HardenedDLog
 import HardenedWide
 import SchnorrPhysical
 import SchnorrFrontendSplice
@@ -148,6 +149,8 @@ run_cmd do
       ``P521.Spec.Security.MuSig.TranscriptFork.recorded_wins,
       ``P521.Spec.Security.MuSig.TranscriptFork.extract_correct,
       ``P521.Spec.Security.MuSig.TranscriptFork.success_le_dlog,
+      ``P521.Spec.HDOracle.Multi.exact_log,
+      ``P521.Spec.HDOracle.Multi.hardened_dlog,
       ``P521.Spec.HDOracle.adaptive_advantage,
       ``P521.NormalizedSchnorr.complete,
       ``P521.NormalizedSchnorr.sound,

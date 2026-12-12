@@ -153,7 +153,13 @@ replacement of repeated answers.
   supplies the rest of the table and stream tail. [HardenedMulti](HardenedMulti.lean)
   extends this to a budget of `k` distinct hardened siblings under
   one parent. It charges `k * prefixLoss` plus one recovery probability
-  across the full transcript. It doesn't cover a tree of parents.
+  across the full transcript. For a uniform nonzero parent and fixed
+  chain code, [`hardened_dlog`](HardenedDLog.lean) bounds this last
+  probability by the success of a VCVio P-521 discrete-log solver.
+  Decoding the compressed parent fixes the sign of the scalar. The
+  solver returns zero on the identity, so including zero in the
+  discrete-log experiment costs no extra factor. The result covers
+  one parent and doesn't assume a seed-derived key is uniform.
 
 [SchnorrRoute](SchnorrRoute.lean) routes the real public auxiliary and
 key-bound challenge addresses to typed cells in a bounded random XOF.
