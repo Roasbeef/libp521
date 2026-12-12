@@ -18,7 +18,10 @@ Go's standard library. To verify several signatures at once, see the
 [Schnorr batch guide](docs/wiki/implementation/batch.md).
 The [VCVio walkthrough](docs/wiki/verification/vcvio.md) follows a
 Schnorr forgery attempt, a hardened child exposure and a MuSig2
-session through the ideal-oracle security proofs.
+session through the ideal-oracle security proofs. The
+[Schnorr reduction](lean-vcv/SchnorrEnd.lean) bounds the success of a
+forger with bounded signing and XOF queries in terms of the probability
+of solving a P-521 discrete logarithm.
 
 ## Proposed Bitcoin protocols
 

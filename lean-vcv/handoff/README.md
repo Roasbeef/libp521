@@ -39,11 +39,10 @@ verifier is included in `byte_forgery_or_witness`. The
 [wire budget](../SchnorrWireBudget.lean) accounts for the fresh-cell
 statistical loss through the memoized game.
 
-Next, relate the memoized game to `P521Signature.runWithSigningOracle`
-on the augmented adversary, including challenge completion and message
-freshness. Account for the nonzero-key distribution before applying
-the typed EUF-CMA bound.
-
-The checked pieces do not yet give a single end-to-end theorem. They do
-not cover malicious-co-signer MuSig2 security or multiple hardened
-HD-child exposures.
+[`memo_le_typed`](../SchnorrMemoVerify.lean) connects the memoized
+game to `P521Signature.runWithSigningOracle` and verification.
+[`wire_euf_cma`](../SchnorrEnd.lean) averages over nonzero wire keys
+and applies the typed reduction. See the
+[walkthrough](../../docs/wiki/verification/vcvio.md) for the query
+limits, losses and remaining scope, including the separate sibling
+exposure and MuSig2 share experiments.

@@ -49,8 +49,8 @@ parses into valid points and a canonical scalar, and equates the checked
 signature from a wide draw to the normalized response (or rejection on
 zero). Identity is a reserved typed value, not a wire key or nonce.
 The typed security theorem still samples keys, nonces and challenges over
-the full field, including zero. It does not identify this distribution
-with that of the complete byte-level signer.
+the full field, including zero. [SchnorrEnd](SchnorrEnd.lean) accounts
+for the difference between these draws and the wire game.
 
 [P521WideChallenge.lean](P521WideChallenge.lean) gives the exact
 one-draw total variation distance: for M = 256^98 and r = M mod n it is
@@ -74,8 +74,8 @@ replacement of repeated answers.
   replaces a miss at the actual masked-secret address by a uniform wide
   sample; `run_hit` and `run_replay` preserve a prior answer, even on
   rejection. [The signer lemma](../lean/SchnorrNonceROM.lean) uses
-  `signChecked`, including the self-check. Bounding adaptive guesses of
-  the hidden address, and composing the hop across queries, remain open.
+  `signChecked`, including the self-check. The full wire reduction below
+  handles an overlapping probe by recovering a witness.
 * [MuSigOracle](MuSigOracle.lean) proves a two-draw hop for the actual
   `start` in either message mode when neither address was seen. It also
   proves replay and preservation for a different fresh input.
@@ -103,9 +103,9 @@ replacement of repeated answers.
   identical masks still replay even if the auxiliary inputs differ.
   [SchnorrHidden](SchnorrHidden.lean) shows that a logged overlapping probe
   yields a discrete-log witness for the normalized P-521 public key using
-  only the public auxiliary inputs and raw probes. The probability
-  statement assumes the log covers flagged overlaps. It is not yet a
-  public-key-only simulation of the signing run.
+  only the public auxiliary inputs and raw probes. The local probability
+  statement takes log coverage as a premise. The complete byte game
+  proves it in [SchnorrLogCoverage](SchnorrLogCoverage.lean).
 * [MuSigInteractive](MuSigInteractive.lean) extends the nonce hop to
   adaptive begin, finish, and nonce probes, with byte-level nonce generation
   on a shared lazy cache. Its independent-on-miss replacement preserves
@@ -179,8 +179,7 @@ the final verifier. For a nonzero scalar, `byte_forgery_or_witness`
 bounds the shared-table forgery probability by one event in the split
 game. Either the forgery succeeds or the public logs yield a scalar
 for `normal (d • generator)`. The verifier key `pk` is a separate input.
-A run satisfying both counts once. This step
-does not yet supply the signing oracle to the typed adversary.
+A run satisfying both counts once.
 
 [SchnorrPhysical](SchnorrPhysical.lean) projects the reweighted raw
 table onto the scalar challenge cache and the remaining bytes.
@@ -192,6 +191,18 @@ memoized game plus `(qH + 2*qS + 1) * drawEpsilon`. This counts a
 nonce and a challenge per signing call, up to one selected cell per
 probe and one possible final challenge.
 
-The [handoff](handoff/README.md) records the original PR checkpoint.
-The remaining composition must relate the memoized signer to the
-typed signing experiment and include the key distribution loss.
+[SchnorrMemoEager](SchnorrMemoEager.lean) compares the caches and
+[SchnorrMemoLog](SchnorrMemoLog.lean) relates the signing logs. A
+message absent from the wire history is absent from the typed signing
+log, even when the adapter answered some requests from its cache.
+[`memo_le_typed`](SchnorrMemoVerify.lean) sends either the original
+forgery or the witness branch to the typed experiment.
+
+[`wire_euf_cma`](SchnorrEnd.lean) combines these steps for a uniform
+nonzero wire key and a bounded raw XOF. With wire success A, subtract
+the wide reduction loss, truncate at zero and multiply by (n-1)/n
+to account for the typed generator's additional zero scalar. Apply
+the typed bound above with qS signing queries and qH + qS + 1 hash
+queries. Both wire budgets must hold at every public key. The result
+is a success probability bound for the constructed solver. It doesn't
+bound its runtime or prove a concrete SHAKE256 instantiation secure.

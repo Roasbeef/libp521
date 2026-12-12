@@ -1,3 +1,8 @@
+import SchnorrEnd
+import SchnorrMemoEager
+import SchnorrMemoLog
+import SchnorrTrial
+import SchnorrMemoVerify
 import HardenedMulti
 import HardenedWide
 import SchnorrPhysical
@@ -34,6 +39,26 @@ import P521WideChallenge
 open Lean Elab Command in
 run_cmd do
   for name in [
+      ``P521.Spec.SchnorrAdapter.typed_average,
+      ``P521.Spec.SchnorrAdapter.wire_to_typed,
+      ``P521.Spec.SchnorrAdapter.wire_euf_cma,
+      ``P521.Spec.SchnorrAdapter.restrictHash_run,
+      ``P521.Spec.SchnorrAdapter.eager_coins,
+      ``P521.Spec.SchnorrAdapter.eager_hash,
+      ``P521.Spec.SchnorrAdapter.eager_sign,
+      ``P521.Spec.SchnorrAdapter.target_preserves,
+      ``P521.Spec.SchnorrAdapter.memo_eager_run,
+      ``P521.Spec.SchnorrAdapter.logged_bind,
+      ``P521.Spec.SchnorrAdapter.logged_pure,
+      ``P521.Spec.SchnorrAdapter.logged_left,
+      ``P521.Spec.SchnorrAdapter.logged_sign,
+      ``P521.Spec.SchnorrAdapter.logged_erase,
+      ``P521.Spec.SchnorrAdapter.memo_logged_run,
+      ``P521.Spec.SchnorrAdapter.logged_mem_bind,
+      ``P521.Spec.SchnorrAdapter.logged_coins,
+      ``P521.Spec.SchnorrAdapter.logged_hash,
+      ``P521.Spec.SchnorrAdapter.logged_covers,
+      ``P521.Spec.SchnorrAdapter.memo_le_typed,
       ``P521.Spec.HDOracle.Multi.address_injective,
       ``P521.Spec.HDOracle.Multi.solve_sound,
       ``P521.Spec.HDOracle.Multi.extract,
