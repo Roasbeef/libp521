@@ -1,7 +1,8 @@
 # libp521
 
 libp521 is an experimental Go implementation of the NIST P-521 curve
-(secp521r1) and three proposed Bitcoin protocols built on it. It uses
+(secp521r1), three proposed Bitcoin protocols and an adaptor signature
+prototype built on it. It uses
 fixed-size limbs for field, scalar and point arithmetic. The root
 module has no external Go dependencies or `math/big` dependency.
 [Lean 4](lean/Proofs.lean) specifies the arithmetic and protocols.
@@ -23,6 +24,7 @@ verified.
 | [HD derivation](docs/wiki/specs/hd.md), from BIP 32 | Expand 162 bytes and split them into a 98-byte wide tweak input and a 64-byte chain code. Preserve the parent point's parity for normal public derivation. Support private and public child paths, neutering and a provisional binary envelope specification. | Choose the final expansion primitive and text encoding. Prove the remaining Go refinement and broader related-key security. |
 | [Schnorr](docs/wiki/specs/schnorr.md), from BIP 340 | Use 66-byte x-only keys and 132-byte `(r,s)` signatures. Keep even-y normalization, masked-secret nonce generation, wide challenge reduction and randomized batch verification. | Decide whether x-only keys suit P2MR and close the concrete primitive and Go proof gaps. |
 | [MuSig2](docs/wiki/specs/musig2.md), from BIP 327 | Aggregate an ordered roster with P-521 weights. Generate two wide nonces per session. Let signers publish nonces before learning the message, then bind the message at signing. Consume a nonce after any signing attempt. | Prove unforgeability against malicious cosigners, settle the freshness rule and decide whether aggregate keys should retain parity. |
+| [Adaptor signatures](docs/wiki/specs/adaptor.md) | Use a 133-byte pre-signature with a compressed nonce and complete it to an ordinary 132-byte Schnorr signature. | Prove the new Go functions through Goose and settle the adaptor security model. |
 
 The [expansion profile](docs/wiki/specs/expansion.md) currently uses
 domain-separated SHAKE256 and wide reduction. The drafts leave
@@ -43,7 +45,7 @@ the signing flow.
 
 | Area | Established | Remaining boundary |
 |---|---|---|
-| Curve and Go bodies | Lean proves P-521 arithmetic, point operations and protocol models. Goose translates all 115 named library functions and methods. The [inventory](docs/wiki/verification/coverage.md) records 58 audited body proofs under their stated input and semantics assumptions, with 57 conditional results. | Array equality, slice conversion, SHAKE256 callback and caller I/O premises remain for some bodies. A complete end-to-end Go refinement is not yet proved. |
+| Curve and Go bodies | Lean proves P-521 arithmetic, point operations and protocol models. Goose translates all 128 named library functions and methods. The [inventory](docs/wiki/verification/coverage.md) records 58 audited body proofs under their stated input and semantics assumptions, with 57 conditional results. | The 13 new adaptor functions have no Goose proofs yet. Array equality, slice conversion, SHAKE256 callback and caller I/O premises remain for other bodies. A complete end-to-end Go refinement is not yet proved. |
 | [Schnorr](lean-vcv/SchnorrEnd.lean) | A bounded, adaptive byte-level EUF-CMA experiment reduces a fresh-message forgery to P-521 discrete log in the ideal-XOF model. It accounts for nonce masking, x-only normalization and wide-draw bias. | Concrete SHAKE256 security and a runtime bound for the reduction. |
 | [HD](lean-vcv/TreeExposure.lean) | Adaptive paths below hardened children of one master have a bound for seed guesses, wide-draw bias and P-521 discrete-log recovery. | General related-key exposure across arbitrary trees and remaining implementation premises. |
 | [MuSig2](lean-vcv/MuSigForgery.lean) | Nonce replay, session consumption and checked local shares connect to the adaptive oracle game. A signing-oracle forgery experiment requires rosters built by the draft constructor, records share releases and distinguishes ordered-roster and aggregate-key freshness. | A full malicious-cosigner unforgeability reduction. Existing [three-row extraction](lean-vcv/MuSigTranscript.lean) requires the adversary to supply suitable related transcripts. |

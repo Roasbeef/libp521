@@ -1699,8 +1699,10 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 ### Coverage totals
 
-The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 115 translated bodies, 58 have audited proofs under the
+The [inventory](coverage.md) lists all 128 named library functions and
+methods, and Goose translates all 128. The thirteen
+[adaptor functions](coverage.md#adaptorgo) have no proofs yet. Of the
+other 115 bodies, 58 have audited proofs under the
 stated input and semantics assumptions. Fifty-seven have conditional results.
 Seventeen need array equality alone and one needs the expansion callback
 alone. Seventeen need both array equality and slice conversion. Three need
@@ -1708,8 +1710,8 @@ both the callback and slice conversion. Thirteen need all three.
 One requires the callback resources from `Start`. Five depend on caller I/O
 contracts. Of those, decoding also needs field equality and key
 generation needs array equality and slice conversion. Batch verification
-and session construction need both plus expansion. Every body has a
-theorem for its stated input domain. We still need to relate the
+and session construction need both plus expansion. Every one of these
+115 bodies has a theorem for its stated input domain. We still need to relate the
 remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

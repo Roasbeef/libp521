@@ -23,6 +23,16 @@ The exported packages handle key ownership, wire formats and call order.
 For several signatures, [BatchVerify](batch.md) takes the same typed
 keys and signatures and a caller-supplied source of randomness.
 
+For a payment point, [schnorr.PreSign](../../../schnorr/presignature.go)
+takes the adaptor point as a compressed `p521.PublicKey` and returns a
+133-byte `PreSignature`. Check a received one with its Verify method
+before relying on it. Adapt takes the adaptor secret as a
+`p521.PrivateKey` and returns an ordinary `Signature`. AdaptVerified
+also takes the message, public key and adaptor point, and returns the
+signature only if the secret matches the point and Verify accepts it. Extract takes
+that signature and the adaptor point and returns the secret. The
+[adaptor draft](../specs/adaptor.md) gives the equations.
+
 ## Signing together
 
 The API follows the btcec context and session sequence. The P-521 drafts

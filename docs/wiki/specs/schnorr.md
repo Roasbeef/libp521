@@ -563,6 +563,8 @@ the group identities. [lift_recovers](../../../lean/Coordinates.lean)
 checks parity recovery for a valid point. These statements assume the
 inputs to the equations. Replay the [vectors](vectors.md) and run
 `go test -run TestOracle .` to check the public signature bytes.
+The [adaptor draft](adaptor.md) completes pre-signatures into
+signatures that this `Verify` accepts unchanged.
 
 ## Proofs
 

@@ -65,6 +65,20 @@ omit `WithMessage`. The digest first enters the signing flow at `Sign`.
 `TestPreprocessedSession` also pairs an early nonce with a peer that
 already knows the digest.
 
+## Adaptor signatures
+
+[adaptor.txt](../../../testdata/adaptor.txt) comes from
+`lean --run Vectors.lean adaptor`, which `./lean/check.sh` runs and
+compares. Secret 3 pre-signs the ASCII message `libp521` with
+auxiliary integer 4 in 32 bytes under adaptor secrets 5 and 7. The
+labels `even` and `odd` name the parity of the carried nonce point R,
+not of the adaptor point. For each, the file lists the compressed
+adaptor point, the 133-byte pre-signature, the completed 132-byte
+signature and the extracted 66-byte secret. Run
+`go test -run TestAdaptorVectors ./schnorr` to rebuild each value
+through the public API and check the completed signatures with the
+unchanged `Verify`.
+
 ## Derivation transcripts and node encodings
 
 [hd.txt](../../../testdata/hd.txt) records six fields at each node on

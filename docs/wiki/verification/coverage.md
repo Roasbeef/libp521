@@ -74,6 +74,20 @@ shared definitions. The body count stays the same.
 
 ## internal/curve
 
+### [adaptor.go](../../../internal/curve/adaptor.go)
+
+Goose translates these bodies. None has a proof yet. The
+[adaptor draft](../specs/adaptor.md) and its
+[algebraic theorems](../../../lean/AdaptorGroup.lean) are the intended
+targets.
+
+- `preSignature` has no proof.
+- `Profile.PreSign` has no proof.
+- `Profile.PreVerify` has no proof.
+- `Adapt` has no proof.
+- `Profile.AdaptVerified` has no proof.
+- `Extract` has no proof.
+
 ### [base.go](../../../internal/curve/base.go)
 
 - `signedDigit` has [`wp_signedDigit`](../../../lean-goose/SignedDigit.lean).
@@ -202,6 +216,18 @@ shared definitions. The body count stays the same.
 ### [batch.go](../../../schnorr/batch.go)
 
 - [`BatchVerify`](../../../lean-goose/PublicBatch.lean) has empty, singleton and multi-item proofs. The last assumes separate item ownership, a bounded batch, reader and expansion contracts, array equality and slice conversion.
+
+### [presignature.go](../../../schnorr/presignature.go)
+
+Goose translates these bodies. None has a proof yet.
+
+- `ParsePreSignature` has no proof.
+- `PreSignature.Serialize` has no proof.
+- `PreSign` has no proof.
+- `PreSignature.Verify` has no proof.
+- `PreSignature.Adapt` has no proof.
+- `PreSignature.AdaptVerified` has no proof.
+- `PreSignature.Extract` has no proof.
 
 ### [signature.go](../../../schnorr/signature.go)
 

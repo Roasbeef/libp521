@@ -7,7 +7,11 @@ sources: [lean-goose/Audit.lean, lean-vcv/Security.lean]
 
 # Proof catalog
 
-This is the detailed index of the Go, Lean and Goose proof steps.
+This is the detailed index of the Go, Lean and Goose proof steps for
+the original 115 named bodies. The 13 newer
+[adaptor functions](coverage.md#adaptorgo) are translated but have no
+Goose proofs yet. The [adaptor proof status](adaptor-security.md) is
+tracked separately.
 Start with the [coverage inventory](coverage.md) for the exact status of
 each translated body and the [VCVio walkthrough](vcvio.md) for the
 security games.
@@ -223,7 +227,9 @@ separately.
 The [inventory](../../../docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.
 
-Goose now [translates all 115 named library functions and methods](../../../docs/wiki/verification/coverage.md).
+The pre-adaptor work covers 115 named Go bodies. Goose now
+[translates all 128 named bodies](coverage.md), including the 13
+adaptor functions whose body proofs remain open.
 The [context proofs](../../../lean-goose/ContextKeys.lean) follow the local,
 aggregate and ordered signer keys. The [share I/O proofs](../../../lean-goose/PartialIO.lean)
 check writer errors and short writes, and show that a failed decode

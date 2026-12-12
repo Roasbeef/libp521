@@ -2,7 +2,7 @@
 def main : IO Unit := do
   let sources ← ["Spec", "Drafts", "Group", "Coordinates", "Batch",
       "HDTrace", "MasterExact", "MasterWalk", "PublicAll", "AccountPath", "HDPath", "DraftVerify", "DraftHD", "Envelope", "DraftBatch", "BatchCases", "BatchSingle", "BatchBound", "BatchMask", "DraftCount", "WireCount", "DraftShare", "DraftAttempt", "DraftRound",
-      "DraftRoster", "SessionRound", "Registration", "PairRecords"].mapM fun name =>
+      "DraftRoster", "SessionRound", "Registration", "PairRecords", "Adaptor", "AdaptorGroup"].mapM fun name =>
     IO.FS.readFile s!"{name}.lean"
   for (name,required) in [
       ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",
@@ -21,7 +21,9 @@ def main : IO Unit := do
                   "attempt_success","assembled_success",
                   "checkShare_exact","combine_exact",
                   "combine_round","checked_combination","unique_share","local_slot_result",
-                  "registration","register_rejected","registered_session"])] do
+                  "registration","register_rejected","registered_session"]),
+      ("adaptor", ["adaptorNonce","preSign","preVerify","adapt","adaptChecked","extract","adapt_scalar",
+                   "extract_scalar","presign_equation","adapt_equation","extract_equation"])] do
     let path := "../docs/wiki/specs/" ++ name ++ ".md"
     let page ← IO.FS.readFile path
     let mut displayed := ""
@@ -33,6 +35,9 @@ def main : IO Unit := do
             throw <| IO.userError s!"{path}: excerpt differs from source: {excerpt.take 60}"
         displayed := displayed ++ "\n" ++ code
       | _ => throw <| IO.userError s!"{path}: unclosed Lean block"
-    for decl in ["liftX","unpack","frame","derive","root_check","lift_recovers"] ++ required do
+    -- The adaptor draft reuses the Schnorr encodings instead of repeating them.
+    let shared := if name == "adaptor" then [] else
+      ["liftX","unpack","frame","derive","root_check","lift_recovers"]
+    for decl in shared ++ required do
       unless ["def ", "theorem "].any (fun k => displayed.contains ("\n" ++ k ++ decl ++ " ")) do
         throw <| IO.userError s!"{path}: missing {decl}"
