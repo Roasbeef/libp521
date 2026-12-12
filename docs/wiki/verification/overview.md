@@ -718,8 +718,18 @@ The caller supplies that callback's resources, a valid weight at the
 signer slot, fixed-width nonce pairs and the matching public session
 state. The public proof returns the response equation on success or
 the failure condition on error. A later combination proof also needs
-its own share of the keys and weights. Connecting peer registration to a full
-roster and distributing these permissions across calls remain open.
+its own share of the keys and weights. The [roster invariant](../../../lean-goose/Roster.lean)
+starts with the matching signer, successful nonce output and slice
+length from session construction. A successful registration preserves
+the local pair and each earlier peer slot. The new pair differs from
+all of them. A failed registration leaves the roster unchanged.
+
+When the count equals the roster length, `NonceRoster.full` identifies
+the registration count for every nonlocal slot. `sign_inputs` supplies
+the nonce widths and share index bound for an equally sized share
+slice. These are facts about the list updates in the Go proofs.
+Distributing the permissions across calls and proving a complete
+session trace remain open.
 
 ### How Go constructs a signing session
 
