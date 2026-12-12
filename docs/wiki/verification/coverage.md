@@ -30,7 +30,10 @@ shared definitions. The body count stays the same.
 | --- | --- | --- |
 | Seed and private path | [Constructor](../../../lean-goose/MasterWire.lean) and [child calls](../../../lean-goose/ChildCalls.lean) | [`master_walk`](../../../lean/MasterWalk.lean) |
 | HD master | [`wp_master_trace`](../../../lean-goose/MasterWire.lean) | [`master_exact` and `master_path`](../../../lean/MasterExact.lean) |
+| HD master with a fresh independent prefix | [Constructor trace](../../../lean-goose/MasterWire.lean) | [`master_wire_gap`](../../../lean-vcv/MasterExposure.lean) bounds tests of the encoded result, including rejection. |
 | Derive calls | [`wp_private_step` and `wp_public_step`](../../../lean-goose/ChildCalls.lean) | [`private_ready` and `public_ready`](../../../lean/HDWidth.lean) |
+| Hardened sibling replies | [Private child trace](../../../lean-goose/HDWire.lean) | [`child_reply` and `wire_hardened`](../../../lean-vcv/SiblingWire.lean) include rejection in the serialized sibling game. |
+| Paths below an exposed hardened child | [Private steps](../../../lean-goose/ChildCalls.lean) | [`walkLog_trace` and `shared_tree`](../../../lean-vcv/TreeExposure.lean) connect a traced suffix to the logged walk and bound the ideal experiment under one master. |
 | Private child | [`private_child_trace`](../../../lean-goose/HDWire.lean) | [`privateTrace_exact`](../../../lean/HDExact.lean) |
 | Watch-only account key | [`wp_neuter`](../../../lean-goose/NodePublic.lean) and [`normal_input`](../../../lean-goose/HDWire.lean) | [`account_key` and `watch_account`](../../../lean/AccountKey.lean) |
 | Normal branch after a private prefix | [Private and public traces](../../../lean-goose/ChildCalls.lean) | [`account_branches`](../../../lean/AccountPath.lean) |
@@ -58,6 +61,10 @@ shared definitions. The body count stays the same.
 | MuSig2 signing and collection with a full nonce roster | [`wp_session_sign`, `wp_session_submit`, `wp_session_final`](../../../lean-goose/SessionCalls.lean) | [Session trace](../../../lean/SessionModel.lean) |
 | Incomplete signing, late registration and retries through copies | [`wp_abort_incomplete`, `wp_abort_register`, `wp_abort_retry`, `wp_signed_retry`](../../../lean-goose/AbortedRound.lean) | [`abort_alias`, `wp_abort_submit`, `wp_abort_final`](../../../lean-goose/AbortedRound.lean) |
 | Successful MuSig2 session results | [`session_trace`](../../../lean-goose/SessionWire.lean) | [`session_exact`](../../../lean/SessionExact.lean) |
+| MuSig2 local nonce and share | [Start trace](../../../lean-goose/StartWire.lean) and [session trace](../../../lean-goose/SessionWire.lean) | [`rejected_start` and `session_replay`](../../../lean-vcv/MuSigReplayTrace.lean) use the same deterministic steps as [`play_replay`](../../../lean-vcv/MuSigReplay.lean), with different expansion profiles. |
+| MuSig2 nonce game support | [Start](../../../lean-goose/StartWire.lean) and [SHAKE256 session trace](../../../lean-goose/SessionCalls.lean) | [`session_support` and rejection lemmas](../../../lean-vcv/MuSigReach.lean) realize matching local commands from an agreeing cache. |
+| Public MuSig2 handle history | [Local session trace](../../../lean-goose/SessionWire.lean) | [`session_authorized`](../../../lean-vcv/MuSigHistory.lean) adds the local pair and share to a compatible history and leaves a spent slot. |
+| Selected share from a successful MuSig2 session | [Session trace](../../../lean-goose/SessionWire.lean) | [`Transcript.replay`](../../../lean-vcv/MuSigSession.lean) links each in-range slot to the public share equation. |
 | Successful MuSig2 combination | [`combined_inputs`](../../../lean-goose/Admission.lean) | [`combined_result`](../../../lean/DraftInputs.lean) |
 | Ordered MuSig2 inputs | [`ordered_round`](../../../lean-goose/OriginalRound.lean) | [`original_combination`](../../../lean/DraftInputs.lean) |
 | Checked MuSig2 round | [`checked_round`](../../../lean-goose/CheckedRound.lean) | [`checked_round_accepted`](../../../lean/RoundExact.lean) |

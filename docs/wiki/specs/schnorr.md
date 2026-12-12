@@ -512,6 +512,12 @@ different challenge compromises the key. Keep signing intermediates
 private and avoid secret-dependent control flow and memory accesses.
 The group equation alone gives no side-channel guarantee.
 
+For a valid signing key and a fresh uniform 98-byte nonce draw, put
+$M=256^{98}$ and $Q=\lfloor M/n\rfloor$. The probability of rejecting
+a zero nonce is exactly $(Q+1)/M$ by
+[`schnorr_reject`](../../../lean-vcv/FreshDraw.lean). Repeating the
+same nonce query reuses its answer.
+
 ## Open questions
 
 ### Do we still want x-only keys and nonces?

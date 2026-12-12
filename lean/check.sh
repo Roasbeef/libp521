@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 export LEAN_PATH="$out"
-for unit in Field Shake Spec Drafts Adaptor Arithmetic; do
+for unit in Field Shake Spec ScalarBytes SecurityTranscript WideScalar Drafts HDOracle MuSigNonceROM MuSigPrior SchnorrNonceROM Arithmetic Adaptor; do
     lean -DwarningAsError=true -o "$out/$unit.olean" "$unit.lean"
 done
 lean -DwarningAsError=true --run CheckExamples.lean

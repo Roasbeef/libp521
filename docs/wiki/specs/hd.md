@@ -733,6 +733,43 @@ The normal tweak can be computed from the public node, so disclosure
 of a child secret also exposes its parent secret. Use a hardened
 boundary where this relationship is unacceptable.
 
+For a fresh uniform 98-byte master prefix independent of the 64-byte
+chain code, assume a constructor trace for each prefix, allowing the
+profile to vary. [`master_wire_gap`](../../../lean-vcv/MasterExposure.lean)
+compares the result for a valid seed length, including rejection, with a uniform
+nonzero scalar and the same chain code. Put $M=256^{98}$ and
+$r=M\bmod n$. The probability gap for any test of that output is at
+most
+
+$$
+\frac{r(n-r)}{nM}+\frac{1}{n}.
+$$
+
+The [hardened sibling experiment](../verification/vcvio.md#what-if-the-parent-comes-from-newmaster)
+accounts for this cost once per master. It assumes a fresh master
+draw and excludes seed search and correlated master queries.
+
+The [shared-table experiment](../verification/vcvio.md#can-a-probe-read-the-master-draw)
+also lets the strategy query the master address. With a uniform
+independent secret seed of $w$ bytes and at most $q$ raw probes in
+each reference run, [`shared_hardened`](../../../lean-vcv/MasterShared.lean)
+adds at most $q/256^w$ to the bound. The allowed length range alone
+doesn't imply that a seed is uniform.
+
+The caller may also choose [paths below those children](../verification/vcvio.md#which-reads-count-as-seed-guesses)
+after seeing prior replies. In [`shared_tree`](../../../lean-vcv/TreeExposure.lean),
+$k$ counts distinct hardened first indices and $q$ bounds explicit
+probes. Once the caller knows a child's private key and chain code,
+it can derive any normal or hardened descendant. The proof keeps
+these reads in the transcript. Their labels exclude a master query,
+so they add nothing to the seed-guessing term. The first edge must
+still be hardened.
+
+For a valid seed length, [`master_reject`](../../../lean-vcv/MasterExposure.lean)
+gives the exact rejection probability $(Q+1)/M$ under the same
+independent-prefix assumption, where $Q=\lfloor M/n\rfloor$.
+The $1/n$ above accounts for excluding zero from a uniform scalar.
+
 ## Open questions
 
 * Should a future HKDF-SHA512 profile put the chain code in Extract

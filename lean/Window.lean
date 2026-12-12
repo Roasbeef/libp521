@@ -73,23 +73,23 @@ termination_by i
 
 theorem entry_correct {a : XYZ K} {p : curve.Point} (ha : represents a p)
     (i : Nat) : represents (entry a i) (i • p) := by
-  induction i using Nat.strong_induction_on with
-  | h i ih =>
-    rw [entry]
-    split
-    · subst i
-      rw [zero_smul ℕ p]
-      exact ⟨1,one_ne_zero,by simp [scale,xyz]⟩
-    split
-    · subst i
-      simpa using ha
-    have d := doubling (ih (i/2) (by omega))
-    rw [← mul_smul] at d
-    dsimp only
-    split
-    · rwa [show 2 * (i / 2) = i by omega] at d
-    · have h := addition d ha
-      rwa [← succ_nsmul,show 2 * (i / 2) + 1 = i by omega] at h
+  induction i using Nat.strong_induction_on
+  rename_i i ih
+  rw [entry]
+  split
+  · subst i
+    rw [zero_smul ℕ p]
+    exact ⟨1,one_ne_zero,by simp [scale,xyz]⟩
+  split
+  · subst i
+    simpa using ha
+  have d := doubling (ih (i/2) (by omega))
+  rw [← mul_smul] at d
+  dsimp only
+  split
+  · rwa [show 2 * (i / 2) = i by omega] at d
+  · have h := addition d ha
+    rwa [← succ_nsmul,show 2 * (i / 2) + 1 = i by omega] at h
 
 -- Underflow in the word subtraction selects exactly one nonzero slot.
 theorem lookup_bit (x i : BitVec 64) (hx : x < 16) (hi : i < 16) :

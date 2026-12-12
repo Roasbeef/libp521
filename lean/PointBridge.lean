@@ -135,23 +135,23 @@ theorem twice_correct (a : Triple) {q : curve.Point} (ha : represents a.coords q
 
 theorem row_correct (a : Triple) {q : curve.Point} (ha : represents a.coords q)
     (i : Nat) : represents (a.row i).coords (i • q) := by
-  induction i using Nat.strong_induction_on with
-  | h i ih =>
-    rw [row]
-    split
-    · subst i
-      rw [zero_smul ℕ q]
-      exact ⟨1,one_ne_zero,by simp [coords,scale,xyz]⟩
-    split
-    · subst i
-      simpa using ha
-    have d := twice_correct _ (ih (i/2) (by omega))
-    rw [← mul_smul] at d
-    dsimp only
-    split
-    · rwa [show 2 * (i / 2) = i by omega] at d
-    · have h := sum_correct _ _ d ha
-      rwa [← succ_nsmul,show 2 * (i / 2) + 1 = i by omega] at h
+  induction i using Nat.strong_induction_on
+  rename_i i ih
+  rw [row]
+  split
+  · subst i
+    rw [zero_smul ℕ q]
+    exact ⟨1,one_ne_zero,by simp [coords,scale,xyz]⟩
+  split
+  · subst i
+    simpa using ha
+  have d := twice_correct _ (ih (i/2) (by omega))
+  rw [← mul_smul] at d
+  dsimp only
+  split
+  · rwa [show 2 * (i / 2) = i by omega] at d
+  · have h := sum_correct _ _ d ha
+    rwa [← succ_nsmul,show 2 * (i / 2) + 1 = i by omega] at h
 
 theorem scanDigits_correct (a : Triple) {q : curve.Point} (ha : represents a.coords q)
     (k n : Nat) (hk : k < 2 * 16^n) : represents (a.scanDigits k n).coords (k • q) := by
