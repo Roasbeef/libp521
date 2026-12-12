@@ -30,20 +30,19 @@ Lean 4.34.1.
    typed budget `qS, qH + qS + 1` including eager completion and that
    terminal branch.
 
-## Unfinished integration
+## Integration after handoff
 
-The adjacent `.lean.txt` files preserve the in-progress physical-cache
-projection and frontend splice. They are not imported by the checked
-build. Restore them as `.lean` files in an isolated branch before editing.
-Use the public raw cache's canonical projection in `SchnorrPhysical`
-and the typed frontend translation in `SchnorrFrontendSplice` to connect
-the physical split game to the memoized game. Next, match the
-memoized/eager state to `P521Signature.runWithSigningOracle` over the
-actual adapter, keeping challenge completion and freshness in the
-relation. The final verification query and the union of forgery and witness recovery
-are now covered by `byte_forgery_or_witness`. Account for
-the fresh-cell statistical loss, the nonzero-key/identity loss, and the
-existing typed P-521 EUF-CMA bound.
+The adjacent `.lean.txt` files preserve the original drafts. The build
+now checks [SchnorrPhysical](../SchnorrPhysical.lean) and
+[SchnorrFrontendSplice](../SchnorrFrontendSplice.lean). The final
+verifier is included in `byte_forgery_or_witness`. The
+[wire budget](../SchnorrWireBudget.lean) accounts for the fresh-cell
+statistical loss through the memoized game.
+
+Next, relate the memoized game to `P521Signature.runWithSigningOracle`
+on the augmented adversary, including challenge completion and message
+freshness. Account for the nonzero-key distribution before applying
+the typed EUF-CMA bound.
 
 The checked pieces do not yet give a single end-to-end theorem. They do
 not cover malicious-co-signer MuSig2 security or multiple hardened

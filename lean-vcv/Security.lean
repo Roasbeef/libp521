@@ -1,3 +1,6 @@
+import SchnorrPhysical
+import SchnorrFrontendSplice
+import SchnorrWireBudget
 import SchnorrWireExperiment
 import SchnorrSignatureMemo
 import SchnorrLogCoverage
@@ -28,6 +31,22 @@ import P521WideChallenge
 open Lean Elab Command in
 run_cmd do
   for name in [
+      ``P521.Spec.SchnorrAdapter.canonical_law,
+      ``P521.Spec.SchnorrAdapter.canonical_of_law,
+      ``P521.Spec.SchnorrAdapter.rolePrivate_view_nonce,
+      ``P521.Spec.SchnorrAdapter.physical_canonical,
+      ``P521.Spec.SchnorrAdapter.rolePublic_view,
+      ``P521.Spec.SchnorrAdapter.physical_completed,
+      ``P521.Spec.SchnorrAdapter.roleSign_view,
+      ``P521.Spec.SchnorrAdapter.roleView_empty_law,
+      ``P521.Spec.SchnorrAdapter.role_run_view,
+      ``P521.Spec.SchnorrAdapter.role_run_memo,
+      ``P521.Spec.SchnorrAdapter.splice_frontend,
+      ``P521.Spec.SchnorrAdapter.restored_run_memo,
+      ``P521.Spec.SchnorrAdapter.byteGame_reweighted_memo,
+      ``P521.Spec.SchnorrAdapter.byteGame_lift_budget,
+      ``P521.Spec.SchnorrAdapter.byteGame_lift_tv,
+      ``P521.Spec.SchnorrAdapter.byteGame_le_memo,
       ``P521.Spec.SchnorrAdapter.privateAddr_actual,
       ``P521.Spec.SchnorrAdapter.relabel_roles_run,
       ``P521.Spec.SchnorrAdapter.memo_step_exact,

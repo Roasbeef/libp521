@@ -159,6 +159,16 @@ for `normal (d • generator)`. The verifier key `pk` is a separate input.
 A run satisfying both counts once. This step
 does not yet supply the signing oracle to the typed adversary.
 
+[SchnorrPhysical](SchnorrPhysical.lean) projects the reweighted raw
+table onto the scalar challenge cache and the remaining bytes.
+[SchnorrFrontendSplice](SchnorrFrontendSplice.lean) proves equality in
+distribution for the joint result and logs, including verification.
+For a matching nonzero signing key, [`byteGame_le_memo`](SchnorrWireBudget.lean)
+bounds shared-table success by forgery or witness recovery in the
+memoized game plus `(qH + 2*qS + 1) * drawEpsilon`. This counts a
+nonce and a challenge per signing call, up to one selected cell per
+probe and one possible final challenge.
+
 The [handoff](handoff/README.md) records the original PR checkpoint.
 The remaining composition must relate the memoized signer to the
 typed signing experiment and include the key distribution loss.
