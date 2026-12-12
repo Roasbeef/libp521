@@ -274,6 +274,21 @@ statements separately. The Go side assumes array equality. The
 67-byte parser still needs a proof of prefix handling and conversion
 from a slice to a fixed-size array.
 
+[Compression](../../../lean-goose/Compressed.lean) rejects infinity
+with 67 zero bytes and a false flag. For a finite point it first
+converts to affine coordinates. Byte zero is two plus the low bit of
+affine y. The proof separates this byte from the remaining slice
+to show that copying all 66 bytes of x preserves the prefix.
+
+[PublicKey](../../../lean-goose/PublicKey.lean) starts with a 66-byte
+scalar and the initialized generator table. It rejects zero and
+integers at least $n$. For a valid scalar $k$, the
+[group theorem](../../../lean/PointBridge.lean) uses the order of
+the generator to rule out $kG=0$ and identifies the two affine
+residues used by compression. The Go proof assumes equality for
+both named array types, `field` and `scalar`. Propagating the
+initialization fact into callers outside the curve package remains open.
+
 The [infinity test](../../../lean-goose/Parameters.lean) proves the
 translated method returns the result of comparing Z with the zero array.
 It assumes `go.IsStrictlyComparable field.ty field`, the Go equality rule
@@ -361,8 +376,8 @@ proofs say nothing about whether a parser accepts those bytes.
 
 The [inventory](coverage.md) lists all 115 named library functions and
 methods. Of the 95 translated bodies, 42 have audited proofs under the
-stated input and semantics assumptions. Seven more depend on array
-equality, and 46 have no refinement theorem yet. Another 20 remain
+stated input and semantics assumptions. Nine more depend on array
+equality, and 44 have no refinement theorem yet. Another 20 remain
 outside the translation. In particular
 we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.

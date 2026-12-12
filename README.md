@@ -108,3 +108,7 @@ still depend on the Go semantics of nine-word array equality.
 The [point lifting proof](lean-goose/Lift.lean) uses the same equality
 assumption. Its [group theorem](lean/PointBridge.lean) characterizes
 which x coordinates and parity bits yield a finite P-521 point.
+The [internal public key proof](lean-goose/PublicKey.lean) follows a
+66-byte input through scalar parsing, fixed-base multiplication and
+[compressed encoding](lean-goose/Compressed.lean). It also assumes
+Go equality for scalar arrays and starts with the initialized table.

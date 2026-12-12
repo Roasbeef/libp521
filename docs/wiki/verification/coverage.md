@@ -34,7 +34,8 @@ for the assumptions and input ranges behind the entries below.
 - `SigningGroup.Key` has [`wp_group_key`](../../../lean-goose/Parameters.lean).
 - `ValidScalar` has [`wp_ValidScalar`](../../../lean-goose/ParseScalar.lean) conditional on array equality.
 - `AddScalars` has [`wp_AddScalars`](../../../lean-goose/ParseScalar.lean) conditional on array equality.
-- Translated with proof open — `ValidPoint`, `ValidSignature`, `PublicKey`, `SigningGroup.Bind`, `AddGenerator`.
+- `PublicKey` has [`wp_PublicKey`](../../../lean-goose/PublicKey.lean) conditional on field and scalar array equality after curve initialization.
+- Translated with proof open — `ValidPoint`, `ValidSignature`, `SigningGroup.Bind`, `AddGenerator`.
 - `ReduceWide` has [`wp_ReduceWide`](../../../lean-goose/Encode.lean).
 
 ### [expand.go](../../../internal/curve/expand.go)
@@ -75,7 +76,8 @@ for the assumptions and input ranges behind the entries below.
 - `point.mul` has [`wp_point_mul`](../../../lean-goose/PointMul.lean).
 - `point.equal` has [`wp_point_equal`](../../../lean-goose/PointEqual.lean) conditional on array equality.
 - `lift` has [`wp_lift`](../../../lean-goose/Lift.lean) conditional on array equality.
-- Translated with proof open — `point.compressed`, `parsePoint`.
+- `point.compressed` has [`wp_compressed`](../../../lean-goose/Compressed.lean) conditional on array equality.
+- Translated with proof open — `parsePoint`.
 
 ### [product_generated.go](../../../internal/curve/product_generated.go)
 

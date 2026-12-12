@@ -43,7 +43,7 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         FieldMul FieldSquare Squares Inverse FieldSub \
         PointOps Element PointAdd ScalarOps PointChoose Lookup BuildRows PointMul \
         ScalarMul Wide Encode Decode DecodeValue DecodeLoop ParseScalar PointEqual Lift \
-        SignedDigit MulBase Initialize KeyBytes ChainCode SignatureBytes Audit; do
+        SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

@@ -24,7 +24,7 @@ private theorem powerEncodes (a : GoArray w64 9) (v k : Nat)
     (h : a.arr.length = 9 ∧ decodeWords a = v^(2^k)%p) :
     Encodes a (v^(2^k)%p) := Encodes.mod _ _ h
 
-private theorem lowBit (ys : List w64) (n : Nat) (h : Encodes (array.mk 9 ys) n) :
+theorem lowBit (ys : List w64) (n : Nat) (h : Encodes (array.mk 9 ys) n) :
     (W8 (uint.Z (ys[0]?.getD (W64 0) &&& W64 1))).toNat = n%2 := by
   have size : ys.length = 9 := h.len
   have eq : Limbs.valOf ys = n := h.eq

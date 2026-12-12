@@ -232,11 +232,38 @@ theorem mulBase_correct (k : Nat) (hk : k < 2^521) :
   simp at eq
   exact eq ▸ h
 
+-- A valid private key cannot reach the infinity branch of compressed.
+-- The affine residues used for the prefix and x bytes are those of kG.
+theorem publicKey_correct (k : Nat) (small : k < n) (nonzero : k ≠ 0) :
+    let a := accumulate k 105
+    a.z ≠ 0 ∧ ∃ x y : K, ∃ h : curve.Nonsingular x y,
+      k • generator = .some x y h ∧
+      (a.x*a.z^(p-2)%p,a.y*a.z^(p-2)%p) = (x.val,y.val) := by
+  intro a
+  have rep : represents a.coords (k • generator) :=
+    mulBase_correct k (Nat.lt_trans small (by decide))
+  have finite : k • generator ≠ 0 := by
+    intro eq
+    have hd := addOrderOf_dvd_iff_nsmul_eq_zero.mpr eq
+    rw [generator_order] at hd
+    exact Nat.not_dvd_of_pos_of_lt (Nat.pos_of_ne_zero nonzero) small hd
+  constructor
+  · intro zero
+    apply finite
+    apply (infinity_test rep).mp
+    simp only [coords,zero,Nat.cast_zero]
+  · cases e : k • generator with
+    | zero => exact False.elim (finite e)
+    | some x y h =>
+      rw [e] at rep
+      exact ⟨x,y,h,rfl,affine_residues a.x a.y a.z rep⟩
+
 end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.Triple.lift_correct, ``P521.Spec.Triple.equal_correct, ``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
+  for name in [``P521.Spec.Triple.publicKey_correct,
+      ``P521.Spec.Triple.lift_correct, ``P521.Spec.Triple.equal_correct, ``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
       ``P521.Spec.Triple.mul_correct, ``P521.Spec.Triple.signedRow_correct,
       ``P521.Spec.Triple.generatorPower_correct, ``P521.Spec.Triple.mulBase_correct] do
     let deps ← liftCoreM (collectAxioms name)
