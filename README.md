@@ -153,6 +153,9 @@ The [wire proof](lean-goose/SignWire.lean) relates the candidate bytes
 to a [shared signing predicate](lean/SignTrace.lean). The
 [exact result](lean/SignExact.lean) identifies successful output with
 the executable Schnorr specification and characterizes signing errors.
+The [draft proof](lean/DraftVerify.lean) connects those results to
+`signChecked` and proves that `verify` agrees with the shared
+predicate on all fixed-width inputs.
 The [public wrapper](lean-goose/SignPublic.lean) handles an empty option
 list and repeated `CustomNonce` options. The [public proofs](lean-goose/SchnorrResult.lean)
 give the shared predicates directly for the returned signature bytes

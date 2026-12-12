@@ -536,9 +536,80 @@ inputs to the equations. Replay the [vectors](vectors.md) and run
 
 ## Proofs
 
-Each block comes from the linked Lean module. The group statements
-apply to mathematical points. They do not establish that the Go or
-executable Lean byte decoders implement those points.
+Each block comes from the linked Lean module. The first two blocks
+connect the executable draft to the predicates shared with the
+[Go proofs](../../../lean-goose/SchnorrResult.lean). The builds
+check the two sides separately.
+
+<details>
+<summary>Verification agrees with the shared predicate</summary>
+
+[DraftVerify.lean](../../../lean/DraftVerify.lean) covers every
+fixed-width input. It uses [both directions of the lift proof](../../../lean/DraftLift.lean).
+
+```lean
+theorem verify_iff (sp : Profile) (pk m r s : Bytes)
+    (width : pk.size = 66) (hr : r.size = 66) (hs : s.size = 66) :
+    verify sp pk m (r ++ s) = true ↔ Triple.accepts sp pk m r s := by
+  constructor
+  · intro pass
+    cases ok : equation sp pk m (r ++ s) with
+    | none => rw [verify,ok] at pass; contradiction
+    | some t =>
+      obtain ⟨⟨key,a⟩,⟨nonce,b⟩,small⟩ := equation_inputs sp pk m r s hr hs t ok
+      exact (prepared_iff sp pk m r s hr hs key nonce a b small).mp pass
+  · intro pass
+    obtain ⟨small,key,nonce⟩ := Batch.acceptance_requires_points _ _ _ _ _ pass
+    obtain ⟨k,a⟩ := even_lift _ width key
+    obtain ⟨q,b⟩ := even_lift _ hr nonce
+    exact (prepared_iff sp pk m r s hr hs k q a b small).mpr pass
+```
+
+</details>
+
+<details>
+<summary>Signing returns the checked bytes or the same failure</summary>
+
+[DraftVerify.lean](../../../lean/DraftVerify.lean)
+
+```lean
+theorem checked_exact (sp : Profile) (sk m aux : Bytes)
+    (width : sk.size = 66) (size : aux.size = 32) :
+    signChecked sp sk m aux = Triple.signingSpec sp (num sk) m aux := by
+  unfold signChecked publicX Triple.signingSpec
+  by_cases good : num sk < n ∧ num sk ≠ 0
+  case neg =>
+    have bad : ¬ (sk.size = 66 ∧ 0 < num sk ∧ num sk < n) := by omega
+    simp only [guard,bad,good,ite_false]
+    rfl
+  have valid : 0 < num sk := Nat.pos_of_ne_zero good.2
+  simp only [width,valid,good.1,size,true_and,guard_true,pure_bind,ite_eq_left good.2]
+  let pk := be 66 (base (num sk)).x
+  let a := signed (num sk) (base (num sk)).y
+  let k := Triple.signNonce sp a pk m aux
+  change (do
+    guard (k ≠ 0)
+    guard (verify sp pk m (schnorr sp (num sk) m aux))
+    return schnorr sp (num sk) m aux) =
+      if k = 0 then none else some (schnorr sp (num sk) m aux)
+  by_cases zero : k = 0
+  · simp only [guard,ne_eq,zero,not_true_eq_false,ite_false,ite_true]
+    rfl
+  obtain ⟨r,s,hr,hs,wire,pass⟩ := oracle_signature sp (num sk) m aux good.1 good.2 zero
+  have test := (verify_iff sp pk m r s (by simp [pk,be]) hr hs).mpr pass
+  rw [wire,test,ite_eq_right zero]
+  simp only [zero,ne_eq,not_false_eq_true,guard_true,pure_bind]
+  rfl
+
+theorem trace_checked (sp : Profile) (sk m aux : Bytes) (out : Option Bytes)
+    (width : sk.size = 66) (size : aux.size = 32)
+    (trace : Triple.signTrace sp (num sk) m aux out) :
+    out = signChecked sp sk m aux := by
+  rw [checked_exact sp sk m aux width size]
+  exact Triple.signTrace_exact _ _ _ _ _ trace
+```
+
+</details>
 
 <details>
 <summary>Why lifting a valid coordinate recovers the requested point</summary>

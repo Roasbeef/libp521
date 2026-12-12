@@ -30,8 +30,8 @@ shared definitions. The body count stays the same.
 | --- | --- | --- |
 | Private child | [`private_child_trace`](../../../lean-goose/HDWire.lean) | [`privateTrace_exact`](../../../lean/HDExact.lean) |
 | Public child | [`public_child_trace`](../../../lean-goose/PublicWire.lean) | [`publicTrace_exact`](../../../lean/PublicExact.lean) |
-| Public Schnorr signing | [`wp_public_sign_trace`](../../../lean-goose/SchnorrResult.lean) | [`signTrace_exact`](../../../lean/SignExact.lean) |
-| Public Schnorr verification | [`wp_public_accepts`](../../../lean-goose/SchnorrResult.lean) | [`Triple.accepts_correct`](../../../lean/PointBridge.lean) |
+| Public Schnorr signing | [`wp_public_sign_trace`](../../../lean-goose/SchnorrResult.lean) | [`trace_checked`](../../../lean/DraftVerify.lean) |
+| Public Schnorr verification | [`wp_public_accepts`](../../../lean-goose/SchnorrResult.lean) | [`verify_iff`](../../../lean/DraftVerify.lean) and [`Triple.accepts_correct`](../../../lean/PointBridge.lean) |
 | Schnorr signing | [`signResult_trace`](../../../lean-goose/SignWire.lean) | [`signTrace_exact`](../../../lean/SignExact.lean) |
 | Batch preparation | [`prepareRow_exact`](../../../lean-goose/RowWire.lean) | [`prepare_exact`](../../../lean/RowExact.lean) |
 | Completed batch draws | [`successful_batch`](../../../lean-goose/WeightWire.lean) | [`prepared_batch_exact`](../../../lean/WeightExact.lean) |

@@ -970,6 +970,15 @@ signing error. For non-nil inputs of the expected widths,
 when the key tag is nonzero and `Triple.accepts` holds for the two
 halves of the signature. The two builds still run separately.
 
+The [checked draft](../../../lean/DraftVerify.lean) connects both
+predicates to the algorithms printed in the Schnorr proposal.
+`verify_iff` covers every 66-byte public key and pair of 66-byte
+signature halves. A failed lift or scalar check precludes acceptance.
+Both verifiers compute $sG-eP$ and require a finite point with even
+$y$ and the supplied nonce coordinate. For a 66-byte secret and
+32-byte auxiliary input, `trace_checked` equates the modeled signing
+result with `signChecked`, including failure.
+
 ### How the verifier prepares a batch row
 
 [`wp_prepareEquation`](../../../lean-goose/Prepare.lean) splits the
