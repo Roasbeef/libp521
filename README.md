@@ -157,7 +157,10 @@ equality and slice conversion assumptions are listed in the
 The [batch row proof](lean-goose/Prepare.lean) checks the response
 bound and both even point lifts before deriving the challenge.
 The [bucket proof](lean-goose/MultiScalar.lean) follows the four-bit
-digits through all 131 windows of the projective sum. The
+digits through all 131 windows of the projective sum. For terms
+representing curve points with scalars below the order, the
+[group proof](lean/BucketBridge.lean) identifies the result with
+the sum of the scalar multiples. The
 [weighted check](lean-goose/WeightedRows.lean) relates the scalar
 sum and both terms per row to the final coordinate comparison.
 The [public batch proof](lean-goose/PublicBatch.lean) tracks the

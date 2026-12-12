@@ -40,6 +40,7 @@ import Group
 import PublicBatch
 import WeightedRows
 import MultiScalar
+import Scan
 import CombineSig
 import ChildIndex
 import Derive
@@ -78,7 +79,7 @@ run_cmd do
       ``Perennial.wp_batch_many,
       ``Perennial.wp_checkBatch,
       ``Perennial.windowValue,
-      ``Perennial.wp_multiScalar,
+      ``Perennial.wp_multiScalar, ``Perennial.scanTerms_eq,
       ``Perennial.wp_combineSig_nil,
       ``Perennial.wp_combineSig_closed,
       ``Perennial.wp_combineSig,

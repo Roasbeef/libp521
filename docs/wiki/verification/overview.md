@@ -115,9 +115,18 @@ of the batch right-hand side in the abstract group. The
 [Go equation proof](#how-the-verifier-prepares-a-batch-row) covers
 each input before weighting. The [Go bucket loop](../../../lean-goose/MultiScalar.lean)
 has a separate proof over projective coordinates. The [public batch proof](../../../lean-goose/PublicBatch.lean)
-tracks the actual coefficient draws. Connecting the loop to the
-abstract group and establishing the distribution of those draws
-remain open.
+tracks the actual coefficient draws. Establishing their distribution
+and deriving the curve point hypotheses for every prepared row remain open.
+
+[`scanTerms_eq`](../../../lean-goose/Scan.lean) identifies the projective
+loop with the [shared bucket model](../../../lean/BucketModel.lean).
+[`scan_correct`](../../../lean/BucketBridge.lean) proves that the
+result represents the sum of scalar multiples for input triples
+representing curve points and scalars below $n$. The proof distinguishes
+an empty bucket from an occupied bucket whose sum is infinity. Either
+can leave the running sum at infinity. Skipping that addition preserves
+the accumulator. After $i$ windows the accumulator represents the
+abstract sum with the lowest $131-i$ digits removed from each scalar.
 
 ## Which Go functions have proofs?
 
