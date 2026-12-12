@@ -625,9 +625,22 @@ parent coordinate in 66 bytes and lifts it using the original parity.
 `child_agreement` shows that adding $tG$ produces exactly the same
 compressed bytes as multiplying the generator by $(d+t) \bmod n$.
 A missing encoding corresponds exactly to a zero child scalar. The
-theorem permits $t=0$ and starts after the split. Connecting the full
-Go transcript and chain code to the Jacobian oracle in `Spec.child`
-remains open.
+theorem permits $t=0$ and starts after the split.
+
+The [HD byte proofs](../../../lean/HDBytes.lean) use the tweak and
+chain bytes in the postconditions of `wp_derive_hardened` and
+`wp_derive_normal`. The 98-byte prefix reduces below $n$, so its
+66-byte encoding always decodes to that same scalar. For a hardened
+child, re-encoding the parent recovers its original 66 bytes.
+`hardened_child` therefore recovers the exact scalar and chain from
+`Spec.child`, including the zero scalar that Go rejects.
+
+For a normal child, `normal_child` uses the compressed parent from
+the projective model. It checks the chain bytes, the child point
+and the equivalence of a missing public encoding and an all-zero
+private encoding. Its conclusion about `Spec.child` is conditional
+on the Jacobian oracle producing the same compressed parent. This
+oracle equality and direct composition with the Go proofs remain open.
 
 The [key](../../../lean-goose/KeyBytes.lean) and
 [signature](../../../lean-goose/SignatureBytes.lean) serialization proofs

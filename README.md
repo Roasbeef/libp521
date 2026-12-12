@@ -199,6 +199,9 @@ addition and rejection paths. For a valid parent and the same tweak,
 the [point proof](lean/HDPoint.lean) shows that the public child
 matches the compressed point of the private child. A zero private
 child corresponds to infinity on the public path.
+The [HD byte proofs](lean/HDBytes.lean) relate the split to
+`Spec.child` for hardened children. The normal case still requires
+agreement with the Jacobian oracle on the parent encoding.
 The [inventory](docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.
 
