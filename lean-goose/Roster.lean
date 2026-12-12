@@ -20,6 +20,8 @@ structure NonceRoster (index count total : w64) (own : PublicNonce)
   bounds : 1 ≤ sint.Z count ∧ sint.Z count ≤ sint.Z total
   localPair : ns[sint.nat index]? = some own
   width : ∀ pair ∈ ns, pairWidth pair
+  vacant : ∀ i : w64, sint.Z count ≤ sint.Z i → sint.Z i < sint.Z total →
+    ns[sint.nat (peerSlot index i)]? = some (zero_val PublicNonce)
   accepted : ∀ i : w64, 1 ≤ sint.Z i → sint.Z i < sint.Z count →
     ∃ p, ns[sint.nat (peerSlot index i)]? = some p ∧ p ≠ own ∧
       ∀ j : w64, 1 ≤ sint.Z j → sint.Z j < sint.Z i →
@@ -44,13 +46,19 @@ theorem initial_roster (index total : w64) (own : PublicNonce)
   split at out
   · simp at out
   have good : pairWidth own := ⟨bytes _ _ out.2.1,bytes _ _ out.2.2.1⟩
-  refine ⟨⟨by simp,slot,by word,?_,?_,?_⟩,out.2.2.2⟩
+  refine ⟨⟨by simp,slot,by word,?_,?_,?_,?_⟩,out.2.2.2⟩
   · simp [show sint.nat index < sint.nat total by word]
   · intro pair mem
     rcases List.mem_or_eq_of_mem_set mem with old | eq
     · obtain ⟨_,rfl⟩ := List.mem_replicate.mp old
       exact ⟨rfl,rfl⟩
     exact eq.symm ▸ good
+  · intro i lo hi
+    have pos := peer_bounds index i total (by word) hi
+    have away : sint.nat index ≠ sint.nat (peerSlot index i) := by word
+    have inside : sint.nat (peerSlot index i) < sint.nat total := by word
+    rw [List.getElem?_set_ne away]
+    simp [inside]
   · intro i lo hi
     exfalso
     word
@@ -75,13 +83,20 @@ theorem NonceRoster.register {index count total : w64} {own : PublicNonce}
     have order := peer_distinct index i count lo hi
     have first := peer_bounds index i total lo (by omega)
     word
-  refine ⟨by simp [len],slot,by word,?_,?_,?_⟩
+  refine ⟨by simp [len],slot,by word,?_,?_,?_,?_⟩
   · rw [List.getElem?_set_ne away]
     exact h.localPair
   · intro p mem
     rcases List.mem_or_eq_of_mem_set mem with old | eq
     · exact h.width _ old
     exact eq.symm ▸ width
+  · intro i lo hi
+    have after : sint.Z count < sint.Z i := by word
+    have later := peer_bounds index i total (by omega) hi
+    have order := peer_distinct index count i bounds.1 after
+    have diff : sint.nat (peerSlot index count) ≠ sint.nat (peerSlot index i) := by word
+    rw [List.getElem?_set_ne diff]
+    exact h.vacant i (by omega) hi
   intro i lo hi
   by_cases eq : i = count
   · subst i
@@ -98,6 +113,15 @@ theorem NonceRoster.register {index count total : w64} {own : PublicNonce}
   intro j hj hj'
   rw [List.getElem?_set_ne (earlier j hj (by omega))]
   exact distinct j hj hj'
+
+-- Before the store, the peer slot still contains the zero pair
+-- allocated by NewSession, regardless of earlier rejections.
+theorem NonceRoster.next_empty {index count total : w64} {own : PublicNonce}
+    {ns : List PublicNonce} (h : NonceRoster index count total own ns)
+    (room : count ≠ total) :
+    ns[sint.nat (peerSlot index count)]? = some (zero_val PublicNonce) := by
+  have bounds := h.bounds
+  exact h.vacant count (by omega) (by word)
 
 -- Every nonlocal position in a full roster comes from one successful
 -- registration. Positions before the local signer use count j+1.

@@ -39,6 +39,7 @@ import Roster
 import CollectRoster
 import PendingRegister
 import PendingSign
+import PendingNonce
 import ShareWire
 import NewSession
 import NewContext
@@ -89,6 +90,8 @@ run_cmd do
       ``Perennial.NonceRoster.register_wire,
       ``Perennial.NonceRoster.full,
       ``Perennial.NonceRoster.sign_inputs,
+      ``Perennial.NonceRoster.next_empty, ``Perennial.wp_pending_nonce,
+      ``Perennial.wp_bound_mismatch,
       ``Perennial.signed_roster, ``Perennial.ShareRoster.submit,
       ``Perennial.ShareRoster.full, ``Perennial.ShareRoster.collected,
       ``Perennial.freeze_roster, ``Perennial.wp_sign_roster, ``Perennial.wp_collect_roster,

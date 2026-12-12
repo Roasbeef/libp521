@@ -146,8 +146,9 @@ of the batch right-hand side in the abstract group. The
 [Go equation proof](#how-the-verifier-prepares-a-batch-row) covers
 each input before weighting. The [Go bucket loop](../../../lean-goose/MultiScalar.lean)
 has a separate proof over projective coordinates. The [public batch proof](../../../lean-goose/PublicBatch.lean)
-tracks the actual coefficient draws. Establishing their distribution
-and deriving the curve point hypotheses for every prepared row remain open.
+tracks the actual coefficient draws. The [row proof](../../../lean/RowExact.lean)
+derives the curve point hypotheses. Establishing the distribution of
+the draws remains open.
 
 [`scanTerms_eq`](../../../lean-goose/Scan.lean) identifies the projective
 loop with the [shared bucket model](../../../lean/BucketModel.lean).
@@ -731,8 +732,9 @@ shows that the selected index lies in the roster and skips the local
 slot. `peer_distinct` shows the selected indices increase strictly.
 The [nonce proof](../../../lean-goose/PublicNonce.lean) assumes the
 local slot contains two 67-byte commitments. It returns their 134 bytes
-in order and preserves the roster. The constructor still needs to establish
-that this slot contains the pair returned by `Start`.
+in order and preserves the roster. [`wp_pending_nonce`](../../../lean-goose/PendingNonce.lean)
+uses the local slot established by the constructor and preserved by
+registration. Reading the public pair leaves the callback available.
 
 ### Registering a peer nonce
 
@@ -758,9 +760,10 @@ the list and count.
 
 Success writes exactly one pair at the peer index and increments the
 count. The returned flag says whether that increment filled the roster.
-This theorem describes a single transition. The constructor and the
-sequence of registrations must still establish that every target slot
-was vacant. The [three-signer test](../../../protocols_test.go) checks
+[`NonceRoster.next_empty`](../../../lean-goose/Roster.lean) proves that
+before each successful store the destination holds the zero pair.
+Session construction initializes every future peer slot. The strict
+ordering of the peer indices keeps later slots untouched. The [three-signer test](../../../protocols_test.go) checks
 both malformed prefixes, duplicate registration and a full roster
 before completing a signature.
 
@@ -779,6 +782,11 @@ They assume serialized access and ownership of the session and round.
   `wp_sign_ready` handles both possible callback outcomes. Failure
   preserves the shares. Success binds a copy of the message, writes
   the local response and sets the share count to one.
+
+[`wp_bound_mismatch`](../../../lean-goose/PendingNonce.lean) covers a
+full pending roster and a message different from the one fixed before
+nonce generation. The callback fails and leaves the response slots
+untouched. A second attempt takes the consumed branch.
 
 On every returning path the round has a nil callback. For callers
 that know the result in advance, `wp_sign_ready` takes `FinishOnce`.
@@ -1247,7 +1255,10 @@ Goose checks for array assignments whose source and destination might
 partially overlap. It rejected the direct writes to the roster in
 `NewContext` and the peer slot in `CombineSig`. Each now reads the
 source into a local array before writing the destination. This keeps
-the overlap check enabled. Both methods still need proofs.
+the overlap check enabled. The proofs for
+[`NewContext`](../../../lean-goose/NewContext.lean) and
+[`CombineSig`](../../../lean-goose/CombineSig.lean) follow those local
+copies.
 
 With Go 1.27.3 on an Apple M4 Max, `go tool objdump` showed an extra
 stack copy at each site. We compared the [same benchmarks](../../../schnorr/musig2/copy_test.go)

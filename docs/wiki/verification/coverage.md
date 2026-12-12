@@ -20,6 +20,25 @@ the named theorems. It cannot discharge hypotheses in their statements.
 See the [proof boundaries](overview.md#which-go-functions-have-proofs)
 for the assumptions and input ranges behind the entries below.
 
+## How the results connect
+
+These links follow the results of the body proofs into the protocol
+models. The Goose and mathlib builds check separate implications over
+shared definitions. The body count stays the same.
+
+| Operation | Go result | Model or session theorem |
+| --- | --- | --- |
+| Private child | [`private_child_trace`](../../../lean-goose/HDWire.lean) | [`privateTrace_exact`](../../../lean/HDExact.lean) |
+| Public child | [`public_child_trace`](../../../lean-goose/PublicWire.lean) | [`publicTrace_exact`](../../../lean/PublicExact.lean) |
+| Schnorr signing | [`signResult_trace`](../../../lean-goose/SignWire.lean) | [`signTrace_exact`](../../../lean/SignExact.lean) |
+| Batch preparation | [`prepareRow_exact`](../../../lean-goose/RowWire.lean) | [`prepare_exact`](../../../lean/RowExact.lean) |
+| Completed batch draws | [`successful_batch`](../../../lean-goose/WeightWire.lean) | [`prepared_batch_exact`](../../../lean/WeightExact.lean) |
+| Session construction | [`context_roster`](../../../lean-goose/ContextRoster.lean) | [`new_round_roster`](../../../lean-goose/OpenRound.lean) |
+| Nonce registration | [`wp_register_pending`](../../../lean-goose/PendingRegister.lean) | [`NonceRoster.next_empty`](../../../lean-goose/Roster.lean) |
+| Message-bound signing | [`wp_sign_pending`](../../../lean-goose/PendingSign.lean) | [`wp_bound_mismatch`](../../../lean-goose/PendingNonce.lean) |
+| Share verification | [`checked_share_points`](../../../lean-goose/ShareWire.lean) | [`decoded_share`](../../../lean/ShareExact.lean) |
+| Share collection | [`wp_collect_roster`](../../../lean-goose/CollectRoster.lean) | [`ShareRoster.full`](../../../lean-goose/ShareRoster.lean) |
+
 ## internal/curve
 
 ### [base.go](../../../internal/curve/base.go)

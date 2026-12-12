@@ -236,6 +236,10 @@ checks both commitments, rejects a duplicate pair and updates the
 next peer slot under the equality and conversion assumptions.
 The [roster invariant](lean-goose/Roster.lean) shows that successful
 registrations preserve earlier pairs and skip the local signer.
+Each later peer slot stays empty until its turn. The
+[pending session proof](lean-goose/PendingNonce.lean) follows the
+original local commitments through publication and shows that signing
+a conflicting message consumes a message-bound nonce pair.
 The [share invariant](lean-goose/ShareRoster.lean) follows responses
 in peer order. The [signing](lean-goose/SignRoster.lean) and
 [collection](lean-goose/CollectRoster.lean) proofs retain read access
