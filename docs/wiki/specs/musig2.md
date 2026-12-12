@@ -777,7 +777,63 @@ nonce games, even when the caller interleaves sessions. The proof
 distinguishes handles. It does not require different sessions to
 produce distinct nonce points.
 
+### Which signatures count as fresh?
+
+In the [signing game](../verification/vcvio.md#when-do-the-freshness-rules-disagree),
+a release occurs when the signer returns a share for the message.
+Publishing a nonce pair or rejecting a request doesn't count. We can
+exclude signatures on the same message for the exact ordered roster
+or for any roster with the same x-only aggregate key.
+
+Let $O$ and $A$ denote wins under those two rules, respectively. Let
+$C$ denote a release for this message on a different roster with the
+same aggregate key. The [Lean proof](../../../lean-vcv/MuSigScope.lean)
+accounts for the difference without assuming a collision bound.
+
+$$
+\Pr[O] = \Pr[A] + \Pr[O \land C].
+$$
+
+```lean
+def Target.CrossRelease (goal : Target) (sp : Profile) (a : Strategy)
+    (history : List Reply) : Prop :=
+  ∃ g t, roster sp goal.keys = some g ∧ roster sp t.keys = some t ∧
+    g.keys ≠ t.keys ∧ g.pk = t.pk ∧ Released a history t goal.message
+```
+
+The [live signer](../../../lean-vcv/MuSigLive.lean) reads the same
+challenge table as the player and verifier. For $u$ commands, at most
+$q$ challenge queries per command and $v$ at output, we allow
+$L=u(q+1)+v+1$ reads. The extra read per command covers Sign and the
+last read covers verification.
+
+Fix the signing key, nonce sampler, freshness rule and bounded player.
+Let $p$ be this player's win probability when a new challenge address gets
+98 independent uniform bytes reduced modulo $n$. Only the resulting
+scalar is visible through this interface. Let $\delta$ be the
+[one-draw distance](../verification/vcvio.md#where-the-wide-reduction-costs-probability).
+With $e=\max(0,p-L\delta)$, the [uniform replay fork](../verification/vcvio.md#what-does-a-replay-fork-recover)
+returns two accepting traces and the aggregate scalar with probability
+at least
+
+$$
+e\max\left(0,\frac{e}{L}-\frac{1}{n}\right).
+$$
+
+[`averaged_bound`](../verification/vcvio.md#what-if-we-draw-the-key-and-player-first)
+also gives this bound for the mean win probability over signing keys
+and player choices with a common budget. The two traces keep the
+same setup, message, aggregate key and nonce, with distinct challenges.
+
+The signer still knows its private key. Simulating it from the public
+key, exposing arbitrary XOF prefixes and isolating the individual
+signer's scalar remain open.
+
 ## Open questions
+
+Which freshness rule should the draft require? Applications can
+authenticate an ordered signer list, while the final Schnorr verifier
+sees only the aggregate key.
 
 ### Should the aggregate preserve parity?
 
@@ -1357,6 +1413,59 @@ theorem registered_session (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Byt
   have replay := registration _ _ _ _ _ _ signed
   rw [same.1,same.2,own] at replay
   exact ⟨t,init,own,replay.1,replay.2,signed,final⟩
+```
+
+</details>
+
+<details>
+<summary>Why do the two freshness probabilities differ?</summary>
+
+In [MuSigScope.lean](../../../lean-vcv/MuSigScope.lean), both rules
+inspect the same public history. Split ordered wins on whether the
+aggregate rule also accepts. In the remaining branch, recover the
+release on the other roster.
+
+```lean
+theorem ordered_split (sp : Profile) (nonce : NonceAlgorithm)
+    (game : nonce = run ∨ nonce = fresh) (adv : Opponent sp) (steps : Nat) :
+    advantage sp nonce .ordered adv steps = advantage sp nonce .aggregate adv steps +
+      Pr{let v ← observe sp nonce adv steps}[v.wins .ordered ∧ v.cross] := by
+  rw [advantage_eq_observe,advantage_eq_observe,
+    prEvent_eq_prEvent_and_add_prEvent_and_not _ _ (fun v => v.wins .aggregate)]
+  refine congrArg₂ (· + ·) ?_ ?_
+  · apply prEvent_congr_of_support
+    intro v mem
+    exact ⟨And.right,fun win => ⟨Target.Wins.ordered win (observe_authorized game mem),win⟩⟩
+  · apply prEvent_congr_of_support
+    intro v mem
+    exact and_congr_right fun win => (Target.Wins.cross_iff win (observe_authorized game mem)).symm
+```
+
+</details>
+
+
+<details>
+<summary>How does wide reduction affect the replay bound?</summary>
+
+[`wide_gap`](../../../lean-vcv/MuSigWide.lean) charges the first
+run for replacing reduced challenges with uniform scalars.
+`live_bound` then applies the replay bound to the uniform game.
+
+```lean
+theorem wide_live_bound (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
+    (a : Player sp) (steps q qOut : Nat) (budget : a.bounded q qOut) :
+    let p := program nonce sp d scope a steps
+    let queries := steps*(q+1)+qOut
+    let ε := Pr{let b ← wideGame p}[b = true] - ↑(queries+1) * drawEpsilon
+    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+      Pr{let result ← replay (wrap p) queries}[success result ∧
+        ∃ x y, result = some (x,y) ∧ recorded nonce sp d scope a steps x ∧
+          recorded nonce sp d scope a steps y] := by
+  intro p queries ε
+  have le : ε ≤ Pr{let x ← main (wrap p)}[x.verified = true] :=
+    tsub_le_iff_right.mpr (wide_gap p queries (program_cost _ _ _ _ _ _ _ _ budget))
+  exact (mul_le_mul' le (tsub_le_tsub_right (ENNReal.div_le_div_right le _) _)).trans
+    (live_bound nonce sp d scope a steps q qOut budget)
 ```
 
 </details>
