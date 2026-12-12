@@ -11,7 +11,8 @@ initializer and contribute no named Go declarations to the count.
 The [replay procedure](overview.md#replay) regenerates the
 [curve](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean),
 [root key](../../../lean-goose/Code/github_com/roasbeef/libp521.lean),
-[Schnorr](../../../lean-goose/Code/github_com/roasbeef/libp521/schnorr.lean)
+[Schnorr](../../../lean-goose/Code/github_com/roasbeef/libp521/schnorr.lean),
+[MuSig2](../../../lean-goose/Code/github_com/roasbeef/libp521/schnorr/musig2.lean)
 and [HD](../../../lean-goose/Code/github_com/roasbeef/libp521/bip32.lean)
 snapshots. The [axiom audit](../../../lean-goose/Audit.lean) checks
 the named theorems. It cannot discharge hypotheses in their statements.
@@ -65,7 +66,7 @@ for the assumptions and input ranges behind the entries below.
 
 - `partial` has [`wp_partial`](../../../lean-goose/Partial.lean) for canonical scalar inputs and a parity bit.
 - Translated with proof open — `Profile.Group`, `SigningGroup.session`, `SigningGroup.checkPartial`, `SigningGroup.Combine`.
-- Outside the translation — `SigningGroup.Start`.
+- Translated with proof open — `SigningGroup.Start`, including the returned signing closure.
 
 ### [point.go](../../../internal/curve/point.go)
 
@@ -151,14 +152,20 @@ for the assumptions and input ranges behind the entries below.
 - `SerializePubKey` has [`wp_serialize_x_nil` and `wp_serialize_x`](../../../lean-goose/XOnly.lean) for nil and readable keys.
 - `ParsePubKey` and `ParseSignature` have [`wp_parseX` and `wp_parseSignature`](../../../lean-goose/ParseKeys.lean) conditional on array equality and slice conversion. The separate length error proofs need neither.
 - `Signature.Verify` has [`wp_public_verify`](../../../lean-goose/VerifyPublic.lean) conditional on expansion, slice conversion and array equality, with separate proofs for nil signatures and keys.
-- Translated with proof open — `CustomNonce`, `Sign`.
+- `CustomNonce` has [`wp_customNonce`](../../../lean-goose/CustomNonce.lean) for the returned option and its repeated application.
+- Translated with proof open — `Sign`.
 
 ## schnorr/musig2
 
 ### [context.go](../../../schnorr/musig2/context.go)
 
-- Outside the translation — `WithKnownSigners`, `NewContext`, `Context.CombinedKey`, `Context.PubKey`, `Context.SigningKeys`, `Context.NumRegisteredSigners`.
+- `WithKnownSigners` has [`wp_known_signers`](../../../lean-goose/SessionOptions.lean) for the captured slice header.
+- `Context.NumRegisteredSigners` has [`wp_num_signers`](../../../lean-goose/SessionRead.lean).
+- Translated with proof open — `NewContext`, `Context.CombinedKey`, `Context.PubKey`, `Context.SigningKeys`.
 
 ### [session.go](../../../schnorr/musig2/session.go)
 
-- Outside the translation — `PartialSignature.Encode`, `PartialSignature.Decode`, `WithMessage`, `WithNonceReader`, `Context.NewSession`, `Session.PublicNonce`, `Session.NumRegisteredNonces`, `Session.peer`, `Session.RegisterPubNonce`, `Session.Sign`, `Session.CombineSig`, `Session.FinalSig`.
+- `WithMessage` and `WithNonceReader` have [`wp_with_message` and `wp_nonce_reader`](../../../lean-goose/SessionOptions.lean).
+- `Session.PublicNonce` has [`wp_public_nonce`](../../../lean-goose/PublicNonce.lean) for an occupied local slot.
+- `Session.NumRegisteredNonces`, `Session.peer` and `Session.FinalSig` have [`wp_num_nonces`, `wp_peer` and `wp_final_sig`](../../../lean-goose/SessionRead.lean). The same file proves `peer_bounds` and `peer_distinct`.
+- Translated with proof open — `PartialSignature.Encode`, `PartialSignature.Decode`, `Context.NewSession`, `Session.RegisterPubNonce`, `Session.Sign`, `Session.CombineSig`.

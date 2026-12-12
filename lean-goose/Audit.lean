@@ -23,11 +23,20 @@ import Verify
 import VerifyPublic
 import NodePublic
 import Master
+import CustomNonce
+import SessionRead
+import SessionOptions
+import PublicNonce
 import Lean
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``Perennial.wp_point_mul, ``Perennial.wp_point_add, ``Perennial.wp_point_double,
+  for name in [``Perennial.wp_customNonce, ``Perennial.wp_known_signers,
+      ``Perennial.wp_nonce_reader, ``Perennial.wp_with_message,
+      ``Perennial.wp_num_signers, ``Perennial.wp_final_sig, ``Perennial.wp_num_nonces,
+      ``Perennial.peer_bounds, ``Perennial.peer_distinct, ``Perennial.wp_peer,
+      ``Perennial.wp_public_nonce,
+      ``Perennial.wp_point_mul, ``Perennial.wp_point_add, ``Perennial.wp_point_double,
       ``Perennial.wp_field_mul, ``Perennial.wp_field_square,
       ``Perennial.wp_field_squares, ``Perennial.wp_field_inverse,
       ``Perennial.wp_point_affine, ``Perennial.rows_eq, ``Perennial.squareWords_eq,

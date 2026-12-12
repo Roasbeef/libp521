@@ -125,7 +125,7 @@ signature equality. Those comparisons and the [HD key type check](lean-goose/Nod
 still assume Go equality for fixed-size byte arrays.
 The [HD constructor proof](lean-goose/PrivateNode.lean) covers the
 zero scalar error and the layout of a private node. For `NewMaster`,
-the proof currently covers only invalid seed lengths.
+this file also proves the two seed length errors.
 
 The [framing proof](lean-goose/Frame.lean) connects the Go length prefix
 and payload to one field in the [Lean transcript](lean/Spec.lean).
@@ -165,3 +165,10 @@ cover neutering and extraction of both key types. The SHAKE256 output,
 array equality and slice conversion remain assumptions. The
 [inventory](docs/wiki/verification/coverage.md) tracks these separately
 from open work such as child derivation.
+
+Goose now [translates all 115 named library functions and methods](docs/wiki/verification/coverage.md).
+The [MuSig2 session proofs](lean-goose/SessionRead.lean) cover peer
+indexing, nonce counts and the final signature pointer. The
+[nonce encoding proof](lean-goose/PublicNonce.lean) checks the two
+67-byte commitments appear in order. Session transitions and one-time
+nonce consumption remain open.

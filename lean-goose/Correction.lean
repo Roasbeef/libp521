@@ -1,3 +1,4 @@
+import Perennial.Proof.sync.atomic.Base
 import Perennial.Proof.math.bits.Base
 import Perennial.Proof.encoding.binary.Base
 import Field

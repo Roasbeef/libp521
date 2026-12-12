@@ -52,7 +52,8 @@ func NewContext(key *p521.PrivateKey, shouldSort bool,
 			return nil, errors.New("missing signer")
 		}
 
-		keys[i] = [67]byte(k.SerializeCompressed())
+		compressed := [67]byte(k.SerializeCompressed())
+		keys[i] = compressed
 	}
 
 	if shouldSort {

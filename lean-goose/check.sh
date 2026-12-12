@@ -14,11 +14,12 @@ cmp lean-toolchain "$root/lean/lean-toolchain"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 go build -o "$out/" ./goose/cmd/goose ./goose/cmd/proofgen
-lake build Perennial.Proof.math.bits.Mul64 Perennial.Proof.math.bits.Link Perennial.Proof.encoding.binary.Results Perennial.Proof.errors.Base Perennial.Proof.io.Link
+lake build Perennial.Proof.math.bits.Mul64 Perennial.Proof.math.bits.Link Perennial.Proof.encoding.binary.Results Perennial.Proof.errors.Base Perennial.Proof.io.Link \
+    Perennial.Proof.sync.atomic.Link Perennial.Proof.bytes.Base Perennial.Proof.slices.Base
 deps=$(lake env printenv LEAN_PATH)
 export LEAN_PATH="$out:$deps"
 base=github_com/roasbeef/libp521
-packages="$base/internal/curve $base $base/bip32 $base/schnorr"
+packages="$base/internal/curve $base $base/bip32 $base/schnorr $base/schnorr/musig2"
 # Only the Go interface is needed for the external hash. There are no
 # local proofs of SHA-3 streaming types or the standard library body.
 "$out/goose" -out "$out/Code" -configdir "$root/lean-goose/Code" \
@@ -26,7 +27,7 @@ packages="$base/internal/curve $base $base/bip32 $base/schnorr"
 cmp "$root/lean-goose/Code/crypto/sha3.lean" "$out/Code/crypto/sha3.lean"
 translate() {
     "$out/$1" -out "$out/$2" -configdir "$root/lean-goose/Code" \
-        -dir "$root" -lean-root crypto/sha3= -lean-root github.com/roasbeef/libp521= ./internal/curve . ./bip32 ./schnorr
+        -dir "$root" -lean-root crypto/sha3= -lean-root github.com/roasbeef/libp521= ./internal/curve . ./bip32 ./schnorr ./schnorr/musig2
     for pkg in $packages; do
         cmp "$root/lean-goose/$2/$pkg.lean" "$out/$2/$pkg.lean"
     done
@@ -53,7 +54,8 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         ScalarMul Wide Encode Decode DecodeValue DecodeLoop ParseScalar PointEqual Lift \
         SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes \
         KeyInit KeyMethods NodeKind PrivateNode Frame Expand BindMessage Partial EvenKey Signature \
-        XOnly HashScalar Split ParsePoint Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master Audit; do
+        XOnly HashScalar Split ParsePoint Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master \
+        CustomNonce SessionRead SessionOptions PublicNonce Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

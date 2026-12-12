@@ -113,14 +113,15 @@ the random reader model remain open.
 ## Which Go functions have proofs?
 
 [Goose](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean)
-translates 69 of the 70 functions and methods in `internal/curve`.
-The MuSig2 signer constructor that owns the atomic consumption flag
-remains outside the snapshot.
+translates all 70 functions and methods in `internal/curve`, including
+`SigningGroup.Start` and the closure that consumes the signing nonce.
 The [root keys](../../../lean-goose/Code/github_com/roasbeef/libp521.lean),
 [bip32](../../../lean-goose/Code/github_com/roasbeef/libp521/bip32.lean)
 and [schnorr](../../../lean-goose/Code/github_com/roasbeef/libp521/schnorr.lean)
 snapshots contain all 8, 10 and 9 named functions and methods respectively.
-The public MuSig2 package is outside the translation.
+The [MuSig2 snapshot](../../../lean-goose/Code/github_com/roasbeef/libp521/schnorr/musig2.lean)
+contains all 18 functions and methods in the package, including
+unexported helpers.
 
 The [SHA-3 interface](../../../lean-goose/Code/crypto/sha3.lean)
 gives Goose the function identifier for `crypto/sha3.SumSHAKE256`.
@@ -381,8 +382,8 @@ produces the next base. [`generatorPower_correct`](../../../lean/PointBridge.lea
 shows that row $i$ starts at $32^i G$.
 
 [Initialize.lean](../../../lean-goose/Initialize.lean) proves the
-translated curve initializer with Perennial's linked `math/bits` and
-`encoding/binary` initializers. The external SHA-3 package initializer
+translated curve initializer with Perennial's linked `math/bits`,
+`sync/atomic` and `encoding/binary` initializers. The external SHA-3 package initializer
 has a separate contract, `SHA3InitSpec`. It must preserve initialization
 ownership and return the package predicate. This is an assumption in
 the curve, root, HD and Schnorr initialization proofs. Once all imports finish,
@@ -392,7 +393,7 @@ ownership of the pointer and table into persistent read permissions.
 A later call to the initializer recovers the same predicate, `curveReady`.
 
 The theorem assumes Perennial's initialization token and a package map
-that assigns `curveReady` to the curve package and satisfies the three
+that assigns `curveReady` to the curve package and satisfies the four
 import contracts. The ordinary arithmetic predicate alone does
 not authorize table reads. The existing `GetIsPkgInitProp` instance
 for the curve names the weaker predicate. Callers that use `mulBase`
@@ -578,15 +579,66 @@ capacity 66, 67 and 132 for private keys, compressed keys and signatures
 respectively. These value receivers also serialize zero values. The
 proofs say nothing about whether a parser accepts those bytes.
 
+### MuSig2 session state
+
+These proofs start with the MuSig2 package initialized. The
+`KeyInit` proofs above reach Schnorr. Proving the additional initialization
+step for MuSig2 is separate from proving its methods.
+
+The [option proofs](../../../lean-goose/SessionOptions.lean) distinguish
+what each closure captures. `WithKnownSigners` keeps a slice header.
+`WithMessage` keeps the address of a private 32-byte copy and preserves
+the reader. `WithNonceReader` preserves the message pointer. In Schnorr,
+[`CustomNonce`](../../../lean-goose/CustomNonce.lean) copies its 32 bytes
+on each application. None of these proofs establishes freshness.
+
+The [session reads](../../../lean-goose/SessionRead.lean) return ownership
+of both the session and its shared round. `FinalSig` reads a pointer.
+Validating the signature it points to requires the combination proof.
+For a count starting at one and below the roster length, `peer_bounds`
+shows that the selected index lies in the roster and skips the local
+slot. `peer_distinct` shows the selected indices increase strictly.
+The [nonce proof](../../../lean-goose/PublicNonce.lean) assumes the
+local slot contains two 67-byte commitments. It returns their 134 bytes
+in order and preserves the roster. Proving that the constructor fills
+the slot and that signing consumes the nonce exactly once remains open.
+
+### Array copies in MuSig2
+
+Goose checks for array assignments whose source and destination might
+partially overlap. It rejected the direct writes to the roster in
+`NewContext` and the peer slot in `CombineSig`. Each now reads the
+source into a local array before writing the destination. This keeps
+the overlap check enabled. Both methods still need proofs.
+
+With Go 1.27.3 on an Apple M4 Max, `go tool objdump` showed an extra
+stack copy at each site. We compared the [same benchmarks](../../../schnorr/musig2/copy_test.go)
+on the original Go sources at `814fcb1` and with the two locals.
+These are medians of eight 300 ms runs with one logical processor,
+alternating which binary ran first.
+
+| Three-signer operation | Direct assignment | Local array | Allocations in either version |
+| --- | ---: | ---: | ---: |
+| Create and sort the roster, then aggregate keys | 2.51 ms | 2.54 ms | 31 |
+| Register the first peer response | 2.55 ns | 3.80 ns | 0 |
+
+The context timings overlap. The intermediate response costs about
+1.25 ns more. This measurement excludes the last response, which
+triggers group verification. Run the benchmarks with
+
+```sh
+go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime 300ms
+```
+
+### Coverage totals
+
 The [inventory](coverage.md) lists all 115 named library functions and
-methods. Of the 96 translated bodies, 49 have audited proofs under the
+methods. Of the 115 translated bodies, 58 have audited proofs under the
 stated input and semantics assumptions. Thirty-four have conditional results.
 Fourteen need array equality alone and one needs the expansion callback
 alone. Thirteen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Three need all three. The remaining 13 translated
-bodies lack a proof for all inputs. Another 19 remain outside the
-translation. In particular
-we still need to relate the remaining array loops to the arithmetic, and the
+both the callback and slice conversion. Three need all three. The remaining 23 translated
+bodies lack a proof for all inputs. In particular, we still need to relate the remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 
 ## Replay

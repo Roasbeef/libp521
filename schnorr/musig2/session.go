@@ -192,7 +192,8 @@ func (s *Session) CombineSig(p *PartialSignature) (bool, error) {
 		return false, errors.New("unexpected partial signature")
 	}
 
-	s.shares[s.peer(s.numShares)] = p.z
+	response := p.z
+	s.shares[s.peer(s.numShares)] = response
 	s.numShares++
 	if s.numShares < len(s.shares) {
 		return false, nil

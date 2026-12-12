@@ -1,3 +1,4 @@
+import Perennial.Proof.sync.atomic.Link
 import MulBase
 import Perennial.Proof.math.bits.Link
 import Perennial.Proof.encoding.binary.Link
@@ -43,7 +44,8 @@ theorem wp_shakeProfile :
 theorem wp_curve_init (get : GoString → IProp GF)
     (h : get pkg_id.github_com.roasbeef.libp521.internal.curve = curveReady)
     (hb : GetIsPkgInitProp pkg_id.encoding.binary get)
-    (hm : GetIsPkgInitProp pkg_id.math.bits get) (sha : SHA3InitSpec get) :
+    (hm : GetIsPkgInitProp pkg_id.math.bits get)
+    (ha : GetIsPkgInitProp pkg_id.sync.atomic get) (sha : SHA3InitSpec get) :
     {{ ownInitializing get }}
       (App (Val github_com.roasbeef.libp521.internal.curve.initialize') (Val #()))
     {{ RET #(); ownInitializing get ∗ curveReady }} := by
@@ -54,6 +56,7 @@ theorem wp_curve_init (get : GoString → IProp GF)
   wp_auto
   wp_apply wp_GlobalAlloc (V := Loc) generatorRows
     (go.PointerType (go.ArrayType 105 (go.ArrayType 16 point.ty))) as glob
+  wp_apply sync.atomic.wp_initialize' _ ha $$ Hown as ⟨Hown,#atomic⟩
   wp_apply math.bits.wp_initialize' _ hm $$ Hown as ⟨Hown,#bits⟩
   wp_apply encoding.binary.wp_initialize' _ hb $$ Hown as ⟨Hown,#binary⟩
   unfold SHA3InitSpec at sha
