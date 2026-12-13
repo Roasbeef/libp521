@@ -42,8 +42,7 @@ theorem wp_prepareEquation (pr : github_com.roasbeef.libp521.internal.curve.Prof
     (pk sig : List w8) (hp : pk.length = 66) (len : sig.length = 132)
     (msg : GoSlice) (m : List w8)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98)
+    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ curveReady (GF := GF) ∗ msg ↦* m }}
       (App (App (App (Val (pr @!! github_com.roasbeef.libp521.internal.curve.Profile.ty @!! go!"PrepareEquation"))
@@ -118,7 +117,7 @@ theorem wp_prepareEquation (pr : github_com.roasbeef.libp521.internal.curve.Prof
   wp_auto
   wp_method_call
   wp_auto
-  wp_apply wp_challenge pr sp _ pk ln hp msg m hid primitive convert98
+  wp_apply wp_challenge pr sp _ pk ln hp msg m hid primitive convert66
     $$ [$message] as %e ⟨message,%he⟩
   iapply HΦ
   iframe

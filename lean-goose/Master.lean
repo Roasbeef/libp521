@@ -21,9 +21,9 @@ variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.bip32.A
 theorem wp_newMaster (seed : GoSlice) (bs : List w8)
     (lo : 32 ≤ sint.Z seed.len) (hi : sint.Z seed.len ≤ 64)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 162))
+      Spec.shake.expand (W64 130))
     (convert64 : SliceArraySpec (GF := GF) 64)
-    (convert98 : SliceArraySpec (GF := GF) 98)
+    (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
     {{ bip32Ready (GF := GF) ∗ seed ↦* bs }}
       (App (Val (@! NewMaster)) (Val #seed))
@@ -51,7 +51,7 @@ theorem wp_newMaster (seed : GoSlice) (bs : List w8)
   wp_auto
   wp_apply wp_split (Profile.mk (go!"SHAKE256") (functions crypto.sha3.SumSHAKE256 []))
     Spec.shake (go!"hd/master") "hd/master" _ [seed] [bs] (DFrac.own 1) (DFrac.own 1)
-    rfl rfl rfl primitive convert64 convert98 $$ [headers data] as %d %chain ⟨-,inputs,%result⟩
+    rfl rfl rfl primitive convert64 convert66 $$ [headers data] as %d %chain ⟨-,inputs,%result⟩
   · iframe
     simp only [List.zip_cons_cons,List.zip_nil_left]
     iframe

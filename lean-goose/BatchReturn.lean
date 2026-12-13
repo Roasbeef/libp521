@@ -146,8 +146,7 @@ variable [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
 theorem wp_batch_return (items : GoSlice) (xs : List BatchInput)
     (lo : 2 ≤ xs.length) (hi : xs.length < 2^62)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98)
+      Spec.shake.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66)
     (rand : GoInterface) (Pre : List w8 → Nat → Prop) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (start : List w8)
@@ -166,7 +165,7 @@ theorem wp_batch_return (items : GoSlice) (xs : List BatchInput)
       ∃ draws : List (List w8), S (start ++ draws.flatten) ∗
         ⌜batchReturn xs draws ok err⌝ }} := by
   wp_start_folded as ⟨#init,#ioPkg,input,contents,reader,#eof,#unexpected,state⟩
-  wp_apply wp_batch_many items xs lo hi primitive convert98 convert66 rand Pre S E
+  wp_apply wp_batch_many items xs lo hi primitive convert66 rand Pre S E
     start eof unexpected ready $$ [$init $ioPkg $input $contents $reader $eof $unexpected $state]
     as %ok %err ⟨input,contents,result⟩
   iapply HΦ

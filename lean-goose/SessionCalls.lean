@@ -172,8 +172,8 @@ theorem wp_session_submit (x : SessionSource) (l r ptr : Loc) (st : round) (z : 
     (room : st.numShares' ≠ st.shares'.len)
     (m : List w8) (ns : List PublicNonce) (xs received : List ShareBytes) (own : ShareBytes)
     (group : x.grouped (GF := GF)) (opened : x.initialized)
-    (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 []) shake.expand (W64 98))
-    (convert66 : SliceArraySpec (GF := GF) 66) (convert98 : SliceArraySpec (GF := GF) 98)
+    (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 []) shake.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66)
     (convert132 : SliceArraySpec (GF := GF) 132) :
     let all := submitted st xs z
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
@@ -203,7 +203,7 @@ theorem wp_session_submit (x : SessionSource) (l r ptr : Loc) (st : round) (z : 
   have expand : st.group'.suite'.expand' = functions crypto.sha3.SumSHAKE256 [] := by rw [alg,suite]
   rw [← expand] at primitive
   wp_apply wp_submit_collection l r ptr st z room m x.keys x.ws ns xs received own x.pair
-    kw weights count shake id primitive convert66 convert98 convert132
+    kw weights count shake id primitive convert66 convert132
     $$ [$ready $share $collect] as %done %err ⟨share,result⟩
   iapply HΦ
   iframe

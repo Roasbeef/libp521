@@ -18,9 +18,9 @@ theorem wp_split (pr : Profile) (sp : Spec.Profile) (purpose : GoString)
     (dq dq' : DFrac) (hlen : sls.length = fields.length)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
     (htag : transcriptBytes purpose = Spec.text label)
-    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 162))
+    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 130))
     (convert64 : SliceArraySpec (GF := GF) 64)
-    (convert98 : SliceArraySpec (GF := GF) 98) :
+    (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.bip32 ∗
       parts ↦*{dq} sls ∗ ([∗list] p ∈ sls.zip fields, p.1 ↦*{dq'} p.2) }}
       (App (App (App (Val (@! github_com.roasbeef.libp521.bip32.split)) (Val #pr))
@@ -34,29 +34,29 @@ theorem wp_split (pr : Profile) (sp : Spec.Profile) (purpose : GoString)
   wp_auto
   wp_method_call
   wp_auto
-  wp_apply wp_expand pr sp (W64 162) purpose label parts sls fields dq dq'
+  wp_apply wp_expand pr sp (W64 130) purpose label parts sls fields dq dq'
     hlen (by decide) hid htag primitive $$ [$headers $inputs] as %out ⟨headers,inputs,result⟩
   icases result with ⟨%bs,bytes,cap,%h⟩
-  have len : bs.length = 162 := h.1
+  have len : bs.length = 130 := h.1
   ihave %dims := ownSlice_len _ _ _ $$ bytes
-  have full : out.len = W64 162 := by word
+  have full : out.len = W64 130 := by word
   ihave %fits := ownSliceCap_wf _ _ $$ cap
 
   -- Both slices come from one expansion. Only the first goes through
   -- wide reduction, and neither conversion reads spare capacity.
-  icases (ownSlice_split_all (W64 98) out (DFrac.own 1) bs (by word)).1 $$ bytes
+  icases (ownSlice_split_all (W64 66) out (DFrac.own 1) bs (by word)).1 $$ bytes
     with ⟨left,right⟩
-  have ln : (bs.take 98).length = 98 := by simp [len]
-  have rn : (bs.drop 98).length = 64 := by simp [len]
-  rw [show sint.nat (W64 98) = 98 by rfl, ite_eq_left (by word)]
-  wp_apply convert98 _ _ (DFrac.own 1) ln $$ left as left
+  have ln : (bs.take 66).length = 66 := by simp [len]
+  have rn : (bs.drop 66).length = 64 := by simp [len]
+  rw [show sint.nat (W64 66) = 66 by rfl, ite_eq_left (by word)]
+  wp_apply convert66 _ _ (DFrac.own 1) ln $$ left as left
   wp_apply wp_ReduceWide _ ln as %encoded %enc
   rw [ite_eq_left (by word)]
   wp_apply convert64 _ _ (DFrac.own 1) rn $$ right as right
   iapply HΦ
   iframe
   ipureintro
-  have buf : transcriptBytes bs = Spec.derive sp 162 label (fields.map transcriptBytes) := h.2
+  have buf : transcriptBytes bs = Spec.derive sp 130 label (fields.map transcriptBytes) := h.2
   simp only [Spec.split,← buf]
   constructor
   · rw [show transcriptBytes encoded.arr = _ from enc]
