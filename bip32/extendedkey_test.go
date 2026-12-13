@@ -144,17 +144,17 @@ func TestHDTranscript(t *testing.T) {
 		}
 		check(t, err)
 
-		input := frame(nil, []byte("libp521/v1"))
+		input := frame(nil, []byte("libp521/v2"))
 		input = frame(input, []byte("SHAKE256"))
 		input = frame(input, []byte(tag))
-		input = binary.BigEndian.AppendUint64(input, 162)
+		input = binary.BigEndian.AppendUint64(input, 130)
 		for _, field := range fields {
 			input = frame(input, field)
 		}
 
-		stream := sha3.SumSHAKE256(input, 162)
+		stream := sha3.SumSHAKE256(input, 130)
 		tweak, chain := split(curve.ShakeProfile(), tag, fields...)
-		if chain != node.chain || !bytes.Equal(chain[:], stream[98:]) {
+		if chain != node.chain || !bytes.Equal(chain[:], stream[66:]) {
 			t.Fatal("wrong chain code")
 		}
 
@@ -169,7 +169,7 @@ func TestHDTranscript(t *testing.T) {
 		for kind, key := range []*ExtendedKey{node, pub} {
 			var out [147]byte
 			copy(out[:4], "P521")
-			out[4], out[5] = 1, 1
+			out[4], out[5] = 2, 1
 			out[6], out[7] = byte(kind), byte(depth)
 			copy(out[8:12], parent[:])
 			copy(out[12:16], i)

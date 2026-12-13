@@ -79,7 +79,7 @@ def fingerprint (s : Profile) (key : Bytes) :=
   (derive s 32 "hd/id" [key]).extract 0 4
 
 def readNode (raw : Bytes) : Option (Nat × Bytes × Nat × Bytes × Bytes) := do
-  guard (raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[1,1])
+  guard (raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[2,1])
   let kind := raw[6]!
   let depth := raw[7]!.toNat
   let parent := raw.extract 8 12
@@ -97,7 +97,7 @@ def writeNode (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) :
     Option Bytes := do
   guard (depth < 256 ∧ parent.size = 4 ∧ i < 2^32 ∧ chain.size = 64 ∧ key.size = 67)
   let kind : UInt8 := if key[0]! = 0 then 0 else 1
-  let raw := text "P521" ++ #[1,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
+  let raw := text "P521" ++ #[2,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
   let _ ← readNode raw
   return raw
 

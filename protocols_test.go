@@ -369,3 +369,58 @@ func TestPreprocessedSession(t *testing.T) {
 		t.Fatal("cached a signature after incomplete signing")
 	}
 }
+
+// TestProfileSeparation uses the frozen v1 records to check that changing
+// the profile changes both signature challenges and wallet derivation.
+// Explicit private keys retain the same public point across versions.
+func TestProfileSeparation(t *testing.T) {
+	data, err := os.ReadFile("testdata/v1/shake256.txt")
+	check(t, err)
+
+	legacy := make(map[string][]byte)
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		name, value, ok := strings.Cut(line, " ")
+		if !ok {
+			t.Fatal("malformed v1 vector")
+		}
+		legacy[name], err = hex.DecodeString(value)
+		check(t, err)
+	}
+
+	key := signer(t, 3)
+	pub := key.PubKey()
+	if !bytes.Equal(schnorr.SerializePubKey(pub), legacy["public"]) {
+		t.Fatal("public point changed")
+	}
+	sig, err := schnorr.ParseSignature(legacy["signature"])
+	check(t, err)
+	if sig.Verify([]byte("libp521"), pub) {
+		t.Fatal("v1 signature verified under v2")
+	}
+
+	var seed [64]byte
+	for i := range seed {
+		seed[i] = byte(i)
+	}
+	root, err := bip32.NewMaster(seed[:])
+	check(t, err)
+	priv, err := root.ECPrivKey()
+	check(t, err)
+	old := legacy["master"]
+	if len(old) != 130 || bytes.Equal(priv.Serialize(), old[:66]) ||
+		bytes.Equal(root.ChainCode(), old[66:]) {
+
+		t.Fatal("expected a distinct v2 root and chain code")
+	}
+
+	keys := []*p521.PublicKey{pub, signer(t, 5).PubKey()}
+	ctx, err := musig2.NewContext(key, false, musig2.WithKnownSigners(keys))
+	check(t, err)
+	aggregate, err := ctx.CombinedKey()
+	check(t, err)
+	if len(legacy["aggregate"]) != 66 ||
+		bytes.Equal(schnorr.SerializePubKey(aggregate), legacy["aggregate"]) {
+
+		t.Fatal("expected a distinct v2 aggregate")
+	}
+}

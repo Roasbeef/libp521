@@ -97,31 +97,31 @@ theorem add_sub_mod (d t : Nat) (hd : d < n) (ht : t < n) :
   · rw [Nat.mod_eq_sub_mod (Nat.le_of_not_gt h),Nat.mod_eq_of_lt (show d+t-n < n by omega),
       show d+t-n+n-d = t by omega,Nat.mod_eq_of_lt ht]
 
-theorem balancedPrefix_lt (d z quotient : Nat) (hq : quotient < 256^98/n) :
-    balancedPrefix d z quotient < 256^98 := by
+theorem balancedPrefix_lt (d z quotient : Nat) (hq : quotient < 256^66/n) :
+    balancedPrefix d z quotient < 256^66 := by
   unfold balancedPrefix
   have ht := Nat.mod_lt (z+n-d) (show 0 < n by decide)
-  have step := Nat.mul_le_mul_left n (show quotient+1 ≤ 256^98/n by omega)
+  have step := Nat.mul_le_mul_left n (show quotient+1 ≤ 256^66/n by omega)
   rw [Nat.mul_add,Nat.mul_one] at step
-  exact Nat.lt_of_lt_of_le (show n*quotient+(z+n-d)%n < n*(256^98/n) by omega)
+  exact Nat.lt_of_lt_of_le (show n*quotient+(z+n-d)%n < n*(256^66/n) by omega)
     (Nat.mul_div_le _ _)
 
 -- Each integer in the complete residue blocks has a unique pair
 -- (child scalar, quotient). The parent only permutes the residues.
-abbrev FullBlocks := Fin (n * (256^98/n))
+abbrev FullBlocks := Fin (n * (256^66/n))
 
-def balancedChoice (d : Nat) (z : Fin n) (q : Fin (256^98/n)) : FullBlocks :=
+def balancedChoice (d : Nat) (z : Fin n) (q : Fin (256^66/n)) : FullBlocks :=
   ⟨balancedPrefix d z.val q.val,by
     unfold balancedPrefix
     have r := Nat.mod_lt (z.val+n-d) (show 0 < n by decide)
-    have le := Nat.mul_le_mul_left n (show q.val+1 ≤ 256^98/n from q.isLt)
+    have le := Nat.mul_le_mul_left n (show q.val+1 ≤ 256^66/n from q.isLt)
     rw [Nat.mul_add,Nat.mul_one] at le
     omega⟩
 
-def balancedParts (d : Nat) (x : FullBlocks) : Fin n × Fin (256^98/n) :=
+def balancedParts (d : Nat) (x : FullBlocks) : Fin n × Fin (256^66/n) :=
   (⟨(d+x.val)%n,Nat.mod_lt _ (by decide)⟩,
     ⟨x.val/n,(Nat.div_lt_iff_lt_mul (show 0 < n by decide)).mpr
-      (by simpa only [Nat.mul_comm (256^98/n) n] using x.isLt)⟩)
+      (by simpa only [Nat.mul_comm (256^66/n) n] using x.isLt)⟩)
 
 theorem balanced_choice_parts (d : Nat) (hd : d < n) (x : FullBlocks) :
     balancedChoice d (balancedParts d x).1 (balancedParts d x).2 = x := by
@@ -129,7 +129,7 @@ theorem balanced_choice_parts (d : Nat) (hd : d < n) (x : FullBlocks) :
   change n*(x.val/n) + ((d+x.val)%n+n-d)%n = x.val
   rw [← Nat.add_mod_mod,add_sub_mod d _ hd (Nat.mod_lt _ (by decide)),Nat.div_add_mod]
 
-theorem balanced_parts_choice (d : Nat) (hd : d < n) (z : Fin n) (q : Fin (256^98/n)) :
+theorem balanced_parts_choice (d : Nat) (hd : d < n) (z : Fin n) (q : Fin (256^66/n)) :
     balancedParts d (balancedChoice d z q) = (z,q) := by
   apply Prod.ext <;> apply Fin.ext
   · change (d+(n*q.val+(z.val+n-d)%n))%n = z.val
@@ -139,15 +139,15 @@ theorem balanced_parts_choice (d : Nat) (hd : d < n) (z : Fin n) (q : Fin (256^9
       Nat.div_eq_of_lt (Nat.mod_lt _ (by decide)),Nat.add_zero]
 
 -- The statistical cost of keeping only complete blocks is at most
--- (256^98 % n) / 256^98, for an arbitrary event of the entire prefix.
+-- (256^66 % n) / 256^66, for an arbitrary event of the entire prefix.
 -- Unlike a scalar-only bound, the test may depend on every raw byte.
 theorem balanced_prefix_bias (test : Nat → Bool) :
-    let total := 256^98
+    let total := 256^66
     let cap := n*(total/n)
     let cut := total % n
     cap * Security.hits total test ≤ total * Security.hits cap test + cap*cut ∧
       total * Security.hits cap test ≤ cap * Security.hits total test + cap*cut ∧
-      cut * 2^264 < total := by
+      cut * 2^262 < total := by
   intro total cap cut
   have len : total = cap + cut := (Nat.div_add_mod total n).symm
   have chops : Security.hits total test =
@@ -171,17 +171,17 @@ theorem balanced_prefix_bias (test : Nat → Bool) :
   · exact (Security.wide_bias test).2.2
 
 theorem balanced_decode (d z quotient : Nat) (c : Block 64)
-    (hd : d < n) (hz : z < n) (hq : quotient < 256^98/n) :
-    let b := decode (be 98 (balancedPrefix d z quotient) ++ c.val)
+    (hd : d < n) (hz : z < n) (hq : quotient < 256^66/n) :
+    let b := decode (be 66 (balancedPrefix d z quotient) ++ c.val)
     ((d+b.1)%n,b.2) = (z,c.val) := by
-  have a : (be 98 (balancedPrefix d z quotient)).size = 98 := by simp [be]
+  have a : (be 66 (balancedPrefix d z quotient)).size = 66 := by simp [be]
   have readTail :
-      (be 98 (balancedPrefix d z quotient) ++ c.val).extract 98 162 = c.val := by
-    have e := Array.extract_append_right (as := be 98 (balancedPrefix d z quotient))
+      (be 66 (balancedPrefix d z quotient) ++ c.val).extract 66 130 = c.val := by
+    have e := Array.extract_append_right (as := be 66 (balancedPrefix d z quotient))
       (bs := c.val) (i := c.val.size)
     rw [Array.extract_size,a,c.property] at e
     exact e
-  have readHead := Array.extract_append_left (as := be 98 (balancedPrefix d z quotient))
+  have readHead := Array.extract_append_left (as := be 66 (balancedPrefix d z quotient))
     (bs := c.val)
   rw [Array.extract_size,a] at readHead
   simp only [decode,readTail,readHead]
@@ -190,26 +190,26 @@ theorem balanced_decode (d z quotient : Nat) (c : Block 64)
       Nat.mod_mod,sub_add_mod d z hd hz]
 
 -- A canonical, coherent XOF replacement. The tail supplies all bytes
--- after offset 162; callers can query any prefix length of the stream.
+-- after offset 130; callers can query any prefix length of the stream.
 def prepared (d z quotient : Nat) (c : Block 64) (tail : Bytes) : Stream :=
-  fun len => (be 98 (balancedPrefix d z quotient) ++ c.val ++ tail).extract 0 len
+  fun len => (be 66 (balancedPrefix d z quotient) ++ c.val ++ tail).extract 0 len
 
 theorem prepared_output (d z quotient : Nat) (c : Block 64) (tail : Bytes)
-    (hd : d < n) (hz : z < n) (hq : quotient < 256^98/n) :
+    (hd : d < n) (hz : z < n) (hq : quotient < 256^66/n) :
     independentChild d (prepared d z quotient c tail) = expose z c.val := by
-  have w : (be 98 (balancedPrefix d z quotient) ++ c.val).size = 162 := by
+  have w : (be 66 (balancedPrefix d z quotient) ++ c.val).size = 130 := by
     simp [be,c.property]
-  have pref : prepared d z quotient c tail 162 =
-      be 98 (balancedPrefix d z quotient) ++ c.val := by
+  have pref : prepared d z quotient c tail 130 =
+      be 66 (balancedPrefix d z quotient) ++ c.val := by
     unfold prepared
     rw [← w,Array.extract_append_left,Array.extract_size]
   have h := balanced_decode d z quotient c hd hz hq
   dsimp only at h
   simp only [independentChild,pref]
-  change (if ((d + (decode (be 98 (balancedPrefix d z quotient) ++ c.val)).1)%n,
-      (decode (be 98 (balancedPrefix d z quotient) ++ c.val)).2).1 ≠ 0 then
-    some ((d + (decode (be 98 (balancedPrefix d z quotient) ++ c.val)).1)%n,
-      (decode (be 98 (balancedPrefix d z quotient) ++ c.val)).2)
+  change (if ((d + (decode (be 66 (balancedPrefix d z quotient) ++ c.val)).1)%n,
+      (decode (be 66 (balancedPrefix d z quotient) ++ c.val)).2).1 ≠ 0 then
+    some ((d + (decode (be 66 (balancedPrefix d z quotient) ++ c.val)).1)%n,
+      (decode (be 66 (balancedPrefix d z quotient) ++ c.val)).2)
     else none) = expose z c.val
   rw [h]
   simp [expose]
@@ -229,7 +229,7 @@ def hardGame (s : Profile) (a : (Bytes × Bytes) → Option Node → Probe)
 theorem hardened_extract (s : Profile) (a : (Bytes × Bytes) → Option Node → Probe)
     (d : Nat) (cc : Bytes) (i z quotient : Nat) (c : Block 64) (tail : Bytes)
     (hd : d < n) (nz : 0 < d) (hard : 2^31 ≤ i) (legal : i < 2^32)
-    (hz : z < n) (hq : quotient < 256^98/n) :
+    (hz : z < n) (hq : quotient < 256^66/n) :
     let real := hardGame s a d cc i z quotient c tail
     let base := hardBaseline s a (compressed d,cc) z c
     real ≠ base.1 → (extractLog (compressed d) base.2).isSome := by

@@ -1,5 +1,9 @@
 # Replaying the SHAKE256 examples
 
+These examples use `libp521/v2`. The [v1 records](../../../testdata/v1)
+are frozen. `go test -run TestProfileSeparation .` checks the two
+profiles against the same seed, explicit secret and ordered roster.
+
 Run `./lean/check.sh` from the root. It checks the Lean files, runs
 [Vectors.lean](../../../lean/Vectors.lean) and compares stdout with
 [the checked-in examples](../../../testdata/shake256.txt). Then run
@@ -70,7 +74,7 @@ already knows the digest.
 [adaptor.txt](../../../testdata/adaptor.txt) comes from
 `lean --run Vectors.lean adaptor`, which `./lean/check.sh` runs and
 compares. Secret 3 pre-signs the ASCII message `libp521` with
-auxiliary integer 4 in 32 bytes under adaptor secrets 5 and 7. The
+auxiliary integer 4 in 32 bytes under adaptor secrets 2 and 7. The
 labels `even` and `odd` name the parity of the carried nonce point R,
 not of the adaptor point. For each, the file lists the compressed
 adaptor point, the 133-byte pre-signature, the completed 132-byte
@@ -83,7 +87,7 @@ unchanged `Verify`.
 
 [hd.txt](../../../testdata/hd.txt) records six fields at each node on
 m/7'/42. The input is the exact framed byte string before SHAKE256.
-The stream contains all 162 bytes returned by one squeeze. The scalar
+The stream contains all 130 bytes returned by one squeeze. The scalar
 is the reduced prefix, so at a child it is the tweak. The id is the
 32-byte public key identifier. The private and public fields are the
 147-byte provisional envelopes. See [P521-HD](hd.md) for the offsets.

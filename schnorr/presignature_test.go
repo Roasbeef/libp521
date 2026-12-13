@@ -48,7 +48,7 @@ func TestAdaptorVectors(t *testing.T) {
 
 	msg := []byte("libp521")
 	aux := [32]byte{31: 4}
-	for label, v := range map[string]byte{"even": 5, "odd": 7} {
+	for label, v := range map[string]byte{"even": 2, "odd": 7} {
 		secret, adaptor := adaptorKeys(t, v)
 		if !bytes.Equal(adaptor.SerializeCompressed(), values[label+".adaptor"]) {
 			t.Fatalf("%s adaptor point mismatch", label)

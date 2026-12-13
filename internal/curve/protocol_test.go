@@ -18,13 +18,13 @@ func TestTranscript(t *testing.T) {
 			t.Fatal("ambiguous transcript")
 		}
 	}
-	var buf [98]byte
+	var buf [66]byte
 	n := order().bytes()
-	copy(buf[32:], n[:])
+	copy(buf[:], n[:])
 	if reduceWide(buf) != (scalar{}) {
 		t.Fatal("order reduction")
 	}
-	buf[97]++
+	buf[65]++
 	if reduceWide(buf) != (scalar{1}) {
 		t.Fatal("order plus one")
 	}

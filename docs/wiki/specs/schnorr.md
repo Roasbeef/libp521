@@ -1,11 +1,11 @@
-# X-only Schnorr over P-521, draft 1
+# X-only Schnorr over P-521, draft 2
 
 | Proposal | P521-Schnorr |
 |---|---|
 | Status | Experimental local draft, unnumbered |
 | Type | Specification |
-| Version | 1 |
-| Required profile | [libp521/v1 with SHAKE256](expansion.md) |
+| Version | 2 |
+| Required profile | [libp521/v2 with SHAKE256](expansion.md) |
 
 ## Abstract
 
@@ -116,7 +116,7 @@ fit U64.
 $$
 \begin{aligned}
 F(x)&=\mathrm{U64}(|x|)\parallel x,\\
-T&=F(\text{libp521/v1})\parallel F(\text{SHAKE256})\parallel F(t)\\
+T&=F(\text{libp521/v2})\parallel F(\text{SHAKE256})\parallel F(t)\\
  &\quad\parallel\mathrm{U64}(L)\parallel F(x_1)\parallel\cdots\parallel F(x_m),\\
 D(L,t,\mathbf{x})&=\mathrm{SHAKE256}(T,8L).
 \end{aligned}
@@ -126,27 +126,29 @@ $$
 def frame (a : Bytes) := be 8 a.size ++ a
 
 def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v1") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  let header := frame (text "libp521/v2") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
   s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
 ```
 
 Absorb T once and squeeze exactly L bytes. The length is also in T,
 so calling D twice for shorter outputs changes the transcript. A
-single SHA512 digest only supplies 512 bits. We reduce 98 bytes
-(784 bits) for a full-width scalar. With uniform input the statistical
-distance from uniform is at most n/2⁷⁸⁴ < 2⁻²⁶³. Expansion does not
-increase the entropy of a seed.
+single SHA512 digest only supplies 512 bits. We reduce all 528 bits of a
+66-byte draw. Let $M=2^{528}$ and $r=M\bmod n=128(2^{521}-n)$.
+Each residue below $r$ has 129 preimages. Each other residue has 128.
+For a uniform draw the [statistical distance](expansion.md#why-66-bytes)
+from a uniform scalar is $r(n-r)/(nM)<2^{-262}$. Expansion preserves
+the entropy limit of the seed.
 
 For scalar hashes, reduce only locally expanded bytes. The profile is fixed
 for every step of the protocol.
 
 $$
-H(t,\mathbf{x})=\mathrm{INT}(D(98,t,\mathbf{x}))\bmod n.
+H(t,\mathbf{x})=\mathrm{INT}(D(66,t,\mathbf{x}))\bmod n.
 $$
 
 ```lean
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
-  num (derive s 98 label parts) % n
+  num (derive s 66 label parts) % n
 ```
 
 ### Public key generation
@@ -252,9 +254,9 @@ def signChecked (s : Profile) (sk m aux : Bytes) : Option Bytes := do
   return sig
 ```
 
-The mask consumes 528 output bits. Each scalar hash consumes 784.
+The auxiliary mask, nonce and challenge each consume 528 output bits.
 Do not substitute the prefix of one longer squeeze for the auxiliary
-mask. The two tags and output lengths are part of their inputs.
+mask. The purpose tags distinguish these equal-length requests.
 
 The successful path is `schnorr`. The wrapper `signChecked` enforces
 the rejection rules and calls `verify` below. It repeats the nonce
@@ -348,15 +350,15 @@ The leading zero byte of $r$ is part of the challenge input.
 
 **Nonce coordinate $r$**
 
-    0086964b2081eda54d6a4cf113ba6a79d33bec816257d45922c75d9b4b4e0b83
-    15fa3a1dbe006f54091ef96921f9a651a52965734762db634e56292682935674
-    9c41
+    006c6a320c7ad7f3da9eba10bea1853d212384344122c88dc7973bfb06a2c385
+    10afe8e023f4daf505d8a324831393d9be696d61f06c00ab458932129ecf8feb
+    e5d9
 
 **Response scalar $s$**
 
-    015b41c49c8df5382492452386419d510bee0be42ef1f06cda982d05991c2cc2
-    b65e3fcc7ddb2f06247850f7a236338f9694c8cf3b9f557e75ba965f13c7760a
-    9042
+    009b005ec937d6825b571c71d82e0744372e9ce427907ed09b0b95736e02fc14
+    963f70e81d9387d279ebd8626b00439f62d03cf81eff3e8a6942bb41ef23482d
+    c5be
 
 Verification accepts this tuple and rejects it with the empty message.
 Prepending a zero byte preserves the integer, but Verify rejects the
@@ -492,9 +494,9 @@ and deterministic signing for a given key and message. Fresh,
 unpredictable auxiliary bytes vary the mask across signatures.
 Masking alone gives no guarantee against side channels.
 
-### Why two output lengths?
+### Which 66-byte strings get reduced?
 
-D produces a 66-byte mask for the secret encoding. H produces a 98-byte
+D produces a 66-byte mask for the secret encoding. H produces a 66-byte
 integer before reduction for both the nonce and challenge. A single
 SHA512 digest would leave part of the scalar range unreachable. The mask
 is never decoded as a scalar. The verifier checks $r$ against $p$ and $s$
@@ -512,8 +514,8 @@ different challenge compromises the key. Keep signing intermediates
 private and avoid secret-dependent control flow and memory accesses.
 The group equation alone gives no side-channel guarantee.
 
-For a valid signing key and a fresh uniform 98-byte nonce draw, put
-$M=256^{98}$ and $Q=\lfloor M/n\rfloor$. The probability of rejecting
+For a valid signing key and a fresh uniform 66-byte nonce draw, put
+$M=256^{66}$ and $Q=\lfloor M/n\rfloor$. The probability of rejecting
 a zero nonce is exactly $(Q+1)/M$ by
 [`schnorr_reject`](../../../lean-vcv/FreshDraw.lean). Repeating the
 same nonce query reuses its answer.

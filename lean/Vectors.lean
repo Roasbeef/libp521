@@ -13,23 +13,23 @@ def hexBytes (a : Bytes) : String := Id.run do
 def hdRecord (label : String) (parts : List Bytes) (node : Nat × Bytes)
     (depth index : Nat) (parent : Bytes) : List (String × Bytes) :=
   let inspect : Profile := ⟨shake.id,fun input _ => input⟩
-  let input := derive inspect 162 label parts
-  let stream := derive shake 162 label parts
+  let input := derive inspect 130 label parts
+  let stream := derive shake 130 label parts
   let pk := compressed node.1
   let id := derive shake 32 "hd/id" [pk]
   let envelope := fun (kind : UInt8) (key : Bytes) =>
-    text "P521" ++ #[1,1,kind,depth.toUInt8] ++ parent ++ be 4 index ++ node.2 ++ key
+    text "P521" ++ #[2,1,kind,depth.toUInt8] ++ parent ++ be 4 index ++ node.2 ++ key
   [(label ++ ".input",input), (label ++ ".stream",stream),
-   (label ++ ".scalar",be 66 (num (stream.extract 0 98) % n)),
+   (label ++ ".scalar",be 66 (num (stream.extract 0 66) % n)),
    (label ++ ".id",id), (label ++ ".private",envelope 0 (#[0] ++ be 66 node.1)),
    (label ++ ".public",envelope 1 pk)]
 
--- Secret 3 pre-signs `libp521` under 5G and 7G. The first nonce point
+-- Secret 3 pre-signs `libp521` under 2G and 7G. The first nonce point
 -- has even y and the second odd y, so both completion signs appear.
 def adaptorRecords : List (String × Bytes) := Id.run do
   let m := text "libp521"
   let mut out := [("public",be 66 (base 3).x)]
-  for (label,t) in [("even",5),("odd",7)] do
+  for (label,t) in [("even",2),("odd",7)] do
     let tp := compressed t
     let pre := (preSign shake (be 66 3) m (be 32 4) tp).getD #[]
     let sig := (adaptChecked shake (be 66 (base 3).x) m tp pre (be 66 t)).getD #[]

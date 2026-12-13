@@ -6,7 +6,7 @@ import SecurityTranscript
 
 namespace P521.Spec.Security.Nonce
 
-abbrev Draw := Fin (256^98)
+abbrev Draw := Fin (256^66)
 
 structure Request where
   sk : Bytes
@@ -24,20 +24,20 @@ def Request.fields (s : Request) (sp : Profile) : List Bytes :=
   [(be 66 s.secret).zipWith (· ^^^ ·) mask, s.pk, s.m]
 
 def Request.address (s : Request) (sp : Profile) :=
-  query sp.id 98 "schnorr/nonce" (s.fields sp)
+  query sp.id 66 "schnorr/nonce" (s.fields sp)
 
 -- The caller supplies a nonce-domain table. On a miss it is the
 -- caller's responsibility to sample and store before evaluating.
 def cached (sp : Profile) (table : Bytes → Option Draw) : Profile :=
   ⟨sp.id, fun q w =>
     match w, table q with
-    | 98, some x => be 98 x.val
+    | 66, some x => be 66 x.val
     | _, _ => sp.expand q w⟩
 
 -- The table contains only nonce addresses. This separation prevents
 -- an entry from changing the self-check, even for the same key/message.
 def IsNonceTable (sp : Profile) (table : Bytes → Option Draw) : Prop :=
-  ∀ q, table q ≠ none → ∃ fields, q = query sp.id 98 "schnorr/nonce" fields
+  ∀ q, table q ≠ none → ∃ fields, q = query sp.id 66 "schnorr/nonce" fields
 
 def sampled (sp : Profile) (s : Request) (x : Draw) : Option Bytes := do
   let k := x.val % n
@@ -56,19 +56,19 @@ theorem same_address (hs : ∀ b ∈ s.fields sp, b.size < 2^64)
     s.pk = t.pk ∧ s.m = t.m := by
   obtain ⟨_, _, parts⟩ := query_inj (by decide : (text "schnorr/nonce").size < 2^64)
     (by decide : (text "schnorr/nonce").size < 2^64)
-    (by decide : 98 < 2^64) (by decide : 98 < 2^64) hs ht h
+    (by decide : 66 < 2^64) (by decide : 66 < 2^64) hs ht h
   simp only [Request.fields, List.cons.injEq, and_true] at parts
   exact parts.2
 
 private theorem challenge_eq (ht : IsNonceTable sp table) (xs : List Bytes) :
     hash (cached sp table) "schnorr/challenge" xs = hash sp "schnorr/challenge" xs := by
-  have miss : table (query sp.id 98 "schnorr/challenge" xs) = none := by
+  have miss : table (query sp.id 66 "schnorr/challenge" xs) = none := by
     apply Classical.byContradiction
     intro h
     obtain ⟨ys, eq⟩ := ht _ h
     have labels := (domain_inj (by decide : (text "schnorr/challenge").size < 2^64)
       (by decide : (text "schnorr/nonce").size < 2^64)
-      (by decide : 98 < 2^64) (by decide : 98 < 2^64) eq).1
+      (by decide : 66 < 2^64) (by decide : 66 < 2^64) eq).1
     contradiction
   unfold hash
   rw [derive_eq, derive_eq]
@@ -79,8 +79,18 @@ theorem sign_cached (hs : s.valid) (ht : IsNonceTable sp table)
     signChecked (cached sp table) s.sk s.m s.aux = sampled sp s x := by
   have aux : derive (cached sp table) 66 "schnorr/aux" [s.aux] =
       derive sp 66 "schnorr/aux" [s.aux] := by
+    -- The mask and nonce now have the same width. Their tags keep
+    -- the cached nonce from changing the mask.
+    have miss : table (query sp.id 66 "schnorr/aux" [s.aux]) = none := by
+      apply Classical.byContradiction
+      intro hit
+      obtain ⟨ys, eq⟩ := ht _ hit
+      have labels := (domain_inj (by decide : (text "schnorr/aux").size < 2^64)
+        (by decide : (text "schnorr/nonce").size < 2^64)
+        (by decide : 66 < 2^64) (by decide : 66 < 2^64) eq).1
+      contradiction
     rw [derive_eq, derive_eq]
-    simp [cached]
+    simp [cached, miss]
   have nonce : hash (cached sp table) "schnorr/nonce" (s.fields sp) = x.val % n := by
     unfold hash
     rw [derive_eq]

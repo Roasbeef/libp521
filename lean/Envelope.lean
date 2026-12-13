@@ -15,11 +15,11 @@ private theorem field_at (before field after : Bytes) (i j : Nat)
 private theorem fields (depth i : Nat) (kind : UInt8) (parent chain key : Bytes)
     (hd : depth < 256) (hp : parent.size = 4) (hi : i < 2^32)
     (hc : chain.size = 64) (hk : key.size = 67) :
-    let raw := text "P521" ++ #[1,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
-    raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[1,1] ∧
+    let raw := text "P521" ++ #[2,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
+    raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[2,1] ∧
     raw[6]! = kind ∧ raw[7]!.toNat = depth ∧ raw.extract 8 12 = parent ∧
     num (raw.extract 12 16) = i ∧ raw.extract 16 80 = chain ∧ raw.extract 80 147 = key := by
-  let a := text "P521" ++ #[1,1,kind,depth.toUInt8]
+  let a := text "P521" ++ #[2,1,kind,depth.toUInt8]
   have ha : a.size = 8 := rfl
   have hb : (be 4 i).size = 4 := by simp [be]
   change (a ++ parent ++ be 4 i ++ chain ++ key).size = _ ∧ _
@@ -91,7 +91,7 @@ def nodeValid (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) : Pro
 theorem node_export (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) :
     (writeNode depth parent i chain key).isSome ↔ nodeValid depth parent i chain key := by
   let kind : UInt8 := if key[0]! = 0 then 0 else 1
-  let wire := text "P521" ++ #[1,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
+  let wire := text "P521" ++ #[2,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
   have test : (writeNode depth parent i chain key).isSome ↔
       (depth < 256 ∧ parent.size = 4 ∧ i < 2^32 ∧ chain.size = 64 ∧ key.size = 67) ∧
       (readNode wire).isSome := by
@@ -136,7 +136,7 @@ private theorem accepted_guard {p : Prop} [Decidable p] {u : Unit}
 
 private theorem header (raw : Bytes) (value : Nat × Bytes × Nat × Bytes × Bytes)
     (ok : readNode raw = some value) :
-    raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[1,1] ∧
+    raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[2,1] ∧
       (if (raw.extract 80 147)[0]! = 0 then (0 : UInt8) else 1) = raw[6]! := by
   unfold readNode at ok
   obtain ⟨_,head,rest⟩ := Option.bind_eq_some_iff.mp ok
@@ -185,9 +185,9 @@ theorem node_canonical (raw : Bytes) (depth : Nat) (parent : Bytes) (i : Nat)
     ⟨UInt8.toNat_lt _,by simp [len],idx,by simp [len],by simp [len]⟩
   have fixed : be 4 (num (raw.extract 12 16)) = raw.extract 12 16 := by
     rw [← width,Triple.be_num]
-  have head : text "P521" ++ #[(1 : UInt8),1,raw[6]!,raw[7]!] = raw.extract 0 8 := by
-    rw [show text "P521" ++ #[(1 : UInt8),1,raw[6]!,raw[7]!] =
-      text "P521" ++ #[(1 : UInt8),1] ++ #[raw[6]!] ++ #[raw[7]!] by rfl,← magic,
+  have head : text "P521" ++ #[(2 : UInt8),1,raw[6]!,raw[7]!] = raw.extract 0 8 := by
+    rw [show text "P521" ++ #[(2 : UInt8),1,raw[6]!,raw[7]!] =
+      text "P521" ++ #[(2 : UInt8),1] ++ #[raw[6]!] ++ #[raw[7]!] by rfl,← magic,
       one_byte raw 6 (by omega),one_byte raw 7 (by omega),Array.extract_append_extract]
     exact Array.extract_append_extract
   have whole : raw.extract 0 8 ++ raw.extract 8 12 ++ raw.extract 12 16 ++

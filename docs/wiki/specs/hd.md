@@ -1,11 +1,11 @@
-# HD derivation over P-521, draft 1
+# HD derivation over P-521, draft 2
 
 | Proposal | P521-HD |
 |---|---|
 | Status | Experimental local draft, unnumbered |
 | Type | Specification |
-| Version | 1 |
-| Required profile | [libp521/v1 with SHAKE256](expansion.md) |
+| Version | 2 |
+| Required profile | [libp521/v2 with SHAKE256](expansion.md) |
 
 ## Abstract
 
@@ -119,7 +119,7 @@ fit U64.
 $$
 \begin{aligned}
 F(x)&=\mathrm{U64}(|x|)\parallel x,\\
-T&=F(\text{libp521/v1})\parallel F(\text{SHAKE256})\parallel F(t)\\
+T&=F(\text{libp521/v2})\parallel F(\text{SHAKE256})\parallel F(t)\\
  &\quad\parallel\mathrm{U64}(L)\parallel F(x_1)\parallel\cdots\parallel F(x_m),\\
 D(L,t,\mathbf{x})&=\mathrm{SHAKE256}(T,8L).
 \end{aligned}
@@ -129,16 +129,18 @@ $$
 def frame (a : Bytes) := be 8 a.size ++ a
 
 def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v1") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  let header := frame (text "libp521/v2") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
   s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
 ```
 
 Absorb T once and squeeze exactly L bytes. The length is also in T,
 so calling D twice for shorter outputs changes the transcript. A
-single SHA512 digest only supplies 512 bits. We reduce 98 bytes
-(784 bits) for a full-width scalar. With uniform input the statistical
-distance from uniform is at most n/2⁷⁸⁴ < 2⁻²⁶³. Expansion does not
-increase the entropy of a seed.
+single SHA512 digest only supplies 512 bits. We reduce all 528 bits of a
+66-byte draw. Let $M=2^{528}$ and $r=M\bmod n=128(2^{521}-n)$.
+Each residue below $r$ has 129 preimages. Each other residue has 128.
+For a uniform draw the [statistical distance](expansion.md#why-66-bytes)
+from a uniform scalar is $r(n-r)/(nM)<2^{-262}$. Expansion preserves
+the entropy limit of the seed.
 
 ### Extended keys
 
@@ -155,7 +157,7 @@ The Lean excerpts use `d` for the same private scalar denoted by $k$ here.
 | `ser32(i)` | $\mathrm{U32}(i)$, including the hardened bit |
 | `serP(K)` | $C(K)$, a 67-byte compressed point |
 | `ser256(k)` counterpart | $S(k)$, a 66-byte scalar |
-| `parse256(IL)` counterpart | $\mathrm{INT}(I_L)\bmod n$ on the 98-byte expansion prefix |
+| `parse256(IL)` counterpart | $\mathrm{INT}(I_L)\bmod n$ on the 66-byte expansion prefix |
 
 The last row applies only to newly expanded bytes. Importing an
 encoded private key always requires a canonical scalar in $[1,n)$.
@@ -163,22 +165,22 @@ encoded private key always requires a canonical scalar in $[1,n)$.
 ### Splitting the stream
 
 BIP 32 splits a 64-byte HMAC result into $I_L$ and $I_R$. Here
-`Split(tag, parts)` makes one 162-byte expansion. The left part
+`Split(tag, parts)` makes one 130-byte expansion. The left part
 supplies the scalar and the right part becomes the new chain code.
 Keep all leading zeros. The ranges are half-open and start at zero.
 
 $$
 \begin{aligned}
-I&=D(162,\mathrm{tag},\mathbf{x}),\\
-I_L&=I[0:98], & I_R&=I[98:162],\\
+I&=D(130,\mathrm{tag},\mathbf{x}),\\
+I_L&=I[0:66], & I_R&=I[66:130],\\
 \mathrm{Split}(\mathrm{tag},\mathbf{x})&=(\mathrm{INT}(I_L)\bmod n,I_R).
 \end{aligned}
 $$
 
 ```lean
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
-  let buf := derive s 162 label parts
-  (num (buf.extract 0 98) % n, buf.extract 98 162)
+  let buf := derive s 130 label parts
+  (num (buf.extract 0 66) % n, buf.extract 66 130)
 ```
 
 ### Master key generation
@@ -455,8 +457,8 @@ checksum, encryption or authentication is implied.
 | Offset | Bytes | Meaning |
 |---:|---:|---|
 | 0 | 4 | ASCII `P521`, hex 50 35 32 31 |
-| 4 | 1 | Format version 01 |
-| 5 | 1 | Expansion profile 01 for libp521/v1 SHAKE256 |
+| 4 | 1 | Format version 02 |
+| 5 | 1 | Expansion profile 01 for libp521/v2 SHAKE256 |
 | 6 | 1 | Kind 00 for private, 01 for public |
 | 7 | 1 | Depth, zero at the root |
 | 8 | 4 | Parent fingerprint, four zero bytes at the root |
@@ -479,7 +481,7 @@ was neutered after derivation. Protect private exports like the seed.
 
 $$
 \begin{aligned}
-A&=\text{P521}\parallel\mathtt{01}\parallel\mathtt{01}\parallel\mathrm{kind}\parallel\mathrm{depth},\\
+A&=\text{P521}\parallel\mathtt{02}\parallel\mathtt{01}\parallel\mathrm{kind}\parallel\mathrm{depth},\\
 E&=A\parallel F_{\mathrm{parent}}\parallel\mathrm{U32}(i)\parallel c\parallel \mathrm{keydata},\\
 \mathrm{keydata}&=\begin{cases}\mathtt{00}\parallel S(k)&\mathrm{kind}=0\\C(K)&\mathrm{kind}=1.\end{cases}
 \end{aligned}
@@ -487,7 +489,7 @@ $$
 
 ```lean
 def readNode (raw : Bytes) : Option (Nat × Bytes × Nat × Bytes × Bytes) := do
-  guard (raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[1,1])
+  guard (raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[2,1])
   let kind := raw[6]!
   let depth := raw[7]!.toNat
   let parent := raw.extract 8 12
@@ -505,7 +507,7 @@ def writeNode (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) :
     Option Bytes := do
   guard (depth < 256 ∧ parent.size = 4 ∧ i < 2^32 ∧ chain.size = 64 ∧ key.size = 67)
   let kind : UInt8 := if key[0]! = 0 then 0 else 1
-  let raw := text "P521" ++ #[1,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
+  let raw := text "P521" ++ #[2,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
   let _ ← readNode raw
   return raw
 ```
@@ -540,11 +542,11 @@ private theorem field_at (before field after : Bytes) (i j : Nat)
 private theorem fields (depth i : Nat) (kind : UInt8) (parent chain key : Bytes)
     (hd : depth < 256) (hp : parent.size = 4) (hi : i < 2^32)
     (hc : chain.size = 64) (hk : key.size = 67) :
-    let raw := text "P521" ++ #[1,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
-    raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[1,1] ∧
+    let raw := text "P521" ++ #[2,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
+    raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[2,1] ∧
     raw[6]! = kind ∧ raw[7]!.toNat = depth ∧ raw.extract 8 12 = parent ∧
     num (raw.extract 12 16) = i ∧ raw.extract 16 80 = chain ∧ raw.extract 80 147 = key := by
-  let a := text "P521" ++ #[1,1,kind,depth.toUInt8]
+  let a := text "P521" ++ #[2,1,kind,depth.toUInt8]
   have ha : a.size = 8 := rfl
   have hb : (be 4 i).size = 4 := by simp [be]
   change (a ++ parent ++ be 4 i ++ chain ++ key).size = _ ∧ _
@@ -611,7 +613,7 @@ theorem node_roundtrip (depth : Nat) (parent : Bytes) (i : Nat) (chain key raw :
 theorem node_export (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) :
     (writeNode depth parent i chain key).isSome ↔ nodeValid depth parent i chain key := by
   let kind : UInt8 := if key[0]! = 0 then 0 else 1
-  let wire := text "P521" ++ #[1,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
+  let wire := text "P521" ++ #[2,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
   have test : (writeNode depth parent i chain key).isSome ↔
       (depth < 256 ∧ parent.size = 4 ∧ i < 2^32 ∧ chain.size = 64 ∧ key.size = 67) ∧
       (readNode wire).isSome := by
@@ -660,9 +662,9 @@ theorem node_canonical (raw : Bytes) (depth : Nat) (parent : Bytes) (i : Nat)
     ⟨UInt8.toNat_lt _,by simp [len],idx,by simp [len],by simp [len]⟩
   have fixed : be 4 (num (raw.extract 12 16)) = raw.extract 12 16 := by
     rw [← width,Triple.be_num]
-  have head : text "P521" ++ #[(1 : UInt8),1,raw[6]!,raw[7]!] = raw.extract 0 8 := by
-    rw [show text "P521" ++ #[(1 : UInt8),1,raw[6]!,raw[7]!] =
-      text "P521" ++ #[(1 : UInt8),1] ++ #[raw[6]!] ++ #[raw[7]!] by rfl,← magic,
+  have head : text "P521" ++ #[(2 : UInt8),1,raw[6]!,raw[7]!] = raw.extract 0 8 := by
+    rw [show text "P521" ++ #[(2 : UInt8),1,raw[6]!,raw[7]!] =
+      text "P521" ++ #[(2 : UInt8),1] ++ #[raw[6]!] ++ #[raw[7]!] by rfl,← magic,
       one_byte raw 6 (by omega),one_byte raw 7 (by omega),Array.extract_append_extract]
     exact Array.extract_append_extract
   have whole : raw.extract 0 8 ++ raw.extract 8 12 ++ raw.extract 12 16 ++
@@ -687,31 +689,30 @@ theorem node_canonical (raw : Bytes) (depth : Nat) (parent : Bytes) (i : Nat)
 ### Worked example
 
 For the 64 bytes 00,01,…,3f and the master tag, the framed input has
-131 bytes. Its 8-byte output-length field ends in a2. The 162-byte
+131 bytes. Its 8-byte output-length field ends in 82. The 130-byte
 SHAKE256 output is
 
-    86d082aa5a324812d9771e48cc21c584df54871ec2cefdded98e3da8c8c0c53f
-    883a01104f5e15158937ab629940007510afbb42332b5d9132c82183134b4551
-    02de811dcd960a8b156804e65cc335e926b537202ad39c4b6eca67d5ce209223
-    c432f66ccd3b2f82bf89c4c7d0c023a4ca11a64d54a81c58164730407250b504
-    617b5a37313dac4957da36b0d1db811553b1ed8d023ac1ea1c14073605d21d84
-    2905
+    ff290a92220a71f4325abb6b523e7375eded756ab57df8f21a93562cb61da6ad
+    b0bcd7b8aaf275e9c715730235fd6e88a4c1f36ba79e5eda68f1e3979eb2b579
+    a4d9d82e2c03996375e9b469f2859d8c064901a8740dfdd92c2c2ea35220bc53
+    0c2694591f199681f96a4b2c68426e389365a18c79f611c5c3aaaa1d317e8dba
+    53c9
 
-Reducing the first 98 bytes gives the following 66-byte master scalar.
+Reducing the first 66 bytes gives the following 66-byte master scalar.
 
-    01b8fb2f619bacb455a61161777c3cd44c7e95df04a04ead44759128872a0406
-    4924243265c8d99a1dae68efefefcc3feeb849a86e90809413cace7c59e9b163
-    964e
+    01290a92220a71f4325abb6b523e7375eded756ab57df8f21a93562cb61da6ad
+    b38e65fb70969d4e27c10ccd92cae0bf6274543c95121a52d942e72bc688aa80
+    0462
 
 The remaining bytes are the chain code. The master fingerprint is
-`0b3dd7c2`. The [full transcript](../../../testdata/hd.txt) includes
+`d949ff1b`. The [full transcript](../../../testdata/hd.txt) includes
 both envelopes at m, m/7' and m/7'/42, with the framed input, stream,
 reduced scalar and identifier at each step. In child records the
 `.scalar` value is the tweak, before addition to the parent.
 
 ## Rationale
 
-Split uses one length-bound expansion. The 98-byte prefix supplies a
+Split uses one length-bound expansion. The 66-byte prefix supplies a
 wide integer for reduction, and the 64-byte suffix is carried forward
 unchanged. Splitting a 64-byte digest in half as in BIP 32 would limit
 the tweak to 256 bits. The [expansion rules](expansion.md) bound the
@@ -733,11 +734,11 @@ The normal tweak can be computed from the public node, so disclosure
 of a child secret also exposes its parent secret. Use a hardened
 boundary where this relationship is unacceptable.
 
-For a fresh uniform 98-byte master prefix independent of the 64-byte
+For a fresh uniform 66-byte master prefix independent of the 64-byte
 chain code, assume a constructor trace for each prefix, allowing the
 profile to vary. [`master_wire_gap`](../../../lean-vcv/MasterExposure.lean)
 compares the result for a valid seed length, including rejection, with a uniform
-nonzero scalar and the same chain code. Put $M=256^{98}$ and
+nonzero scalar and the same chain code. Put $M=256^{66}$ and
 $r=M\bmod n$. The probability gap for any test of that output is at
 most
 

@@ -1,11 +1,11 @@
-# Two-round MuSig2 over P-521, draft 1
+# Two-round MuSig2 over P-521, draft 2
 
 | Proposal | P521-MuSig2 |
 |---|---|
 | Status | Experimental local draft, unnumbered |
 | Type | Specification |
-| Version | 1 |
-| Required profile | [libp521/v1 with SHAKE256](expansion.md) |
+| Version | 2 |
+| Required profile | [libp521/v2 with SHAKE256](expansion.md) |
 
 ## Abstract
 
@@ -134,7 +134,7 @@ fit U64.
 $$
 \begin{aligned}
 F(x)&=\mathrm{U64}(|x|)\parallel x,\\
-T&=F(\text{libp521/v1})\parallel F(\text{SHAKE256})\parallel F(t)\\
+T&=F(\text{libp521/v2})\parallel F(\text{SHAKE256})\parallel F(t)\\
  &\quad\parallel\mathrm{U64}(L)\parallel F(x_1)\parallel\cdots\parallel F(x_m),\\
 D(L,t,\mathbf{x})&=\mathrm{SHAKE256}(T,8L).
 \end{aligned}
@@ -144,27 +144,29 @@ $$
 def frame (a : Bytes) := be 8 a.size ++ a
 
 def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v1") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  let header := frame (text "libp521/v2") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
   s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
 ```
 
 Absorb T once and squeeze exactly L bytes. The length is also in T,
 so calling D twice for shorter outputs changes the transcript. A
-single SHA512 digest only supplies 512 bits. We reduce 98 bytes
-(784 bits) for a full-width scalar. With uniform input the statistical
-distance from uniform is at most n/2⁷⁸⁴ < 2⁻²⁶³. Expansion does not
-increase the entropy of a seed.
+single SHA512 digest only supplies 512 bits. We reduce all 528 bits of a
+66-byte draw. Let $M=2^{528}$ and $r=M\bmod n=128(2^{521}-n)$.
+Each residue below $r$ has 129 preimages. Each other residue has 128.
+For a uniform draw the [statistical distance](expansion.md#why-66-bytes)
+from a uniform scalar is $r(n-r)/(nM)<2^{-262}$. Expansion preserves
+the entropy limit of the seed.
 
 For scalar hashes, reduce only locally expanded bytes. The profile is fixed
 for every step of the protocol.
 
 $$
-H(t,\mathbf{x})=\mathrm{INT}(D(98,t,\mathbf{x}))\bmod n.
+H(t,\mathbf{x})=\mathrm{INT}(D(66,t,\mathbf{x}))\bmod n.
 $$
 
 ```lean
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
-  num (derive s 98 label parts) % n
+  num (derive s 66 label parts) % n
 ```
 
 ### IndividualPubkey and KeySort
@@ -601,17 +603,17 @@ Use scalars 3 and 5 in that order. Encode the message integer 1 and
 freshness integers 8 and 9 as three 32-byte big-endian strings. These
 small values are test fixtures. The aggregate x coordinate is
 
-    013af0e713d9f37501088db4747cff4e35bc2b4a98e87a10b9089dbb146ae869
-    b7fc699ffbf2cecc814bc523d86190a2bfc18724d18c4874d3dc1a1c710485a2
-    f2f5
+    005f19930644a01989d66d4e8acbda0f8fb473d1a90e540f1b963507a201918c
+    c12ee4185d98e58577711d0c4e8789725edd75c3f0eeb5943a9d967e7703eb1c
+    6382
 
 The signature is
 
-    01c48285d4479f7dbed7f6dd41557e6c08da189f6f3a6c75bc57df7d0d3ee383
-    cd444a0113fb759f118b8afec8f7056d390b88b79dcf4533ebf96e285e22bc87
-    462900f4dfbb1fe34b898d89be758a3aebac2d80e57b4f65978c77344a0ac536
-    f15d1d6723ef84b72e7b93d8d6f6ea9e52b49fca6550febf4330c78bddb8611b
-    e3b8f03b
+    0161f221673275e2d7916100967d67d3f8e7c0b7d4c8ee754979c486e5f5b75a
+    3c0eb4eb827d970672a8c0251952e548ec3809cfc756326ed360eb2a971c63ab
+    ed10011ee11eef23f52d936fb12ca3632f5c7aff10ba8c29ec4d49576d70293f
+    a19a409bb0608c392aedaa8dbdfa73597abc047ad89b8f78fc0ae4a5db5bb7c7
+    448a8454
 
 The [session transcript](../../../testdata/session.txt) also contains
 both nonce pairs and shares. The [preprocessing transcript](../../../testdata/preprocess.txt)
@@ -744,7 +746,7 @@ exchange fresh nonces. The Go API provides no durable nonce store or
 rollback protection.
 
 For a valid NonceGen request, assume both nonce addresses are absent
-from the ideal oracle cache. Put $M=256^{98}$, $Q=\lfloor M/n\rfloor$
+from the ideal oracle cache. Put $M=256^{66}$, $Q=\lfloor M/n\rfloor$
 and $\rho=(Q+1)/M$. Then [`fresh_success`](../../../lean-vcv/FreshDraw.lean)
 gives probability $(1-\rho)^2$ that both nonce scalars are nonzero.
 A fresh seed alone does not establish the two cache misses.
@@ -809,7 +811,7 @@ last read covers verification.
 
 Fix the signing key, nonce sampler, freshness rule and bounded player.
 Let $p$ be this player's win probability when a new challenge address gets
-98 independent uniform bytes reduced modulo $n$. Only the resulting
+66 independent uniform bytes reduced modulo $n$. Only the resulting
 scalar is visible through this interface. Let $\delta$ be the
 [one-draw distance](../verification/vcvio.md#where-the-wide-reduction-costs-probability).
 With $e=\max(0,p-L\delta)$, the [uniform replay fork](../verification/vcvio.md#what-does-a-replay-fork-recover)
@@ -828,15 +830,15 @@ same setup, message, aggregate key and nonce, with distinct challenges.
 ### What if a peer reads the XOF bytes?
 
 The [byte experiment](../verification/vcvio.md#can-a-peer-read-the-challenge-bytes)
-allows arbitrary inputs and prefixes up to $98+t$ bytes for any fixed
+allows arbitrary inputs and prefixes up to $66+t$ bytes for any fixed
 $t\ge 0$. At a canonical challenge address the signer reduces the
-first 98 bytes. A peer that already read 32 bytes can check that
+first 66 bytes. A peer that already read 32 bytes can check that
 prefix against a longer answer. The peer carries private memory
 between commands and into its final output. It can retain the prefix
 without querying the oracle again.
 
 ```lean
-def prefixAt (tail : Nat) (x : Bytes) (len : Fin (98+tail+1)) :
+def prefixAt (tail : Nat) (x : Bytes) (len : Fin (66+tail+1)) :
     OracleComp (Source tail) Bytes :=
   (fun v : Raw tail => rawPrefix v len.val) <$>
     (liftM ((Source tail).query (.inr x)) : OracleComp (Source tail) _)
@@ -853,14 +855,14 @@ and [the average over setups](../../../lean-vcv/MuSigRawLive.lean).
 Use `.shared` in `raw_live_bound` to run NonceGen and Probe on the
 same table as the peer and the challenge verifier. A valid NonceGen
 reads both slots before checking for zero. Each slot takes the first
-98 bytes of its own response. If a peer has already queried that
+66 bytes of its own response. If a peer has already queried that
 input, the signer gets the existing bytes.
 
 ```lean
 def nonceDraw (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
     OracleComp (Source tail) Draw :=
   (fun v : Raw tail => v.1) <$>
-    (liftM ((Source tail).query (.inr (Security.query id 98 (label m j) parts))) :
+    (liftM ((Source tail).query (.inr (Security.query id 66 (label m j) parts))) :
       OracleComp (Source tail) _)
 ```
 
@@ -1528,7 +1530,7 @@ from the Schnorr challenge label for every payload.
 ```lean
 theorem nonce_cost (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
     (nonceDraw tail id m j parts).IsQueryBoundP (charge id tail) 0 := by
-  have away := other_domain id (label m j) 98 parts
+  have away := other_domain id (label m j) 66 parts
     (by cases m <;> cases j <;> simp only [label] <;> decide) (by decide)
     (.inl (by cases m <;> cases j <;> simp only [label] <;> decide))
   simp [nonceDraw,charge,SchnorrRoute.chargeRaw,onCell,away]

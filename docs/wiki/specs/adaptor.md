@@ -1,11 +1,11 @@
-# Adaptor signatures for P521-Schnorr, draft 1
+# Adaptor signatures for P521-Schnorr, draft 2
 
 | Proposal | P521-Adaptor |
 |---|---|
 | Status | Experimental local draft, unnumbered |
 | Type | Specification |
-| Version | 1 |
-| Required profile | [libp521/v1 with SHAKE256](expansion.md) |
+| Version | 2 |
+| Required profile | [libp521/v2 with SHAKE256](expansion.md) |
 | Requires | [P521-Schnorr](schnorr.md) |
 
 ## Abstract

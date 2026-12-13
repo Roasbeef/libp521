@@ -39,8 +39,8 @@ func (g SigningGroup) Bind(msg []byte) SigningGroup {
 	return g
 }
 
-// ReduceWide returns the canonical encoding of a 784-bit integer modulo n.
-func ReduceWide(buf [98]byte) [66]byte {
+// ReduceWide returns the canonical encoding of a 528-bit integer modulo n.
+func ReduceWide(buf [66]byte) [66]byte {
 	return reduceWide(buf).bytes()
 }
 
