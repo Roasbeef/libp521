@@ -5,19 +5,108 @@ deriving the private child and then taking its public key? We can run both
 paths on a [test vector](../testdata/hd.txt). In Lean, we can also state
 what has to hold for *every* valid parent and tweak.
 
-For a parent scalar $d$, a common tweak $t$ and the generator $G$ of order
-$n$, the two paths meet at
+[Lean 4](https://lean-lang.org/doc/reference/latest/Introduction/) is
+a programming language and a proof assistant. We use it to write
+[an executable specification](Spec.lean) of the protocols. The
+[vector generator](Vectors.lean) runs that code on fixed inputs and
+writes out the bytes that our Go tests compare against. The proofs
+refer to those same Lean definitions.
+
+How does Lean check an argument? Lean treats a mathematical claim
+as a type. Proving the claim means constructing a value of that type,
+called a *proof term*. You can write the term directly or give Lean
+instructions called *tactics* to construct it. Either way, Lean’s
+[kernel](https://lean-lang.org/doc/reference/latest/Elaboration-and-Compilation/)
+checks the resulting term. We use [mathlib](https://leanprover-community.github.io/mathlib4_docs/)
+for the underlying number theory and elliptic curve group laws.
+
+## Follow a wallet derivation
+
+Suppose a wallet hands a watch-only server an extended public key.
+The server needs the next receive address. The wallet has the private
+key and can derive the corresponding child independently. What makes
+the two calculations agree?
+
+For a normal child, both sides use the same parent public key, chain
+code and index to derive a scalar called the *tweak*. Here’s the
+[split in the executable specification](Spec.lean#L103).
+
+```lean
+def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
+  let buf := derive s 162 label parts
+  (num (buf.extract 0 98) % n, buf.extract 98 162)
+```
+
+Read `def` as a function definition. Its result type, `Nat × Bytes`,
+is a pair. The first 98 bytes give us a number we reduce modulo the
+group order $n$. The remaining 64 become the child chain code.
+A hardened child uses the parent secret in the input, so the server
+can't take that step.
+
+Let $d$ be the parent secret, $t$ the tweak and $G$ the generator.
+The wallet adds the scalars and then computes the public key. The
+server already has $dG$ and adds the point $tG$. We want
 
 $$
 ((d+t) \bmod n)G = dG + tG.
 $$
 
-Start with `public_derivation` in [Group.lean](Group.lean). Then read
-`child_agreement` in [HDPoint.lean](HDPoint.lean) to see how the argument
-handles point representations. What happens if the child scalar is zero?
-The public calculation reaches infinity. See `zero_child` in the same
-file. The [HD draft](../docs/wiki/specs/hd.md) specifies what the wallet
-does in that case and how each side gets the same tweak.
+## Read the theorem
+
+Here’s the entire [P-521 proof of that equation](Group.lean#L35).
+
+```lean
+theorem public_derivation (d t : Nat) :
+    ((d+t)%n) • generator = d • generator + t • generator :=
+  hd_agreement generator generator_annihilated d t
+```
+
+* `(d t : Nat)` says the claim holds for any two natural numbers.
+* `•` is scalar multiplication. For example, `3 • generator` is the
+  point $G+G+G$.
+* The equation before `:=` is the claim. The expression after it
+  applies a more general proof to our generator and a fact about it.
+
+Which fact? [`generator_annihilated`](Order.lean#L2745) says $nG=0$,
+where zero denotes the point at infinity. Reducing $d+t$ modulo $n$
+subtracts a multiple of $n$. On the curve that removes a multiple
+of the identity point, so the public key stays the same.
+
+Open [Proofs.lean](Proofs.lean#L55) to see how little else we need.
+
+```lean
+theorem hd_agreement (d t : Nat) : ((d+t)%n) • g = d • g + t • g := by
+  rw [reduce_action g hg, add_smul]
+```
+
+Here `g` is any point satisfying the hypothesis `hg`, namely $ng=0$.
+The `rw` tactic rewrites the goal twice. First `reduce_action` removes
+the reduction modulo $n$. Then `add_smul` distributes scalar
+multiplication over addition. Both sides now read $dg+tg$.
+
+## What if the child is invalid?
+
+Take $d=n-1$ and $t=1$. The wallet computes zero. The server adds
+$-G$ and $G$ and reaches infinity. The equation holds, but neither
+result can be used as a child key.
+
+That distinction matters when reading a proof. The equation assumes
+a common tweak and says nothing about a wallet's error handling. To
+follow the rest of the argument, read these three results in order.
+
+1. [`child_agreement`](HDPoint.lean#L89) recovers the parent point
+   using its parity and compares the serialized child points. The
+   missing encoding occurs exactly when the child scalar is zero.
+2. [`privateChild` and `publicChild`](Drafts.lean#L55) show the actual
+   checks in the executable model. The public path also rejects
+   hardened indices.
+3. [`normal_walk_exact`](DraftHD.lean#L79) proves that for a valid
+   private parent and a path of normal indices, converting to public
+   form before or after the walk gives the same result. This includes
+   the chain code on success and the first failing index on error.
+
+The [HD draft](../docs/wiki/specs/hd.md) puts the algorithms and their
+Lean statements side by side.
 
 ## What else can I check?
 
@@ -28,10 +117,10 @@ does in that case and how each side gets the same tweak.
 | Why does a Schnorr response verify? | Compare `schnorr_response` in [Group.lean](Group.lean) with the [encoded response](Response.lean) and the [Schnorr draft](../docs/wiki/specs/schnorr.md). |
 | What does checking each MuSig2 share buy us? | Read [ShareCheck.lean](ShareCheck.lean) and [AggregateCheck.lean](AggregateCheck.lean) alongside the [MuSig2 draft](../docs/wiki/specs/musig2.md). |
 
-## Run it
+## Try it locally
 
 From the repository root with [elan](https://github.com/leanprover/elan)
-installed, run these checks independently.
+installed, run
 
 ```sh
 ./lean/check.sh
@@ -39,13 +128,38 @@ installed, run these checks independently.
 ```
 
 The [first command](check.sh) runs the executable specification, checks
-examples in the drafts, regenerates the [vectors](../docs/wiki/specs/vectors.md)
+excerpts in the drafts, regenerates the [vectors](../docs/wiki/specs/vectors.md)
 and compares them and the generator certificate byte for byte with the
-checked-in files. The second builds the [Lean proof targets](lakefile.toml)
-with the pinned mathlib dependency.
+checked-in files. The second uses Lake, Lean’s build tool, to check the
+[proof targets](lakefile.toml) with the pinned mathlib dependency.
 
-A group equation alone tells us neither how Go handles the input bytes
-nor how likely a forgery is. Follow the [Goose proofs](../lean-goose/)
-for the Go implementation and the [VCVio walkthrough](../docs/wiki/verification/vcvio.md)
-for the security experiments. The [proof catalog](../docs/wiki/verification/proof-catalog.md)
-maps individual claims to their hypotheses and source files.
+Once the build finishes, try the zero-child example from the repository
+root. This uses [the toolchain pinned here](lean-toolchain).
+
+```sh
+(cd lean && lake env lean --stdin <<'EOF'
+import Group
+open P521.Spec
+
+#eval (n - 1 + 1) % n
+#check public_derivation (n - 1) 1
+#print axioms public_derivation
+EOF
+)
+```
+
+`#eval` computes the child scalar and prints `0`. `#check` shows the
+equation specialized to that parent and tweak. `#print axioms` reports
+which axioms the proof depends on, including dependencies of the
+lemmas it uses. Here the list is `propext`, `Classical.choice` and
+`Quot.sound`. The [audit in Group.lean](Group.lean) checks that list
+for the selected theorems every time Lean compiles the file.
+
+## Where do the other proofs fit?
+
+The [Goose guide](../lean-goose/) follows a Go function through its
+translation and proof. The [VCVio guide](../lean-vcv/) takes up the
+security question. Given the public parent and information about
+descendants, what can an observer learn about the secret? The
+[proof catalog](../docs/wiki/verification/proof-catalog.md) maps
+individual claims to their hypotheses and source files.

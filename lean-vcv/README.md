@@ -3,24 +3,195 @@
 Start with the [VCVio walkthrough](../docs/wiki/verification/vcvio.md)
 for worked examples of the three protocol experiments.
 
-Run `cd lean-vcv && lake build Security`. This workspace pins Lean 4.36.0
-and [VCVio](https://github.com/Verified-zkEVM/VCVio/tree/a67dc14a18c8fb0327b8d23d7207652d5f318c29).
-It builds the shared source in [lean](../lean) under that toolchain,
-without changing the separate arithmetic and Go proof workspaces. A cold
-build needs Mathlib and other dependencies; `lake exe cache get` can
-pre-fetch the Mathlib cache. [Security.lean](Security.lean) rejects
-dependencies on axioms other than `propext`, `Classical.choice` and
-`Quot.sound` for the listed results.
+The [Lean correctness proof](../lean/) explains why a signature from
+an honest signer verifies. Now suppose you can ask that signer to
+sign messages of your choice. After seeing the replies, how likely
+are you to produce a valid signature on a new message?
 
-These proofs **do not establish concrete SHAKE256 security or end-to-end
-security of all Go protocols**. They prove reductions for the stated
-random-oracle experiments and give byte-level bridges from the profile.
-The remaining cross-game assumptions are listed below.
+[VCVio](https://github.com/Verified-zkEVM/VCVio/tree/a67dc14a18c8fb0327b8d23d7207652d5f318c29)
+is a Lean library for writing cryptographic experiments and proving
+claims about their probabilities. We use it to make the rules of each
+experiment explicit. Which queries can the participant make? Which
+replies get reused? What counts as winning?
+
+## What are we proving?
+
+| Protocol | What the participant gets to do | What the result tells us |
+| --- | --- | --- |
+| [Schnorr](SchnorrEnd.lean#L109) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
+| [HD derivation](TreeExposure.lean#L161) | See a parent public key and chain code, then choose paths starting with a hardened step. | The bound on distinguishing real replies from simulated ones accounts for seed guesses, sampling bias and discrete-log recovery. |
+| [MuSig2](MuSigRawLive.lean#L258) | Take part in signing sessions, query the hash and submit an aggregate signature. | A replay argument bounds the probability of obtaining two related accepting histories. Recovering an individual honest signer's secret in the malicious-cosigner game remains open. |
+
+These experiments use the original 98-byte scalar draws. Each game
+specifies which calls to the extendable-output function (XOF) it
+models as reads from an ideal source of random bytes. For example,
+[MuSig2](MuSigRawLive.lean#L3) can share one table for nonce generation,
+probes and challenges. It still uses a fixed function to hash the
+signer list and compute the nonce binding coefficient.
+
+The theorems leave two questions open. How well does SHAKE256 realize
+the ideal model? Does the [Go implementation](../lean-goose/) follow
+the specification on every input?
+
+## How a game works
+
+Take Schnorr. The experiment samples a key and gives the public key
+to a program called the *adversary*. That program can make requests
+to an *oracle*, an interface whose replies the experiment controls.
+A signing request returns a signature or failure. A hash request
+returns bytes. The adversary can use earlier replies to choose later
+requests, up to the bounds in the theorem.
+
+At the end, [the verifier](SchnorrWireExperiment.lean) checks the
+submitted message and signature. A valid signature wins only if the
+message never appeared in a signing request. Even a failed request
+records the message. This is what *fresh* means in this experiment.
+
+VCVio lets us write the requests once and change how the experiment
+answers them. Comparing the resulting probabilities is the basis of a
+*game hop*. Sometimes the probabilities are equal. Other times we have
+to bound how much they can differ.
+
+## Try two reads at the same address
+
+Suppose the signer reads 98 bytes from the XOF. A public query then
+asks for 32 bytes at the very same input. Should the experiment sample
+another 32 bytes?
+
+Here’s the program inside [`same_address_prefix`](SchnorrPrefixNonce.lean#L31).
+The variable `a` is the exact byte string sent to the XOF.
+
+```lean
+    let prog : OracleComp (PrefixWorld tail) (Bytes × Bytes) := do
+      let privateAnswer ← askPrefix true a 98
+      let publicAnswer ← askPrefix false a width
+      return (privateAnswer, publicAnswer)
+    let out := (simulateQ rawBare prog).run st
+```
+
+* `OracleComp` describes which requests the program can make and the
+  type of its answer. Here it returns two byte strings. The arrows
+  bind each reply to a name.
+* `simulateQ` supplies the handler. [`rawBare`](TwoRoleOracle.lean#L224)
+  uses one table for both the private and public roles. The first
+  request at an address samples a block. Further requests there read
+  prefixes of that same block.
+* `.run st` starts the computation with a given table. The result
+  includes the two replies and the updated table.
+
+VCVio writes the probability of an event as `Pr{let z ← out}[...]`.
+Here `z.1` selects the pair of replies, leaving the updated table
+aside. The last two lines of the statement are
+
+```lean
+    Pr{let z ← out}[
+      z.1.1.extract 0 (min 98 width) = z.1.2.extract 0 (min 98 width)] = 1 := by
+```
+
+Call the replies $u$ and $v$. We can write that claim more compactly.
+
+$$
+\Pr[u[0:k]=v[0:k]]=1,\qquad k=\min(98,\mathrm{width}).
+$$
+
+The 32 bytes must match. At width 100, the first 98 must match.
+The last two bytes were never in the signer's reply. This is a
+statement about the distribution of all runs. We don't estimate that
+probability by running the program many times.
+
+One subtlety matters for our drafts. Asking for a longer prefix of
+the same XOF output keeps the address fixed. Changing the requested
+length **inside the [protocol framing](../lean/SecurityTranscript.lean)**
+changes the input bytes and therefore the address.
+
+## Why does this matter for a forgery?
+
+We'd like to answer signing requests in a proof without having the
+signing secret. One step gives the signer's private nonce reads and
+the public queries separate tables. The example above shows exactly
+when a caller could notice the change. If the two roles ever read the
+same address, the replies from separate tables could disagree.
+
+The [overlap proof](SchnorrLogCoverage.lean) accounts for that event.
+For a nonzero signing key, the logged probes and masks then suffice to
+recover a candidate scalar that matches the normalized public key.
+The proof can count that outcome alongside a successful forgery.
+
+Another step replaces a fresh 98-byte draw reduced modulo $n$ with a
+uniform scalar. When $n$ doesn't divide $256^{98}$, some scalars have
+one more preimage than others. For a small example, reduce a uniform
+three-bit number modulo 3. The eight inputs give us
+
+| Result | Inputs | Probability |
+| --- | --- | --- |
+| 0 | 0, 3, 6 | 3/8 |
+| 1 | 1, 4, 7 | 3/8 |
+| 2 | 2, 5 | 2/8 |
+
+A test that asks “did I get 2?” succeeds with probability $1/4$
+instead of $1/3$. The gap is $1/12$. For the P-521 draw, the
+[one-draw proof](P521WideChallenge.lean#L29) computes the largest
+such gap over all tests. Replaying a cached answer adds no new draw.
+
+What would a successful forger give us? Given a point $P=dG$, the
+*discrete-log problem* is to recover $d$. [The final reduction](SchnorrEnd.lean#L109)
+uses the forger as a subroutine in a program that tries to recover
+that scalar. The theorem gives a lower bound on the program's success
+in terms of the forgery probability and the number of queries allowed.
+It accounts for the changes of game along the way. The solver's runtime
+and the hardness of discrete log remain separate questions.
+
+## Check the example locally
+
+From the repository root with [elan](https://github.com/leanprover/elan)
+installed, build the security workspace first. The first build fetches
+the dependencies and can take some time.
+
+```sh
+(cd lean-vcv && lake build Security)
+```
+
+This workspace uses [Lean 4.36.0](lean-toolchain) and a
+[pinned VCVio revision](lakefile.toml). It compiles the shared
+[protocol definitions](../lean/) under that toolchain. The arithmetic
+and Goose workspaces keep their own toolchain.
+
+Now specialize the prefix theorem to an empty input and an empty
+table. Setting `tail := 2` allows blocks of 100 bytes.
+
+```sh
+(cd lean-vcv && lake env lean --stdin <<'EOF'
+import SchnorrPrefixNonce
+open P521.Spec.SchnorrRoute
+
+#check same_address_prefix (tail := 2) #[] 32 ∅
+#check same_address_prefix (tail := 2) #[] 100 ∅
+#print axioms same_address_prefix
+EOF
+)
+```
+
+Look for `min 98 32` and `min 98 100` in the two statements printed
+by `#check`. Both end in `= 1`. The last command lists the axioms
+used by the proof. [Security.lean](Security.lean) checks that the
+results it lists depend only on `propext`, `Classical.choice` and
+`Quot.sound`. Each theorem still has its own hypotheses.
+
+## Guide to the proofs
+
+For a worked example, follow [one signature](../docs/wiki/verification/vcvio.md#follow-one-schnorr-signing-request),
+[a hardened child](../docs/wiki/verification/vcvio.md#follow-a-hardened-hd-exposure)
+or [a MuSig2 session](../docs/wiki/verification/vcvio.md#follow-a-musig2-session).
+The detailed results below cover [Schnorr](#schnorr-with-a-sign-normalized-nonce),
+[MuSig2](#musig2-sessions-and-aggregate-forgery),
+[HD paths](#hardened-children-and-descendant-paths) and the
+[byte-level reduction](#from-the-byte-level-schnorr-game-to-discrete-log).
 
 [FreshDraw](FreshDraw.lean) and [MasterExposure](MasterExposure.lean)
 use the [exact zero count](HardenedWide.lean) for a uniform 98-byte
-prefix. Each of the three protocols rejects zero. The MuSig2 product
-law requires cache misses at both nonce addresses.
+prefix. A zero signing nonce or master secret triggers rejection.
+An HD child tweak can be zero. The MuSig2 product law requires
+cache misses at both nonce addresses.
 
 ## Schnorr with a sign-normalized nonce
 
@@ -111,6 +282,8 @@ replacement of repeated answers.
   only the public auxiliary inputs and raw probes. The local probability
   statement takes log coverage as a premise. The complete byte game
   proves it in [SchnorrLogCoverage](SchnorrLogCoverage.lean).
+### MuSig2 sessions and aggregate forgery
+
 * [MuSigInteractive](MuSigInteractive.lean) extends the nonce hop to
   adaptive begin, finish, and nonce probes, with byte-level nonce generation
   on a shared lazy cache. Its independent-on-miss replacement preserves
@@ -223,6 +396,8 @@ replacement of repeated answers.
   determinant to `TranscriptFork.success_le_dlog`. The adversary gets
   the public point and no signing oracle. These results don't show how
   to produce the three transcripts or prove MuSig2 unforgeability.
+## Hardened children and descendant paths
+
 * [HardenedAdaptiveSecurity](HardenedAdaptiveSecurity.lean) lets an
   adversary see the parent xpub, query the raw XOF before choosing one
   hardened index, obtain the full private child (or rejection), and query
@@ -278,6 +453,8 @@ replacement of repeated answers.
   so they can't read the master address. The solver still sees them.
   Try the [two paths](../docs/wiki/verification/vcvio.md#which-reads-count-as-seed-guesses)
   that start at the same child.
+
+## From the byte-level Schnorr game to discrete log
 
 [SchnorrRoute](SchnorrRoute.lean) routes the real public auxiliary and
 key-bound challenge addresses to typed cells in a bounded random XOF.
