@@ -122,7 +122,6 @@ targets.
 
 ### [field.go](../../../internal/curve/field.go)
 
-- `field.sub` has [`wp_field_sub`](../../../lean-goose/FieldSub.lean).
 - `prime` has [`wp_prime`](../../../lean-goose/Parameters.lean).
 - `correction` has [`wp_correction`](../../../lean-goose/Correction.lean).
 - `mac` has [`wp_mac`](../../../lean-goose/Mac.lean).
@@ -152,6 +151,7 @@ targets.
 - `point.affine` has [`wp_point_affine`](../../../lean-goose/Inverse.lean).
 - `point.add` has [`wp_point_add`](../../../lean-goose/PointAdd.lean).
 - `point.double` has [`wp_point_double`](../../../lean-goose/PointAdd.lean).
+- `finish` has [`wp_finish`](../../../lean-goose/PointAdd.lean) for six distinct canonical inputs and either public operation.
 - `lookup` has [`wp_lookup`](../../../lean-goose/Lookup.lean).
 - `point.mul` has [`wp_point_mul`](../../../lean-goose/PointMul.lean).
 - `point.equal` has [`wp_point_equal`](../../../lean-goose/PointEqual.lean) conditional on array equality.
@@ -162,9 +162,14 @@ targets.
 ### [product_generated.go](../../../internal/curve/product_generated.go)
 
 - `field.add` has [`wp_field_add`](../../../lean-goose/FieldAdd.lean).
+- `field.addTo` has [`wp_field_addTo`](../../../lean-goose/FieldAdd.lean) for readable inputs with a writable destination after the last read.
+- `field.sub` has [`wp_field_sub`](../../../lean-goose/FieldSub.lean).
+- `field.subTo` has [`wp_field_subTo`](../../../lean-goose/FieldSub.lean) for readable inputs with a writable destination after the last read.
 - `reduce` has [`wp_reduce`](../../../lean-goose/Reduce.lean).
 - `field.mul` has [`wp_field_mul`](../../../lean-goose/FieldMul.lean).
+- `field.mulTo` has [`wp_field_mulTo`](../../../lean-goose/FieldMul.lean) for separate input and destination arrays.
 - `field.square` has [`wp_field_square`](../../../lean-goose/FieldSquare.lean).
+- `field.squareTo` has [`wp_field_squareTo`](../../../lean-goose/FieldSquare.lean) for separate input and destination arrays.
 
 ### [scalar.go](../../../internal/curve/scalar.go)
 

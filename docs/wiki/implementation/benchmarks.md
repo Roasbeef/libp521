@@ -1,14 +1,14 @@
 ---
 title: P-521 benchmarks
 type: implementation
-updated: 2026-12-11
-sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt]
+updated: 2026-12-12
+sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt]
 ---
 
 # P-521 benchmarks
 
-We ran Go 1.27.3 on an Apple M4 Max, darwin/arm64. Each row reports the
-median of five 300 ms samples. Setup runs outside the timed loop.
+We ran Go 1.27.3 on an Apple M4 Max, darwin/arm64. Unless noted, each row
+reports the median of five 300 ms samples. Setup runs outside the timed loop.
 
 | Operation | ns/op | allocs/op |
 |---|---:|---:|
@@ -188,7 +188,70 @@ The generator table was already initialized.
 
 All four libp521 operations reported zero timed allocations.
 Fixed-base multiplication took 10.3% less time than Go P-521.
-Variable-base multiplication took 12.4% more and remains the largest
-gap. Addition and doubling were within 1.3% of Go P-521. The sample
+Variable-base multiplication took 12.4% more in that run. Addition and doubling were within 1.3% of Go P-521. The sample
 ranges overlap for addition. Compare implementations within this run
 since host load varies across runs.
+
+## Reusing field elements in point operations
+
+We kept four-bit windows for kP and signed five-bit windows for kG.
+We retained table selection and the projective formulas and
+changed how [point arithmetic](points.md#reusing-a-field-element)
+passes field elements between operations. Three runs of
+`./bench/compare.sh` gave [15 samples per operation](../../raw/point-m4-max.txt).
+Each run interleaves the two binaries five times. Other builds were
+running on this M4 Max. Compare the implementations within this run.
+
+| Operation | libp521 ns/op | Go P-521 ns/op | Time saved vs Go P-521 | btcec secp256k1 ns/op |
+|---|---:|---:|---:|---:|
+| G + P | 26,515 | 30,140 | 12.03% | 8,751 |
+| 2P | 26,489 | 29,403 | 9.91% | 8,602 |
+| kG | 124,208 | 196,768 | 36.88% | 21,949 |
+| kP | 500,764 | 683,078 | 26.69% | 77,824 |
+
+Each number is a median. The P-521 inputs use the same 521-bit
+scalar. The btcec run uses 256 bits. The libp521 code starts with
+decoded fields and returns affine field elements. Both reference
+APIs use big integers. All four libp521 measurements reported zero
+allocations. The fixed-base table was warm before timing.
+
+We matched the P-521 benchmark names for `benchstat`. It reported
+$p<0.001$ for each operation. To reproduce the comparison from
+the repository root, keep only the two P-521 implementations.
+
+```sh
+samples=docs/raw/point-m4-max.txt
+dir=$(mktemp -d)
+sed -n 's/^BenchmarkP521\//BenchmarkPoint\//p' "$samples" > "$dir/go.txt"
+sed -n 's/^BenchmarkAffine\//BenchmarkPoint\//p' "$samples" > "$dir/lib.txt"
+benchstat "$dir/go.txt" "$dir/lib.txt"
+```
+
+### Sample ranges and setup
+
+The intervals below show the minimum and maximum in µs. The last
+column lists allocations per operation for libp521, Go P-521 and
+btcec in that order. These counts held across all 15 samples.
+
+| Operation | libp521 | Go P-521 | btcec | Allocations |
+|---|---:|---:|---:|---:|
+| G + P | 25.32–28.23 | 29.13–34.85 | 8.49–9.34 | 0 / 15 / 12 |
+| 2P | 24.99–30.27 | 28.30–32.77 | 8.36–9.52 | 0 / 10 / 8 |
+| kG | 115.47–139.21 | 189.09–238.36 | 20.77–23.48 | 0 / 9 / 4 |
+| kP | 476.14–532.57 | 646.62–793.47 | 73.09–85.06 | 0 / 10 / 8 |
+
+The generator table has 105 rows of 16 points, each with three
+nine-word coordinates. It holds 362,880 bytes before rounding.
+A package initialization trace recorded one 368,640-byte allocation
+and 1.2 ms of elapsed time. The median of 15 separate builds of
+the table was 1.148 ms, ranging from 1.144 to 1.152 ms. The
+[raw measurements](../../raw/point-m4-max.txt) include both checks.
+
+```sh
+go test -run '^$' -bench '^BenchmarkBuildRows$' -count=15 -benchmem -benchtime=300ms ./internal/curve
+go test -c -o "$dir/curve.test" ./internal/curve
+GODEBUG=inittrace=1 "$dir/curve.test" -test.run '^$' 2>&1 | grep 'libp521/internal/curve '
+```
+
+The results characterize this host. A run on amd64 and a timing
+analysis on the target compiler remain separate checks.

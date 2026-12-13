@@ -18,6 +18,40 @@ are available. Multiply the two sums X+Y, then subtract xx and yy.
     Y = (yy + u)(yy - u) + w·v
     Z = yz(yy - u) + xy·w
 
+## Reusing a field element
+
+A field element occupies 72 bytes. In the point formulas we can give
+each operation a destination and reuse a temporary once its last
+reader has finished. For example, [addition](../../../internal/curve/point.go)
+computes the mixed term $X_1Y_2+X_2Y_1$ as follows.
+
+```go
+a.addTo(&p.x, &p.y)
+b.addTo(&q.x, &q.y)
+xy.mulTo(&a, &b)
+a.addTo(&xx, &yy)
+xy.subTo(&xy, &a)
+```
+
+Why can the last line overwrite `xy`? The [generated subtraction](../../../internal/curve/product_generated.go)
+reads every input word before its single array assignment. The
+[proof](../../../lean-goose/FieldSub.lean) returns both read permissions
+to the caller to recover exclusive access to the destination. When
+doubling calls `xy.addTo(&xy, &xy)`, the [caller](../../../lean-goose/Element.lean)
+splits ownership of one array into two read permissions and joins
+them again before writing. Multiplication and squaring use distinct
+input and output arrays here.
+
+The [shared final step](../../../lean-goose/PointAdd.lean) uses the
+same expressions for $X$ and $Y$ in both operations. Doubling sets
+$Z=4(2YZ)Y^2=8Y^3Z$ using the input coordinates. The caller selects
+the formula by operation. The scalar digit never selects a formula.
+
+The variable-base scan still reads all 15 nonzero multiples in
+each of its 130 four-bit windows. The [regression test](../../../internal/curve/projective_test.go)
+checks the exact projective coordinates against the original formulas
+before any affine conversion.
+
 ## From Go coordinates to a group operation
 
 Each field operation returns a nine-word value below p. The

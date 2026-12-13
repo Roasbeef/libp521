@@ -8,7 +8,7 @@ sources: [lean-goose/Audit.lean, lean-vcv/Security.lean]
 # Proof catalog
 
 This is the detailed index of the Go, Lean and Goose proof steps for
-the original 115 named bodies. The 13 newer
+the 120 named bodies with proof statements. The 13 newer
 [adaptor functions](coverage.md#adaptorgo) are translated but have no
 Goose proofs yet. The [adaptor proof status](adaptor-security.md) is
 tracked separately.
@@ -227,8 +227,8 @@ separately.
 The [inventory](../../../docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.
 
-The pre-adaptor work covers 115 named Go bodies. Goose now
-[translates all 128 named bodies](coverage.md), including the 13
+There are proofs for 120 named Go bodies. Goose now
+[translates all 133 named bodies](coverage.md), including the 13
 adaptor functions whose body proofs remain open.
 The [context proofs](../../../lean-goose/ContextKeys.lean) follow the local,
 aggregate and ordered signer keys. The [share I/O proofs](../../../lean-goose/PartialIO.lean)
