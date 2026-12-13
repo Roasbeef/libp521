@@ -76,7 +76,9 @@ shared definitions. The body count stays the same.
 
 ### [adaptor.go](../../../internal/curve/adaptor.go)
 
-Goose translates these bodies. None has a proof yet. The
+Goose translates the three profile methods. The generated curve file
+declares names for `preSignature`, `Adapt` and `Extract` without their
+bodies. None of the six has a proof yet. The
 [adaptor draft](../specs/adaptor.md) and its
 [algebraic theorems](../../../lean/AdaptorGroup.lean) are the intended
 targets.
@@ -230,7 +232,9 @@ targets.
 
 ### [presignature.go](../../../schnorr/presignature.go)
 
-Goose translates these bodies. None has a proof yet.
+Goose translates the three profile methods. The generated curve file
+declares names for `preSignature`, `Adapt` and `Extract` without their
+bodies. None of the six has a proof yet.
 
 - `ParsePreSignature` has no proof.
 - `PreSignature.Serialize` has no proof.

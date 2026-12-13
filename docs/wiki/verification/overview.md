@@ -198,12 +198,12 @@ checks the nonzero weights and rejects an empty batch.
 ## Which Go functions have proofs?
 
 [Goose](../../../lean-goose/Code/github_com/roasbeef/libp521/internal/curve.lean)
-translates all 70 functions and methods in `internal/curve`, including
+translates 81 of 84 named functions and methods in `internal/curve`, including
 `SigningGroup.Start` and the closure that consumes the signing nonce.
 The [root keys](../../../lean-goose/Code/github_com/roasbeef/libp521.lean),
 [bip32](../../../lean-goose/Code/github_com/roasbeef/libp521/bip32.lean)
 and [schnorr](../../../lean-goose/Code/github_com/roasbeef/libp521/schnorr.lean)
-snapshots contain all 8, 10 and 9 named functions and methods respectively.
+snapshots contain all 8, 10 and 16 named functions and methods respectively.
 The [MuSig2 snapshot](../../../lean-goose/Code/github_com/roasbeef/libp521/schnorr/musig2.lean)
 contains all 18 functions and methods in the package, including
 unexported helpers.
@@ -1726,7 +1726,7 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 ### Coverage totals
 
 The [inventory](coverage.md) lists all 136 named library functions and
-methods, and Goose translates all 136. The thirteen
+methods, and Goose translates 133 of them. The thirteen
 [adaptor functions](coverage.md#adaptorgo) have no proofs yet. Of the
 other 123 bodies, 66 have audited proofs under the
 stated input and semantics assumptions. Fifty-seven have conditional results.
