@@ -55,45 +55,82 @@ func (a field) triple() field {
 // add uses the complete a=-3 formulas of Renes, Costello and Batina,
 // Appendix A.2. The mixed terms also work for equal and opposite inputs.
 func (p point) add(q point) point {
-	xx, yy, zz := p.x.mul(q.x), p.y.mul(q.y), p.z.mul(q.z)
-	xy := p.x.add(p.y).mul(q.x.add(q.y)).sub(xx.add(yy))
-	yz := p.y.add(p.z).mul(q.y.add(q.z)).sub(yy.add(zz))
-	xz := p.x.add(p.z).mul(q.x.add(q.z)).sub(xx.add(zz))
-
-	// Group the shared products before forming the three coordinates.
-	u := xz.sub(curveB().mul(zz)).triple()
-	v := curveB().mul(xz).sub(zz.triple()).sub(xx).triple()
-	w := xx.sub(zz).triple()
-	plus, minus := yy.add(u), yy.sub(u)
-	return point{
-		xy.mul(plus).sub(yz.mul(v)),
-		plus.mul(minus).add(w.mul(v)),
-		yz.mul(minus).add(xy.mul(w)),
-	}
+	var xx, yy, zz, xy, yz, xz, a, b field
+	xx.mulTo(&p.x, &q.x)
+	yy.mulTo(&p.y, &q.y)
+	zz.mulTo(&p.z, &q.z)
+	a.addTo(&p.x, &p.y)
+	b.addTo(&q.x, &q.y)
+	xy.mulTo(&a, &b)
+	a.addTo(&xx, &yy)
+	xy.subTo(&xy, &a)
+	a.addTo(&p.y, &p.z)
+	b.addTo(&q.y, &q.z)
+	yz.mulTo(&a, &b)
+	a.addTo(&yy, &zz)
+	yz.subTo(&yz, &a)
+	a.addTo(&p.x, &p.z)
+	b.addTo(&q.x, &q.z)
+	xz.mulTo(&a, &b)
+	a.addTo(&xx, &zz)
+	xz.subTo(&xz, &a)
+	return finish(&xx, &yy, &zz, &xy, &yz, &xz, false)
 }
 
-// double specializes complete addition to equal inputs. The mixed
-// terms become twice a product. On the curve, the two terms of the
-// output Z coordinate collapse to 8Y³Z, including at infinity.
+// double specializes complete addition to equal inputs.
 func (p point) double() point {
-	xx, yy, zz := p.x.square(), p.y.square(), p.z.square()
-	xy := p.x.mul(p.y)
-	yz := p.y.mul(p.z)
-	xz := p.x.mul(p.z)
-	xy, yz, xz = xy.add(xy), yz.add(yz), xz.add(xz)
+	var xx, yy, zz, xy, yz, xz field
+	xx.squareTo(&p.x)
+	yy.squareTo(&p.y)
+	zz.squareTo(&p.z)
+	xy.mulTo(&p.x, &p.y)
+	yz.mulTo(&p.y, &p.z)
+	xz.mulTo(&p.x, &p.z)
+	xy.addTo(&xy, &xy)
+	yz.addTo(&yz, &yz)
+	xz.addTo(&xz, &xz)
+	return finish(&xx, &yy, &zz, &xy, &yz, &xz, true)
+}
 
-	u := xz.sub(curveB().mul(zz)).triple()
-	v := curveB().mul(xz).sub(zz.triple()).sub(xx).triple()
-	w := xx.sub(zz).triple()
-	plus, minus := yy.add(u), yy.sub(u)
+// finish computes the common terms of complete addition. The caller
+// selects the doubling identity for Z using the public operation type.
+func finish(xx, yy, zz, xy, yz, xz *field, doubling bool) (r point) {
+	b := curveB()
+	var a, c, u, v, w, plus, minus field
+	a.mulTo(&b, zz)
+	a.subTo(xz, &a)
+	u.addTo(&a, &a)
+	u.addTo(&u, &a)
 
-	z := yz.mul(yy)
-	z = z.add(z)
-	return point{
-		xy.mul(plus).sub(yz.mul(v)),
-		plus.mul(minus).add(w.mul(v)),
-		z.add(z),
+	a.mulTo(&b, xz)
+	c.addTo(zz, zz)
+	c.addTo(&c, zz)
+	a.subTo(&a, &c)
+	a.subTo(&a, xx)
+	v.addTo(&a, &a)
+	v.addTo(&v, &a)
+
+	a.subTo(xx, zz)
+	w.addTo(&a, &a)
+	w.addTo(&w, &a)
+	plus.addTo(yy, &u)
+	minus.subTo(yy, &u)
+	a.mulTo(xy, &plus)
+	c.mulTo(yz, &v)
+	r.x.subTo(&a, &c)
+	a.mulTo(&plus, &minus)
+	c.mulTo(&w, &v)
+	r.y.addTo(&a, &c)
+	if doubling {
+		a.mulTo(yz, yy)
+		a.addTo(&a, &a)
+		r.z.addTo(&a, &a)
+	} else {
+		a.mulTo(yz, &minus)
+		c.mulTo(xy, &w)
+		r.z.addTo(&a, &c)
 	}
+	return r
 }
 
 // lookup scans all nonzero multiples. An unmatched digit leaves the

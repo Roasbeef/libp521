@@ -2,13 +2,13 @@
 title: P-521 benchmarks
 type: implementation
 updated: 2026-12-12
-sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/scalar-base-m4-max.txt, docs/raw/scalar-mont-m4-max.txt]
+sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt, docs/raw/point-paired-m4-max.txt, docs/raw/squares-base-m4-max.txt, docs/raw/squares-paired-m4-max.txt, docs/raw/scalar-base-m4-max.txt, docs/raw/scalar-mont-m4-max.txt, docs/raw/integrated-m4-max.txt]
 ---
 
 # P-521 benchmarks
 
-We ran Go 1.27.3 on an Apple M4 Max, darwin/arm64. Each row reports the
-median of five 300 ms samples. Setup runs outside the timed loop.
+We ran Go 1.27.3 on an Apple M4 Max, darwin/arm64. Unless noted, each row
+reports the median of five 300 ms samples. Setup runs outside the timed loop.
 
 | Operation | ns/op | allocs/op |
 |---|---:|---:|
@@ -188,10 +188,134 @@ The generator table was already initialized.
 
 All four libp521 operations reported zero timed allocations.
 Fixed-base multiplication took 10.3% less time than Go P-521.
-Variable-base multiplication took 12.4% more and remains the largest
-gap. Addition and doubling were within 1.3% of Go P-521. The sample
+Variable-base multiplication took 12.4% more in that run. Addition and doubling were within 1.3% of Go P-521. The sample
 ranges overlap for addition. Compare implementations within this run
 since host load varies across runs.
+
+## Reusing field elements in point operations
+
+We kept four-bit windows for kP and signed five-bit windows for kG.
+We retained table selection and the projective formulas and
+changed how [point arithmetic](points.md#reusing-a-field-element)
+passes field elements between operations. Three runs of
+`./bench/compare.sh` gave [15 samples per operation](../../raw/point-m4-max.txt).
+Each run interleaves the two binaries five times. Other builds were
+running on this M4 Max. Compare the implementations within this run.
+
+| Operation | libp521 ns/op | Go P-521 ns/op | Time saved vs Go P-521 | btcec secp256k1 ns/op |
+|---|---:|---:|---:|---:|
+| G + P | 26,515 | 30,140 | 12.03% | 8,751 |
+| 2P | 26,489 | 29,403 | 9.91% | 8,602 |
+| kG | 124,208 | 196,768 | 36.88% | 21,949 |
+| kP | 500,764 | 683,078 | 26.69% | 77,824 |
+
+Each number is a median. The P-521 inputs use the same 521-bit
+scalar. The btcec run uses 256 bits. The libp521 code starts with
+decoded fields and returns affine field elements. Both reference
+APIs use big integers. All four libp521 measurements reported zero
+allocations. The fixed-base table was warm before timing.
+
+We matched the P-521 benchmark names for `benchstat`. It reported
+$p<0.001$ for each operation. To reproduce the comparison from
+the repository root, keep only the two P-521 implementations.
+
+```sh
+samples=docs/raw/point-m4-max.txt
+dir=$(mktemp -d)
+sed -n 's/^BenchmarkP521\//BenchmarkPoint\//p' "$samples" > "$dir/go.txt"
+sed -n 's/^BenchmarkAffine\//BenchmarkPoint\//p' "$samples" > "$dir/lib.txt"
+benchstat "$dir/go.txt" "$dir/lib.txt"
+```
+
+### Sample ranges and setup
+
+The intervals below show the minimum and maximum in µs. The last
+column lists allocations per operation for libp521, Go P-521 and
+btcec in that order. These counts held across all 15 samples.
+
+| Operation | libp521 | Go P-521 | btcec | Allocations |
+|---|---:|---:|---:|---:|
+| G + P | 25.32–28.23 | 29.13–34.85 | 8.49–9.34 | 0 / 15 / 12 |
+| 2P | 24.99–30.27 | 28.30–32.77 | 8.36–9.52 | 0 / 10 / 8 |
+| kG | 115.47–139.21 | 189.09–238.36 | 20.77–23.48 | 0 / 9 / 4 |
+| kP | 476.14–532.57 | 646.62–793.47 | 73.09–85.06 | 0 / 10 / 8 |
+
+The generator table has 105 rows of 16 points, each with three
+nine-word coordinates. It holds 362,880 bytes before rounding.
+A package initialization trace recorded one 368,640-byte allocation
+and 1.2 ms of elapsed time. The median of 15 separate builds of
+the table was 1.148 ms, ranging from 1.144 to 1.152 ms. The
+[raw measurements](../../raw/point-m4-max.txt) include both checks.
+
+```sh
+go test -run '^$' -bench '^BenchmarkBuildRows$' -count=15 -benchmem -benchtime=300ms ./internal/curve
+go test -c -o "$dir/curve.test" ./internal/curve
+GODEBUG=inittrace=1 "$dir/curve.test" -test.run '^$' 2>&1 | grep 'libp521/internal/curve '
+```
+
+The results characterize this host. A run on amd64 and a timing
+analysis on the target compiler remain separate checks.
+
+## Paired squaring
+
+When we convert a projective point back to affine coordinates, we
+invert Z. Most of that inversion consists of repeated squaring.
+[`field.squares`](../../../internal/curve/field.go) alternates between
+two field elements, leaving every second result in the original
+slot. This avoids copying nine words after every square. A final
+single square handles odd counts such as the 519 used to lift an x
+coordinate. The [proof](../verification/overview.md) tracks both
+locations and the remaining count.
+
+### Isolating the loop change
+
+We compared the [one-step loop](../../raw/squares-base-m4-max.txt)
+at `37fc371` with the [paired loop](../../raw/squares-paired-m4-max.txt)
+on Go 1.27.3, darwin/arm64, Apple M4 Max. Each binary ran 12 times
+with 400 ms per sample and `-cpu=1`. We ran the first binary, the
+second twice and the first again, repeating this order six times.
+
+| Operation | One step | Paired | Time saved |
+|---|---:|---:|---:|
+| Inversion | 24.37 µs | 21.99 µs | 9.74% |
+| G + P | 25.28 µs | 22.89 µs | 9.45% |
+| 2P | 25.22 µs | 22.89 µs | 9.27% |
+| kG | 115.9 µs | 113.5 µs | 2.07% |
+| kP | 474.6 µs | 469.7 µs | 1.03% |
+
+All five operations reported zero allocations. The arm64 stack
+frame for `squares` grew from 192 to 256 bytes. In the arm64 and
+amd64 Go compiler listings the conditional branches in `squares`
+test stack space and the public count. This inspection doesn't
+establish constant-time execution.
+
+```sh
+go test -tags stdlib -run '^$' -bench '^(BenchmarkInverse|BenchmarkAffine)$' -benchmem -benchtime=400ms -cpu=1 ./internal/curve
+benchstat docs/raw/squares-base-m4-max.txt docs/raw/squares-paired-m4-max.txt
+```
+
+### Comparing with Go and btcec
+
+We ran `./bench/compare.sh` three times on the paired version.
+These [15 interleaved samples](../../raw/point-paired-m4-max.txt)
+per operation use the same host, toolchain and affine interfaces
+as the preceding comparison. The samples below include the range
+in parentheses. Compare columns within this run. The loop comparison
+above isolates the contribution of paired squaring.
+
+| Operation | libp521 µs | Go P-521 µs | Time saved vs Go | btcec µs |
+|---|---:|---:|---:|---:|
+| G + P | 22.81 (22.72–25.67) | 28.97 (28.84–34.04) | 21.25% | 8.47 (8.42–10.47) |
+| 2P | 22.76 (22.64–25.15) | 28.18 (28.06–32.58) | 19.23% | 8.34 (8.31–8.93) |
+| kG | 112.97 (112.36–133.05) | 187.83 (185.83–228.83) | 39.85% | 20.77 (20.66–27.43) |
+| kP | 468.73 (467.18–506.68) | 646.52 (642.22–879.33) | 27.50% | 73.04 (72.66–79.38) |
+
+The allocation counts were unchanged in all three columns. For each
+P-521 operation, `benchstat` reported $p<0.001$ using the commands
+above with `samples=docs/raw/point-paired-m4-max.txt`. The table
+builder took a median of 1.139 ms over 15 runs (1.125–1.181 ms).
+One initialization trace recorded 1.1 ms and one 368,640-byte
+allocation. Timings on amd64 remain open.
 
 ## Scalar arithmetic modulo the group order
 
@@ -250,4 +374,30 @@ order after each pair. The last command compares the recorded samples.
 go test -run '^$' -bench '^BenchmarkScalar$' -benchmem -benchtime=200ms -cpu=1 ./internal/curve
 go test -run '^$' -bench '^BenchmarkBatch$/^weighted$/^32$' -benchmem -benchtime=300ms -cpu=1 ./schnorr
 benchstat docs/raw/scalar-base-m4-max.txt docs/raw/scalar-mont-m4-max.txt
+```
+
+## Combined scalar and point operations
+
+We reran the [benchmarks](../../raw/integrated-m4-max.txt) with the
+Montgomery scalar code and the point changes in the same build. In
+each of ten rounds we alternated which binary ran first. Each benchmark
+used one CPU and a 150 ms target on the same M4 Max. The Goose replay
+ran concurrently, so use these medians as an integration check.
+
+| Operation | libp521 | Go P-521 | btcec secp256k1 |
+|---|---:|---:|---:|
+| Add | 23.00 µs | 29.14 µs | 8.53 µs |
+| Double | 22.67 µs | 28.28 µs | 8.44 µs |
+| kG | 113.21 µs | 188.22 µs | 20.77 µs |
+| kP | 470.79 µs | 651.33 µs | 72.96 µs |
+
+All four native operations allocated zero bytes in the timed loop.
+The same run measured 226.6 ns per scalar product, 150.6 ns per
+98-byte reduction, 824 µs to sign, 616 µs to verify and 8.77 ms
+to verify a weighted batch of 32 signatures. The native API uses
+decoded limbs. The reference APIs use big integers, and btcec uses
+a 256-bit scalar.
+
+```sh
+benchstat docs/raw/integrated-m4-max.txt
 ```

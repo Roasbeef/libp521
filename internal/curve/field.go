@@ -46,29 +46,26 @@ func correction(top uint64) uint64 {
 	return 1 - (top >> 9)
 }
 
-func (x field) sub(y field) field {
-	for i := 0; i < 8; i++ {
-		y[i] = ^y[i]
-	}
-
-	y[8] ^= topMask
-	return x.add(y)
-}
-
 // mac fits because (2^64-1)^2 + 2*(2^64-1) = 2^128-1.
 func mac(a, b, t, c uint64) (uint64, uint64) {
 	hi, lo := bits.Mul64(a, b)
 	lo, k := bits.Add64(lo, t, 0)
-	hi += k
+	hi, _ = bits.Add64(hi, 0, k)
 	lo, k = bits.Add64(lo, c, 0)
-	return hi + k, lo
+	hi, _ = bits.Add64(hi, 0, k)
+	return hi, lo
 }
 
 //go:generate go run gen.go
 
 func (x field) squares(n int) field {
-	for i := 0; i < n; i++ {
-		x = x.square()
+	var tmp field
+	for ; n >= 2; n -= 2 {
+		tmp.squareTo(&x)
+		x.squareTo(&tmp)
+	}
+	if n == 1 {
+		return x.square()
 	}
 
 	return x

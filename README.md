@@ -45,7 +45,7 @@ the signing flow.
 
 | Area | Established | Remaining boundary |
 |---|---|---|
-| Curve and Go bodies | Lean proves P-521 arithmetic, point operations and protocol models. Goose translates all 131 named library functions and methods. The [inventory](docs/wiki/verification/coverage.md) records 61 audited body proofs under their stated input and semantics assumptions, with 57 conditional results. | The 13 new adaptor functions have no Goose proofs yet. Array equality, slice conversion, SHAKE256 callback and caller I/O premises remain for other bodies. A complete end-to-end Go refinement is not yet proved. |
+| Curve and Go bodies | Lean proves P-521 arithmetic, point operations and protocol models. Goose translates 133 of 136 named library functions and methods. The [inventory](docs/wiki/verification/coverage.md) records 66 audited body proofs under their stated input and semantics assumptions, with 57 conditional results. | The 13 new adaptor functions have no Goose proofs yet. Array equality, slice conversion, SHAKE256 callback and caller I/O premises remain for other bodies. A complete end-to-end Go refinement is not yet proved. |
 | [Schnorr](lean-vcv/SchnorrEnd.lean) | A bounded, adaptive byte-level EUF-CMA experiment reduces a fresh-message forgery to P-521 discrete log in the ideal-XOF model. It accounts for nonce masking, x-only normalization and wide-draw bias. | Concrete SHAKE256 security and a runtime bound for the reduction. |
 | [HD](lean-vcv/TreeExposure.lean) | Adaptive paths below hardened children of one master have a bound for seed guesses, wide-draw bias and P-521 discrete-log recovery. | General related-key exposure across arbitrary trees and remaining implementation premises. |
 | [MuSig2](lean-vcv/MuSigRawLive.lean) | The peer can read from the [same byte table](docs/wiki/verification/vcvio.md#what-if-bob-guesses-a-nonce-input) as nonce generation, signing and verification. Lean bounds aggregate extraction for bounded XOF reads, including the average over setups, and [separates the freshness rules](lean-vcv/MuSigScope.lean). | [Malicious cosigners](https://github.com/Roasbeef/libp521/issues/3). Simulate the signer without its secret, unify the remaining XOF domains, bound roster collisions and isolate the honest signer's scalar. |
@@ -58,26 +58,32 @@ connects implementation notes to the three drafts.
 
 ## Performance against Go P-521
 
-The most recent recorded [affine comparison](docs/wiki/implementation/benchmarks.md#affine-comparison-at-9625650)
-used Go 1.27.3 on an Apple M4 Max. Each entry is the median of five
+The [affine comparison](docs/wiki/implementation/benchmarks.md#paired-squaring)
+used Go 1.27.3 on an Apple M4 Max. Each entry is the median of 15
 interleaved 300 ms samples. The generator table was initialized before
 timing. The same script measures btcec secp256k1 with its own 256-bit
 scalar, so that column gives Bitcoin implementation context.
 
 | Operation | libp521 ns/op | Go `elliptic.P521()` ns/op | btcec secp256k1 ns/op |
 |---|---:|---:|---:|
-| G + P | 27,882 | 28,241 | 7,751 |
-| 2P | 27,514 | 27,303 | 7,665 |
-| kG | 162,602 | 181,339 | 19,731 |
-| kP | 706,586 | 628,899 | 70,148 |
+| G + P | 22,810 | 28,966 | 8,470 |
+| 2P | 22,762 | 28,182 | 8,338 |
+| kG | 112,970 | 187,825 | 20,773 |
+| kP | 468,732 | 646,519 | 73,036 |
 
-Fixed-base multiplication was 10.3% faster than Go P-521 in that run.
-Variable-base multiplication was 12.4% slower. Addition and doubling
-were within 1.3%, with overlapping addition samples. All four libp521
-timed operations reported zero allocations. These figures are from
-commit `9625650`, so rerun them when assessing a later optimization.
-The current generator table adds about 360 KiB and a measured 4.28 ms
-to package initialization. Run `./bench/compare.sh` for a fresh
+The [point implementation](docs/wiki/implementation/points.md#reusing-a-field-element)
+took 39.9% less time for kG and 27.5% less for kP than Go P-521.
+Addition and doubling took 21.3% and 19.2% less time. All four
+libp521 operations reported zero timed allocations. These are native
+field measurements on one arm64 machine. The comparison curves use
+big integers at the API boundary.
+
+We also [reran the comparison with Montgomery scalar arithmetic](docs/wiki/implementation/benchmarks.md#combined-scalar-and-point-operations).
+The combined build took 113.21 µs for kG and 470.79 µs for kP.
+
+The generator uses signed five-bit windows. Its table takes 360 KiB
+and a median of 1.14 ms to build. Variable-base multiplication
+uses four-bit windows. Run `./bench/compare.sh` for a fresh
 comparison. The [raw samples and method](docs/wiki/implementation/benchmarks.md)
 cover earlier iterations and host variation.
 

@@ -2,16 +2,9 @@ import FieldAdd
 
 namespace Perennial.Limbs
 
--- Model the eight full-word complements in program order.
-def flipLow (ys : List w64) : Nat → List w64
-  | 0 => ys
-  | i+1 =>
-    let current := flipLow ys i
-    current.set i (~~~(current[i]?.getD (W64 0)))
-
+-- Subtraction complements eight full words and nine bits of the last.
 def complement (ys : List w64) :=
-  let current := flipLow ys 8
-  current.set 8 ((current[8]?.getD (W64 0)) ^^^ W64 511)
+  (ys.take 8).map (fun y => ~~~y) ++ [(ys[8]?.getD (W64 0)) ^^^ W64 511]
 
 private theorem flip_top (x : w64) (hx : x.toNat ≤ 511) :
     (x ^^^ W64 511).toNat + x.toNat = 511 := by
@@ -41,6 +34,42 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
 
+set_option maxHeartbeats 5000000
+set_option maxRecDepth 10000
+
+theorem wp_field_subTo (z x y : Loc) (dq : DFrac) (R : IProp GF) (a b : List w64)
+    (ha : a.length = 9) (hb : b.length = 9)
+    (hx : Limbs.valOf a < P521.p) (hy : Limbs.valOf b < P521.p) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
+       x ↦{dq} array.mk 9 a ∗ y ↦{dq} array.mk 9 b ∗
+       (x ↦{dq} array.mk 9 a -∗ y ↦{dq} array.mk 9 b -∗
+         ∃ (old : GoArray w64 9), z ↦ old ∗ R) }}
+      (App (App (Val (z @!! go.GoType.PointerType field.ty @!! go!"subTo")) (Val #x)) (Val #y))
+    {{ RET #(); ∃ (r : GoArray w64 9), z ↦ r ∗ R ∗ ⌜r.arr.length = 9 ∧
+        decodeWords r = (Limbs.valOf a + P521.p - Limbs.valOf b)%P521.p⌝ }} := by
+  wp_start as ⟨X,Y,restore⟩
+  wp_auto
+  iterate 9
+    wp_apply readArrayShare dq 9 x _ _ (by decide) $$ X as X
+    wp_apply readArrayShare dq 9 y _ _ (by decide) $$ Y as Y
+    wp_apply wp_add64
+  have top := Limbs.flip_top _ (top_word b hb (by omega))
+  wp_apply wp_correction _ (top_sum _ _ _ _ _ (top_word a ha (by omega)) (by omega))
+  iterate 9
+    wp_apply wp_sub64
+  icases restore $$ X Y with ⟨%old,Z,rest⟩
+  wp_auto
+  iapply HΦ
+  iexists _
+  iframe
+  ipureintro
+  obtain ⟨len,eq⟩ := Limbs.complement_eq b hb hy
+  have result := Limbs.field_add a (Limbs.complement b) ha len hx (by omega)
+  rw [eq,← Nat.add_sub_assoc (Nat.le_of_lt hy)] at result
+  obtain ⟨a0,a1,a2,a3,a4,a5,a6,a7,a8,rfl⟩ := nine a ha
+  obtain ⟨b0,b1,b2,b3,b4,b5,b6,b7,b8,rfl⟩ := nine b hb
+  exact result
+
 theorem wp_field_sub (a b : List w64)
     (ha : a.length = 9) (hb : b.length = 9)
     (hx : Limbs.valOf a < P521.p) (hy : Limbs.valOf b < P521.p) :
@@ -51,46 +80,14 @@ theorem wp_field_sub (a b : List w64)
   wp_start
   wp_auto
 
-  -- At iteration j, only the first j words of the private copy have
-  -- been complemented. The top word stays intact until the loop exits.
-  ihave HI : (∃ (j : Nat),
-      "%Hj" ∷ ⌜j ≤ 8⌝ ∗
-      "i" ∷ i_ptr ↦ W64 j ∗
-      "y" ∷ y_ptr ↦ array.mk 9 (Limbs.flipLow b j)) $$ [i y]
-  · iexists 0
-    simp only [Limbs.flipLow]
+  wp_apply wp_field_subTo _ _ _ (DFrac.own 1) iprop(True) a b ha hb hx hy
+    $$ [$Hpkg $x $y z] as ⟨%r,z,-,%hr⟩
+  · iintro _ _
+    iexists _
     iframe
-    ipureintro
-    decide
-  wp_for HI
-  wp_if_destruct
-  · have idx : sint.Z (W64 ↑j) = (j : Int) := by word
-    have range : 0 ≤ sint.Z (W64 ↑j) ∧ sint.Z (W64 ↑j) < 9 := by omega
-    rw [ite_eq_left range]
-    wp_apply readWord y_ptr _ _ range $$ y as y
-    rw [ite_eq_left range]
-    wp_apply writeWord y_ptr _ _ _ range $$ y as y
-    wp_for_post
-    iframe
-    iexists (j+1)
-    rw [show W64 (j : Int) + W64 1 = W64 ((j+1 : Nat) : Int) by word,idx,Int.toNat_natCast]
-    simp only [Limbs.flipLow]
-    iframe
-    ipureintro
-    word
-  · -- The final XOR flips only the nine bits that belong to the field.
-    have hj : j = 8 := by word
-    subst j
-    wp_apply readWord y_ptr (sint.Z (W64 8)) _ (by decide) $$ y as y
-    wp_apply writeWord y_ptr (sint.Z (W64 8)) _ _ (by decide) $$ y as y
-    wp_method_call
-    wp_auto
-    obtain ⟨len,eq⟩ := Limbs.complement_eq b hb hy
-    rw [← Limbs.complement]
-    wp_apply wp_field_add a (Limbs.complement b) ha len hx (by omega) as %r %hr
-    iapply HΦ
-    ipureintro
-    rwa [eq,← Nat.add_sub_assoc (Nat.le_of_lt hy)] at hr
+  iapply HΦ
+  ipureintro
+  exact hr
 
 end
 end Perennial

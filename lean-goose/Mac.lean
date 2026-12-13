@@ -48,8 +48,7 @@ theorem wp_mac (a b t c : w64) :
   wp_start
   wp_auto
   wp_apply math.bits.Mul64.wp_proof
-  wp_apply wp_add64
-  wp_apply wp_add64
+  iterate 4 wp_apply wp_add64
   iapply HΦ
   ipureintro
   have bound := P521.mac_bound _ _ _ _ a.isLt b.isLt t.isLt c.isLt

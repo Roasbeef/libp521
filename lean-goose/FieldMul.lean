@@ -12,21 +12,23 @@ variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.interna
 set_option maxHeartbeats 40000000
 set_option maxRecDepth 20000
 
-theorem wp_field_mul (a b : List w64) (ha : a.length = 9) (hb : b.length = 9)
+theorem wp_field_mulTo (z x y : Loc) (old : GoArray w64 9)
+    (a b : List w64) (ha : a.length = 9) (hb : b.length = 9)
     (hx : Limbs.valOf a < P521.p) (hy : Limbs.valOf b < P521.p) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
-      (App (Val (array.mk 9 a @!! field.ty @!! go!"mul")) (Val #(array.mk 9 b)))
-    {{ (r : GoArray w64 9), RET #r; ⌜r.arr.length = 9 ∧
-        decodeWords r = (Limbs.valOf a * Limbs.valOf b)%P521.p⌝ }} := by
-  wp_start
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
+       z ↦ old ∗ x ↦ array.mk 9 a ∗ y ↦ array.mk 9 b }}
+      (App (App (Val (z @!! go.GoType.PointerType field.ty @!! go!"mulTo")) (Val #x)) (Val #y))
+    {{ RET #(); ∃ (r : GoArray w64 9), z ↦ r ∗ x ↦ array.mk 9 a ∗ y ↦ array.mk 9 b ∗
+        ⌜r.arr.length = 9 ∧ decodeWords r = (Limbs.valOf a * Limbs.valOf b)%P521.p⌝ }} := by
+  wp_start as ⟨Hz,Hx,Hy⟩
   wp_auto
 
   -- Each generated row consumes all nine multiplier limbs. The last
   -- store copies the carry into the next untouched slot.
   iterate 9
     iterate 9
-      wp_apply readWord x_ptr _ _ (by decide) $$ x as x
-      wp_apply readWord y_ptr _ _ (by decide) $$ y as y
+      wp_apply readWord x _ _ (by decide) $$ Hx as Hx
+      wp_apply readWord y _ _ (by decide) $$ Hy as Hy
       wp_apply readArrayWord 18 t_ptr _ _ (by decide) $$ t as t
       wp_apply wp_wordMac
       wp_apply writeArrayWord 18 t_ptr _ _ _ (by decide) $$ t as t
@@ -52,10 +54,25 @@ theorem wp_field_mul (a b : List w64) (ha : a.length = 9) (hb : b.length = 9)
       rfl
     rw [words]
     iexact t
-  wp_apply wp_reduce t_ptr _ bound $$ [$Hpkg $ht] as %r ⟨-,%hr⟩
+  wp_apply wp_reduce z t_ptr old _ bound $$ [$Hpkg $Hz $ht] as ⟨%r,Hz,-,%hr⟩
   iapply HΦ
+  iexists r
+  iframe
   ipureintro
   rw [eq] at hr
+  exact hr
+
+theorem wp_field_mul (a b : List w64) (ha : a.length = 9) (hb : b.length = 9)
+    (hx : Limbs.valOf a < P521.p) (hy : Limbs.valOf b < P521.p) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
+      (App (Val (array.mk 9 a @!! field.ty @!! go!"mul")) (Val #(array.mk 9 b)))
+    {{ (r : GoArray w64 9), RET #r; ⌜r.arr.length = 9 ∧
+        decodeWords r = (Limbs.valOf a * Limbs.valOf b)%P521.p⌝ }} := by
+  wp_start
+  wp_auto
+  wp_apply wp_field_mulTo z_ptr x_ptr y_ptr _ a b ha hb hx hy $$ [$Hpkg $z $x $y] as ⟨%r,z,-,-,%hr⟩
+  iapply HΦ
+  ipureintro
   exact hr
 
 end
