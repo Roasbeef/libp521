@@ -109,6 +109,20 @@ func TestField(t *testing.T) {
 	}
 }
 
+// TestSquares compares the paired loop and its odd tail with one square at a time.
+func TestSquares(t *testing.T) {
+	x, _, _ := generator(t)
+	for _, n := range []int{-3, -2, -1, 0, 1, 2, 3, 4, 256, 519} {
+		want := x
+		for i := 0; i < n; i++ {
+			want = want.square()
+		}
+		if x.squares(n) != want {
+			t.Fatalf("squares(%d) mismatch", n)
+		}
+	}
+}
+
 func BenchmarkMul(b *testing.B) {
 	x := field{7, 8: 1}
 	for b.Loop() {

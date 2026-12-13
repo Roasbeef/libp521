@@ -2034,6 +2034,8 @@ noncomputable def field.squares.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "x" (App (Val (GoInstruction (GoAlloc field.ty))) (Var "x"))
   (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (Var "n"))
+  (Let "tmp" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad field.ty))) (Var "x"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2041,25 +2043,33 @@ noncomputable def field.squares.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore field.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$r0" (Val #(W64 0))
-  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (App (Val doFor) (Lam BAnon
-  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))))) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))))
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"square"))) (Var "x")) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore field.ty))) (Pair (Var "x") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore field.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 2)))))) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Var "tmp")
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"squareTo"))) (Var "x")) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "x")
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"squareTo"))) (Var "tmp")) (Var "$a0")))))))
   (Lam BAnon
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 2))))))))))))))
   (App (Val (GoInstruction (GoLoad field.ty))) (Var "$res0"))))))
 
 /-- inverse raises x to p-2. Zero maps to zero. Each step appends a
     block of ones to the binary exponent, ending with 519 ones and 01.
 
-    go: field.go:71:16 -/
+    go: field.go:76:16 -/
 noncomputable def field.inverse.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "x"
   (Lam BAnon

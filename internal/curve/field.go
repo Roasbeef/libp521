@@ -59,8 +59,13 @@ func mac(a, b, t, c uint64) (uint64, uint64) {
 //go:generate go run gen.go
 
 func (x field) squares(n int) field {
-	for i := 0; i < n; i++ {
-		x = x.square()
+	var tmp field
+	for ; n >= 2; n -= 2 {
+		tmp.squareTo(&x)
+		x.squareTo(&tmp)
+	}
+	if n == 1 {
+		return x.square()
 	}
 
 	return x
