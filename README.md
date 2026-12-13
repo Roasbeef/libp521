@@ -58,7 +58,7 @@ connects implementation notes to the three drafts.
 
 ## Performance against Go P-521
 
-The most recent recorded [affine comparison](docs/wiki/implementation/benchmarks.md#reusing-field-elements-in-point-operations)
+The most recent recorded [affine comparison](docs/wiki/implementation/benchmarks.md#paired-squaring)
 used Go 1.27.3 on an Apple M4 Max. Each entry is the median of 15
 interleaved 300 ms samples. The generator table was initialized before
 timing. The same script measures btcec secp256k1 with its own 256-bit
@@ -66,20 +66,20 @@ scalar, so that column gives Bitcoin implementation context.
 
 | Operation | libp521 ns/op | Go `elliptic.P521()` ns/op | btcec secp256k1 ns/op |
 |---|---:|---:|---:|
-| G + P | 26,515 | 30,140 | 8,751 |
-| 2P | 26,489 | 29,403 | 8,602 |
-| kG | 124,208 | 196,768 | 21,949 |
-| kP | 500,764 | 683,078 | 77,824 |
+| G + P | 22,810 | 28,966 | 8,470 |
+| 2P | 22,762 | 28,182 | 8,338 |
+| kG | 112,970 | 187,825 | 20,773 |
+| kP | 468,732 | 646,519 | 73,036 |
 
 The [point implementation](docs/wiki/implementation/points.md#reusing-a-field-element)
-took 36.9% less time for kG and 26.7% less for kP than Go P-521.
-Addition and doubling took 12.0% and 9.9% less time. All four
+took 39.9% less time for kG and 27.5% less for kP than Go P-521.
+Addition and doubling took 21.3% and 19.2% less time. All four
 libp521 operations reported zero timed allocations. These are native
 field measurements on one arm64 machine. The comparison curves use
 big integers at the API boundary.
 
 The generator uses signed five-bit windows. Its table takes 360 KiB
-and a median of 1.15 ms to build. Variable-base multiplication
+and a median of 1.14 ms to build. Variable-base multiplication
 uses four-bit windows. Run `./bench/compare.sh` for a fresh
 comparison. The [raw samples and method](docs/wiki/implementation/benchmarks.md)
 cover earlier iterations and host variation.

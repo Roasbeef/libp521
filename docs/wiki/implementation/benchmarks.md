@@ -2,7 +2,7 @@
 title: P-521 benchmarks
 type: implementation
 updated: 2026-12-12
-sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt]
+sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt, docs/raw/point-paired-m4-max.txt, docs/raw/squares-base-m4-max.txt, docs/raw/squares-paired-m4-max.txt]
 ---
 
 # P-521 benchmarks
@@ -255,3 +255,64 @@ GODEBUG=inittrace=1 "$dir/curve.test" -test.run '^$' 2>&1 | grep 'libp521/intern
 
 The results characterize this host. A run on amd64 and a timing
 analysis on the target compiler remain separate checks.
+
+## Paired squaring
+
+When we convert a projective point back to affine coordinates, we
+invert Z. Most of that inversion consists of repeated squaring.
+[`field.squares`](../../../internal/curve/field.go) alternates between
+two field elements, leaving every second result in the original
+slot. This avoids copying nine words after every square. A final
+single square handles odd counts such as the 519 used to lift an x
+coordinate. The [proof](../verification/overview.md) tracks both
+locations and the remaining count.
+
+### Isolating the loop change
+
+We compared the [one-step loop](../../raw/squares-base-m4-max.txt)
+at `37fc371` with the [paired loop](../../raw/squares-paired-m4-max.txt)
+on Go 1.27.3, darwin/arm64, Apple M4 Max. Each binary ran 12 times
+with 400 ms per sample and `-cpu=1`. We ran the first binary, the
+second twice and the first again, repeating this order six times.
+
+| Operation | One step | Paired | Time saved |
+|---|---:|---:|---:|
+| Inversion | 24.37 µs | 21.99 µs | 9.74% |
+| G + P | 25.28 µs | 22.89 µs | 9.45% |
+| 2P | 25.22 µs | 22.89 µs | 9.27% |
+| kG | 115.9 µs | 113.5 µs | 2.07% |
+| kP | 474.6 µs | 469.7 µs | 1.03% |
+
+All five operations reported zero allocations. The arm64 stack
+frame for `squares` grew from 192 to 256 bytes. In the arm64 and
+amd64 Go compiler listings the conditional branches in `squares`
+test stack space and the public count. This inspection doesn't
+establish constant-time execution.
+
+```sh
+go test -tags stdlib -run '^$' -bench '^(BenchmarkInverse|BenchmarkAffine)$' -benchmem -benchtime=400ms -cpu=1 ./internal/curve
+benchstat docs/raw/squares-base-m4-max.txt docs/raw/squares-paired-m4-max.txt
+```
+
+### Comparing with Go and btcec
+
+We ran `./bench/compare.sh` three times on the paired version.
+These [15 interleaved samples](../../raw/point-paired-m4-max.txt)
+per operation use the same host, toolchain and affine interfaces
+as the preceding comparison. The samples below include the range
+in parentheses. Compare columns within this run. The loop comparison
+above isolates the contribution of paired squaring.
+
+| Operation | libp521 µs | Go P-521 µs | Time saved vs Go | btcec µs |
+|---|---:|---:|---:|---:|
+| G + P | 22.81 (22.72–25.67) | 28.97 (28.84–34.04) | 21.25% | 8.47 (8.42–10.47) |
+| 2P | 22.76 (22.64–25.15) | 28.18 (28.06–32.58) | 19.23% | 8.34 (8.31–8.93) |
+| kG | 112.97 (112.36–133.05) | 187.83 (185.83–228.83) | 39.85% | 20.77 (20.66–27.43) |
+| kP | 468.73 (467.18–506.68) | 646.52 (642.22–879.33) | 27.50% | 73.04 (72.66–79.38) |
+
+The allocation counts were unchanged in all three columns. For each
+P-521 operation, `benchstat` reported $p<0.001$ using the commands
+above with `samples=docs/raw/point-paired-m4-max.txt`. The table
+builder took a median of 1.139 ms over 15 runs (1.125–1.181 ms).
+One initialization trace recorded 1.1 ms and one 368,640-byte
+allocation. Timings on amd64 remain open.

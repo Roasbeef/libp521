@@ -254,7 +254,13 @@ also allow the output to replace an input. See the [ownership
 argument](../implementation/points.md#reusing-a-field-element).
 
 [Squares.lean](../../../lean-goose/Squares.lean) covers nonnegative
-counts below 2⁶³. [Inverse.lean](../../../lean-goose/Inverse.lean)
+counts below 2⁶³. After $j$ squares, the current field element
+encodes $x^{2^j}$ modulo $p$, and the remaining count $m$ satisfies
+$j+m=\mathrm{count}$. A loop iteration sends the next square to a
+temporary and the following one back to the original slot. On exit
+only $m=0$ or $m=1$ is possible. The latter needs one last square.
+
+[Inverse.lean](../../../lean-goose/Inverse.lean)
 proves the translated method returns $x^{p-2} \bmod p$ for every
 canonical input, including zero. For nonzero inputs,
 [inv_eq](../../../lean/Field.lean) and
