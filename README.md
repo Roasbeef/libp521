@@ -21,14 +21,22 @@ verified.
 
 | Protocol | Implemented draft changes | Open design or proof question |
 |---|---|---|
-| [HD derivation](docs/wiki/specs/hd.md), from BIP 32 | Expand 162 bytes and split them into a 98-byte wide tweak input and a 64-byte chain code. Preserve the parent point's parity for normal public derivation. Support private and public child paths, neutering and a provisional binary envelope specification. | Choose the final expansion primitive and text encoding. Prove the remaining Go refinement and broader related-key security. |
+| [HD derivation](docs/wiki/specs/hd.md), from BIP 32 | Expand 130 bytes and split them into a 66-byte wide tweak input and a 64-byte chain code. Preserve the parent point's parity for normal public derivation. Support private and public child paths, neutering and a provisional binary envelope specification. | Choose the final expansion primitive and text encoding. Prove the remaining Go refinement and broader related-key security. |
 | [Schnorr](docs/wiki/specs/schnorr.md), from BIP 340 | Use 66-byte x-only keys and 132-byte `(r,s)` signatures. Keep even-y normalization, masked-secret nonce generation, wide challenge reduction and randomized batch verification. | Decide whether x-only keys suit P2MR and close the concrete primitive and Go proof gaps. |
 | [MuSig2](docs/wiki/specs/musig2.md), from BIP 327 | Aggregate an ordered roster with P-521 weights. Generate two wide nonces per session. Let signers publish nonces before learning the message, then bind the message at signing. Consume a nonce after any signing attempt. | Prove unforgeability against malicious cosigners, settle the freshness rule and decide whether aggregate keys should retain parity. |
 | [Adaptor signatures](docs/wiki/specs/adaptor.md) | Use a 133-byte pre-signature with a compressed nonce and complete it to an ordinary 132-byte Schnorr signature. | Prove the new Go functions through Goose and settle the adaptor security model. |
 
-The [expansion profile](docs/wiki/specs/expansion.md) currently uses
-domain-separated SHAKE256 and wide reduction. The drafts leave
-HKDF-SHA512 with expansion as an open alternative. Changing the
+**Draft v2 changes the wallet tree and signing transcripts.** The
+[SHAKE256 profile](docs/wiki/specs/expansion.md) reduces all 528 bits
+of each 66-byte scalar draw. HD uses one 130-byte expansion. Keep
+the profile with the seed and agree on it before exchanging nonces.
+The [v1 vectors](testdata/v1) remain available for comparison.
+In [12 benchmark rounds](docs/wiki/implementation/benchmarks.md#reducing-66-bytes-in-v2),
+master derivation took 41.6% less time and a hardened child took
+27.6% less. We saw no significant change in signing time.
+
+The drafts leave the choice of expansion primitive open.
+HKDF-SHA512 with expansion is another candidate. Changing the
 profile changes keys and signatures. All three proposals are local,
 unnumbered BIP-style drafts with typeset algorithms, Lean code,
 test vectors and expandable proof sections.

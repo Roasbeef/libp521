@@ -496,7 +496,7 @@ the 66-byte encoding of $d$, so the simulator can check candidates
 against the parent public key.
 
 For the event $B$ that the adversary returns `true`,
-[`hardened_130`](../../../lean-vcv/HardenedWide.lean#L159-L171) adds the
+[`hardened_130`](../../../lean-vcv/HardenedWide.lean#L172-L178) adds the
 two bounds.
 
 $$

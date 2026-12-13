@@ -341,11 +341,11 @@ claim about the compiled instructions.
 The [scalar parser](../../../lean-goose/ParseScalar.lean) checks the
 order bound under the field equality premise.
 
-[Wide.lean](../../../lean-goose/Wide.lean) splits a 98-byte input
-into a 272-bit prefix $h$ and a 512-bit suffix $l$. Both are below $n$.
-One Montgomery product with $2^{1088} \bmod n$ shifts $h$ left by 512
-bits modulo $n$. Adding $l$ gives the residue of the big-endian integer
-computed by the executable spec's `num`.
+[Wide.lean](../../../lean-goose/Wide.lean) splits the 528-bit draw
+into a seven-bit prefix $h$ and a 521-bit suffix $l$. It follows the
+five multiply-adds that compute $h(2^{521}-n)$, proves the last carry
+vanishes and proves the sum with $l$ is below $2n$. This is the
+precondition for one masked subtraction in the scalar addition proof.
 
 [Encode.lean](../../../lean-goose/Encode.lean) proves the translated
 `field.bytes` and `scalar.bytes` implementations agree with `be 66`.
@@ -356,7 +356,7 @@ that suffix. The statement covers any nine words, so inputs above
 528 bits lose the high bits exactly as in the Go conversion.
 
 Combining these results gives the complete `ReduceWide` byte contract.
-For every 98-byte input $b$, the returned 66 bytes equal
+For every 66-byte input $b$, the returned 66 bytes equal
 $\mathrm{be}_{66}(\mathrm{num}(b) \bmod n)$. The expansion callback and
 the conversion of the result slice to a fixed array still need proofs.
 
@@ -439,10 +439,10 @@ reduced scalar.
 For `NewMaster`, a seed shorter than 32 bytes or longer than 64 bytes
 returns a nil node and the specified seed length error. This proof
 needs no array equality. For [accepted lengths](../../../lean-goose/Master.lean),
-`wp_newMaster` traces the single seed field through the 162-byte
+`wp_newMaster` traces the single seed field through the 130-byte
 expansion under `hd/master`. It relates both arrays to `Spec.split`,
 rejects the zero scalar encoding and preserves the seed. This path
-requires the callback contract, 64- and 98-byte conversions and equality
+requires the callback contract, 64- and 66-byte conversions and equality
 for the 66-byte scalar encoding.
 
 [`wp_master_trace`](../../../lean-goose/MasterWire.lean) recovers
@@ -467,7 +467,7 @@ A hardened public request returns the specified error before expansion.
 
 Why can we apply the rules again? [`shake_size`](../../../lean/HDWidth.lean)
 counts the bytes emitted by the Lean squeeze loop across block
-boundaries. Splitting 162 bytes at offset 98 leaves 64 bytes for the
+boundaries. Splitting 130 bytes at offset 66 leaves 64 bytes for the
 chain code. `master_ready` and `private_ready` recover the scalar
 width, nonzero encoding, range and finite point for each successful
 private result. `public_ready` recovers a nonzero prefix and 66 bytes
@@ -619,7 +619,7 @@ requested number of bytes. Under that assumption, `wp_expand` gives
 Go's SHAKE256 remains open.
 
 The [slice conversion premise](../../../lean-goose/HashScalar.lean)
-`SliceArraySpec` covers a Go expression such as `[98]byte(stream)`
+`SliceArraySpec` covers a Go expression such as `[66]byte(stream)`
 when the input has exactly the required length. It requires the
 resulting array to contain those bytes in order and the source to
 remain readable. This operation has its own translated `Convert`
@@ -627,10 +627,10 @@ instruction. Earlier proofs about slicing an array, calling `copy`
 or comparing two arrays do not discharge it.
 
 With that premise and the expansion contract, `wp_hashScalar`
-connects all 98 output bytes to [`Spec.hash`](../../../lean/Spec.lean).
+connects all 66 output bytes to [`Spec.hash`](../../../lean/Spec.lean).
 The [HD split proof](../../../lean-goose/Split.lean) instead follows
-one 162-byte request. It establishes the two slice bounds, reduces
-only the first 98 bytes and returns the final 64 unchanged.
+one 130-byte request. It establishes the two slice bounds, reduces
+only the first 66 bytes and returns the final 64 unchanged.
 
 [Point parsing and signature validation](../../../lean-goose/ParsePoint.lean)
 require the 66-byte conversion plus array equality. A compressed
@@ -666,14 +666,14 @@ follows the variadic call to `hashScalar`. Its three slice headers
 refer to the 66-byte nonce coordinate, 66-byte verification key and
 message in that order. The proof requires full ownership of the message
 bytes and returns it unchanged. It depends on the expansion callback
-and the 98-byte slice conversion.
+and the 66-byte slice conversion.
 
 The [internal Schnorr verifier](../../../lean-goose/Verify.lean)
 first lifts the public key to the even point and checks $r < p$ and
 $s < n$. A failure returns false before the challenge call. On success,
 `wp_verify` follows the two scalar multiplications, negation and addition.
 It returns the message unchanged on every path. This result assumes the
-expansion callback, 66- and 98-byte conversions and equality for field
+expansion callback, 66-byte conversions and equality for field
 elements and 66-byte arrays.
 
 The [public verifier](../../../lean-goose/VerifyPublic.lean) calls
@@ -770,7 +770,7 @@ theorem permits $t=0$ and starts after the split.
 
 The [HD byte proofs](../../../lean/HDBytes.lean) use the tweak and
 chain bytes in the postconditions of `wp_derive_hardened` and
-`wp_derive_normal`. The 98-byte prefix reduces below $n$, so its
+`wp_derive_normal`. The 66-byte prefix reduces below $n$, so its
 66-byte encoding always decodes to that same scalar. For a hardened
 child, re-encoding the parent recovers its original 66 bytes.
 `hardened_child` therefore recovers the exact scalar and chain from
@@ -1034,7 +1034,7 @@ to the bytewise XOR in the [Schnorr draft](../specs/schnorr.md).
 A zero nonce fails. Otherwise Go normalizes the nonce, computes the
 challenge and serializes the response. The final verifier sees those
 exact bytes. A failed self-check returns an all-zero signature and
-false. The proof assumes expansion at 66 and 98 bytes, fixed-array
+false. The proof assumes expansion at 66 bytes, fixed-array
 equality and slice conversion.
 
 The [response proof](../../../lean/Response.lean) starts from two
@@ -1095,7 +1095,7 @@ step returns a zero equation and false. On success, `RowEncodes`
 relates both points, $s$ and the challenge computed from $r$, the key
 and the message to the returned Go struct. Both outcomes preserve
 the message slice. This step assumes field equality, slice conversion
-and the 98-byte expansion contract.
+and the 66-byte expansion contract.
 
 [`row_iff`](../../../lean/BatchInput.lean) proves that an equation
 with the two even points, decoded response and same challenge is valid
@@ -1284,7 +1284,7 @@ according to the low bit of the affine y coordinate. The theorem
 returns the aggregate x coordinate, list digest, signed weights
 and copies of the roster and message. The caller retains the inputs.
 It assumes array equality, slice conversion and expansion at 64 and
-98 bytes. It starts with the supplied order.
+66 bytes. It starts with the supplied order.
 
 ### How Go constructs a signer context
 
@@ -1349,7 +1349,7 @@ the affine x coordinate, the low bit of the affine y coordinate
 and the Schnorr challenge. It preserves the nonce and message bytes.
 
 The proof requires two 67-byte arrays per nonce, the expansion
-contract, field equality and slice conversion at 66 and 98 bytes.
+contract, field equality and slice conversion at 66 bytes.
 It models the projective formulas. It does not establish that a
 particular calling session has collected the right nonce roster.
 
@@ -1658,7 +1658,7 @@ The result relates each compressed point to fixed-base multiplication
 of the corresponding model hash. If either point is at infinity,
 Go returns the same empty result as for an invalid signer. Otherwise
 it returns both points and a nonnil function. This step also assumes
-the profile expansion contract and 98-byte slice conversion.
+the profile expansion contract and 66-byte slice conversion.
 
 The `NonceCalls` postcondition gives the caller exclusive ownership
 of the fresh flag. The first invocation takes the roster, the

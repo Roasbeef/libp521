@@ -104,7 +104,7 @@ differ from textbook Schnorr adaptor proofs and need their own care:
 
 * Keys and nonces are sign-normalized and x-only, and the pre-signature
   carries the full point $C(R)$.
-* The challenge is a 98-byte expansion reduced modulo n, not a uniform
+* The challenge is a 66-byte expansion reduced modulo n, not a uniform
   scalar.
 * Nonces are derived deterministically from a masked key, $C(T)$ and the
   message under the tag `schnorr/adaptor/nonce`, separate from
