@@ -3,64 +3,95 @@ package curve
 
 import "math/bits"
 
-// add accepts one operand equal to p so sub can use p-y.
-func (x field) add(y field) (z field) {
+func (x field) add(y field) (z field) { z.addTo(&x, &y); return z }
+func (z *field) addTo(x, y *field) {
+	var z0, z1, z2, z3, z4, z5, z6, z7, z8 uint64
 	c := uint64(1)
-	z[0], c = bits.Add64(x[0], y[0], c)
-	z[1], c = bits.Add64(x[1], y[1], c)
-	z[2], c = bits.Add64(x[2], y[2], c)
-	z[3], c = bits.Add64(x[3], y[3], c)
-	z[4], c = bits.Add64(x[4], y[4], c)
-	z[5], c = bits.Add64(x[5], y[5], c)
-	z[6], c = bits.Add64(x[6], y[6], c)
-	z[7], c = bits.Add64(x[7], y[7], c)
-	z[8], c = bits.Add64(x[8], y[8], c)
+	z0, c = bits.Add64(x[0], y[0], c)
+	z1, c = bits.Add64(x[1], y[1], c)
+	z2, c = bits.Add64(x[2], y[2], c)
+	z3, c = bits.Add64(x[3], y[3], c)
+	z4, c = bits.Add64(x[4], y[4], c)
+	z5, c = bits.Add64(x[5], y[5], c)
+	z6, c = bits.Add64(x[6], y[6], c)
+	z7, c = bits.Add64(x[7], y[7], c)
+	z8, c = bits.Add64(x[8], y[8], c)
 
 	// A carry past bit 520 cancels the initial increment modulo p.
-	borrow := correction(z[8])
-	z[8] &= topMask
-	z[0], borrow = bits.Sub64(z[0], 0, borrow)
-	z[1], borrow = bits.Sub64(z[1], 0, borrow)
-	z[2], borrow = bits.Sub64(z[2], 0, borrow)
-	z[3], borrow = bits.Sub64(z[3], 0, borrow)
-	z[4], borrow = bits.Sub64(z[4], 0, borrow)
-	z[5], borrow = bits.Sub64(z[5], 0, borrow)
-	z[6], borrow = bits.Sub64(z[6], 0, borrow)
-	z[7], borrow = bits.Sub64(z[7], 0, borrow)
-	z[8], borrow = bits.Sub64(z[8], 0, borrow)
-	return z
+	borrow := correction(z8)
+	z8 &= topMask
+	z0, borrow = bits.Sub64(z0, 0, borrow)
+	z1, borrow = bits.Sub64(z1, 0, borrow)
+	z2, borrow = bits.Sub64(z2, 0, borrow)
+	z3, borrow = bits.Sub64(z3, 0, borrow)
+	z4, borrow = bits.Sub64(z4, 0, borrow)
+	z5, borrow = bits.Sub64(z5, 0, borrow)
+	z6, borrow = bits.Sub64(z6, 0, borrow)
+	z7, borrow = bits.Sub64(z7, 0, borrow)
+	z8, borrow = bits.Sub64(z8, 0, borrow)
+	*z = field{z0, z1, z2, z3, z4, z5, z6, z7, z8}
 }
 
-// reduce folds the high part of the product at bit 521.
-func reduce(t *[18]uint64) (z field) {
+func (x field) sub(y field) (z field) { z.subTo(&x, &y); return z }
+func (z *field) subTo(x, y *field) {
+	var z0, z1, z2, z3, z4, z5, z6, z7, z8 uint64
 	c := uint64(1)
-	z[0], c = bits.Add64(t[0], t[8]>>9|t[9]<<55, c)
-	z[1], c = bits.Add64(t[1], t[9]>>9|t[10]<<55, c)
-	z[2], c = bits.Add64(t[2], t[10]>>9|t[11]<<55, c)
-	z[3], c = bits.Add64(t[3], t[11]>>9|t[12]<<55, c)
-	z[4], c = bits.Add64(t[4], t[12]>>9|t[13]<<55, c)
-	z[5], c = bits.Add64(t[5], t[13]>>9|t[14]<<55, c)
-	z[6], c = bits.Add64(t[6], t[14]>>9|t[15]<<55, c)
-	z[7], c = bits.Add64(t[7], t[15]>>9|t[16]<<55, c)
-	z[8], c = bits.Add64(t[8]&topMask, t[16]>>9, c)
+	z0, c = bits.Add64(x[0], ^y[0], c)
+	z1, c = bits.Add64(x[1], ^y[1], c)
+	z2, c = bits.Add64(x[2], ^y[2], c)
+	z3, c = bits.Add64(x[3], ^y[3], c)
+	z4, c = bits.Add64(x[4], ^y[4], c)
+	z5, c = bits.Add64(x[5], ^y[5], c)
+	z6, c = bits.Add64(x[6], ^y[6], c)
+	z7, c = bits.Add64(x[7], ^y[7], c)
+	z8, c = bits.Add64(x[8], y[8]^topMask, c)
 
 	// A carry past bit 520 cancels the initial increment modulo p.
-	borrow := correction(z[8])
-	z[8] &= topMask
-	z[0], borrow = bits.Sub64(z[0], 0, borrow)
-	z[1], borrow = bits.Sub64(z[1], 0, borrow)
-	z[2], borrow = bits.Sub64(z[2], 0, borrow)
-	z[3], borrow = bits.Sub64(z[3], 0, borrow)
-	z[4], borrow = bits.Sub64(z[4], 0, borrow)
-	z[5], borrow = bits.Sub64(z[5], 0, borrow)
-	z[6], borrow = bits.Sub64(z[6], 0, borrow)
-	z[7], borrow = bits.Sub64(z[7], 0, borrow)
-	z[8], borrow = bits.Sub64(z[8], 0, borrow)
-	return z
+	borrow := correction(z8)
+	z8 &= topMask
+	z0, borrow = bits.Sub64(z0, 0, borrow)
+	z1, borrow = bits.Sub64(z1, 0, borrow)
+	z2, borrow = bits.Sub64(z2, 0, borrow)
+	z3, borrow = bits.Sub64(z3, 0, borrow)
+	z4, borrow = bits.Sub64(z4, 0, borrow)
+	z5, borrow = bits.Sub64(z5, 0, borrow)
+	z6, borrow = bits.Sub64(z6, 0, borrow)
+	z7, borrow = bits.Sub64(z7, 0, borrow)
+	z8, borrow = bits.Sub64(z8, 0, borrow)
+	*z = field{z0, z1, z2, z3, z4, z5, z6, z7, z8}
+}
+
+func reduce(z *field, t *[18]uint64) {
+	var z0, z1, z2, z3, z4, z5, z6, z7, z8 uint64
+	c := uint64(1)
+	z0, c = bits.Add64(t[0], t[8]>>9|t[9]<<55, c)
+	z1, c = bits.Add64(t[1], t[9]>>9|t[10]<<55, c)
+	z2, c = bits.Add64(t[2], t[10]>>9|t[11]<<55, c)
+	z3, c = bits.Add64(t[3], t[11]>>9|t[12]<<55, c)
+	z4, c = bits.Add64(t[4], t[12]>>9|t[13]<<55, c)
+	z5, c = bits.Add64(t[5], t[13]>>9|t[14]<<55, c)
+	z6, c = bits.Add64(t[6], t[14]>>9|t[15]<<55, c)
+	z7, c = bits.Add64(t[7], t[15]>>9|t[16]<<55, c)
+	z8, c = bits.Add64(t[8]&topMask, t[16]>>9, c)
+
+	// A carry past bit 520 cancels the initial increment modulo p.
+	borrow := correction(z8)
+	z8 &= topMask
+	z0, borrow = bits.Sub64(z0, 0, borrow)
+	z1, borrow = bits.Sub64(z1, 0, borrow)
+	z2, borrow = bits.Sub64(z2, 0, borrow)
+	z3, borrow = bits.Sub64(z3, 0, borrow)
+	z4, borrow = bits.Sub64(z4, 0, borrow)
+	z5, borrow = bits.Sub64(z5, 0, borrow)
+	z6, borrow = bits.Sub64(z6, 0, borrow)
+	z7, borrow = bits.Sub64(z7, 0, borrow)
+	z8, borrow = bits.Sub64(z8, 0, borrow)
+	*z = field{z0, z1, z2, z3, z4, z5, z6, z7, z8}
 }
 
 // mul accumulates the nine rows of the full product.
-func (x field) mul(y field) field {
+func (x field) mul(y field) (z field) { z.mulTo(&x, &y); return z }
+func (z *field) mulTo(x, y *field) {
 	var t [18]uint64
 	var c uint64
 
@@ -162,11 +193,12 @@ func (x field) mul(y field) field {
 	c, t[15] = mac(x[8], y[7], t[15], c)
 	c, t[16] = mac(x[8], y[8], t[16], c)
 	t[17] = c
-	return reduce(&t)
+	reduce(z, &t)
 }
 
 // square doubles the cross terms before adding the diagonal.
-func (x field) square() field {
+func (x field) square() (z field) { z.squareTo(&x); return z }
+func (z *field) squareTo(x *field) {
 	var t [18]uint64
 	var c uint64
 
@@ -271,5 +303,5 @@ func (x field) square() field {
 	hi, lo = bits.Mul64(x[8], x[8])
 	t[16], c = bits.Add64(t[16], lo, c)
 	t[17], c = bits.Add64(t[17], hi, c)
-	return reduce(&t)
+	reduce(z, &t)
 }

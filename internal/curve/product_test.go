@@ -123,3 +123,33 @@ func reduceLoop(t *[18]uint64) field {
 	hi[8] = t[16] >> 9
 	return lo.addLoop(hi)
 }
+
+// TestFieldAliases exercises the in-place calls used by add, double and finish.
+func TestFieldAliases(t *testing.T) {
+	max := prime()
+	max[0]--
+	inputs := []field{{}, {1}, {0: ^uint64(0), 8: 255}, max, curveB()}
+	for i, x := range inputs {
+		d, twice := x, max
+		d.addTo(&d, &d)
+		twice.addTo(&x, &x)
+		if d != x.addLoop(x) || twice != d || x != inputs[i] {
+			t.Fatalf("double %d", i)
+		}
+		for j, y := range inputs {
+			sum, left, right := x, x, y
+			sum.addTo(&sum, &y)
+			left.subTo(&left, &y)
+			right.subTo(&x, &right)
+			if x != inputs[i] || y != inputs[j] {
+				t.Fatalf("modified input %d,%d", i, j)
+			}
+			if left[8] > topMask || left == prime() {
+				t.Fatalf("noncanonical difference %d,%d", i, j)
+			}
+			if sum != x.addLoop(y) || left != right || left.addLoop(y) != x {
+				t.Fatalf("in-place arithmetic %d,%d", i, j)
+			}
+		}
+	}
+}

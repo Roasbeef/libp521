@@ -74,125 +74,33 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
 
-
-theorem wp_reduce (l : Loc) (t : List w64) (h : valOf t < p*p) :
+theorem wp_reduce (z l : Loc) (old : GoArray w64 9) (t : List w64) (h : valOf t < p*p) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
-       l ↦ array.mk 18 t }}
-      (App (Val (@! github_com.roasbeef.libp521.internal.curve.reduce)) (Val #l))
-    {{ (r : GoArray w64 9), RET #r; l ↦ array.mk 18 t ∗
+       z ↦ old ∗ l ↦ array.mk 18 t }}
+      (App (App (Val (@! github_com.roasbeef.libp521.internal.curve.reduce)) (Val #z)) (Val #l))
+    {{ RET #(); ∃ (r : GoArray w64 9), z ↦ r ∗ l ↦ array.mk 18 t ∗
         ⌜r.arr.length = 9 ∧ decodeWords r = valOf t % p⌝ }} := by
-  wp_start
+  wp_start as ⟨Hz,Ht⟩
   wp_auto
-  ihave %size := array_len _ _ _ _ $$ Hpre
+  ihave %size := array_len _ _ _ _ $$ Ht
   have len : t.length = 18 := by omega
   have ⟨lo,hi⟩ := halves t len h
   have boundL : valOf (lower t) ≤ p := by rw [lo]; unfold p B; omega
   have boundH : valOf (upper t) ≤ p := by rw [hi]; unfold p B at *; omega
 
-  -- Read the low limb and splice the high limb before adding the carry.
-  wp_apply readArrayWord 18 l (sint.Z (W64 0)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 8)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 9)) _ (by decide) $$ Hpre as Hpre
+  -- Each high limb spans two words, except the final nine-bit limb.
+  iterate 8
+    iterate 3 wp_apply readArrayWord 18 l _ _ (by decide) $$ Ht as Ht
+    wp_apply wp_add64
+  iterate 2 wp_apply readArrayWord 18 l _ _ (by decide) $$ Ht as Ht
   wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 0)) _ _ (by decide) $$ z as z
-  wp_apply readArrayWord 18 l (sint.Z (W64 1)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 9)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 10)) _ (by decide) $$ Hpre as Hpre
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 1)) _ _ (by decide) $$ z as z
-  wp_apply readArrayWord 18 l (sint.Z (W64 2)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 10)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 11)) _ (by decide) $$ Hpre as Hpre
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 2)) _ _ (by decide) $$ z as z
-  wp_apply readArrayWord 18 l (sint.Z (W64 3)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 11)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 12)) _ (by decide) $$ Hpre as Hpre
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 3)) _ _ (by decide) $$ z as z
-  wp_apply readArrayWord 18 l (sint.Z (W64 4)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 12)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 13)) _ (by decide) $$ Hpre as Hpre
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 4)) _ _ (by decide) $$ z as z
-  wp_apply readArrayWord 18 l (sint.Z (W64 5)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 13)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 14)) _ (by decide) $$ Hpre as Hpre
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 5)) _ _ (by decide) $$ z as z
-  wp_apply readArrayWord 18 l (sint.Z (W64 6)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 14)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 15)) _ (by decide) $$ Hpre as Hpre
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 6)) _ _ (by decide) $$ z as z
-  wp_apply readArrayWord 18 l (sint.Z (W64 7)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 15)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 16)) _ (by decide) $$ Hpre as Hpre
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 7)) _ _ (by decide) $$ z as z
-  wp_apply readArrayWord 18 l (sint.Z (W64 8)) _ (by decide) $$ Hpre as Hpre
-  wp_apply readArrayWord 18 l (sint.Z (W64 16)) _ (by decide) $$ Hpre as Hpre
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 8)) _ _ (by decide) $$ z as z
 
-  -- Establish the ten-bit bound before applying the correction proof.
-  simp only [List.replicate_succ,List.replicate_zero,List.set_cons_zero,List.set_cons_succ]
-  wp_apply readWord z_ptr (sint.Z (W64 8)) _ (by decide) $$ z as z
+  -- The top limb fits in ten bits before the correction.
   wp_apply wp_correction _ (by
-    simp only [List.getElem?_cons_succ,List.getElem?_cons_zero,Option.getD_some]
     exact top_sum _ _ _ _ _ (top_word _ rfl boundL) (top_word _ rfl boundH))
-  wp_apply readWord z_ptr (sint.Z (W64 8)) _ (by decide) $$ z as z
-  wp_apply writeWord z_ptr (sint.Z (W64 8)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-
-  -- Reduce each read before the next subtraction so later borrows
-  -- refer to a single word instead of a nested history of array updates.
-  wp_apply readWord z_ptr (sint.Z (W64 0)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 0)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 1)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 1)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 2)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 2)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 3)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 3)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 4)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 4)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 5)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 5)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 6)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 6)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 7)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 7)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 8)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 8)) _ _ (by decide) $$ z as z
-
+  iterate 9 wp_apply wp_sub64
   iapply HΦ
+  iexists _
   iframe
   ipureintro
   exact fold_product t len h

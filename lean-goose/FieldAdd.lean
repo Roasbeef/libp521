@@ -82,8 +82,37 @@ theorem writeArrayWord (n : Nat) (l : Loc) (i : Int) (xs : List w64) (v : w64) (
 omit package_sem in
 abbrev writeWord := @writeArrayWord _ _ _ _ hlc GF _ _ 9
 
--- The second operand may equal p when subtraction adds the complement
--- of zero. The result is canonical in both cases.
+-- We only need read shares until the final store. Returning the shares
+-- restores the destination and any inputs the caller wants to keep.
+theorem wp_field_addTo (z x y : Loc) (dq : DFrac) (R : IProp GF) (a b : List w64)
+    (ha : a.length = 9) (hb : b.length = 9)
+    (hx : Limbs.valOf a < P521.p) (hy : Limbs.valOf b ≤ P521.p) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
+       x ↦{dq} array.mk 9 a ∗ y ↦{dq} array.mk 9 b ∗
+       (x ↦{dq} array.mk 9 a -∗ y ↦{dq} array.mk 9 b -∗
+         ∃ (old : GoArray w64 9), z ↦ old ∗ R) }}
+      (App (App (Val (z @!! go.GoType.PointerType field.ty @!! go!"addTo")) (Val #x)) (Val #y))
+    {{ RET #(); ∃ (r : GoArray w64 9), z ↦ r ∗ R ∗ ⌜r.arr.length = 9 ∧
+        decodeWords r = (Limbs.valOf a + Limbs.valOf b)%P521.p⌝ }} := by
+  wp_start as ⟨X,Y,restore⟩
+  wp_auto
+  iterate 9
+    wp_apply readArrayShare dq 9 x _ _ (by decide) $$ X as X
+    wp_apply readArrayShare dq 9 y _ _ (by decide) $$ Y as Y
+    wp_apply wp_add64
+  wp_apply wp_correction _ (top_sum _ _ _ _ _ (top_word a ha (by omega)) (top_word b hb hy))
+  iterate 9
+    wp_apply wp_sub64
+  icases restore $$ X Y with ⟨%old,Z,rest⟩
+  wp_auto
+  iapply HΦ
+  iexists _
+  iframe
+  ipureintro
+  obtain ⟨a0,a1,a2,a3,a4,a5,a6,a7,a8,rfl⟩ := nine a ha
+  obtain ⟨b0,b1,b2,b3,b4,b5,b6,b7,b8,rfl⟩ := nine b hb
+  exact Limbs.field_add _ _ ha hb hx hy
+
 theorem wp_field_add (a b : List w64)
     (ha : a.length = 9) (hb : b.length = 9)
     (hx : Limbs.valOf a < P521.p) (hy : Limbs.valOf b ≤ P521.p) :
@@ -94,108 +123,14 @@ theorem wp_field_add (a b : List w64)
   wp_start
   wp_auto
 
-  -- Each block follows one generated Add64 call and stores its low word.
-  wp_apply readWord x_ptr (sint.Z (W64 0)) _ (by decide) $$ x as x
-  wp_apply readWord y_ptr (sint.Z (W64 0)) _ (by decide) $$ y as y
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 0)) _ _ (by decide) $$ z as z
-  wp_apply readWord x_ptr (sint.Z (W64 1)) _ (by decide) $$ x as x
-  wp_apply readWord y_ptr (sint.Z (W64 1)) _ (by decide) $$ y as y
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 1)) _ _ (by decide) $$ z as z
-  wp_apply readWord x_ptr (sint.Z (W64 2)) _ (by decide) $$ x as x
-  wp_apply readWord y_ptr (sint.Z (W64 2)) _ (by decide) $$ y as y
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 2)) _ _ (by decide) $$ z as z
-  wp_apply readWord x_ptr (sint.Z (W64 3)) _ (by decide) $$ x as x
-  wp_apply readWord y_ptr (sint.Z (W64 3)) _ (by decide) $$ y as y
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 3)) _ _ (by decide) $$ z as z
-  wp_apply readWord x_ptr (sint.Z (W64 4)) _ (by decide) $$ x as x
-  wp_apply readWord y_ptr (sint.Z (W64 4)) _ (by decide) $$ y as y
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 4)) _ _ (by decide) $$ z as z
-  wp_apply readWord x_ptr (sint.Z (W64 5)) _ (by decide) $$ x as x
-  wp_apply readWord y_ptr (sint.Z (W64 5)) _ (by decide) $$ y as y
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 5)) _ _ (by decide) $$ z as z
-  wp_apply readWord x_ptr (sint.Z (W64 6)) _ (by decide) $$ x as x
-  wp_apply readWord y_ptr (sint.Z (W64 6)) _ (by decide) $$ y as y
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 6)) _ _ (by decide) $$ z as z
-  wp_apply readWord x_ptr (sint.Z (W64 7)) _ (by decide) $$ x as x
-  wp_apply readWord y_ptr (sint.Z (W64 7)) _ (by decide) $$ y as y
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 7)) _ _ (by decide) $$ z as z
-  wp_apply readWord x_ptr (sint.Z (W64 8)) _ (by decide) $$ x as x
-  wp_apply readWord y_ptr (sint.Z (W64 8)) _ (by decide) $$ y as y
-  wp_apply wp_add64
-  wp_apply writeWord z_ptr (sint.Z (W64 8)) _ _ (by decide) $$ z as z
-
-  -- Establish the ten-bit bound before applying the correction proof.
-  simp only [List.replicate_succ,List.replicate_zero,List.set_cons_zero,List.set_cons_succ]
-  wp_apply readWord z_ptr (sint.Z (W64 8)) _ (by decide) $$ z as z
-  wp_apply wp_correction _ (by
-    simp only [List.getElem?_cons_succ,List.getElem?_cons_zero,Option.getD_some]
-    exact top_sum _ _ _ _ _ (top_word a ha (by omega)) (top_word b hb hy))
-  wp_apply readWord z_ptr (sint.Z (W64 8)) _ (by decide) $$ z as z
-  wp_apply writeWord z_ptr (sint.Z (W64 8)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-
-  -- Reduce each read before the next subtraction so later borrows
-  -- refer to a single word instead of a nested history of array updates.
-  wp_apply readWord z_ptr (sint.Z (W64 0)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 0)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 1)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 1)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 2)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 2)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 3)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 3)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 4)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 4)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 5)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 5)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 6)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 6)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 7)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 7)) _ _ (by decide) $$ z as z
-  simp only [List.getElem?_cons_zero,
-    List.getElem?_cons_succ,Option.getD_some]
-  wp_apply readWord z_ptr (sint.Z (W64 8)) _ (by decide) $$ z as z
-  wp_apply wp_sub64
-  wp_apply writeWord z_ptr (sint.Z (W64 8)) _ _ (by decide) $$ z as z
-
-  -- With both input spines exposed, the word expressions agree with
-  -- the recursive model by definitional equality.
+  wp_apply wp_field_addTo _ _ _ (DFrac.own 1) iprop(True) a b ha hb hx hy
+    $$ [$Hpkg $x $y z] as ⟨%r,z,-,%hr⟩
+  · iintro _ _
+    iexists _
+    iframe
   iapply HΦ
   ipureintro
-  obtain ⟨a0,a1,a2,a3,a4,a5,a6,a7,a8,rfl⟩ := nine a ha
-  obtain ⟨b0,b1,b2,b3,b4,b5,b6,b7,b8,rfl⟩ := nine b hb
-  exact Limbs.field_add _ _ ha hb hx hy
+  exact hr
 
 end
 end Perennial
