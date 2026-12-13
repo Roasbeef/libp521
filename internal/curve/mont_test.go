@@ -124,7 +124,7 @@ func BenchmarkScalar(b *testing.B) {
 	msg := []byte("example")
 	buf := [98]byte(s.Expand(98, "study/wide", msg))
 	k := d.bytes()
-	_, pk := evenKey(d)
+	pk := signingKey(d)
 	aux := [32]byte{1}
 	sig, ok := s.Sign(k, msg, aux)
 	if !ok {
@@ -141,7 +141,7 @@ func BenchmarkScalar(b *testing.B) {
 		}
 	})
 	b.Run("partial", func(b *testing.B) {
-		t := round{b: w, e: d, odd: 1}
+		t := round{b: w, e: d}
 		for b.Loop() {
 			partial(w, d, d, w, t)
 		}

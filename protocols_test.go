@@ -29,7 +29,7 @@ func signer(t *testing.T, v byte) *p521.PrivateKey {
 }
 
 func TestOracle(t *testing.T) {
-	data, err := os.ReadFile("testdata/shake256.txt")
+	data, err := os.ReadFile("testdata/packed/shake256.txt")
 	check(t, err)
 	want := func(label string, b []byte) {
 		t.Helper()
@@ -69,7 +69,7 @@ func TestOracle(t *testing.T) {
 	check(t, err)
 	p, err := pub.ECPubKey()
 	check(t, err)
-	want("normalPub", p.SerializeCompressed())
+	want("normalPub", p.SerializePacked())
 	if !bytes.Equal(pub.ChainCode(), child.ChainCode()) {
 		t.Fatal("chain code mismatch")
 	}
@@ -146,9 +146,9 @@ func TestThreeSigners(t *testing.T) {
 				continue
 			}
 
-			// A bad prefix in either commitment must leave the
+			// A reserved bit in either commitment must leave the
 			// same slot available for the peer's valid pair.
-			for _, offset := range []int{0, p521.PubKeyBytesLenCompressed} {
+			for _, offset := range []int{0, p521.PubKeyBytesLenPacked} {
 				bad := peer.PublicNonce()
 				bad[offset] = 4
 				before := s.NumRegisteredNonces()
@@ -237,7 +237,7 @@ func TestSessionVectors(t *testing.T) {
 func checkSessionVector(t *testing.T, name string, first, second byte,
 	opts ...musig2.SessionOption) {
 
-	data, err := os.ReadFile("testdata/" + name + ".txt")
+	data, err := os.ReadFile("testdata/packed/" + name + ".txt")
 	check(t, err)
 	var got bytes.Buffer
 	record := func(name string, b []byte) {
@@ -367,5 +367,143 @@ func TestPreprocessedSession(t *testing.T) {
 	}
 	if incomplete.FinalSig() != nil || copySession.FinalSig() != nil {
 		t.Fatal("cached a signature after incomplete signing")
+	}
+}
+
+// TestPackedPoints checks both lifts, including the valid all-zero wire key.
+func TestPackedPoints(t *testing.T) {
+	for _, key := range []*p521.PublicKey{nil, {}} {
+		if key.SerializePacked() != nil {
+			t.Fatal("invalid key serialized as a point")
+		}
+		if _, err := musig2.NewContext(signer(t, 3), false, musig2.WithKnownSigners(
+			[]*p521.PublicKey{signer(t, 3).PubKey(), key},
+		)); err == nil {
+			t.Fatal("invalid roster key")
+		}
+	}
+
+	zero, err := p521.ParsePacked(make([]byte, 66))
+	check(t, err)
+	for _, pub := range []*p521.PublicKey{zero, signer(t, 1).PubKey(), signer(t, 3).PubKey()} {
+		sec := pub.SerializeCompressed()
+		buf := pub.SerializePacked()
+		if len(buf) != 66 || buf[0] != sec[1]|(sec[0]&1)<<7 || !bytes.Equal(buf[1:], sec[2:]) {
+			t.Fatal("packed point differs from SEC")
+		}
+		decoded, err := schnorr.ParsePubKey(buf)
+		check(t, err)
+		if !decoded.IsEqual(pub) {
+			t.Fatal("point did not round trip")
+		}
+
+		buf[0] ^= 0x80
+		neg, err := p521.ParsePacked(buf)
+		check(t, err)
+		sec[0] ^= 1
+		if pub.IsEqual(neg) || !bytes.Equal(neg.SerializeCompressed(), sec) {
+			t.Fatal("flipping parity did not negate the point")
+		}
+
+		for bit := byte(2); bit < 128; bit <<= 1 {
+			bad := bytes.Clone(buf)
+			bad[0] |= bit
+			if _, err := p521.ParsePacked(bad); err == nil {
+				t.Fatalf("accepted reserved bit %x", bit)
+			}
+		}
+	}
+	prime := bytes.Repeat([]byte{255}, 66)
+	prime[0] = 1
+	for _, bad := range [][]byte{nil, make([]byte, 65), signer(t, 1).PubKey().SerializeCompressed(), prime} {
+		if _, err := p521.ParsePacked(bad); err == nil {
+			t.Fatal("accepted invalid packed key")
+		}
+	}
+}
+
+// TestParityBinding flips the key and nonce independently. Each altered
+// point is valid, but the original equation must no longer verify.
+func TestParityBinding(t *testing.T) {
+	msg := []byte("packed")
+	for _, v := range []byte{1, 3} {
+		key := signer(t, v)
+		pub := key.PubKey()
+		sig, err := schnorr.Sign(key, msg)
+		check(t, err)
+		encoded := pub.SerializePacked()
+		encoded[0] ^= 0x80
+		neg, err := p521.ParsePacked(encoded)
+		check(t, err)
+		raw := sig.Serialize()
+		raw[0] ^= 0x80
+		flipped, err := schnorr.ParseSignature(raw)
+		check(t, err)
+		good := schnorr.BatchItem{PubKey: pub, Signature: sig, Message: msg}
+		for _, bad := range []schnorr.BatchItem{
+			{PubKey: neg, Signature: sig, Message: msg},
+			{PubKey: pub, Signature: flipped, Message: msg},
+		} {
+			if bad.Signature.Verify(msg, bad.PubKey) {
+				t.Fatal("accepted flipped parity")
+			}
+			draw := [66]byte{65: 1}
+			ok, err := schnorr.BatchVerify([]schnorr.BatchItem{good, bad}, bytes.NewReader(draw[:]))
+			check(t, err)
+			if ok {
+				t.Fatal("batch accepted flipped parity")
+			}
+		}
+	}
+}
+
+// TestLegacyTranscript checks domain separation where the point bytes
+// themselves cannot identify a profile.
+func TestLegacyTranscript(t *testing.T) {
+	data, err := os.ReadFile("testdata/shake256.txt")
+	check(t, err)
+	records := make(map[string][]byte)
+	for line := range strings.Lines(string(data)) {
+		name, value, _ := strings.Cut(strings.TrimSpace(line), " ")
+		records[name], err = hex.DecodeString(value)
+		check(t, err)
+	}
+	pk, err := schnorr.ParsePubKey(records["public"])
+	check(t, err)
+	sig, err := schnorr.ParseSignature(records["signature"])
+	check(t, err)
+	if sig.Verify([]byte("libp521"), pk) {
+		t.Fatal("accepted v1 signature")
+	}
+}
+
+// TestZeroNoncePair distinguishes a valid pair of x=0 points from slots
+// that have not received a commitment yet.
+func TestZeroNoncePair(t *testing.T) {
+	keys := []*p521.PrivateKey{signer(t, 3), signer(t, 5), signer(t, 7)}
+	pubs := []*p521.PublicKey{keys[0].PubKey(), keys[1].PubKey(), keys[2].PubKey()}
+	for i, key := range keys {
+		ctx, err := musig2.NewContext(key, false, musig2.WithKnownSigners(pubs))
+		check(t, err)
+		s, err := ctx.NewSession(nonce(byte(90 + i)))
+		check(t, err)
+		var pair [musig2.PubNonceSize]byte
+		done, err := s.RegisterPubNonce(pair)
+		check(t, err)
+		if done || s.NumRegisteredNonces() != 2 {
+			t.Fatal("unexpected registration count")
+		}
+		if _, err := s.RegisterPubNonce(pair); err == nil || s.NumRegisteredNonces() != 2 {
+			t.Fatal("accepted duplicate zero pair")
+		}
+		if _, err := s.RegisterPubNonce(s.PublicNonce()); err == nil {
+			t.Fatal("accepted duplicate local pair")
+		}
+		pair[0] = 0x80
+		done, err = s.RegisterPubNonce(pair)
+		check(t, err)
+		if !done {
+			t.Fatal("missing final nonce pair")
+		}
 	}
 }

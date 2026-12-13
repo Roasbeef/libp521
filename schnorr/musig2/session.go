@@ -9,8 +9,8 @@ import (
 	"github.com/roasbeef/libp521/schnorr"
 )
 
-// PubNonceSize accounts for two compressed points.
-const PubNonceSize = 134
+// PubNonceSize accounts for two packed points.
+const PubNonceSize = 132
 
 // PartialSignature carries one canonical response scalar.
 type PartialSignature struct {
@@ -121,8 +121,8 @@ func (c *Context) NewSession(opts ...SessionOption) (*Session, error) {
 func (s *Session) PublicNonce() [PubNonceSize]byte {
 	n := s.nonces[s.index]
 	var buf [PubNonceSize]byte
-	copy(buf[:67], n.First[:])
-	copy(buf[67:], n.Second[:])
+	copy(buf[:66], n.First[:])
+	copy(buf[66:], n.Second[:])
 	return buf
 }
 
@@ -148,16 +148,20 @@ func (s *Session) RegisterPubNonce(buf [PubNonceSize]byte) (bool, error) {
 	}
 
 	n := curve.PublicNonce{
-		First:  [67]byte(buf[:67]),
-		Second: [67]byte(buf[67:]),
+		First:  [66]byte(buf[:66]),
+		Second: [66]byte(buf[66:]),
 	}
-	if !curve.ValidPoint(n.First) || !curve.ValidPoint(n.Second) ||
-		slices.Contains(s.nonces, n) {
+
+	// An all-zero pair encodes two finite points. Only the slots before
+	// the next peer and our own slot have received a pair.
+	next := s.peer(s.numNonces)
+	if !curve.ValidPacked(n.First) || !curve.ValidPacked(n.Second) ||
+		s.nonces[s.index] == n || slices.Contains(s.nonces[:next], n) {
 
 		return false, errors.New("invalid or duplicate nonce pair")
 	}
 
-	s.nonces[s.peer(s.numNonces)] = n
+	s.nonces[next] = n
 	s.numNonces++
 	return s.numNonces == len(s.nonces), nil
 }

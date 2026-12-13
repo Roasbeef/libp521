@@ -12,6 +12,7 @@ import (
 const (
 	PrivKeyBytesLen          = 66
 	PubKeyBytesLenCompressed = 67
+	PubKeyBytesLenPacked     = 66
 )
 
 // PrivateKey holds a canonical nonzero scalar. The zero value is invalid.
@@ -19,7 +20,7 @@ type PrivateKey struct {
 	key [PrivKeyBytesLen]byte
 }
 
-// PublicKey retains the parity byte used by derivation and key aggregation.
+// PublicKey stores a full point in SEC compressed form.
 type PublicKey struct {
 	key [PubKeyBytesLenCompressed]byte
 }
@@ -101,6 +102,26 @@ func ParsePubKey(b []byte) (*PublicKey, error) {
 // SerializeCompressed returns an independent copy of the compressed point.
 func (k PublicKey) SerializeCompressed() []byte {
 	return k.key[:]
+}
+
+// ParsePacked decodes a full point with y parity in the high bit of x.
+// The remaining six spare bits must be zero.
+func ParsePacked(b []byte) (*PublicKey, error) {
+	if len(b) != PubKeyBytesLenPacked {
+		return nil, errors.New("invalid packed key length")
+	}
+	sec := curve.Unpack([PubKeyBytesLenPacked]byte(b))
+	return ParsePubKey(sec[:])
+}
+
+// SerializePacked returns the protocol encoding, or nil for an invalid key.
+// The all-zero encoding is a finite point, so it cannot signal an error.
+func (k *PublicKey) SerializePacked() []byte {
+	if k == nil || k.key[0] == 0 {
+		return nil
+	}
+	buf := curve.Pack(k.key)
+	return buf[:]
 }
 
 // IsEqual compares both the x coordinate and the parity.

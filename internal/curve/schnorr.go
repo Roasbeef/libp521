@@ -1,9 +1,9 @@
 package curve
 
-// evenKey returns the scalar for the even lift of x(dG).
-func evenKey(d scalar) (scalar, [66]byte) {
-	x, y := mulBase(d).affine()
-	return d.choose(d.neg(), y[0]&1), x.bytes()
+// signingKey encodes dG for a nonzero scalar without changing d.
+func signingKey(d scalar) [66]byte {
+	pk, _ := mulBase(d).packed()
+	return pk
 }
 
 func (s Profile) challenge(r, pk [66]byte, msg []byte) scalar {
@@ -17,15 +17,15 @@ func signature(r [66]byte, z scalar) (sig [132]byte) {
 	return sig
 }
 
-// Sign masks the normalized secret before deriving the nonce. Verify the
-// result against the same x-only key before releasing the signature.
+// Sign masks the secret before deriving the nonce. Verify the
+// result against the same full key before releasing the signature.
 func (s Profile) Sign(secret [66]byte, msg []byte, aux [32]byte) ([132]byte, bool) {
 	d, ok := parseScalar(secret)
 	if !ok || d == (scalar{}) {
 		return [132]byte{}, false
 	}
 
-	d, pk := evenKey(d)
+	pk := signingKey(d)
 	db := d.bytes()
 	mask := s.Expand(66, "schnorr/aux", aux[:])
 	for i := range db {
@@ -37,7 +37,7 @@ func (s Profile) Sign(secret [66]byte, msg []byte, aux [32]byte) ([132]byte, boo
 		return [132]byte{}, false
 	}
 
-	k, r := evenKey(k)
+	r := signingKey(k)
 	sig := signature(r, k.add(s.challenge(r, pk, msg).mul(d)))
 	if !s.Verify(pk, msg, sig) {
 		return [132]byte{}, false
@@ -47,26 +47,21 @@ func (s Profile) Sign(secret [66]byte, msg []byte, aux [32]byte) ([132]byte, boo
 }
 
 func (s Profile) Verify(pk [66]byte, msg []byte, sig [132]byte) bool {
-	p, ok := lift(pk, 0)
+	p, ok := parsePacked(pk)
 	if !ok {
 		return false
 	}
 
 	r := [66]byte(sig[:66])
-	if _, valid := decode(r); !valid {
-		return false
-	}
-
 	z, ok := parseScalar([66]byte(sig[66:]))
 	if !ok {
 		return false
 	}
 
 	q := mulBase(z).add(p.mul(s.challenge(r, pk, msg)).neg())
-	if q.isInfinity() {
-		return false
-	}
 
-	x, y := q.affine()
-	return y[0]&1 == 0 && x.bytes() == r
+	// Comparing the canonical encoding also rejects noncanonical or
+	// off-curve R without a second square root.
+	got, finite := q.packed()
+	return finite && got == r
 }

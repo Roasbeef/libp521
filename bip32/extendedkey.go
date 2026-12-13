@@ -91,7 +91,7 @@ func (k *ExtendedKey) Derive(i uint32) (*ExtendedKey, error) {
 		return nil, errors.New("invalid parent key")
 	}
 
-	// Both normal paths hash the same compressed point. Only hardened
+	// Both normal paths hash the same packed point. Only hardened
 	// derivation uses the secret, without its storage padding byte.
 	var tag string
 	var data []byte
@@ -109,7 +109,8 @@ func (k *ExtendedKey) Derive(i uint32) (*ExtendedKey, error) {
 		}
 
 		tag = "hd/normal"
-		data = pub[:]
+		packed := curve.Pack(pub)
+		data = packed[:]
 	}
 
 	index := binary.BigEndian.AppendUint32(nil, i)

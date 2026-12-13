@@ -22,12 +22,12 @@ func adaptorKeys(t *testing.T, v byte) (*p521.PrivateKey, *p521.PublicKey) {
 	return priv, pub
 }
 
-// TestAdaptorVectors replays testdata/adaptor.txt, which the Lean draft
+// TestAdaptorVectors replays testdata/packed/adaptor.txt, which the Lean draft
 // generates. Secret 3 pre-signs "libp521" with auxiliary integer 4 under
 // adaptor secrets 5 and 7. The nonce point R has even y for the first and
 // odd y for the second.
 func TestAdaptorVectors(t *testing.T) {
-	data, err := os.ReadFile("../testdata/adaptor.txt")
+	data, err := os.ReadFile("../testdata/packed/adaptor.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestAdaptorVectors(t *testing.T) {
 	aux := [32]byte{31: 4}
 	for label, v := range map[string]byte{"even": 5, "odd": 7} {
 		secret, adaptor := adaptorKeys(t, v)
-		if !bytes.Equal(adaptor.SerializeCompressed(), values[label+".adaptor"]) {
+		if !bytes.Equal(adaptor.SerializePacked(), values[label+".adaptor"]) {
 			t.Fatalf("%s adaptor point mismatch", label)
 		}
 
@@ -62,7 +62,7 @@ func TestAdaptorVectors(t *testing.T) {
 		if !bytes.Equal(pre.Serialize(), want) {
 			t.Fatalf("%s pre-signature mismatch", label)
 		}
-		if want[0] != map[string]byte{"even": 2, "odd": 3}[label] {
+		if want[0]>>7 != map[string]byte{"even": 0, "odd": 1}[label] {
 			t.Fatalf("%s vector has the wrong nonce parity", label)
 		}
 
@@ -161,10 +161,10 @@ func TestAdaptorMisuse(t *testing.T) {
 		t.Fatal("extraction against the wrong adaptor point")
 	}
 
-	// Wrong parity: flipping the prefix still parses, as the negated point,
+	// Wrong parity: flipping the parity bit still parses, as the negated point,
 	// but neither verifies nor completes.
 	flipped := pre.Serialize()
-	flipped[0] ^= 1
+	flipped[0] ^= 0x80
 	parity, err := ParsePreSignature(flipped)
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +177,7 @@ func TestAdaptorMisuse(t *testing.T) {
 	}
 
 	// Tampered pre-signature bytes.
-	for _, i := range []int{1, 40, 66, 67, 132} {
+	for _, i := range []int{1, 40, 66, 67, 131} {
 		changed := pre.Serialize()
 		changed[i] ^= 1
 		if p, err := ParsePreSignature(changed); err == nil && p.Verify(msg, pub, adaptor) {
@@ -193,7 +193,7 @@ func TestAdaptorMisuse(t *testing.T) {
 	if _, err := pre.Extract(plain, adaptor); err == nil {
 		t.Fatal("extraction from an ordinary signature")
 	}
-	if bytes.Equal(plain.Serialize()[:66], pre.Serialize()[1:67]) {
+	if bytes.Equal(plain.Serialize()[:66], pre.Serialize()[:66]) {
 		t.Fatal("pre-signature shares the signing nonce")
 	}
 
@@ -241,15 +241,15 @@ func TestParsePreSignature(t *testing.T) {
 	prefix[0] = 4
 	offCurve := bytes.Clone(good)
 	for {
-		offCurve[66]++
-		if _, err := p521.ParsePubKey(offCurve[:67]); err != nil {
+		offCurve[65]++
+		if _, err := p521.ParsePacked(offCurve[:66]); err != nil {
 			break
 		}
 	}
 	wide := bytes.Clone(good)
-	copy(wide[67:], bytes.Repeat([]byte{0xff}, 66))
+	copy(wide[66:], bytes.Repeat([]byte{0xff}, 66))
 
-	for _, bad := range [][]byte{good[:132], append(bytes.Clone(good), 0), prefix,
+	for _, bad := range [][]byte{good[:131], append(bytes.Clone(good), 0), prefix,
 		offCurve, wide} {
 
 		if _, err := ParsePreSignature(bad); err == nil {
@@ -272,7 +272,7 @@ func TestAdaptVerified(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		parities[pre.Serialize()[0]] = true
+		parities[pre.Serialize()[0]>>7] = true
 
 		sig, err := pre.AdaptVerified(secret, msg, pub, adaptor)
 		want, _ := pre.Adapt(secret)
@@ -280,7 +280,7 @@ func TestAdaptVerified(t *testing.T) {
 			t.Fatal("checked completion")
 		}
 	}
-	if !parities[2] || !parities[3] {
+	if !parities[0] || !parities[1] {
 		t.Fatal("missing a nonce parity")
 	}
 

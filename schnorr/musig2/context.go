@@ -14,7 +14,7 @@ import (
 // Context fixes the roster and the position of the local signing key.
 type Context struct {
 	key   p521.PrivateKey
-	keys  [][67]byte
+	keys  [][66]byte
 	index int
 	group curve.SigningGroup
 }
@@ -31,7 +31,7 @@ func WithKnownSigners(keys []*p521.PublicKey) ContextOption {
 	return func(o *contextOptions) { o.keys = keys }
 }
 
-// NewContext copies the compressed keys before applying the optional sort.
+// NewContext copies the packed keys before applying the optional sort.
 // Every signer must use the same order since the weights depend on it.
 func NewContext(key *p521.PrivateKey, shouldSort bool,
 	opts ...ContextOption) (*Context, error) {
@@ -46,23 +46,24 @@ func NewContext(key *p521.PrivateKey, shouldSort bool,
 		return nil, errors.New("invalid signing key")
 	}
 
-	keys := make([][67]byte, len(o.keys))
+	keys := make([][66]byte, len(o.keys))
 	for i, k := range o.keys {
-		if k == nil {
+		buf := k.SerializePacked()
+		if buf == nil {
 			return nil, errors.New("missing signer")
 		}
 
-		compressed := [67]byte(k.SerializeCompressed())
-		keys[i] = compressed
+		packed := [66]byte(buf)
+		keys[i] = packed
 	}
 
 	if shouldSort {
-		slices.SortFunc(keys, func(a, b [67]byte) int {
+		slices.SortFunc(keys, func(a, b [66]byte) int {
 			return bytes.Compare(a[:], b[:])
 		})
 	}
 
-	index := slices.Index(keys, [67]byte(self.SerializeCompressed()))
+	index := slices.Index(keys, [66]byte(self.SerializePacked()))
 	if index < 0 {
 		return nil, errors.New("signing key missing from roster")
 	}
@@ -75,7 +76,7 @@ func NewContext(key *p521.PrivateKey, shouldSort bool,
 	return &Context{key: *key, keys: keys, index: index, group: group}, nil
 }
 
-// CombinedKey returns the even lift of the aggregate signing key.
+// CombinedKey returns the full aggregate signing key.
 func (c *Context) CombinedKey() (*p521.PublicKey, error) {
 	// Zero is a valid x coordinate, so the key alone cannot tell us
 	// whether this context has a roster.
@@ -96,7 +97,7 @@ func (c *Context) PubKey() p521.PublicKey {
 func (c *Context) SigningKeys() []*p521.PublicKey {
 	keys := make([]*p521.PublicKey, len(c.keys))
 	for i, k := range c.keys {
-		keys[i], _ = p521.ParsePubKey(k[:])
+		keys[i], _ = p521.ParsePacked(k[:])
 	}
 
 	return keys

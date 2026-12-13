@@ -1,4 +1,4 @@
-// Package schnorr implements the experimental x-only P-521 signature draft.
+// Package schnorr implements the experimental packed-point P-521 signature draft.
 package schnorr
 
 import (
@@ -13,30 +13,17 @@ const (
 	SignatureSize  = 132
 )
 
-// ParsePubKey lifts the x coordinate to the point with even y.
+// ParsePubKey decodes a packed public key, preserving its parity.
 func ParsePubKey(b []byte) (*p521.PublicKey, error) {
-	if len(b) != PubKeyBytesLen {
-		return nil, errors.New("invalid x-only key length")
-	}
-
-	return p521.ParsePubKey(append([]byte{2}, b...))
+	return p521.ParsePacked(b)
 }
 
-// SerializePubKey discards parity only at the x-only boundary.
+// SerializePubKey encodes both coordinates in 66 bytes.
 func SerializePubKey(p *p521.PublicKey) []byte {
-	if p == nil {
-		return nil
-	}
-
-	key := p.SerializeCompressed()
-	if key[0] == 0 {
-		return nil
-	}
-
-	return key[1:]
+	return p.SerializePacked()
 }
 
-// Signature encodes the nonce x coordinate followed by the response scalar.
+// Signature encodes the packed nonce point followed by the response scalar.
 type Signature struct {
 	data [SignatureSize]byte
 }
@@ -65,7 +52,7 @@ func (s *Signature) IsEqual(other *Signature) bool {
 	return s != nil && other != nil && s.data == other.data
 }
 
-// Verify checks the signature using the even lift of the public key.
+// Verify checks the signature using the full public key.
 func (s *Signature) Verify(msg []byte, pub *p521.PublicKey) bool {
 	x := SerializePubKey(pub)
 	return s != nil && x != nil &&

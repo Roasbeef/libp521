@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// TestLeanVectors checks the signing records emitted by lean/Vectors.lean.
+// TestLeanVectors checks the signing records emitted by lean/PackedVectors.lean.
 func TestLeanVectors(t *testing.T) {
-	buf, err := os.ReadFile("../../testdata/shake256.txt")
+	buf, err := os.ReadFile("../../testdata/packed/shake256.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,13 +29,13 @@ func TestLeanVectors(t *testing.T) {
 	s := ShakeProfile()
 	msg := []byte("libp521")
 	a, b := scalar{3}, scalar{5}
-	_, x := evenKey(a)
+	x := signingKey(a)
 	check("public", x[:], true)
 	sig, ok := s.Sign(a.bytes(), msg, [32]byte{31: 4})
 	check("signature", sig[:], ok)
-	pa, _ := basePoint().mul(a).compressed()
-	pb, _ := basePoint().mul(b).compressed()
-	g, ok := s.Group([][67]byte{pa, pb}, msg)
+	pa, _ := basePoint().mul(a).packed()
+	pb, _ := basePoint().mul(b).packed()
+	g, ok := s.Group([][66]byte{pa, pb}, msg)
 	check("aggregate", g.pk[:], ok)
 	ra, fa, ok := g.Start(0, a.bytes(), [32]byte{31: 6}, false)
 	check("nonceA", append(ra.First[:], ra.Second[:]...), ok)
