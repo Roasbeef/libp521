@@ -75,6 +75,9 @@ attribute [irreducible] scalar.ty
 @[reducible] noncomputable def topMask [GooseExts] [GoGlobalContext] : val :=
   #(511 : Int)
 
+@[reducible] noncomputable def nInv [GooseExts] [GoGlobalContext] : val :=
+  #(W64 2103001588584519111)
+
 noncomputable def generatorRows [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.generatorRows"
 
@@ -146,6 +149,15 @@ noncomputable def correction [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def mac [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.mac"
+
+noncomputable def power1088 [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/internal/curve.power1088"
+
+noncomputable def power1152 [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/internal/curve.power1152"
+
+noncomputable def mont [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/internal/curve.mont"
 
 noncomputable def «partial» [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.partial"
@@ -1721,52 +1733,68 @@ noncomputable def Profile.Expand.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))))
 
-/-- reduceWide consumes 784 bits in big-endian order. After each bit the
-    accumulator is the residue of the prefix processed so far.
+/-- reduceWide splits the 784-bit input at a word boundary. The low 512
+    bits and high 272 bits both fit below n. Multiplying the high part by
+    2^1088 in mont shifts it left by 1088-576 = 512 bits modulo n.
 
-    go: expand.go:42:6 -/
+    go: expand.go:43:6 -/
 noncomputable def reduceWide.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "buf"
-  (Let "z" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
-  (Let "$res0" (Var "z")
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 98 go.byte)))) (Var "buf"))
+  (Let "lo" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
+  (Let "hi" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "z"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.uint16 go.uint64))) (Let "$a0" (Let "$s" (Var "buf")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 98 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 2)))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.bigEndian.ty) go!"Uint16"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.BigEndian))) (Val #()))) (Var "$a0"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "hi"))
+  (Let "$a1" (App (App (Val (GoInstruction (FuncResolve power1088 []))) (Val #())) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve mont []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType scalar.ty) go!"add"))) (Var "lo")) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "hi") (Val #(W64 4)))) (Var "$r0"))))))))
   (Let "$r0" (Val #(W64 0))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
-  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val wideSize)))))) (Lam BAnon
-  (Let "$r0" (Val #(W64 7))
-  (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (App (Val doFor) (Lam BAnon
-  (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 0)))))) (Lam BAnon
-  (Let "$r0" (Let "$a0" (Let "$v0" (App (Val (GoInstruction (Convert go.byte go.uint64))) (App (Val (GoInstruction (GoOp GoAnd go.byte))) (Pair (App (Val (GoInstruction (GoOp GoShiftr go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 98 go.byte)))) (Pair (Var "buf") (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))) (App (Val (GoInstruction (Convert go.uint go.uint64))) (App (Val (GoInstruction (Convert go.int go.uint))) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))) (Val #(W8 1)))))
-  (App (Val (GoInstruction (CompositeLiteral scalar.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.uint64 (Var "$v0")))])))
-  (App (App (Val (GoInstruction (MethodResolve scalar.ty go!"add"))) (Let "$a0" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "z"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType scalar.ty) go!"add"))) (Var "z")) (Var "$a0")))) (Var "$a0")))
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 4)))))) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$s" (Var "buf")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 98 go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Val #(W64 26)) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (Val #(W64 8)) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))) (Val #(W64 98)))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.bigEndian.ty) go!"Uint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.BigEndian))) (Val #()))) (Var "$a0")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "z") (Var "$r0")))))))
-  (Lam BAnon
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 1)))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "hi") (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "$res0"))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 8)))))) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$s" (Var "buf")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 98 go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Val #(W64 90)) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (Val #(W64 8)) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))) (Val #(W64 98)))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.bigEndian.ty) go!"Uint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.BigEndian))) (Val #()))) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "lo") (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "$res0")))))
 
-/-- go: expand.go:52:18 -/
+/-- go: expand.go:56:18 -/
 noncomputable def Profile.hashScalar.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "purpose"
@@ -2132,6 +2160,183 @@ noncomputable def field.inverse.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore field.ty))) (Pair (Var "x2") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad field.ty))) (Var "$res0"))))))
+
+/-- power1088 returns 2^512 times the Montgomery radix R = 2^576 modulo n.
+
+    go: mont.go:7:6 -/
+noncomputable def power1088.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Let "$v0" (Val #(W64 1252864201224244391))
+  (Let "$v1" (Val #(W64 1744382165035296322))
+  (Let "$v2" (Val #(W64 6723266020587461084))
+  (Let "$v3" (Val #(W64 5743034498556110597))
+  (Let "$v4" (Val #(W64 14984550469667745338))
+  (Let "$v5" (Val #(W64 6614782218913277884))
+  (Let "$v6" (Val #(W64 3282565375810407749))
+  (Let "$v7" (Val #(W64 6582638670304786493))
+  (Let "$v8" (Val #(W64 410))
+  (App (Val (GoInstruction (CompositeLiteral scalar.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v1"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v2"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v3"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v4"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v5"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v6"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v7"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v8")))])))))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "$res0")))))
+
+/-- power1152 returns R squared modulo n.
+
+    go: mont.go:16:6 -/
+noncomputable def power1152.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Let "$v0" (Val #(W64 1404226216438127876))
+  (Let "$v1" (Val #(W64 17800401510108266147))
+  (Let "$v2" (Val #(W64 1344198287485662207))
+  (Let "$v3" (Val #(W64 15236274528439459334))
+  (Let "$v4" (Val #(W64 15955729941216741339))
+  (Let "$v5" (Val #(W64 14984550469667745342))
+  (Let "$v6" (Val #(W64 6614782218913277884))
+  (Let "$v7" (Val #(W64 3282565375810407749))
+  (Let "$v8" (Val #(W64 61))
+  (App (Val (GoInstruction (CompositeLiteral scalar.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v1"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v2"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v3"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v4"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v5"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v6"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v7"))), (KeyedElement none (ElementExpression go.uint64 (Var "$v8")))])))))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "$res0")))))
+
+/-- mont returns a*b/R modulo n for reduced inputs. It uses the optimized
+    CIOS loop of Botrel and El Housni, Algorithm 2, TCHES 2023(3).
+
+    go: mont.go:26:6 -/
+noncomputable def mont.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "a"
+  (Lam "b"
+  (Let "t" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
+  (Let "$res0" (Var "t")
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc scalar.ty))) (Var "b"))
+  (Let "a" (App (Val (GoInstruction (GoAlloc scalar.ty))) (Var "a"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve order []))) (Val #())) (Val #()))
+  (Let "n" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "n"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType scalar.ty) go!"minus"))) (Var "t")) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "borrow" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "d" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "t"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "borrow"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType scalar.ty) go!"choose"))) (Var "d")) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "borrow") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "d") (Var "$r0"))))))))))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 9)))))) (Lam BAnon
+  (Let "high" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "t") (Val #(W64 0))))) (Val nInv)))
+  (Let "m" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "n") (Val #(W64 0)))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "m"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "t") (Val #(W64 0)))))
+  (Let "$a3" (Val #(W64 0))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve mac []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "carry" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "high")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "carry"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "t") (Val #(W64 8)))) (Var "$r0")))))))
+  (Let "$r0" (Val #(W64 1))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 9)))))) (Lam BAnon
+  (Let "$l1" (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "t") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 1))))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "n") (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "m"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "t") (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "carry"))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve mac []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l1") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "carry") (Var "$r0")))))))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "carry") (Var "$r0")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "m") (Var "$r0")))))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 9)))))) (Lam BAnon
+  (Let "$l1" (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "t") (App (Val (GoInstruction (GoLoad go.int))) (Var "j"))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "a") (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "b") (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "t") (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "high"))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve mac []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l1") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "high") (Var "$r0")))))))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (Var "$r0")))))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "n") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "$res0")))))))
 
 /-- Group requires distinct compressed keys. The second coefficient is one.
     Folding the key parity into each weight gives an even aggregate key.
@@ -7495,45 +7700,28 @@ noncomputable def scalar.bit.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0"))))))
 
-/-- go: scalar.go:72:17 -/
+/-- mul returns the product in the ordinary scalar representation. The
+    first product introduces a factor of R, which the second cancels.
+
+    go: scalar.go:74:17 -/
 noncomputable def scalar.mul.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
-  (Let "z" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
-  (Let "$res0" (Var "z")
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "a" (App (Val (GoInstruction (GoAlloc scalar.ty))) (Var "a"))
   (Let "b" (App (Val (GoInstruction (GoAlloc scalar.ty))) (Var "b"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "z"))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "a"))
+  (Let "$a1" (App (App (Val (GoInstruction (FuncResolve power1152 []))) (Val #())) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve mont []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "b"))
+  (App (App (App (Val (GoInstruction (FuncResolve mont []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$r0" (Val #(W64 520))
-  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (App (Val doFor) (Lam BAnon
-  (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 0)))))) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "z"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType scalar.ty) go!"add"))) (Var "z")) (Var "$a0")))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "a"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType scalar.ty) go!"add"))) (Var "z")) (Var "$a0")))
-  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType scalar.ty) go!"bit"))) (Var "b")) (Var "$a0")))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType scalar.ty) go!"choose"))) (Var "z")) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "z") (Var "$r0")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "z") (Var "$r0"))))))))
-  (Lam BAnon
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))))
-  (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "$res0")))))))
+  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "$res0"))))))
 
 /-- evenKey returns the scalar for the even lift of x(dG).
 
@@ -8555,6 +8743,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   prime_unfold : FuncUnfold prime [] prime.impl
   correction_unfold : FuncUnfold correction [] correction.impl
   mac_unfold : FuncUnfold mac [] mac.impl
+  power1088_unfold : FuncUnfold power1088 [] power1088.impl
+  power1152_unfold : FuncUnfold power1152 [] power1152.impl
+  mont_unfold : FuncUnfold mont [] mont.impl
   partial_unfold : FuncUnfold «partial» [] «partial».impl
   infinity_unfold : FuncUnfold infinity [] infinity.impl
   basePoint_unfold : FuncUnfold basePoint [] basePoint.impl
@@ -8602,6 +8793,9 @@ attribute [instance] Assumptions.Equation_instance
   Assumptions.prime_unfold
   Assumptions.correction_unfold
   Assumptions.mac_unfold
+  Assumptions.power1088_unfold
+  Assumptions.power1152_unfold
+  Assumptions.mont_unfold
   Assumptions.partial_unfold
   Assumptions.infinity_unfold
   Assumptions.basePoint_unfold

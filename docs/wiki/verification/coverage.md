@@ -110,7 +110,7 @@ targets.
 - `SigningGroup.Bind` has [`wp_bind_message`](../../../lean-goose/BindMessage.lean) for a readable message slice.
 - `ValidPoint` and `ValidSignature` have [`wp_ValidPoint` and `wp_ValidSignature`](../../../lean-goose/ParsePoint.lean) conditional on array equality and slice conversion.
 - `AddGenerator` has [`wp_addGenerator`](../../../lean-goose/AddGenerator.lean) conditional on array equality and slice conversion.
-- `ReduceWide` has [`wp_ReduceWide`](../../../lean-goose/Encode.lean).
+- `ReduceWide` has [`wp_ReduceWide`](../../../lean-goose/Wide.lean).
 
 ### [expand.go](../../../internal/curve/expand.go)
 
@@ -130,6 +130,12 @@ targets.
 - `field.inverse` has [`wp_field_inverse`](../../../lean-goose/Inverse.lean).
 - `field.bytes` has [`wp_field_bytes`](../../../lean-goose/Encode.lean).
 - `decode` has [`wp_decode`](../../../lean-goose/DecodeLoop.lean) conditional on array equality.
+
+### [mont.go](../../../internal/curve/mont.go)
+
+- `power1088` has [`wp_power1088`](../../../lean-goose/ScalarMul.lean) for the wide reduction constant.
+- `power1152` has [`wp_power1152`](../../../lean-goose/ScalarMul.lean) for the squared Montgomery radix.
+- `mont` has [`wp_mont`](../../../lean-goose/ScalarMul.lean) for a reduced first operand and any nine-word multiplier.
 
 ### [musig.go](../../../internal/curve/musig.go)
 

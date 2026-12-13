@@ -75,10 +75,11 @@ when d = i. A zero digit selects no slot, so the identity survives.
 The memory addresses in this scan depend on the loop counters. We
 haven't established constant-time execution of the compiled program.
 
-[Scalar arithmetic](../../../internal/curve/scalar.go) follows the same prefix rule
-modulo n. Each step adds reduced operands, subtracts n once and uses the
-borrow to select the canonical result. The [field](field.md) uses a
-different reduction because its modulus is 2⁵²¹ - 1.
+The four-bit scan computes a point $kP$. To multiply two scalars
+modulo $n$, [scalar arithmetic](../../../internal/curve/scalar.go) uses
+two [Montgomery products](benchmarks.md#scalar-arithmetic-modulo-the-group-order).
+The [coordinate field](field.md) instead folds each product at bit
+521 because its modulus is 2⁵²¹ − 1.
 
 [Benchmarks](benchmarks.md) · [Verification](../verification/overview.md)
 

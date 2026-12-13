@@ -9,6 +9,9 @@ open P521 Limbs
 set_option maxHeartbeats 4000000
 set_option exponentiation.threshold 2048
 
+-- This is the same big-endian interpretation used by the protocol oracle.
+def wideValue (bs : List w8) := Spec.num (bs.map UInt8.ofBitVec).toArray
+
 def readShort (x y : w8) := W16 (uint.Z y) ||| (W16 (uint.Z x) <<< W64 8)
 
 section
@@ -51,6 +54,30 @@ theorem wp_global_read16 (b : GoSlice) (x y : w8) :
   wp_apply (wp_load_struct_nofields (V := bigEndian) _ Hnn) as -
   wp_apply wp_read16 _ b x y $$ [$Hb] as Hb
   iapply HΦ $$ Hb
+
+-- Read the first word of a suffix, then return ownership of the whole input.
+theorem wp_readSuffix (s : GoSlice) (bs : List w8)
+    (k : w64) (off : Nat)
+    (hk : 0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z s.len)
+    (pos : sint.nat k = off) (endPos : off+8 ≤ bs.length) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ s ↦* bs }}
+      (App (Val ((globalAddr BigEndian) @!! go.PointerType bigEndian.ty @!! go!"Uint64"))
+        (Val #(slice.slice s w8 k s.len)))
+    {{ RET #(leToU64 ((bs.drop off).take 8).reverse); s ↦* bs }} := by
+  iintro %Φ ⟨#Hpkg,Hbuf⟩ HΦ
+  let suffix := bs.drop off
+  have size : (suffix.take 8).length = 8 := by simp [suffix]; omega
+  icases (ownSlice_split_all k s (DFrac.own 1) bs hk).1 $$ Hbuf with ⟨L,R⟩
+  ihave pre : (isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗
+      slice.slice s w8 k s.len ↦* (suffix.take 8 ++ suffix.drop 8)) $$ [R]
+  · rw [List.take_append_drop,← show bs.drop (sint.nat k) = suffix by rw [pos]]
+    iframe
+    iexact Hpkg
+  wp_apply wp_BigEndian_Uint64 _ _ (DFrac.own 1) _ size $$ pre as R
+  iapply HΦ
+  iapply (ownSlice_split_all k s (DFrac.own 1) bs hk).2
+  rw [pos,← List.take_append_drop 8 (bs.drop off)]
+  iframe
 end
 
 -- The Go reader returns an unsigned integer. In particular the high
