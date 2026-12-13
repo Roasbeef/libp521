@@ -1,0 +1,276 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 5351796	        44.77 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     261	    921458 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     344	    695515 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  529455	       447.5 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  311204	       824.2 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    1657	    144532 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 5356066	        44.96 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     260	    919098 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     362	    661948 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  543687	       426.8 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  311946	       760.9 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    1866	    128890 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 5586499	        42.91 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     268	    902076 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     368	    641509 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  573698	       397.2 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  338383	       707.6 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    1944	    123432 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 5810234	        41.90 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     272	    878388 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     361	    663233 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  485505	       452.9 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  322051	       749.3 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    1864	    127116 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 5293090	        44.95 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     260	    920396 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     361	    666954 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  491115	       462.9 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  294643	       813.9 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    1767	    135846 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 5317881	        46.26 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     247	    966671 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     326	    729939 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  528982	       468.0 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  290992	       879.6 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    1538	    150001 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 5596078	        42.96 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     272	    880127 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     358	    669494 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  600556	       389.3 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  356886	       687.4 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    1944	    121493 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 5601945	        42.92 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     272	    879902 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     358	    667416 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  647488	       378.1 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  368554	       659.4 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    2041	    123033 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 6072054	        39.52 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     296	    808220 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     410	    582962 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  648406	       362.6 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  372308	       641.0 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    2108	    113408 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 6089844	        39.44 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     296	    807557 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     414	    580384 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  669090	       350.8 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  382993	       634.7 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    2124	    113503 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 6086658	        39.57 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     295	    808698 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     390	    614047 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  650869	       360.9 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  377884	       641.0 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    2114	    113695 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	 6092864	        39.42 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/Sign         	     296	    807534 ns/op	    3200 B/op	      31 allocs/op
+BenchmarkScalar/Verify       	     414	    580658 ns/op	     896 B/op	       8 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/bip32
+cpu: Apple M4 Max
+BenchmarkHD/Master         	  643143	       358.4 ns/op	     720 B/op	       8 allocs/op
+BenchmarkHD/Hardened       	  353120	       649.6 ns/op	    1104 B/op	       9 allocs/op
+BenchmarkHD/Normal         	    2108	    113629 ns/op	    1104 B/op	       9 allocs/op
+PASS
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     153	   1576025 ns/op	    3976 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     153	   1558844 ns/op	    3976 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     154	   1547490 ns/op	    3976 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     154	   1562279 ns/op	    3976 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     154	   1541716 ns/op	    3976 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     154	   1542343 ns/op	    3976 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     154	   1556664 ns/op	    3976 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     156	   1536393 ns/op	    3976 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     153	   1555794 ns/op	    3976 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     154	   1543486 ns/op	    3976 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     154	   1540931 ns/op	    3976 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr/musig2
+cpu: Apple M4 Max
+BenchmarkNewContext 	     154	   1542106 ns/op	    3976 B/op	      31 allocs/op
+PASS

@@ -2,7 +2,7 @@
 title: P-521 benchmarks
 type: implementation
 updated: 2026-12-12
-sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt, docs/raw/point-paired-m4-max.txt, docs/raw/squares-base-m4-max.txt, docs/raw/squares-paired-m4-max.txt, docs/raw/scalar-base-m4-max.txt, docs/raw/scalar-mont-m4-max.txt, docs/raw/integrated-m4-max.txt]
+sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt, docs/raw/point-paired-m4-max.txt, docs/raw/squares-base-m4-max.txt, docs/raw/squares-paired-m4-max.txt, docs/raw/scalar-base-m4-max.txt, docs/raw/scalar-mont-m4-max.txt, docs/raw/integrated-m4-max.txt, docs/raw/draw-v1-m4-max.txt, docs/raw/draw-v2-m4-max.txt]
 ---
 
 # P-521 benchmarks
@@ -324,7 +324,7 @@ We replaced the bit loops in `scalar.mul` and `reduceWide` with a
 [Botrel and El Housni, Algorithm 2](https://doi.org/10.46586/tches.v2023.i3.504-521).
 A scalar product takes two calls to `mont`. The first multiplies one
 input by R = 2^576 modulo n. The second multiplies by the other input
-and divides by R. For a 98-byte hash we split off the low 512 bits,
+and divides by R. In v1, for a 98-byte hash we split off the low 512 bits,
 shift the high 272 bits by 512 with one call to `mont`, then add the
 two residues. Point operations still use the same coordinate field.
 
@@ -400,4 +400,41 @@ a 256-bit scalar.
 
 ```sh
 benchstat docs/raw/integrated-m4-max.txt
+```
+
+## Reducing 66 bytes in v2
+
+We compared [v1](../../raw/draw-v1-m4-max.txt) at `438e5e7` with
+[the draft v2 profile](../../raw/draw-v2-m4-max.txt). Both builds
+include the scalar and point optimizations above. Each row gives
+the median of 12 samples per version on the M4 Max with Go 1.27.3.
+We alternated which binary ran first and used one CPU per benchmark
+with a 200 ms target. Lean was running concurrently.
+
+| Operation | v1 | v2 | benchstat change in time |
+|---|---:|---:|---:|
+| Reduce a draw | 155.95 ns | 42.91 ns | −72.48% |
+| Master from 64-byte seed | 673.1 ns | 393.2 ns | −41.58% |
+| Hardened child | 962.8 ns | 697.5 ns | −27.56% |
+| Normal private child | 120.8 µs | 123.2 µs | Inconclusive |
+| Schnorr sign | 879.9 µs | 880.0 µs | Inconclusive |
+| Schnorr verify | 682.0 µs | 662.6 µs | Inconclusive |
+| MuSig2 context, three signers | 1.546 ms | 1.545 ms | Inconclusive |
+
+The first row isolates reduction. HD now squeezes 130 bytes in a
+single SHAKE256 output block. A normal child still needs the
+compressed parent point. Signing and verification spend most of
+their time on curve operations. The profiles derive different
+keys and signatures, so these are comparisons of the same workloads
+with each profile's own outputs. Neither reducer allocates.
+
+To repeat the comparison, use the same [HD benchmark](../../../bip32/benchmark_test.go)
+in both checkouts. Run each command once per round, alternating checkout
+order, and append the output to one file per version.
+
+```sh
+go test -run '^$' -bench '^BenchmarkScalar$/^(wide|Sign|Verify)$' -benchmem -cpu=1 -benchtime=200ms ./internal/curve
+go test -run '^$' -bench '^BenchmarkHD$' -benchmem -cpu=1 -benchtime=200ms ./bip32
+go test -run '^$' -bench '^BenchmarkNewContext$' -benchmem -cpu=1 -benchtime=200ms ./schnorr/musig2
+benchstat docs/raw/draw-v1-m4-max.txt docs/raw/draw-v2-m4-max.txt
 ```
