@@ -1,5 +1,7 @@
 # Following a Go function into Lean
 
+> **Draft 1 only.** This tree retains the original translation and proofs. The [packed protocol](../docs/wiki/specs/packed.md#what-can-we-replay) still needs its own Goose replay.
+
 Take [`mac` in field.go](../internal/curve/field.go). It multiplies two
 64-bit words, adds an accumulator and a carry, and returns two words.
 How do we know we kept every bit?
@@ -27,11 +29,16 @@ that the Go code computes those two words.
 
 From the libp521 root with Go, Git and [elan](https://github.com/leanprover/elan)
 installed, use a separate checkout of [Perennial](https://github.com/mit-pdos/perennial).
+Export the [matching Go source and proofs](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a)
+from Git first. The script compares the translated bodies against their
+source, so running it directly against the new protocol will fail.
 
 ```sh
 git clone https://github.com/mit-pdos/perennial.git ../perennial-p521
 git -C ../perennial-p521 checkout --detach 4b18a8f4bb14e57a2eec31007f881afa45711f2e
-./lean-goose/check.sh ../perennial-p521
+v1=$(mktemp -d)
+git archive 514e95eb571c7954e773dbfc6953d51299dde70a | tar -x -C "$v1"
+"$v1/lean-goose/check.sh" ../perennial-p521
 ```
 
 The [replay script](check.sh) checks the pin and toolchain, rebuilds

@@ -1,5 +1,7 @@
 # Adaptor signatures for P521-Schnorr, draft 1
 
+> **Draft 1.** The default Go implementation now follows the [packed-point changes in draft 3](packed.md).
+
 | Proposal | P521-Adaptor |
 |---|---|
 | Status | Experimental local draft, unnumbered |

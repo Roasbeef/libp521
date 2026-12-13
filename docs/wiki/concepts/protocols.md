@@ -1,5 +1,7 @@
 # BIP-style proposals for P-521
 
+> Start with the [packed profile](../specs/packed.md) for the current Go defaults. The individual drafts below describe version 1.
+
 These local drafts follow the [BIP process guide](https://bips.dev/3/)
 for their technical sections. None has an assigned BIP number or
 proposes a consensus activation. Each records the rationale for its

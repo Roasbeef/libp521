@@ -1,5 +1,7 @@
 # X-only Schnorr over P-521, draft 1
 
+> **Draft 1.** The default Go implementation now follows the [packed-point changes in draft 3](packed.md).
+
 | Proposal | P521-Schnorr |
 |---|---|
 | Status | Experimental local draft, unnumbered |

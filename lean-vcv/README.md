@@ -1,5 +1,7 @@
 # Ideal-oracle proofs for libp521
 
+> **Draft 1 only.** The packed profile changes the oracle inputs. See [draft 3](../docs/wiki/specs/packed.md#what-can-we-replay) for the remaining security proofs.
+
 Start with the [VCVio walkthrough](../docs/wiki/verification/vcvio.md)
 for worked examples of the three protocol experiments.
 

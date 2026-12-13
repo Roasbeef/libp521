@@ -7,6 +7,8 @@ sources: [lean-vcv/Security.lean, lean-vcv/lake-manifest.json]
 
 # Reading the VCVio security proofs
 
+> **Draft 1.** These protocol results cover the original profile. See [draft 3](../specs/packed.md#what-can-we-replay) for the packed proof status and [the pinned replay](../../../lean-goose/README.md#replay-the-proofs) for Goose.
+
 Suppose the Schnorr signer reads 98 bytes from the XOF at address
 $a$. A caller then asks for the first 32 bytes at exactly $a$. What
 should the caller get? Keep your answer in mind as we step through

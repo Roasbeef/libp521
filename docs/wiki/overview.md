@@ -7,6 +7,8 @@ sources: [docs/wiki/sources/references.md]
 
 # libp521
 
+> The [packed draft](specs/packed.md) uses one spare bit for parity and keeps a 66-byte key. Its [proof status](specs/packed.md#what-can-we-replay) is separate from draft 1.
+
 What changes when we move Bitcoin's elliptic curve operations to
 [secp521r1](curves/secp521r1.md)? Start with a public key. Its x coordinate
 takes 66 bytes. The top seven bits have to be zero. Even then, one value

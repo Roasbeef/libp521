@@ -7,6 +7,8 @@ sources: [docs/wiki/sources/references.md]
 
 # From a residue to Go
 
+> **Draft 1.** These protocol results cover the original profile. See [draft 3](../specs/packed.md#what-can-we-replay) for the packed proof status and [the pinned replay](../../../lean-goose/README.md#replay-the-proofs) for Goose.
+
 The [field reduction](../implementation/field.md) gives us a first
 contract. Given two arrays representing a and b in [0, p), multiplication
 must return an array representing (a · b) % p. Canonical output matters.
@@ -1752,7 +1754,9 @@ Use Go 1.24 or later for the library. We ran the full replay with Go
 go test -race -tags stdlib ./...
 git clone https://github.com/mit-pdos/perennial.git ../perennial-p521
 git -C ../perennial-p521 checkout --detach 4b18a8f4bb14e57a2eec31007f881afa45711f2e
-./lean-goose/check.sh ../perennial-p521
+v1=$(mktemp -d)
+git archive 514e95eb571c7954e773dbfc6953d51299dde70a | tar -x -C "$v1"
+"$v1/lean-goose/check.sh" ../perennial-p521
 ```
 
 The [script](../../../lean-goose/check.sh) compares regenerated files

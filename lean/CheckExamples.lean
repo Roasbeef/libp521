@@ -1,12 +1,15 @@
 -- Keep every displayed definition and collapsed proof tied to its source.
 def main : IO Unit := do
-  let sources ← ["Spec", "Drafts", "Group", "Coordinates", "Batch",
+  let packed ← ["Packed", "PackedProofs"].mapM fun name =>
+    IO.FS.readFile s!"{name}.lean"
+  let original ← ["Spec", "Drafts", "Group", "Coordinates", "Batch",
       "HDTrace", "MasterExact", "MasterWalk", "PublicAll", "AccountPath", "HDPath", "DraftVerify", "DraftHD", "Envelope", "DraftBatch", "BatchCases", "BatchSingle", "BatchBound", "BatchMask", "DraftCount", "WireCount", "DraftShare", "DraftAttempt", "DraftRound",
       "DraftRoster", "SessionRound", "Registration", "PairRecords", "Adaptor", "AdaptorGroup",
       "../lean-vcv/MuSigScope", "../lean-vcv/MuSigWide",
       "../lean-vcv/MuSigRawLive"].mapM fun name =>
     IO.FS.readFile s!"{name}.lean"
   for (name,required) in [
+      ("packed", ["word","pack","roundtrip","child","schnorr","share","complete","extract"]),
       ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",
               "fingerprint","readNode","writeNode","public_derivation","neuter_path",
               "normal_walk_exact","masterTrace","master_exact","walk_result","master_walk",
@@ -28,6 +31,7 @@ def main : IO Unit := do
                   "prefixAt","nonceDraw","nonce_cost","raw_live_bound"]),
       ("adaptor", ["adaptorNonce","preSign","preVerify","adapt","adaptChecked","extract","adapt_scalar",
                    "extract_scalar","presign_equation","adapt_equation","extract_equation"])] do
+    let sources := if name == "packed" then packed else original
     let path := "../docs/wiki/specs/" ++ name ++ ".md"
     let page ← IO.FS.readFile path
     let mut displayed := ""
@@ -39,8 +43,8 @@ def main : IO Unit := do
             throw <| IO.userError s!"{path}: excerpt differs from source: {excerpt.take 60}"
         displayed := displayed ++ "\n" ++ code
       | _ => throw <| IO.userError s!"{path}: unclosed Lean block"
-    -- The adaptor draft reuses the Schnorr encodings instead of repeating them.
-    let shared := if name == "adaptor" then [] else
+    -- Only the original HD, Schnorr and MuSig2 drafts repeat the shared definitions.
+    let shared := if name == "adaptor" || name == "packed" then [] else
       ["liftX","unpack","frame","derive","root_check","lift_recovers"]
     for decl in shared ++ required do
       unless ["def ", "theorem "].any (fun k => displayed.contains ("\n" ++ k ++ decl ++ " ")) do

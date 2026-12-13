@@ -1,5 +1,7 @@
 # P-521 in Lean
 
+> For the current protocol, start with [Packed.lean](Packed.lean), [PackedProofs.lean](PackedProofs.lean) and the [draft 3 walkthrough](../docs/wiki/specs/packed.md). The older protocol examples below cover draft 1.
+
 How do we know that deriving a public child gives us the same key as
 deriving the private child and then taking its public key? We can run both
 paths on a [test vector](../testdata/hd.txt). In Lean, we can also state

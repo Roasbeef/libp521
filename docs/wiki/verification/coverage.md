@@ -1,5 +1,7 @@
 # Go proof inventory
 
+> **Draft 1.** These protocol results cover the original profile. See [draft 3](../specs/packed.md#what-can-we-replay) for the packed proof status and [the pinned replay](../../../lean-goose/README.md#replay-the-proofs) for Goose.
+
 This inventory counts named functions and methods in the library,
 including generated arithmetic. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are

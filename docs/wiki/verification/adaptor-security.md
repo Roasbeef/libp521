@@ -7,6 +7,8 @@ sources: [docs/wiki/specs/adaptor.md, lean/AdaptorGroup.lean, docs/wiki/sources/
 
 # Adaptor signature security, work in progress
 
+> **Draft 1.** These protocol results cover the original profile. See [draft 3](../specs/packed.md#what-can-we-replay) for the packed proof status and [the pinned replay](../../../lean-goose/README.md#replay-the-proofs) for Goose.
+
 **Nothing on this page is a security proof.** It states the properties
 the [adaptor draft](../specs/adaptor.md) should have, what we argue for
 each, what Lean checks and what is open. The checked statements are

@@ -1,5 +1,7 @@
 # Expansion and encodings, draft 1
 
+> **Draft 1.** The default Go implementation now follows the [packed-point changes in draft 3](packed.md).
+
 All three drafts use [secp521r1](../curves/secp521r1.md). A profile
 consists of an identifier and a function `expand(transcript, length)`.
 The first profile uses the ASCII identifier `SHAKE256` and

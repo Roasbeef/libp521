@@ -7,6 +7,8 @@ sources: [lean-goose/Audit.lean, lean-vcv/Security.lean]
 
 # Proof catalog
 
+> **Draft 1.** These protocol results cover the original profile. See [draft 3](../specs/packed.md#what-can-we-replay) for the packed proof status and [the pinned replay](../../../lean-goose/README.md#replay-the-proofs) for Goose.
+
 This is the detailed index of the Go, Lean and Goose proof steps for
 the 123 named bodies with proof statements. The 13
 [adaptor functions](coverage.md#adaptorgo) have no Goose proofs yet. The [adaptor proof status](adaptor-security.md) is
