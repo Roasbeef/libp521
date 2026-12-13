@@ -175,8 +175,46 @@ replacement of repeated answers.
   group equation, and `Forgery.nonce_gap` charges at most
   `s*(s-1)/2^256` for changing nonce cache hits. A malicious-cosigner
   unforgeability reduction remains open.
-* [MuSigTranscript](MuSigTranscript.lean) reconstructs those inputs
-  from the ordered public bytes. `Transcript.read_iff` characterizes
+* [MuSigScope](MuSigScope.lean) proves the exact difference between
+  ordered and aggregate freshness. `Forgery.cached_ordered_le` charges
+  the nonce sampling gap once, then splits the fresh game into
+  aggregate wins and ordered wins with a release on another roster
+  for the same aggregate key and message.
+* [MuSigFork](MuSigFork.lean) uses VCVio's managed challenge oracle.
+  `AggregateFork.candidate_bound` replays a program with at most
+  `q` challenge queries. The wrapper makes a final verification query
+  if the program returns a candidate. Both accepted traces name
+  valid rosters containing the designated key.
+  They agree on the aggregate key, nonce and message, which lets us
+  extract the aggregate scalar. `Candidate.wins_iff` relates the
+  equation to the wire check with the challenge computed by the
+  fixed profile.
+* [MuSigLive](MuSigLive.lean) gives the player, signer and verifier
+  one challenge table. `Live.live_bound` ties both accepted traces
+  to their command histories and cache states. [MuSigProfile](MuSigProfile.lean)
+  recovers the earlier reply-only game under the fixed profile and
+  identifies the verifier Boolean under the managed oracle.
+* [MuSigWide](MuSigWide.lean) proves `Live.wide_live_bound`. The live
+  game returns reduced scalar challenges. For at most L reads, the
+  cost of switching to uniform scalars before replay is bounded by
+  L times the one-draw distance. `Live.averaged_bound` averages over
+  keys and player choices with a common query budget. The signer
+  still uses its secret.
+* [MuSigRaw](MuSigRaw.lean) routes a framed challenge using both
+  x-only coordinates. [MuSigRawFork](MuSigRawFork.lean) couples the
+  byte table to the managed scalar table, including the final read.
+  [MuSigRawLive](MuSigRawLive.lean) proves `raw_live_bound` for
+  a bounded peer with private memory and `raw_averaged_bound` over
+  setup choices.
+  `raw_trial` recovers the reply-only experiment for a fixed stream.
+  Choose `.shared` to put both nonce slots, probes and challenges in
+  the same byte table. `nonce_cost` proves that a probe consumes no
+  challenge slot. `shared_trial` follows a stateful peer through the
+  draft's signing and verification steps with a fixed stream. The
+  roster and binding coefficient still use the fixed profile. A shared XOF across those domains,
+  public-key-only signing simulation and individual extraction remain open.
+* [MuSigTranscript](MuSigTranscript.lean) reconstructs the roster and
+  round for a share from the ordered public bytes. `Transcript.read_iff` characterizes
   successful reads, including the final signature comparison and
   the slot bound. [MuSigSession](MuSigSession.lean) uses the shared
   [session trace](../lean/SessionModel.lean) to prove that every
