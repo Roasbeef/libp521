@@ -777,7 +777,108 @@ nonce games, even when the caller interleaves sessions. The proof
 distinguishes handles. It does not require different sessions to
 produce distinct nonce points.
 
+### Which signatures count as fresh?
+
+In the [signing game](../verification/vcvio.md#when-do-the-freshness-rules-disagree),
+a release occurs when the signer returns a share for the message.
+Publishing a nonce pair or rejecting a request doesn't count. We can
+exclude signatures on the same message for the exact ordered roster
+or for any roster with the same x-only aggregate key.
+
+Let $O$ and $A$ denote wins under those two rules, respectively. Let
+$C$ denote a release for this message on a different roster with the
+same aggregate key. The [Lean proof](../../../lean-vcv/MuSigScope.lean)
+accounts for the difference without assuming a collision bound.
+
+$$
+\Pr[O] = \Pr[A] + \Pr[O \land C].
+$$
+
+```lean
+def Target.CrossRelease (goal : Target) (sp : Profile) (a : Strategy)
+    (history : List Reply) : Prop :=
+  ∃ g t, roster sp goal.keys = some g ∧ roster sp t.keys = some t ∧
+    g.keys ≠ t.keys ∧ g.pk = t.pk ∧ Released a history t goal.message
+```
+
+The [live signer](../../../lean-vcv/MuSigLive.lean) reads the same
+challenge table as the player and verifier. For $u$ commands, at most
+$q$ challenge queries per command and $v$ at output, we allow
+$L=u(q+1)+v+1$ reads. The extra read per command covers Sign and the
+last read covers verification.
+
+Fix the signing key, nonce sampler, freshness rule and bounded player.
+Let $p$ be this player's win probability when a new challenge address gets
+98 independent uniform bytes reduced modulo $n$. Only the resulting
+scalar is visible through this interface. Let $\delta$ be the
+[one-draw distance](../verification/vcvio.md#where-the-wide-reduction-costs-probability).
+With $e=\max(0,p-L\delta)$, the [uniform replay fork](../verification/vcvio.md#what-does-a-replay-fork-recover)
+returns two accepting traces and the aggregate scalar with probability
+at least
+
+$$
+e\max\left(0,\frac{e}{L}-\frac{1}{n}\right).
+$$
+
+[`averaged_bound`](../verification/vcvio.md#what-if-we-draw-the-key-and-player-first)
+also gives this bound for the mean win probability over signing keys
+and player choices with a common budget. The two traces keep the
+same setup, message, aggregate key and nonce, with distinct challenges.
+
+### What if a peer reads the XOF bytes?
+
+The [byte experiment](../verification/vcvio.md#can-a-peer-read-the-challenge-bytes)
+allows arbitrary inputs and prefixes up to $98+t$ bytes for any fixed
+$t\ge 0$. At a canonical challenge address the signer reduces the
+first 98 bytes. A peer that already read 32 bytes can check that
+prefix against a longer answer. The peer carries private memory
+between commands and into its final output. It can retain the prefix
+without querying the oracle again.
+
+```lean
+def prefixAt (tail : Nat) (x : Bytes) (len : Fin (98+tail+1)) :
+    OracleComp (Source tail) Bytes :=
+  (fun v : Raw tail => rawPrefix v len.val) <$>
+    (liftM ((Source tail).query (.inr x)) : OracleComp (Source tail) _)
+```
+
+The same bound applies with $p$ measured in this byte experiment.
+The player budgets $q$ and $v$ count reads of canonical challenge
+addresses, even when the player chose the bytes before constructing
+a roster. Repeated reads count against the budget but reuse the same
+answer. The extra slots still cover the signer and final verifier.
+See [the proof for one setup](#proof-of-the-byte-experiment-bound)
+and [the average over setups](../../../lean-vcv/MuSigRawLive.lean).
+
+Use `.shared` in `raw_live_bound` to run NonceGen and Probe on the
+same table as the peer and the challenge verifier. A valid NonceGen
+reads both slots before checking for zero. Each slot takes the first
+98 bytes of its own response. If a peer has already queried that
+input, the signer gets the existing bytes.
+
+```lean
+def nonceDraw (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
+    OracleComp (Source tail) Draw :=
+  (fun v : Raw tail => v.1) <$>
+    (liftM ((Source tail).query (.inr (Security.query id 98 (label m j) parts))) :
+      OracleComp (Source tail) _)
+```
+
+The [nonce labels](#proof-of-the-byte-experiment-bound) consume zero
+challenge slots. The experiment leaves nonce draws in their actual
+wide distribution. Choosing `.separate` recovers the earlier game
+with a private nonce cache and its own Probe interface.
+
+The signer still knows its private key. Roster weights and the
+binding coefficient use the fixed profile. Simulating the signer from its public key, sharing one
+XOF across all purposes and isolating the individual signer's scalar
+remain open.
+
 ## Open questions
+
+Which freshness rule should the draft require? Applications can
+authenticate an ordered signer list, while the final Schnorr verifier
+sees only the aggregate key.
 
 ### Should the aggregate preserve parity?
 
@@ -1357,6 +1458,118 @@ theorem registered_session (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Byt
   have replay := registration _ _ _ _ _ _ signed
   rw [same.1,same.2,own] at replay
   exact ⟨t,init,own,replay.1,replay.2,signed,final⟩
+```
+
+</details>
+
+<details>
+<summary>Why do the two freshness probabilities differ?</summary>
+
+In [MuSigScope.lean](../../../lean-vcv/MuSigScope.lean), both rules
+inspect the same public history. Split ordered wins on whether the
+aggregate rule also accepts. In the remaining branch, recover the
+release on the other roster.
+
+```lean
+theorem ordered_split (sp : Profile) (nonce : NonceAlgorithm)
+    (game : nonce = run ∨ nonce = fresh) (adv : Opponent sp) (steps : Nat) :
+    advantage sp nonce .ordered adv steps = advantage sp nonce .aggregate adv steps +
+      Pr{let v ← observe sp nonce adv steps}[v.wins .ordered ∧ v.cross] := by
+  rw [advantage_eq_observe,advantage_eq_observe,
+    prEvent_eq_prEvent_and_add_prEvent_and_not _ _ (fun v => v.wins .aggregate)]
+  refine congrArg₂ (· + ·) ?_ ?_
+  · apply prEvent_congr_of_support
+    intro v mem
+    exact ⟨And.right,fun win => ⟨Target.Wins.ordered win (observe_authorized game mem),win⟩⟩
+  · apply prEvent_congr_of_support
+    intro v mem
+    exact and_congr_right fun win => (Target.Wins.cross_iff win (observe_authorized game mem)).symm
+```
+
+</details>
+
+
+<details>
+<summary>How does wide reduction affect the replay bound?</summary>
+
+[`wide_gap`](../../../lean-vcv/MuSigWide.lean) charges the first
+run for replacing reduced challenges with uniform scalars.
+`live_bound` then applies the replay bound to the uniform game.
+
+```lean
+theorem wide_live_bound (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
+    (a : Player sp) (steps q qOut : Nat) (budget : a.bounded q qOut) :
+    let p := program nonce sp d scope a steps
+    let queries := steps*(q+1)+qOut
+    let ε := Pr{let b ← wideGame p}[b = true] - ↑(queries+1) * drawEpsilon
+    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+      Pr{let result ← replay (wrap p) queries}[success result ∧
+        ∃ x y, result = some (x,y) ∧ recorded nonce sp d scope a steps x ∧
+          recorded nonce sp d scope a steps y] := by
+  intro p queries ε
+  have le : ε ≤ Pr{let x ← main (wrap p)}[x.verified = true] :=
+    tsub_le_iff_right.mpr (wide_gap p queries (program_cost _ _ _ _ _ _ _ _ budget))
+  exact (mul_le_mul' le (tsub_le_tsub_right (ENNReal.div_le_div_right le _) _)).trans
+    (live_bound nonce sp d scope a steps q qOut budget)
+```
+
+</details>
+
+
+### Proof of the byte experiment bound
+
+<details>
+<summary>Why does a nonce read consume zero challenge slots?</summary>
+
+The router compares the framed domain, including the label and output
+length. Both preprocessing labels and both message-bound labels differ
+from the Schnorr challenge label for every payload.
+
+```lean
+theorem nonce_cost (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
+    (nonceDraw tail id m j parts).IsQueryBoundP (charge id tail) 0 := by
+  have away := other_domain id (label m j) 98 parts
+    (by cases m <;> cases j <;> simp only [label] <;> decide) (by decide)
+    (.inl (by cases m <;> cases j <;> simp only [label] <;> decide))
+  simp [nonceDraw,charge,SchnorrRoute.chargeRaw,onCell,away]
+```
+
+</details>
+
+<details>
+<summary>Follow the two accepted paths back to their session histories</summary>
+
+The [byte adapter](../../../lean-vcv/MuSigRawFork.lean) gives the
+uniform replay bound. Each path in that replay retains the byte
+store and scalar table throughout the interaction. The final read
+uses the scalar table left by the peer.
+
+```lean
+theorem raw_live_bound (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
+    (a : Peer sp tail σ) (steps q qOut : Nat) (budget : a.bounded q qOut) :
+    let p := submit nonce sp d scope a steps
+    let queries := steps*(q+1)+qOut
+    let ε := Pr{let b ← game sp.id p}[b = true] - ↑(queries+1) * drawEpsilon
+    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+      Pr{let result ← replay (wrap (compile sp.id p)) queries}[success result ∧
+        ∃ x y, result = some (x,y) ∧ historyOf nonce sp d scope a steps x ∧
+          historyOf nonce sp d scope a steps y] := by
+  intro p queries ε
+  refine (byte_bound sp.id p queries (submit_cost _ _ _ _ _ _ _ _ budget)).trans
+    (prEvent_mono_of_support _ _ _ ?_)
+  rintro _ mem ⟨ok,x,y,rfl,_⟩
+  let first := main (wrap (compile sp.id p))
+  obtain ⟨path,i,loc,second,_,hx,_,_,hy,rfl,rfl⟩ :=
+    contextFork_success first (nmaForkBudget queries) (.inr ()) (select queries) mem
+  have good (path : PFunctor.FreeM.Path first)
+      (sel : select queries (PFunctor.FreeM.output _ path) = some i) :
+      historyOf nonce sp d scope a steps (PFunctor.FreeM.output _ path) := by
+    apply recover _ _ _ _ _ _ _ _ (Fork.verified_of_forkPoint_eq_some Bytes sel)
+    have reach := mem_support_replayFirstPath first path
+    have image := Set.mem_image_of_mem (PFunctor.FreeM.output first) reach
+    rw [← support_map,map_output_replayFirstPath] at image
+    exact image
+  exact ⟨ok,_,_,rfl,good path hx,good second.path hy⟩
 ```
 
 </details>

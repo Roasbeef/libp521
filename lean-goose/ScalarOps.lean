@@ -51,7 +51,7 @@ private theorem add_done (a b : List w64) (ha : a.length = 9) (hb : b.length = 9
 
 -- Two nine-word inputs can differ by less than one full radix-2^576
 -- unit. The high borrow therefore fits in a single bit.
-private theorem sub_bit (a b : List w64) (ha : a.length = 9) (hb : b.length = 9) :
+theorem sub_bit (a b : List w64) (ha : a.length = 9) (hb : b.length = 9) :
     let u := (Limbs.sub a b (W64 0)).2
     u = 0 ∨ u = 1 := by
   obtain ⟨len,eq⟩ := Limbs.sub_eq a b (W64 0) (by omega) (by decide)

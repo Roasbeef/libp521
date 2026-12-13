@@ -45,10 +45,10 @@ the signing flow.
 
 | Area | Established | Remaining boundary |
 |---|---|---|
-| Curve and Go bodies | Lean proves P-521 arithmetic, point operations and protocol models. Goose translates all 133 named library functions and methods. The [inventory](docs/wiki/verification/coverage.md) records 63 audited body proofs under their stated input and semantics assumptions, with 57 conditional results. | The 13 new adaptor functions have no Goose proofs yet. Array equality, slice conversion, SHAKE256 callback and caller I/O premises remain for other bodies. A complete end-to-end Go refinement is not yet proved. |
+| Curve and Go bodies | Lean proves P-521 arithmetic, point operations and protocol models. Goose translates all 136 named library functions and methods. The [inventory](docs/wiki/verification/coverage.md) records 66 audited body proofs under their stated input and semantics assumptions, with 57 conditional results. | The 13 new adaptor functions have no Goose proofs yet. Array equality, slice conversion, SHAKE256 callback and caller I/O premises remain for other bodies. A complete end-to-end Go refinement is not yet proved. |
 | [Schnorr](lean-vcv/SchnorrEnd.lean) | A bounded, adaptive byte-level EUF-CMA experiment reduces a fresh-message forgery to P-521 discrete log in the ideal-XOF model. It accounts for nonce masking, x-only normalization and wide-draw bias. | Concrete SHAKE256 security and a runtime bound for the reduction. |
 | [HD](lean-vcv/TreeExposure.lean) | Adaptive paths below hardened children of one master have a bound for seed guesses, wide-draw bias and P-521 discrete-log recovery. | General related-key exposure across arbitrary trees and remaining implementation premises. |
-| [MuSig2](lean-vcv/MuSigForgery.lean) | Nonce replay, session consumption and checked local shares connect to the adaptive oracle game. A signing-oracle forgery experiment requires rosters built by the draft constructor, records share releases and distinguishes ordered-roster and aggregate-key freshness. | A full malicious-cosigner unforgeability reduction. Existing [three-row extraction](lean-vcv/MuSigTranscript.lean) requires the adversary to supply suitable related transcripts. |
+| [MuSig2](lean-vcv/MuSigRawLive.lean) | The peer can read from the [same byte table](docs/wiki/verification/vcvio.md#what-if-bob-guesses-a-nonce-input) as nonce generation, signing and verification. Lean bounds aggregate extraction for bounded XOF reads, including the average over setups, and [separates the freshness rules](lean-vcv/MuSigScope.lean). | [Malicious cosigners](https://github.com/Roasbeef/libp521/issues/3). Simulate the signer without its secret, unify the remaining XOF domains, bound roster collisions and isolate the honest signer's scalar. |
 
 The [interactive VCVio walkthrough](docs/wiki/verification/vcvio.md)
 intersperses equations, Lean theorems and runnable exercises.
@@ -58,7 +58,7 @@ connects implementation notes to the three drafts.
 
 ## Performance against Go P-521
 
-The most recent recorded [affine comparison](docs/wiki/implementation/benchmarks.md#paired-squaring)
+The [affine comparison](docs/wiki/implementation/benchmarks.md#paired-squaring)
 used Go 1.27.3 on an Apple M4 Max. Each entry is the median of 15
 interleaved 300 ms samples. The generator table was initialized before
 timing. The same script measures btcec secp256k1 with its own 256-bit
@@ -78,11 +78,22 @@ libp521 operations reported zero timed allocations. These are native
 field measurements on one arm64 machine. The comparison curves use
 big integers at the API boundary.
 
+We also [reran the comparison with Montgomery scalar arithmetic](docs/wiki/implementation/benchmarks.md#combined-scalar-and-point-operations).
+The combined build took 113.21 µs for kG and 470.79 µs for kP.
+
 The generator uses signed five-bit windows. Its table takes 360 KiB
 and a median of 1.14 ms to build. Variable-base multiplication
 uses four-bit windows. Run `./bench/compare.sh` for a fresh
 comparison. The [raw samples and method](docs/wiki/implementation/benchmarks.md)
 cover earlier iterations and host variation.
+
+We also compared the [Montgomery scalar arithmetic](internal/curve/mont.go)
+with the previous bit loops on an M4 Max. Multiplying two scalars
+modulo the group order went from 32.8 µs to 240 ns. Internal Schnorr
+signing took 11.7% less time and weighted verification of 32 signatures
+took 19.9% less. The result for a single verification was inconclusive.
+These [six paired runs](docs/wiki/implementation/benchmarks.md#scalar-arithmetic-modulo-the-group-order)
+measure a different operation from multiplying a point by a scalar.
 
 ## Reproduce the checks
 

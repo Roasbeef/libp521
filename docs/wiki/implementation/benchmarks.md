@@ -2,7 +2,7 @@
 title: P-521 benchmarks
 type: implementation
 updated: 2026-12-12
-sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt, docs/raw/point-paired-m4-max.txt, docs/raw/squares-base-m4-max.txt, docs/raw/squares-paired-m4-max.txt]
+sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt, docs/raw/point-paired-m4-max.txt, docs/raw/squares-base-m4-max.txt, docs/raw/squares-paired-m4-max.txt, docs/raw/scalar-base-m4-max.txt, docs/raw/scalar-mont-m4-max.txt, docs/raw/integrated-m4-max.txt]
 ---
 
 # P-521 benchmarks
@@ -316,3 +316,88 @@ above with `samples=docs/raw/point-paired-m4-max.txt`. The table
 builder took a median of 1.139 ms over 15 runs (1.125–1.181 ms).
 One initialization trace recorded 1.1 ms and one 368,640-byte
 allocation. Timings on amd64 remain open.
+
+## Scalar arithmetic modulo the group order
+
+We replaced the bit loops in `scalar.mul` and `reduceWide` with a
+[nine-word Montgomery product](../../../internal/curve/mont.go) using
+[Botrel and El Housni, Algorithm 2](https://doi.org/10.46586/tches.v2023.i3.504-521).
+A scalar product takes two calls to `mont`. The first multiplies one
+input by R = 2^576 modulo n. The second multiplies by the other input
+and divides by R. For a 98-byte hash we split off the low 512 bits,
+shift the high 272 bits by 512 with one call to `mont`, then add the
+two residues. Point operations still use the same coordinate field.
+
+The original scalar product always ran 521 rounds. It reused modular
+addition and a masked selection, which made the loop easy to check.
+Montgomery multiplication also has fixed loop bounds. The extra proof
+work is in the [carry bounds and final subtraction](../verification/overview.md),
+including the fact that the two high carries fit in one word.
+
+We inspected the Go 1.27.3 compiler listing for `curve.mont` on
+darwin/arm64 and linux/amd64 with `go build -gcflags=-S ./internal/curve`.
+The conditional branches check stack space and loop counters. This
+observation applies to those builds. The Lean proofs establish the
+arithmetic result and make no claim about instruction timing.
+
+On an Apple M4 Max with Go 1.27.3, darwin/arm64, we compared the
+[bit loops at ef8fadc](../../raw/scalar-base-m4-max.txt) with the
+[Montgomery implementation at 912ab91](../../raw/scalar-mont-m4-max.txt).
+We alternated which binary ran first over six pairs of runs with
+`-cpu=1`. The table gives medians. We ran other builds during the
+comparison, so compare the columns within this run.
+
+| Operation | Bit loops | Montgomery | Time saved |
+|---|---:|---:|---:|
+| Scalar product | 32,777 ns | 240.3 ns | 99.27% |
+| 98-byte reduction | 42,697 ns | 152.9 ns | 99.64% |
+| MuSig2 partial signature arithmetic | 98,669 ns | 818.2 ns | 99.17% |
+| Internal Schnorr signing | 1.389 ms | 1.226 ms | 11.73% |
+| Internal Schnorr verification | 960.3 µs | 926.7 µs | Inconclusive |
+| Weighted batch of 32 | 17.20 ms | 13.78 ms | 19.87% |
+
+The partial signature row measures `partial` alone. Signing and batch
+verification also spend time on point multiplication. For single
+verification, `benchstat` reported p = 0.093. All other rows had
+p = 0.002. Allocation counts stayed the same, with zero allocations in
+the first three rows.
+
+To repeat the comparison on this branch, use `1a5db03` for the bit
+loops and `0e4abc3` for Montgomery. The Go sources and module files
+match the two measured revisions, respectively. Copy just
+[`BenchmarkScalar`](../../../internal/curve/mont_test.go) and its
+`testing` import into a test file in the baseline's `internal/curve`
+package. Run each command once per sample in both trees, reversing the
+order after each pair. The last command compares the recorded samples.
+
+```sh
+go test -run '^$' -bench '^BenchmarkScalar$' -benchmem -benchtime=200ms -cpu=1 ./internal/curve
+go test -run '^$' -bench '^BenchmarkBatch$/^weighted$/^32$' -benchmem -benchtime=300ms -cpu=1 ./schnorr
+benchstat docs/raw/scalar-base-m4-max.txt docs/raw/scalar-mont-m4-max.txt
+```
+
+## Combined scalar and point operations
+
+We reran the [benchmarks](../../raw/integrated-m4-max.txt) with the
+Montgomery scalar code and the point changes in the same build. In
+each of ten rounds we alternated which binary ran first. Each benchmark
+used one CPU and a 150 ms target on the same M4 Max. The Goose replay
+ran concurrently, so use these medians as an integration check.
+
+| Operation | libp521 | Go P-521 | btcec secp256k1 |
+|---|---:|---:|---:|
+| Add | 23.00 µs | 29.14 µs | 8.53 µs |
+| Double | 22.67 µs | 28.28 µs | 8.44 µs |
+| kG | 113.21 µs | 188.22 µs | 20.77 µs |
+| kP | 470.79 µs | 651.33 µs | 72.96 µs |
+
+All four native operations allocated zero bytes in the timed loop.
+The same run measured 226.6 ns per scalar product, 150.6 ns per
+98-byte reduction, 824 µs to sign, 616 µs to verify and 8.77 ms
+to verify a weighted batch of 32 signatures. The native API uses
+decoded limbs. The reference APIs use big integers, and btcec uses
+a 256-bit scalar.
+
+```sh
+benchstat docs/raw/integrated-m4-max.txt
+```

@@ -1,4 +1,5 @@
 import Expand
+import Wide
 
 namespace Perennial
 noncomputable section

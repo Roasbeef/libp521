@@ -1,7 +1,7 @@
 ---
 title: From a residue to Go
 type: verification
-updated: 2026-12-11
+updated: 2026-12-12
 sources: [docs/wiki/sources/references.md]
 ---
 
@@ -319,17 +319,33 @@ or one. Addition is correct for a sum below 2n, which also covers the
 last step of negation. Negating zero gives the intermediate n. Adding
 zero then reduces it to canonical zero.
 
-[ScalarMul.lean](../../../lean-goose/ScalarMul.lean) proves that the Go
-method returns ab mod n for canonical scalars. With j bits left, the
-accumulator represents a · ⌊b / 2ʲ⌋ mod n. Each iteration doubles that
-value and uses the next bit to select whether to add a. At j = 0 the
-signed Go index is −1, so the loop exits before another array read.
-The [scalar parser](../../../lean-goose/ParseScalar.lean) checks the order bound under the field equality premise.
+[ScalarMul.lean](../../../lean-goose/ScalarMul.lean) proves that
+`scalar.mul` returns $ab \bmod n$ in ordinary scalar representation.
+It calls [`mont`](../../../internal/curve/mont.go) twice. With
+$R=2^{576}$, the first call computes $aR^2/R=aR$ modulo $n$. The
+second computes $(aR)b/R=ab$ modulo $n$.
 
-[Wide.lean](../../../lean-goose/Wide.lean) proves the two nested Go loops
-in `reduceWide`. For every 98-byte array, the nine output words represent
-the big-endian integer computed by the executable spec's `num`, reduced
-modulo n.
+The [loop invariant](../../../lean-goose/Montgomery.lean) explains
+why the final subtraction suffices. After $i$ words of $b$, the
+accumulator $t$ satisfies
+
+```math
+2^{64i} t = a(b \bmod 2^{64i}) + qn, \qquad 0 \le t < a+n
+```
+
+for some integer $q$. Each round adds a multiple of $n$ that clears
+the low word, then shifts down one word. Since $a<n$, we finish with
+$t<2n$. The proof checks the two carries fit in one top word and the
+masked subtraction returns a canonical scalar. It makes no timing
+claim about the compiled instructions.
+The [scalar parser](../../../lean-goose/ParseScalar.lean) checks the
+order bound under the field equality premise.
+
+[Wide.lean](../../../lean-goose/Wide.lean) splits a 98-byte input
+into a 272-bit prefix $h$ and a 512-bit suffix $l$. Both are below $n$.
+One Montgomery product with $2^{1088} \bmod n$ shifts $h$ left by 512
+bits modulo $n$. Adding $l$ gives the residue of the big-endian integer
+computed by the executable spec's `num`.
 
 [Encode.lean](../../../lean-goose/Encode.lean) proves the translated
 `field.bytes` and `scalar.bytes` implementations agree with `be 66`.
@@ -1709,10 +1725,10 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 ### Coverage totals
 
-The [inventory](coverage.md) lists all 133 named library functions and
-methods, and Goose translates all 133. The thirteen
+The [inventory](coverage.md) lists all 136 named library functions and
+methods, and Goose translates all 136. The thirteen
 [adaptor functions](coverage.md#adaptorgo) have no proofs yet. Of the
-other 120 bodies, 63 have audited proofs under the
+other 123 bodies, 66 have audited proofs under the
 stated input and semantics assumptions. Fifty-seven have conditional results.
 Seventeen need array equality alone and one needs the expansion callback
 alone. Seventeen need both array equality and slice conversion. Three need
@@ -1721,7 +1737,7 @@ One requires the callback resources from `Start`. Five depend on caller I/O
 contracts. Of those, decoding also needs field equality and key
 generation needs array equality and slice conversion. Batch verification
 and session construction need both plus expansion. Every one of these
-120 bodies has a theorem for its stated input domain. We still need to relate the
+123 bodies has a theorem for its stated input domain. We still need to relate the
 remaining array loops to the arithmetic, and the
 projective point and protocol implementations to the specifications.
 

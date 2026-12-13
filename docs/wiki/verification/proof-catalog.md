@@ -8,7 +8,7 @@ sources: [lean-goose/Audit.lean, lean-vcv/Security.lean]
 # Proof catalog
 
 This is the detailed index of the Go, Lean and Goose proof steps for
-the 120 named bodies with proof statements. The 13 newer
+the 123 named bodies with proof statements. The 13 newer
 [adaptor functions](coverage.md#adaptorgo) are translated but have no
 Goose proofs yet. The [adaptor proof status](adaptor-security.md) is
 tracked separately.
@@ -36,7 +36,8 @@ named library function to its translation status and available theorem.
 For a worked example, follow [field addition](../../../docs/wiki/implementation/field.md#following-one-addition-through-goose)
 from the generated Go through the carry and borrow proofs. The
 [scalar multiplication proof](../../../lean-goose/ScalarMul.lean) follows
-the Go loop that multiplies two scalars modulo the group order.
+both calls to the [Montgomery product](../../../internal/curve/mont.go)
+that multiply two scalars modulo the group order.
 For field elements, the [inversion proof](../../../lean-goose/Inverse.lean)
 composes the generated multiplication and squaring methods to compute
 $x^{p-2} \bmod p$ across the full addition chain.
@@ -227,8 +228,8 @@ separately.
 The [inventory](../../../docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.
 
-There are proofs for 120 named Go bodies. Goose now
-[translates all 133 named bodies](coverage.md), including the 13
+There are proofs for 123 named Go bodies. Goose now
+[translates all 136 named bodies](coverage.md), including the 13
 adaptor functions whose body proofs remain open.
 The [context proofs](../../../lean-goose/ContextKeys.lean) follow the local,
 aggregate and ordered signer keys. The [share I/O proofs](../../../lean-goose/PartialIO.lean)

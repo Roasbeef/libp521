@@ -71,7 +71,7 @@ done
 for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product Square \
         FieldMul FieldSquare Squares Inverse FieldSub \
         PointOps Element PointAdd ScalarOps PointChoose Lookup BuildRows PointMul \
-        ScalarMul Wide Encode Decode DecodeValue DecodeLoop ParseScalar PointEqual Lift \
+        Montgomery ScalarMul Encode Decode DecodeValue Wide DecodeLoop ParseScalar PointEqual Lift \
         SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes \
         KeyInit KeyMethods NodeKind PrivateNode Frame Expand BindMessage Partial EvenKey Signature \
         XOnly HashScalar Split ParsePoint Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master \

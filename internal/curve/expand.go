@@ -37,16 +37,20 @@ func (s Profile) Expand(size int, purpose string, parts ...[]byte) []byte {
 
 const wideSize = 98
 
-// reduceWide consumes 784 bits in big-endian order. After each bit the
-// accumulator is the residue of the prefix processed so far.
-func reduceWide(buf [wideSize]byte) (z scalar) {
-	for i := 0; i < wideSize; i++ {
-		for j := 7; j >= 0; j-- {
-			z = z.add(z).add(scalar{uint64(buf[i] >> uint(j) & 1)})
-		}
+// reduceWide splits the 784-bit input at a word boundary. The low 512
+// bits and high 272 bits both fit below n. Multiplying the high part by
+// 2^1088 in mont shifts it left by 1088-576 = 512 bits modulo n.
+func reduceWide(buf [wideSize]byte) scalar {
+	var hi, lo scalar
+	for i := 0; i < 8; i++ {
+		lo[i] = binary.BigEndian.Uint64(buf[90-8*i:])
 	}
+	for i := 0; i < 4; i++ {
+		hi[i] = binary.BigEndian.Uint64(buf[26-8*i:])
+	}
+	hi[4] = uint64(binary.BigEndian.Uint16(buf[:2]))
 
-	return z
+	return lo.add(mont(hi, power1088()))
 }
 
 func (s Profile) hashScalar(purpose string, parts ...[]byte) scalar {
