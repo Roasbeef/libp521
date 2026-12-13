@@ -12,6 +12,7 @@ def checkHD : Option Bool := do
   let wire ← writeNode 2 fp 42 watch.2 watch.1
   let priv ← writeNode 2 fp 42 normal.2 (#[0] ++ be 66 normal.1)
   return watch == neuter normal && (readNode wire).isSome && (readNode priv).isSome &&
+    (readNode (wire.set! 4 1)).isNone && (readNode (priv.set! 4 1)).isNone &&
     (readNode (wire.set! 5 2)).isNone && (writeNode 256 fp 42 watch.2 watch.1).isNone &&
     (publicChild shake watch (2^31)).isNone && (master shake #[]).isNone &&
     (privateChild shake root (2^32)).isNone &&

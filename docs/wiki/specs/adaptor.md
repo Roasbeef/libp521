@@ -238,7 +238,7 @@ $R$ has odd y.
 [adaptor.txt](../../../testdata/adaptor.txt) uses sk = S(3),
 auxiliary integer 4 in 32 bytes and the message `libp521`, as in the
 [Schnorr example](schnorr.md#worked-example). It pre-signs under
-$T=5G$ and $T=7G$. The first carried nonce point has even y and the
+$T=2G$ and $T=7G$. The first carried nonce point has even y and the
 second odd y, so the pre-signatures start with 02 and 03. Each record
 lists the adaptor point, the pre-signature, the completed signature
 and the extracted secret. See [the vector page](vectors.md#adaptor-signatures)

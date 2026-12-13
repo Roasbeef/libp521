@@ -24,7 +24,7 @@ func adaptorKeys(t *testing.T, v byte) (*p521.PrivateKey, *p521.PublicKey) {
 
 // TestAdaptorVectors replays testdata/adaptor.txt, which the Lean draft
 // generates. Secret 3 pre-signs "libp521" with auxiliary integer 4 under
-// adaptor secrets 5 and 7. The nonce point R has even y for the first and
+// adaptor secrets 2 and 7. The nonce point R has even y for the first and
 // odd y for the second.
 func TestAdaptorVectors(t *testing.T) {
 	data, err := os.ReadFile("../testdata/adaptor.txt")
