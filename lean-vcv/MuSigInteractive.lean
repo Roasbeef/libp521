@@ -125,8 +125,8 @@ def step (nonce : NonceAlgorithm) (sp : Profile) (secret : Nat)
     let reply := match result with | some share => Reply.finished share | none => .rejected
     pure (reply, st.consume h)
   | .probe mode slot fields => do
-    let (x, cache) ← (nonceSpec.randomOracle (query sp.id 98 (label mode slot) fields)).run st.cache
-    return (.answer (be 98 x.val), {st with cache})
+    let (x, cache) ← (nonceSpec.randomOracle (query sp.id 66 (label mode slot) fields)).run st.cache
+    return (.answer (be 66 x.val), {st with cache})
 
 /-- A strategy sees only public replies (newest first). Any private
     random tape of the adversary may be fixed when interpreting strategy. -/

@@ -7,7 +7,7 @@ sources: [lean-vcv/Security.lean, lean-vcv/lake-manifest.json]
 
 # Reading the VCVio security proofs
 
-Suppose the Schnorr signer reads 98 bytes from the XOF at address
+Suppose the Schnorr signer reads 66 bytes from the XOF at address
 $a$. A caller then asks for the first 32 bytes at exactly $a$. What
 should the caller get? Keep your answer in mind as we step through
 the first Lean program.
@@ -18,7 +18,7 @@ how we get bytes from a hash. Here's what we want to know in each case.
 | Draft | What changed | What the proof measures |
 | --- | --- | --- |
 | [Schnorr](../specs/schnorr.md) | Wide draws, x-only points and a masked secret in the nonce input | Forging a signature on a new message, including the cost of changing the draw distribution |
-| [HD derivation](../specs/hd.md) | A 98-byte tweak input followed by a 64-byte chain code | Distinguishing real and simulated children after a hardened first step |
+| [HD derivation](../specs/hd.md) | A 66-byte tweak input followed by a 64-byte chain code | Distinguishing real and simulated children after a hardened first step |
 | [MuSig2](../specs/musig2.md) | Two wide nonce draws, with or without a message at nonce creation | Handle consumption, prior nonce queries and what repeated shares imply |
 
 The [Go inventory](coverage.md) asks whether the implementation computes
@@ -55,7 +55,7 @@ lake env lean --stdin <<'EOF'
 import Security
 open P521.Spec.SchnorrRoute
 #check same_address_prefix (tail := 2) #[] 32 ∅
-#check same_address_prefix (tail := 2) #[] 100 ∅
+#check same_address_prefix (tail := 2) #[] 68 ∅
 EOF
 ```
 
@@ -66,7 +66,7 @@ Call the private and public replies $u$ and $v$. With $w$ public
 bytes requested, the claim is
 
 $$
-\Pr[u[0:k]=v[0:k]]=1,\qquad k=\min(98,w).
+\Pr[u[0:k]=v[0:k]]=1,\qquad k=\min(66,w).
 $$
 
 Read the theorem from the inside out. Which line makes the two reads
@@ -76,29 +76,29 @@ share a table?
 theorem same_address_prefix {tail : Nat} (a : Bytes) (width : Nat)
     (st : Cache Bytes (Raw tail)) :
     let prog : OracleComp (PrefixWorld tail) (Bytes × Bytes) := do
-      let privateAnswer ← askPrefix true a 98
+      let privateAnswer ← askPrefix true a 66
       let publicAnswer ← askPrefix false a width
       return (privateAnswer, publicAnswer)
     let out := (simulateQ rawBare prog).run st
     Pr{let z ← out}[
-      z.1.1.extract 0 (min 98 width) = z.1.2.extract 0 (min 98 width)] = 1 := by
+      z.1.1.extract 0 (min 66 width) = z.1.2.extract 0 (min 66 width)] = 1 := by
 ```
 
-<details><summary>Show why 32 and 100 give different comparisons</summary>
+<details><summary>Show why 32 and 68 give different comparisons</summary>
 
 1. `OracleComp (PrefixWorld tail) (Bytes × Bytes)` tells us which
    requests the program can make and what it returns. We haven't
    specified how to answer a request yet.
 2. `simulateQ rawBare prog` chooses the handler. [`rawBare`](../../../lean-vcv/TwoRoleOracle.lean)
    ignores the role bit and uses a single table. The first miss samples
-   a block of $98+\mathit{tail}$ bytes. A hit reuses the block.
+   a block of $66+\mathit{tail}$ bytes. A hit reuses the block.
 3. `.run st` supplies the initial cache. The result pairs the program's
    answer with the final cache. In `z.1.2`, the first projection selects
    the program's answer and the second selects the public bytes.
 4. `Pr{let z ← out}[...]` measures an event over the resulting
    distribution. The theorem says the common prefix agrees with
-   probability one. Try `width = 32`, then `width = 100` with at least
-   two tail bytes. The common prefix grows from 32 to 98 bytes.
+   probability one. Try `width = 32`, then `width = 68` with at least
+   two tail bytes. The common prefix grows from 32 to 66 bytes.
    With a zero-width probe, both slices are empty.
 
 The proof first reduces the comparison to two slices of one block
@@ -106,14 +106,14 @@ The proof first reduces the comparison to two slices of one block
 
 ```lean
   have consistent (x : Raw tail) :
-      (rawPrefix x 98).extract 0 (min 98 width) =
-        (rawPrefix x width).extract 0 (min 98 width) := by
+      (rawPrefix x 66).extract 0 (min 66 width) =
+        (rawPrefix x width).extract 0 (min 66 width) := by
     rw [prefix_consistent x (min_le_left _ _), prefix_consistent x (min_le_right _ _)]
 ```
 
 </details>
 
-The wire adversary can request at most $98+\mathit{tail}$ bytes.
+The wire adversary can request at most $66+\mathit{tail}$ bytes.
 A raw prefix read at an existing address differs from changing a
 length field **inside** the [framed address](../../../lean/SecurityTranscript.lean).
 The latter can select a different table entry.
@@ -195,13 +195,41 @@ for this same run. Adding two probabilities would count the run twice.
 
 ### Where the wide reduction costs probability
 
-Let $n$ be the group order, $M=256^{98}$ and $r=M\bmod n$.
+Let $n$ be the group order, $M=256^{66}$ and $r=M\bmod n$.
 Exactly $r$ residues have one extra preimage. The
 [one-draw distance](../../../lean-vcv/P521WideChallenge.lean) is
 
 $$
 \delta=\frac{r(n-r)}{nM}.
 $$
+
+**Try it.** If the auxiliary mask and the nonce draw both use 66
+bytes, why can't the same oracle entry supply both?
+
+<details><summary>Check the tags and the two draw widths in Lean</summary>
+
+The [routing proof](../../../lean-vcv/SchnorrRoute.lean) compares the
+framed labels. A hit on `schnorr/aux` cannot also be a nonce hit.
+The [cache proof](../../../lean/SchnorrNonceROM.lean) uses this fact to
+show that a nonce entry leaves the auxiliary mask unchanged.
+
+```lean
+import P521WideChallenge
+open P521.Spec.Security
+
+#check reduction_tv 66
+#check reduction_tv 98
+#print axioms draw_comparison
+```
+
+Write $d=2^{521}-n$. Since $M=128n+128d$, we have $Q=128$ and
+$r=128d$. The smallest residues have 129 preimages each. Lean checks
+$2^{-263}<\delta<2^{-262}$ for the 66-byte draw and
+$2^{-266}<\delta<2^{-265}$ for the earlier 98-byte draw. Both
+bounds describe one fresh answer. The next step counts which reads
+can change the game.
+
+</details>
 
 The [replacement](../../../lean-vcv/SchnorrUniform.lean) draws a uniform
 scalar and then a uniform preimage of that scalar. Returning just the
@@ -251,7 +279,7 @@ EOF
 ### How often does a fresh draw reduce to zero?
 
 Write $M=nQ+r$ with $0\le r<n$. For P-521, $r>0$. Which of
-$0,n,2n,\ldots,Qn$ is too large to appear in a 98-byte draw?
+$0,n,2n,\ldots,Qn$ is too large to appear in a 66-byte draw?
 
 <details><summary>Show why there is one extra multiple</summary>
 
@@ -393,7 +421,7 @@ but gives no positive lower bound on the solver's success.
 
 Can we simulate the private child at `m/7'` given only the parent xpub?
 In [P521-HD](../specs/hd.md), the hardened XOF input includes the
-parent scalar $d$. Read the first 98 of the 162 output bytes as a
+parent scalar $d$. Read the first 66 of the 130 output bytes as a
 big-endian integer $x$. The child scalar is $z=(d+x)\bmod n$ and the
 last 64 bytes are its chain code. If $z=0$, the caller gets a rejection.
 
@@ -408,18 +436,18 @@ one byte at the chosen hardened address? Check
 ```
 
 That read puts the address in `pre`. Only an unseen address
-gets the fresh 162 bytes followed by the supplied stream tail.
+gets the fresh 130 bytes followed by the supplied stream tail.
 
 ### How can we sample the child without the parent scalar?
 
-Write $M=256^{98}=nQ+r$ with $0\le r<n$. Set aside the last $r$ inputs.
+Write $M=256^{66}=nQ+r$ with $0\le r<n$. Set aside the last $r$ inputs.
 Each of the $Q$ complete blocks of $n$ inputs yields every child scalar
 once. So [`WideWorld.balance`](../../../lean-vcv/HardenedWide.lean#L87-L90)
 draws the child scalar and block number independently.
 
 ```lean
   let z ← $ᵗ (Fin n)
-  let q ← $ᵗ (Fin (256^98/n))
+  let q ← $ᵗ (Fin (256^66/n))
 ```
 
 The simulator returns $z$ with an independent chain code, or rejects
@@ -468,7 +496,7 @@ the 66-byte encoding of $d$, so the simulator can check candidates
 against the parent public key.
 
 For the event $B$ that the adversary returns `true`,
-[`hardened_162`](../../../lean-vcv/HardenedWide.lean#L159-L171) adds the
+[`hardened_130`](../../../lean-vcv/HardenedWide.lean#L159-L171) adds the
 two bounds.
 
 $$
@@ -476,7 +504,7 @@ $$
 \leq \frac{r}{M}+\Pr_{\rm sim}[\text{recover a matching parent scalar}].
 $$
 
-`prefixLoss_lt` proves $r/M<2^{-264}$. The recovery probability
+`prefixLoss_lt` proves $r/M<2^{-262}$. The recovery probability
 remains a separate term.
 The game draws the fresh prefix and chain code independently. Setup
 supplies the table, adversary and tail.
@@ -536,7 +564,7 @@ particular seed source has the uniform distribution.
 ### What if the parent comes from NewMaster?
 
 Fix the last 64 bytes of the expansion as the chain code. Assume the
-first 98 bytes are fresh and uniform independently of that suffix.
+first 66 bytes are fresh and uniform independently of that suffix.
 For a seed of valid length, [`master_wire`](../../../lean-vcv/MasterExposure.lean)
 starts from the [constructor trace](../../../lean-goose/MasterWire.lean)
 and identifies the output for a given prefix. Goose fixes the profile
@@ -637,7 +665,7 @@ not join those tables into a single oracle.
 
 Yes. [`coupledMaster`](../../../lean-vcv/MasterShared.lean) compares
 two games with the same parent, setup, sibling draws and strategy.
-The shared game puts the 162 master bytes at the framed seed address
+The shared game puts the 130 master bytes at the framed seed address
 before any probe. The reference game leaves that table entry alone.
 Both reject a zero master. The first bit below is the shared result.
 
@@ -654,14 +682,14 @@ def ProbeBudget (cc : Block 64) (setup : PublicSetup) (k q : Nat) : Prop :=
 
 **Try it.** Make the first command a probe for one byte at a guessed
 master address. Then ask for a hardened child. Can that child call
-change the master entry? Would asking for all 162 bytes count as a
+change the master entry? Would asking for all 130 bytes count as a
 different seed guess?
 
 <details><summary>Follow the two writes and the probe log</summary>
 
 The labels `hd/master` and `hd/hardened` force different addresses.
 Programming the child leaves the master entry alone. Asking for one
-byte or 162 at the same address tests the same seed. Both requests
+byte or 130 at the same address tests the same seed. Both requests
 count against the log budget. Even a zero-length probe would count,
 so the bound can overestimate the chance of a difference.
 
@@ -837,7 +865,7 @@ the strategy chooses each command from the public replies so far.
 | Command | Reply | Effect |
 | --- | --- | --- |
 | `begin` | A handle and public pair, or rejection | Success appends a live handle. |
-| `probe` | 98 bytes at a framed nonce address | A repeat reads the cached answer. |
+| `probe` | 66 bytes at a framed nonce address | A repeat reads the cached answer. |
 | `finish` | A partial signature or rejection | Consumes an existing handle, even if the message or local pair is wrong. |
 
 **Try it.** Start with an empty cache. A successful `begin` binds
@@ -989,7 +1017,7 @@ reserves the two addresses used by `prepare` for each list of fields.
 
 ```lean
 def Clean (sp : Profile) (c : Cache) : Prop :=
-  ∀ l ∈ ["musig/binding", "schnorr/challenge"], ∀ xs, c (query sp.id 98 l xs) = none
+  ∀ l ∈ ["musig/binding", "schnorr/challenge"], ∀ xs, c (query sp.id 66 l xs) = none
 ```
 
 An empty table satisfies `Clean`. The probe lets the caller choose
@@ -1093,8 +1121,8 @@ proves the numerator is $sq+s(s-1)$.
 
 Suppose we already have a table and a seed list that reproduce a
 history $H$. Could the lazy oracle have sampled those answers?
-For a profile that returns exactly 98 bytes for every input when
-asked for 98,
+For a profile that returns exactly 66 bytes for every input when
+asked for 66,
 [`support_iff_replays`](../../../lean-vcv/MuSigSupport.lean)
 proves both directions from an empty state.
 
@@ -1111,7 +1139,7 @@ theorem support_iff_replays (sp : Profile) (wide : FullWidth sp) (d : Nat)
 
 Read the forward direction as the replay proof above. For the reverse
 direction, start with an empty cache. On each miss, choose the exact
-98 bytes dictated by the replay. Every block can occur, including
+66 bytes dictated by the replay. Every block can occur, including
 one with leading zeros. On a hit, [`Agrees`](../../../lean-vcv/MuSigSupport.lean)
 ensures the stored answer is already the one we need. This argument
 also works when a probe and a signer read the same address.
@@ -1644,10 +1672,10 @@ identifies the Boolean returned by `check` with the one the replay
 fork uses. This is a second interpretation of the program. It gives
 no bound on the difference between a fixed hash and a random oracle.
 
-### How much do 98-byte challenges cost?
+### How much do 66-byte challenges cost?
 
 In [`wideGame`](../../../lean-vcv/MuSigWide.lean) each new address
-receives a uniform 98-byte draw reduced modulo $n$. Here the player
+receives a uniform 66-byte draw reduced modulo $n$. Here the player
 can read the resulting scalar. It has no raw challenge-prefix API.
 
 Allow $u$ commands, $q$ challenge reads per player action, and $v$
@@ -1776,7 +1804,7 @@ open P521.Spec.Security.MuSig.Live
 Yes, in [the byte game](../../../lean-vcv/MuSigRawLive.lean). Suppose
 Bob reads 32 bytes at a candidate challenge address. He later submits
 his nonce pair to Alice. If her round uses that address, she computes
-the challenge from the first 98 bytes. Bob asks for 110 bytes after
+the challenge from the first 66 bytes. Bob asks for 78 bytes after
 seeing Alice's share. What has to agree?
 
 Bob can save the first answer in his private memory $\sigma$ and
@@ -1793,20 +1821,20 @@ structure Peer (sp : Profile) (tail : Nat) (σ : Type) where
     roster sp g.keys = some g
 ```
 
-Fix a bound of $98+t$ bytes with $t\ge12$. The table stores one
+Fix a bound of $66+t$ bytes with $t\ge12$. The table stores one
 response $B$ per input. Write $B[:j]$ for its first $j$ bytes. Bob
-gets $B[:32]$ and $B[:110]$, while Alice uses
+gets $B[:32]$ and $B[:78]$, while Alice uses
 
 $$
-e=\mathrm{num}(B[:98])\bmod n.
+e=\mathrm{num}(B[:66])\bmod n.
 $$
 
-The input itself encodes the requested protocol width, 98. Asking
+The input itself encodes the requested protocol width, 66. Asking
 for another prefix keeps that input unchanged. Changing the width
 inside the frame creates a different address.
 
 ```lean
-def prefixAt (tail : Nat) (x : Bytes) (len : Fin (98+tail+1)) :
+def prefixAt (tail : Nat) (x : Bytes) (len : Fin (66+tail+1)) :
     OracleComp (Source tail) Bytes :=
   (fun v : Raw tail => rawPrefix v len.val) <$>
     (liftM ((Source tail).query (.inr x)) : OracleComp (Source tail) _)
@@ -1823,14 +1851,14 @@ a scalar query. The peer can choose which roster to use later.
 
 ```lean
 def address (id : String) (h : Cell) : Bytes :=
-  Security.query id 98 "schnorr/challenge" [h.2.2.val,h.2.1.val,h.1]
+  Security.query id 66 "schnorr/challenge" [h.2.2.val,h.2.1.val,h.1]
 
 def route (id : String) (x : Bytes) : Option Cell :=
   (guess id x).filter fun h => address id h == x
 
 theorem other_domain (id label : String) (width : Nat) (parts : List Bytes)
     (short : (text label).size < 2^64) (fits : width < 2^64)
-    (away : label ≠ "schnorr/challenge" ∨ width ≠ 98) :
+    (away : label ≠ "schnorr/challenge" ∨ width ≠ 66) :
     route id (Security.query id width label parts) = none := by
   cases h : route id (Security.query id width label parts) with
   | none => rfl
@@ -1847,7 +1875,7 @@ theorem other_domain (id label : String) (width : Nat) (parts : List Bytes)
 
 Sampling a uniform scalar and serializing it as 66 bytes would
 discard information Bob can observe. Instead, on a new challenge
-address the adapter draws a scalar $e$, samples a uniform 98-byte
+address the adapter draws a scalar $e$, samples a uniform 66-byte
 preimage of $e$ under reduction and appends $t$ independent bytes.
 It caches the whole result. Here is the miss path.
 
@@ -1946,7 +1974,7 @@ all consult the same byte table. Write $X(q)$ for the stored answer
 at address $q$. For slots $j=1,2$ the signer computes
 
 ```math
-k_j = \mathrm{int}(X(q_j)[0:98]) \bmod n.
+k_j = \mathrm{int}(X(q_j)[0:66]) \bmod n.
 ```
 
 Which bytes can Bob read if the first scalar reduces to zero?
@@ -1979,7 +2007,7 @@ does read bytes, and their wide reduction stays in the experiment.
 ```lean
 theorem nonce_cost (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
     (nonceDraw tail id m j parts).IsQueryBoundP (charge id tail) 0 := by
-  have away := other_domain id (label m j) 98 parts
+  have away := other_domain id (label m j) 66 parts
     (by cases m <;> cases j <;> simp only [label] <;> decide) (by decide)
     (.inl (by cases m <;> cases j <;> simp only [label] <;> decide))
   simp [nonceDraw,charge,SchnorrRoute.chargeRaw,onCell,away]
@@ -2042,10 +2070,10 @@ budget in the second statement. Then check which axioms Lean used.
 lake env lean --stdin <<'EOF'
 import Security
 open P521.Spec
-#check HDOracle.hardened_162
-#check HDOracle.Multi.hardened_162
+#check HDOracle.hardened_130
+#check HDOracle.Multi.hardened_130
 #print axioms SchnorrAdapter.wire_euf_cma
-#print axioms HDOracle.Multi.hardened_162
+#print axioms HDOracle.Multi.hardened_130
 #print axioms HDOracle.Multi.hardened_dlog
 #print axioms HDOracle.Multi.master_reject
 #print axioms Security.schnorr_reject

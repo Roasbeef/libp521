@@ -1,7 +1,7 @@
 import SchnorrUniform
 import SchnorrRoute
 
-/-! Reweight the first 98 bytes of selected XOF cells without changing
+/-! Reweight the first 66 bytes of selected XOF cells without changing
 their trailing bytes or breaking replay at any requested prefix. -/
 namespace P521.Spec.SchnorrRoute
 

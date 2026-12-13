@@ -32,8 +32,8 @@ theorem Request.recover (s : Request) (sp : Profile) (h : (s.mask sp).size = 66)
 -- A raw caller need not submit a parsed tuple. The first field of a
 -- nonce input has a public offset and, for a 66-byte aux mask, fixed size.
 def nonceOffset (sp : Profile) : Nat :=
-  (frame (text "libp521/v1") ++ frame (text sp.id) ++
-    frame (text "schnorr/nonce") ++ be 8 98 ++ be 8 66).size
+  (frame (text "libp521/v2") ++ frame (text sp.id) ++
+    frame (text "schnorr/nonce") ++ be 8 66 ++ be 8 66).size
 
 def candidate (sp : Profile) (aux raw : Bytes) : Nat :=
   num ((raw.extract (nonceOffset sp) (nonceOffset sp + 66)).zipWith
@@ -47,10 +47,10 @@ theorem Request.candidate_of_hit (s : Request) (sp : Profile) (raw : Bytes)
     (hit : raw = s.address sp) :
     candidate sp s.aux raw = s.secret := by
   subst raw
-  let hdr := frame (text "libp521/v1") ++ frame (text sp.id) ++
-    frame (text "schnorr/nonce") ++ be 8 98 ++ be 8 66
+  let hdr := frame (text "libp521/v2") ++ frame (text sp.id) ++
+    frame (text "schnorr/nonce") ++ be 8 66 ++ be 8 66
   have bytes : s.address sp = hdr ++ (s.masked sp ++ (frame s.pk ++ frame s.m)) := by
-    change query sp.id 98 "schnorr/nonce" [s.masked sp,s.pk,s.m] = _
+    change query sp.id 66 "schnorr/nonce" [s.masked sp,s.pk,s.m] = _
     unfold query derive
     simp only [List.foldl_cons, List.foldl_nil, frame, ← Array.append_assoc,
       s.masked_width sp width, hdr]
@@ -84,8 +84,8 @@ theorem Request.address_eq_iff (s t : Request) (sp : Profile)
     (sw : (s.mask sp).size = 66) (tw : (t.mask sp).size = 66)
     (sm : s.m.size < 2^64) (tm : t.m.size < 2^64) :
     s.address sp = t.address sp ↔ s.publicTag sp = t.publicTag sp := by
-  change query sp.id 98 "schnorr/nonce" [s.masked sp,s.pk,s.m] =
-    query sp.id 98 "schnorr/nonce" [t.masked sp,t.pk,t.m] ↔ _
+  change query sp.id 66 "schnorr/nonce" [s.masked sp,s.pk,s.m] =
+    query sp.id 66 "schnorr/nonce" [t.masked sp,t.pk,t.m] ↔ _
   constructor
   · intro same
     have sf : ∀ b ∈ [s.masked sp,s.pk,s.m], b.size < 2^64 := by
@@ -102,7 +102,7 @@ theorem Request.address_eq_iff (s t : Request) (sp : Profile)
       · exact tm
     have parts := (query_inj (by decide : (text "schnorr/nonce").size < 2^64)
       (by decide : (text "schnorr/nonce").size < 2^64)
-      (by decide : 98 < 2^64) (by decide : 98 < 2^64) sf tf same).2.2
+      (by decide : 66 < 2^64) (by decide : 66 < 2^64) sf tf same).2.2
     simp only [List.cons.injEq, and_true] at parts
     have commute (a b : Bytes) :
         a.zipWith (· ^^^ ·) b = b.zipWith (· ^^^ ·) a := by
@@ -135,7 +135,7 @@ abbrev shared_run := @TwoRoleOracle.shared_run Bytes Draw _ _
 abbrev split_advantage := @TwoRoleOracle.split_advantage Bytes Draw _ _
 
 -- These operations can be interleaved adaptively in one program. As
--- written only the 98-byte nonce cell is varied in the lazy-ROM hop.
+-- written only the 66-byte nonce cell is varied in the lazy-ROM hop.
 def askSign (sp : Profile) (s : Request) : OracleComp Roles (Option Bytes) := do
   let draw ← HasQuery.query (spec := Roles) (true, s.address sp)
   return sampled sp s draw

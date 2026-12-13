@@ -23,7 +23,7 @@ theorem other_label (s : Profile) (seed : Bytes) (label : String) (xs : List Byt
     query s label xs ≠ masterAddr s seed := by
   intro h
   exact ne (Security.domain_inj size (by decide : (text "hd/master").size < 2^64)
-    (by decide : 162 < 2^64) (by decide : 162 < 2^64) h).1
+    (by decide : 130 < 2^64) (by decide : 130 < 2^64) h).1
 
 private theorem distinct (s : Profile) (seed : Bytes) (xs : List Bytes) :
     query s "hd/hardened" xs ≠ masterAddr s seed :=
@@ -45,7 +45,7 @@ private theorem same_child (s : Profile) (seed : Bytes) (r : Stream)
       split (program s (masterAddr s seed) r) "hd/hardened" xs = split s "hd/hardened" xs := by
     rw [split_decode,split_decode]
     change decode ((if query s "hd/hardened" xs = masterAddr s seed then r else
-      s.expand (query s "hd/hardened" xs)) 162) = _
+      s.expand (query s "hd/hardened" xs)) 130) = _
     rw [ite_eq_right (distinct s seed xs)]
     rfl
   rw [childBytes,childBytes,same]
@@ -130,7 +130,7 @@ theorem opening_trace (seed : Bytes) (length : 32 ≤ seed.size ∧ seed.size �
     let s := o.setup.table
     let sp := program s (masterAddr s seed) (masterStream s seed cc o.x)
     Triple.masterTrace sp seed (some o.parent) ∧
-      derive sp 162 "hd/master" [seed] = be 98 o.x.val ++ cc.val := by
+      derive sp 130 "hd/master" [seed] = be 66 o.x.val ++ cc.val := by
   unfold openings at mem
   obtain ⟨x,_,hx⟩ := mem_support_bind_peel _ _ mem
   cases result : masterBytes cc x with

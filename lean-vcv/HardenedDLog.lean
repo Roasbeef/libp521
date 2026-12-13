@@ -126,7 +126,7 @@ theorem hardened_dlog (cc : Bytes) (setup : PublicSetup) (k : Nat) :
       (k : ℝ≥0∞) * prefixLoss +
         Pr{let ok ← dlogExperiment generator (solver cc setup k)}[ok = true] := by
   intro sim
-  refine (hardened_162 parents cc setup k).trans (add_le_add le_rfl ?_)
+  refine (hardened_130 parents cc setup k).trans (add_le_add le_rfl ?_)
   have zero : trial cc setup k 0 = pure true := by
     simp [trial,solver]
   refine le_trans ?_ (add_zero_key (0 : Scalar) (trial cc setup k) zero)

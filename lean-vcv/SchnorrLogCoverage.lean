@@ -15,7 +15,7 @@ set_option maxRecDepth 7000
 abbrev StatePair (tail : Nat) := State tail × Tables Bytes (Raw tail)
 
 def InNonceDomain (id : String) (a : Bytes) : Prop :=
-  ∃ xs, a = Security.query id 98 "schnorr/nonce" xs
+  ∃ xs, a = Security.query id 66 "schnorr/nonce" xs
 
 def Covered {tail : Nat} (id : String) (d : Scalar) (s : StatePair tail) : Prop :=
   (s.2.overlap = true ↔ s.2.intersection) ∧
@@ -34,18 +34,18 @@ theorem cell_disjoint (id : String) (key : XOnly) (c : Cell) :
   rcases c with a | ⟨m,r⟩
   · have neq := (domain_inj (by decide : (text "schnorr/aux").size < 2^64)
       (by decide : (text "schnorr/nonce").size < 2^64)
-      (by decide : 66 < 2^64) (by decide : 98 < 2^64) h).1
+      (by decide : 66 < 2^64) (by decide : 66 < 2^64) h).1
     contradiction
   · cases r with
     | none =>
       have neq := (domain_inj (by decide : (text "schnorr/ideal-zero").size < 2^64)
         (by decide : (text "schnorr/nonce").size < 2^64)
-        (by decide : 98 < 2^64) (by decide : 98 < 2^64) h).1
+        (by decide : 66 < 2^64) (by decide : 66 < 2^64) h).1
       contradiction
     | some b =>
       have neq := (domain_inj (by decide : (text "schnorr/challenge").size < 2^64)
         (by decide : (text "schnorr/nonce").size < 2^64)
-        (by decide : 98 < 2^64) (by decide : 98 < 2^64) h).1
+        (by decide : 66 < 2^64) (by decide : 66 < 2^64) h).1
       contradiction
 
 def compiled {tail : Nat} {α : Type} (id : String) (pk : XOnly)

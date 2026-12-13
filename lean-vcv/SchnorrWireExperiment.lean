@@ -48,8 +48,8 @@ theorem verifyBody_wire (id : String) (pk : XOnly) {tail : Nat} (stream : Bytes 
         change _ = ((hash (profile id stream) "schnorr/challenge" [r.val,pk.val,m.val] : Nat) : Scalar)
         unfold hash
         rw [derive_eq]
-        change _ = ((num (rawPrefix (stream (encodeCell id pk (.inr (m,some r)))) 98)%n : Nat) : Scalar)
-        rw [prefix98]
+        change _ = ((num (rawPrefix (stream (encodeCell id pk (.inr (m,some r)))) 66)%n : Nat) : Scalar)
+        rw [scalarPrefix]
         rfl
       simp only [simulateQ_bind,simulateQ_pure,askCell,HasQuery.query,simulateQ_spec_query,fixedWorld,
         pure_bind,scalar,← wire_valid,wire]

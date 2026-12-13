@@ -19,7 +19,7 @@ structure AdaptiveWorld where
   table : Profile
   adversary : (Bytes × Bytes) → PickProbe
   z : Fin n
-  quotient : Fin (256^98/n)
+  quotient : Fin (256^66/n)
   chain : Block 64
   tail : Bytes
 

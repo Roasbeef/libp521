@@ -48,7 +48,7 @@ def play {α : Type} (fresh : Fresh α) (s : Profile) (log : List Bytes)
         play fresh t log (Function.update cache i (some child)) xs (next child)
 
 abbrev Raw := Nat × Block 64
-abbrev Balanced := Fin n × Fin (256^98/n) × Block 64
+abbrev Balanced := Fin n × Fin (256^66/n) × Block 64
 
 def encode (d : Secret) (x : Balanced) : Raw :=
   ((balancedChoice d.val x.1 x.2.1).val, x.2.2)
@@ -71,7 +71,7 @@ theorem address_injective (s : Profile) (d : Secret) (cc : Bytes) :
 def deriveFresh (d : Secret) (cc : Bytes) (tail : Index → Bytes) : Fresh Raw :=
   fun s log i x =>
     let m := address s d cc i
-    let stream : Stream := fun len => (be 98 x.1 ++ x.2.val ++ tail i).extract 0 len
+    let stream : Stream := fun len => (be 66 x.1 ++ x.2.val ++ tail i).extract 0 len
     let t := if m ∈ log then s else program s m stream
     (t, privateChild t (d.val, cc) i.val)
 
@@ -184,7 +184,7 @@ private theorem average_gap {α : Type} (mx : ProbComp α) (f g : α → ProbCom
     average_le mx g f ε (fun a => (ENNReal.absDiff_le_iff.mp (h a)).2)⟩
 
 local instance : NeZero n := ⟨by decide⟩
-local instance : NeZero (256^98/n) := ⟨by decide⟩
+local instance : NeZero (256^66/n) := ⟨by decide⟩
 
 def drawRaw : ProbComp Raw := do
   let c ← $ᵗ (Fin (256^64))
@@ -194,7 +194,7 @@ def drawRaw : ProbComp Raw := do
 def drawBalanced : ProbComp Balanced := do
   let c ← $ᵗ (Fin (256^64))
   let z ← $ᵗ (Fin n)
-  let q ← $ᵗ (Fin (256^98/n))
+  let q ← $ᵗ (Fin (256^66/n))
   return (z, q, ⟨be 64 c.val, by simp [be]⟩)
 
 private theorem draw_gap (d : Secret) (test : Raw → Bool) :
@@ -307,7 +307,7 @@ private theorem balanced_gap (keys : ProbComp Secret) (cc : Bytes) (setup : Publ
 
 -- Only the prefix bias scales with the number of distinct siblings.
 -- All pre-exposure and post-exposure queries feed a single extractor.
-theorem hardened_162 (keys : ProbComp Secret) (cc : Bytes) (setup : PublicSetup)
+theorem hardened_130 (keys : ProbComp Secret) (cc : Bytes) (setup : PublicSetup)
     (k : Nat) :
     let sim := keys >>= fun d => simulate (compressed d.val, cc) setup k
     ENNReal.absDiff Pr{let bit ← experiment keys cc setup k}[bit = true]

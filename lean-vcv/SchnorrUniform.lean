@@ -42,7 +42,7 @@ theorem liftChallenge_sound (c : ZMod n) (u : ChallengeDraw)
 def uniformLift : ProbComp ChallengeDraw := ($ᵗ ZMod n) >>= liftChallenge
 
 def drawEpsilon : ℝ≥0∞ :=
-  ((256^98 % n * (n - 256^98 % n) : ℕ) : ℝ≥0∞) / (n * (256^98 : ℕ))
+  ((256^66 % n * (n - 256^66 % n) : ℕ) : ℝ≥0∞) / (n * (256^66 : ℕ))
 
 theorem uniformLift_tv :
     measureETVDist ($ᵗ ChallengeDraw) uniformLift = drawEpsilon := by

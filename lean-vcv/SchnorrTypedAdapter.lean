@@ -22,7 +22,7 @@ set_option maxRecDepth 6000
 set_option exponentiation.threshold 2048
 
 abbrev WireSign := Aux × Msg
-abbrev WireProbe (tail : Nat) := Bytes × Fin (98+tail+1)
+abbrev WireProbe (tail : Nat) := Bytes × Fin (66+tail+1)
 abbrev Wire (tail : Nat) := (unifSpec + (WireProbe tail →ₒ Bytes)) + (WireSign →ₒ Option Bytes)
 abbrev TypedSig := Option XOnly × Scalar
 abbrev HashOracle := (Bytes × Option XOnly) →ₒ Scalar

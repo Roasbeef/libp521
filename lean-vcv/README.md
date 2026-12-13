@@ -18,7 +18,7 @@ random-oracle experiments and give byte-level bridges from the profile.
 The remaining cross-game assumptions are listed below.
 
 [FreshDraw](FreshDraw.lean) and [MasterExposure](MasterExposure.lean)
-use the [exact zero count](HardenedWide.lean) for a uniform 98-byte
+use the [exact zero count](HardenedWide.lean) for a uniform 66-byte
 prefix. Each of the three protocols rejects zero. The MuSig2 product
 law requires cache misses at both nonce addresses.
 
@@ -58,8 +58,8 @@ the full field, including zero. [SchnorrEnd](SchnorrEnd.lean) accounts
 for the difference between these draws and the wire game.
 
 [P521WideChallenge.lean](P521WideChallenge.lean) gives the exact
-one-draw total variation distance: for M = 256^98 and r = M mod n it is
-r(n-r)/(nM). This is for a fresh 98-byte answer, not an independent
+one-draw total variation distance: for M = 256^66 and r = M mod n it is
+r(n-r)/(nM). This is for a fresh 66-byte answer, not an independent
 replacement of repeated answers.
 
 ## Exact profile and local game changes
@@ -68,11 +68,11 @@ replacement of repeated answers.
   separates labels, requested output lengths and lists of inputs for a
   fixed profile ID when lengths fit unsigned 64-bit fields. This is
   about the inputs to `expand`, not collision freedom of its outputs.
-* [WideScalar](../lean/WideScalar.lean): the 98-byte encoding and the
-  integers below `M = 256^98` are in bijection. `wide_hits` counts the
+* [WideScalar](../lean/WideScalar.lean): the 66-byte encoding and the
+  integers below `M = 256^66` are in bijection. `wide_hits` counts the
   full periods plus the remainder for any Boolean event after reduction
   modulo the actual order `n`. `wide_bias` bounds the probability gap
-  from uniform by `(M % n)/M < 2^-264` per fresh uniform draw. It does
+  from uniform by `(M % n)/M < 2^-262` per fresh uniform draw. It does
   not treat a repeated query as independent.
 * [SchnorrOracle](SchnorrOracle.lean): for a valid signing input, with a
   fixed mask/challenge profile and a nonce-only table, `run_fresh`
@@ -88,7 +88,7 @@ replacement of repeated answers.
   seeds hitting either address in a prior list of length `q` by `q`,
   for fixed other fields. This is not multi-party unforgeability or
   a proof of nonce-state management.
-* [HDOracle](../lean/HDOracle.lean) proves the 98/64-byte split by a
+* [HDOracle](../lean/HDOracle.lean) proves the 66/64-byte split by a
   bijection even after conditioning on a tweak event. It separates
   public normal derivation from the hardened hidden-input condition.
   [HDSecurity](HDSecurity.lean) bounds the coupled master experiment's
@@ -139,7 +139,7 @@ replacement of repeated answers.
   rejected draft attempt and the resulting spent slot. These trace
   implications hold separately for each expansion profile.
 * [MuSigSupport](MuSigSupport.lean) proves the converse for profiles
-  that return 98 bytes on every request for that width. From an
+  that return 66 bytes on every request for that width. From an
   empty state, a public history is possible exactly when it has a
   consistent replay.
   [MuSigReach](MuSigReach.lean) uses the SHAKE256 length theorem to
@@ -229,12 +229,12 @@ replacement of repeated answers.
   again. In the balanced-prefix experiment the advantage is at most
   discrete-log recovery from the simulated transcript.
   [HardenedExtraction](../lean/HardenedExtraction.lean) bounds the
-  separate full-prefix distribution gap by less than 2^-264 and proves
+  separate full-prefix distribution gap by less than 2^-262 and proves
   exact parent-key recovery if a *normal* child's scalar is exposed with
   the parent xpub. [HardenedWide](HardenedWide.lean) combines the two
-  bounds for a fresh 98-byte prefix and an independent 64-byte chain
-  code. `hardened_162` charges the simulator's recovery probability plus
-  `(256^98 % n) / 256^98`, strictly below `2^-264` for the statistical
+  bounds for a fresh 66-byte prefix and an independent 64-byte chain
+  code. `hardened_130` charges the simulator's recovery probability plus
+  `(256^66 % n) / 256^66`, strictly below `2^-262` for the statistical
   term. A previously queried address retains its answer. The caller
   supplies the rest of the table and stream tail. [HardenedMulti](HardenedMulti.lean)
   extends this to a budget of `k` distinct hardened siblings under
@@ -246,7 +246,7 @@ replacement of repeated answers.
   solver returns zero on the identity, so including zero in the
   discrete-log experiment costs no extra factor. The result covers
   one parent.
-* [MasterExposure](MasterExposure.lean) takes a fresh 98-byte master
+* [MasterExposure](MasterExposure.lean) takes a fresh 66-byte master
   prefix independent of a fixed 64-byte chain code. `master_wire_gap`
   covers randomized tests of the serialized constructor result under
   a trace for each prefix, allowing the profile to vary. Goose fixes

@@ -3,7 +3,7 @@ import HardenedDLog
 import SchnorrUniform
 
 /-!
-The master expansion supplies a 98-byte integer and a 64-byte chain
+The master expansion supplies a 66-byte integer and a 64-byte chain
 code. Fix the chain code and sample the integer independently. This
 models a fresh draw, without modeling seed search or raw probes at the
 master address. The scalar test can observe rejection.
@@ -35,15 +35,15 @@ def serialize (cc : Block 64) (d : Secret) : HD.Wire := (be 66 d.val,cc.val)
 theorem master_wire (sp : Profile) (seed : Bytes) (out : Option HD.Wire)
     (trace : Triple.masterTrace sp seed out) (x : Wide) (cc : Block 64)
     (answer : 32 ≤ seed.size ∧ seed.size ≤ 64 →
-      derive sp 162 "hd/master" [seed] = be 98 x.val ++ cc.val) :
+      derive sp 130 "hd/master" [seed] = be 66 x.val ++ cc.val) :
     out = if 32 ≤ seed.size ∧ seed.size ≤ 64 then
         (root (reducedChallenge x)).map (serialize cc) else none := by
   rw [(HD.master_exact _ _ _ trace).1]
   by_cases length : 32 ≤ seed.size ∧ seed.size ≤ 64
-  · have size : (be 98 x.val).size = 98 := by simp [be]
-    have front := Array.extract_append_left (as := be 98 x.val) (bs := cc.val)
+  · have size : (be 66 x.val).size = 66 := by simp [be]
+    have front := Array.extract_append_left (as := be 66 x.val) (bs := cc.val)
     rw [Array.extract_size,size] at front
-    have back := Array.extract_append_right (as := be 98 x.val) (bs := cc.val) (i := cc.val.size)
+    have back := Array.extract_append_right (as := be 66 x.val) (bs := cc.val) (i := cc.val.size)
     rw [Array.extract_size,size,cc.property] at back
     have parts : split sp "hd/master" [seed] = ((reducedChallenge x).val,cc.val) := by
       rw [split,answer length,front,back,Triple.num_be _ _ x.isLt,reducedChallenge_eq,
@@ -101,9 +101,9 @@ theorem master_reject (seed : Bytes) (cc : Block 64)
     (length : 32 ≤ seed.size ∧ seed.size ≤ 64)
     (out : Wide → Option HD.Wire)
     (runs : ∀ x, ∃ sp, Triple.masterTrace sp seed (out x) ∧
-      derive sp 162 "hd/master" [seed] = be 98 x.val ++ cc.val) :
+      derive sp 130 "hd/master" [seed] = be 66 x.val ++ cc.val) :
     Pr{let x ← $ᵗ Wide}[out x = none] =
-      ((256^98 / n + 1 : Nat) : ℝ≥0∞) / (256^98 : Nat) := by
+      ((256^66 / n + 1 : Nat) : ℝ≥0∞) / (256^66 : Nat) := by
   have reject : (fun x => out x = none) = fun x : Wide => x.val % n = 0 := by
     funext x
     obtain ⟨sp,trace,answer⟩ := runs x
@@ -121,7 +121,7 @@ theorem master_wire_gap (seed : Bytes) (cc : Block 64)
     (length : 32 ≤ seed.size ∧ seed.size ≤ 64)
     (out : Wide → Option HD.Wire)
     (runs : ∀ x, ∃ sp, Triple.masterTrace sp seed (out x) ∧
-      derive sp 162 "hd/master" [seed] = be 98 x.val ++ cc.val)
+      derive sp 130 "hd/master" [seed] = be 66 x.val ++ cc.val)
     (test : Option HD.Wire → ProbComp Bool) :
     ENNReal.absDiff Pr{let b ← ($ᵗ Wide) >>= fun x => test (out x)}[b = true]
       Pr{let b ← parents >>= fun d => test (some (serialize cc d))}[b = true] ≤
