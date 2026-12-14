@@ -109,6 +109,11 @@ took 19.9% less. The result for a single verification was inconclusive.
 These [six paired runs](docs/wiki/implementation/benchmarks.md#scalar-arithmetic-modulo-the-group-order)
 measure a different operation from multiplying a point by a scalar.
 
+With packed points on both sides, [the 66-byte draw comparison](docs/wiki/implementation/benchmarks.md#packed-points-with-66-byte-draws)
+measured 67% less time for scalar reduction and 36% less for HD master
+derivation. The host was busy. Signing, verification and child derivation
+results were inconclusive.
+
 ## Reproduce the checks
 
 From a Git checkout containing the [draft 1 revision](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a), with Go 1.24 or newer for the library,

@@ -1,8 +1,8 @@
 ---
 title: P-521 benchmarks
 type: implementation
-updated: 2026-12-12
-sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt, docs/raw/point-paired-m4-max.txt, docs/raw/squares-base-m4-max.txt, docs/raw/squares-paired-m4-max.txt, docs/raw/scalar-base-m4-max.txt, docs/raw/scalar-mont-m4-max.txt, docs/raw/integrated-m4-max.txt]
+updated: 2026-12-14
+sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt, docs/raw/point-paired-m4-max.txt, docs/raw/squares-base-m4-max.txt, docs/raw/squares-paired-m4-max.txt, docs/raw/scalar-base-m4-max.txt, docs/raw/scalar-mont-m4-max.txt, docs/raw/integrated-m4-max.txt, docs/raw/draw-v3-m4-max.txt, docs/raw/draw-v4-m4-max.txt]
 ---
 
 # P-521 benchmarks
@@ -400,4 +400,46 @@ a 256-bit scalar.
 
 ```sh
 benchstat docs/raw/integrated-m4-max.txt
+```
+
+## Packed points with 66-byte draws
+
+What does shortening a draw buy us once we keep parity? We compared
+[draft 3](https://github.com/Roasbeef/libp521/tree/0bc5e768eda96d2da4974345478c156b64f9ab45)
+and [draft 4](https://github.com/Roasbeef/libp521/tree/8f37e6ee15f65aea4e69b0e5240cf7fa000a8581).
+Both use packed points. The domain also changes, so each profile
+generates its own keys and signatures from the benchmark inputs.
+
+We ran twelve rounds on an Apple M4 Max with Go 1.27.3, one CPU per
+benchmark and a 200 ms target, alternating which profile ran first.
+The first run overlapped proof builds. We repeated it after the Goose
+replay finished. The host remained busy, so the table includes
+benchstat's uncertainty ranges from the repeat. Use these samples
+only to compare the two profiles within this run.
+
+| Operation | [v3 samples](../../raw/draw-v3-m4-max.txt) | [v4 samples](../../raw/draw-v4-m4-max.txt) | Change in time |
+|---|---:|---:|---:|
+| Scalar reduction | 348.5 ns ± 17% | 115.0 ns ± 24% | −67.02% |
+| HD master | 2.636 µs ± 21% | 1.699 µs ± 22% | −35.55% |
+| Hardened child | 4.442 µs ± 25% | 3.608 µs ± 26% | Inconclusive |
+| Normal child | 298.7 µs ± 41% | 280.4 µs ± 42% | Inconclusive |
+| Sign | 2.439 ms ± 18% | 2.134 ms ± 19% | Inconclusive |
+| Verify | 1.764 ms ± 27% | 1.570 ms ± 25% | Inconclusive |
+| Three-signer context | 4.240 ms ± 23% | 3.858 ms ± 25% | Inconclusive |
+
+The [seven-bit fold](../specs/packed.md#why-66-bytes) uses five
+multiply-adds and one correction. The master expansion now fits
+in one SHAKE256 output block. Allocation counts stayed the same.
+Signing used 96 fewer bytes per operation and verification used 32 fewer.
+
+To reproduce, supply the same [HD benchmark](../../../bip32/benchmark_test.go)
+to draft 3 with Go's `-overlay` flag or copy that test file into
+its `bip32` directory. In each checkout run these benchmarks once
+per round, appending the output to the corresponding sample file.
+
+```sh
+go test -run '^$' -bench '^BenchmarkScalar$/^(wide|Sign|Verify)$' -benchmem -cpu=1 -benchtime=200ms ./internal/curve
+go test -run '^$' -bench '^BenchmarkHD$' -benchmem -cpu=1 -benchtime=200ms ./bip32
+go test -run '^$' -bench '^BenchmarkNewContext$' -benchmem -cpu=1 -benchtime=200ms ./schnorr/musig2
+benchstat docs/raw/draw-v3-m4-max.txt docs/raw/draw-v4-m4-max.txt
 ```
