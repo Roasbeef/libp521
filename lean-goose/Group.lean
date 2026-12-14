@@ -1,5 +1,4 @@
 import SigningRound
-import EvenKey
 import MultiScalar
 
 namespace Perennial
@@ -12,7 +11,7 @@ set_option maxHeartbeats 30000000
 set_option maxRecDepth 12000
 set_option exponentiation.threshold 2048
 
-abbrev RosterKey := GoArray w8 67
+abbrev RosterKey := GoArray w8 66
 
 def rosterBytes (ks : List RosterKey) := ks.flatMap fun k => k.arr
 
@@ -45,19 +44,17 @@ private theorem sum_failure (sp : Spec.Profile) (digest : Bytes) (ks : List Rost
   | refl => exact h
   | step _ ih => simp [rosterSum,ih]
 
-def rosterY (q : Triple) := q.y * q.z^(p-2) % p
-
 def weightsMatch (sp : Spec.Profile) (digest : Bytes) (ks : List RosterKey)
-    (ws : List scalar) (limit parity : Nat) :=
+    (ws : List scalar) (limit : Nat) :=
   ∀ i, i < limit → ∀ k, ks[i]? = some k →
     ∃ w, ws[i]? = some w ∧ CanonicalScalar w ∧
-      decodeWords w = signed (keyWeight sp digest i k) parity
+      decodeWords w = keyWeight sp digest i k
 
 variable [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
 variable [go.IsStrictlyComparable field.ty field] [go.IsStrictlyComparable scalar.ty scalar]
-variable [go.IsStrictlyComparable (go.ArrayType 67 go.byte) RosterKey]
+variable [go.IsStrictlyComparable (go.ArrayType 66 go.byte) RosterKey]
 
 open Classical in
 def groupResult (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp : Spec.Profile) (ks : List RosterKey) (msg : List w8)
@@ -71,11 +68,11 @@ def groupResult (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp : 
     if q.z = 0 then fail else
     iprop(∃ ws : List scalar, g.keys' ↦* ks ∗ g.weights' ↦* ws ∗ g.message' ↦* msg ∗
       ⌜ok = true ∧ g.suite' = pr ∧ transcriptBytes g.list'.arr = digest ∧
-        transcriptBytes g.pk'.arr = be 66 (q.x * q.z^(p-2) % p) ∧
-        ws.length = ks.length ∧ weightsMatch sp digest ks ws ks.length (rosterY q)⌝)
+        transcriptBytes g.pk'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
+        ws.length = ks.length ∧ weightsMatch sp digest ks ws ks.length⌝)
 
 theorem wp_group (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp : Spec.Profile) (keys message : GoSlice)
-    (ks : List RosterKey) (msg : List w8) (width : ∀ k ∈ ks, k.arr.length = 67)
+    (ks : List RosterKey) (msg : List w8) (width : ∀ k ∈ ks, k.arr.length = 66)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
     (expand64 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 64))
     (expand98 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 98))
@@ -100,7 +97,7 @@ theorem wp_group (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp :
   have enough : 2 ≤ ks.length := by word
   rename_i slot
   irename : (slot ↦ zero_val w64 : IProp GF) => cursor
-  -- Each accepted key extends the transcript by exactly 67 bytes.
+  -- Each accepted key extends the transcript by exactly 66 bytes.
   -- The inner loop checks it against the entire earlier prefix.
   ihave HI : iprop(∃ (i idx : w64) (sl : GoSlice),
     "i" ∷ i_ptr ↦ i ∗ "cursor" ∷ slot ↦ idx ∗ "roster" ∷ roster_ptr ↦ sl ∗
@@ -168,9 +165,9 @@ theorem wp_group (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp :
       exact fresh a (by word)
     have stop : ¬sint.Z j < sint.Z i := by simpa using Hif
     rw [show sint.nat j = sint.nat i by word] at fresh
-    rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 67 - W64 0 = W64 67 by rfl]
+    rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 66 - W64 0 = W64 66 by rfl]
     have len := width k (List.getElem_mem within)
-    ihave bytes := slice_array key_ptr 67 k (by omega) $$ key
+    ihave bytes := slice_array key_ptr 66 k (by omega) $$ key
     wp_apply wp_slice_append (st := go.SliceType go.byte) sl _ _ k.arr (DFrac.own 1)
       $$ [$raw $cap $bytes] as %out ⟨raw,cap,-⟩
     wp_for_post
@@ -224,13 +221,13 @@ theorem wp_group (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp :
   rename_i slot2
   irename : (slot2 ↦ zero_val w64 : IProp GF) => cursor2
   -- The list hash is fixed before any coefficient is computed.
-  -- The sum and unsigned weights describe the same signer prefix.
+  -- The sum and weights describe the same signer prefix.
   ihave HW : iprop(∃ (j idx : w64) (ws : List scalar) (q : point) (v : Triple),
     "i" ∷ i_ptr ↦ j ∗ "cursor2" ∷ slot2 ↦ idx ∗ "values" ∷ weights ↦* ws ∗
     "sum" ∷ sum_ptr ↦ q ∗
     "%range" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ (ks.length : Int)⌝ ∗
     "%len" ∷ ⌜ws.length = ks.length⌝ ∗
-    "%matchW" ∷ ⌜weightsMatch sp digestBytes ks ws (sint.nat j) 0⌝ ∗
+    "%matchW" ∷ ⌜weightsMatch sp digestBytes ks ws (sint.nat j)⌝ ∗
     "%partialSum" ∷ ⌜rosterSum sp digestBytes ks (sint.nat j) = some v⌝ ∗
     "%pt" ∷ ⌜PointEncodes q v⌝) $$ [i cursor2 values sum]
   · iexists (W64 0),_,(List.replicate (sint.nat keys.len) (zero_val scalar)),identityPoint,
@@ -285,11 +282,11 @@ theorem wp_group (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp :
       exact ⟨rfl,rfl⟩
     · have other : sint.nat j ≠ 1 := by word
       simp only [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,
-        show W64 64 - W64 0 = W64 64 by rfl,show W64 67 - W64 0 = W64 67 by rfl]
+        show W64 64 - W64 0 = W64 64 by rfl,show W64 66 - W64 0 = W64 66 by rfl]
       let ls := slice.mk l_ptr (W64 64) (W64 64)
-      let ks' := slice.mk key_ptr (W64 67) (W64 67)
+      let ks' := slice.mk key_ptr (W64 66) (W64 66)
       ihave lb := slice_array l_ptr 64 (array.mk 64 bs) (by simp [bl]) $$ l
-      ihave kb := slice_array key_ptr 67 k (by omega) $$ key
+      ihave kb := slice_array key_ptr 66 k (by omega) $$ key
       wp_apply wp_slice_literal (V := GoSlice) (t := go.SliceType go.byte) [ls,ks']
       isplitr
       · ipureintro; rfl
@@ -371,118 +368,28 @@ theorem wp_group (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp :
   rw [done2] at partialSum matchW
   wp_method_call
   wp_auto
-  wp_apply wp_isInfinity q
-  have zero : Encodes (zero_val field) 0 := ⟨rfl,by change 0 < p; decide,rfl⟩
-  have eq := pt.2.2.equal zero
-  wp_if_destruct
-  · have inf := eq.mp Hif
+  wp_apply wp_packed q v pt convert66 as %pk %finite %packed
+  unfold Packed at packed
+  by_cases inf : v.z = 0
+  · rw [ite_eq_left inf] at packed
+    have fail := packed.1
+    subst finite
+    wp_auto
     iapply HΦ
     iframe
     iunfold groupResult
     unfold digestBytes at partialSum
     simp only [ite_eq_right accept,partialSum,ite_eq_left inf]
     ipureintro; simp
-  have finite := mt eq.mpr Hif
-  wp_method_call
+  rw [ite_eq_right inf] at packed
+  obtain ⟨rfl,enc⟩ := packed
   wp_auto
-  obtain ⟨hx,hy,hz⟩ := pt
-  obtain ⟨⟨xx⟩,⟨yy⟩,⟨zz⟩⟩ := q
-  wp_apply wp_point_affine xx yy zz hx.len hy.len hz.len hx.small hy.small hz.small
-    as %xv %yv %aff
-  obtain ⟨xl,yl,xval,yval⟩ := aff
-  obtain ⟨xw⟩ := xv
-  obtain ⟨yw⟩ := yv
-  have ex : Limbs.valOf xx = v.x := hx.eq
-  have ey : Limbs.valOf yy = v.y := hy.eq
-  have ez : Limbs.valOf zz = v.z := hz.eq
-  rw [ex,ez] at xval
-  rw [ey,ez] at yval
-  let bit := yw[0]?.getD (W64 0) &&& W64 1
-  have bits : bit = 0 ∨ bit = 1 := by
-    have bound : bit.toNat < 2 := by
-      simp only [bit, BitVec.toNat_and,show (W64 1).toNat = 2^1-1 by decide,
-        Nat.and_two_pow_sub_one_eq_mod]
-      omega
-    have cases : bit.toNat = 0 ∨ bit.toNat = 1 := by omega
-    exact cases.imp (fun h => BitVec.eq_of_toNat_eq h) (fun h => BitVec.eq_of_toNat_eq h)
-  have low : (W8 (uint.Z bit)).toNat = rosterY v % 2 :=
-    lowBit _ _ (Encodes.mod _ _ ⟨yl,yval⟩)
-  rename_i slot3
-  irename : (slot3 ↦ zero_val w64 : IProp GF) => cursor3
-  -- At index u, earlier slots already carry the aggregate sign.
-  -- The suffix still contains the original unsigned weights.
-  ihave HP : iprop(∃ (u idx : w64) (prev : scalar) (out : List scalar),
-    "i" ∷ i_ptr ↦ u ∗ "cursor3" ∷ slot3 ↦ idx ∗ "a" ∷ a_ptr ↦ prev ∗ "values" ∷ weights ↦* out ∗
-    "%limits" ∷ ⌜0 ≤ sint.Z u ∧ sint.Z u ≤ (ks.length : Int)⌝ ∗
-    "%length" ∷ ⌜out.length = ks.length⌝ ∗
-    "%after" ∷ ⌜weightsMatch sp digestBytes ks out (sint.nat u) (rosterY v)⌝ ∗
-    "%before" ∷ ⌜∀ i, sint.nat u ≤ i → out[i]? = ws[i]?⌝) $$ [i cursor3 a values]
-  · iexists (W64 0),_,_,ws
-    iframe
-    ipureintro
-    exact ⟨by word,len,fun _ lt => False.elim (Nat.not_lt_zero _ lt),fun _ _ => rfl⟩
-  wp_for HP
-  wp_if_destruct
-  · have less : sint.Z u < sint.Z weights.len := by simpa using Hif
-    have within : sint.nat u < ks.length := by word
-    let key := ks[sint.nat u]
-    obtain ⟨a,atSlot,canon,weight⟩ := matchW _ within key (List.getElem?_eq_getElem within)
-    have atU := (before (sint.nat u) (by omega)).trans atSlot
-    simp only [ite_eq_left (And.intro limits.1 less)]
-    wp_apply wp_load_slice_index weights _ out (DFrac.own 1) a limits.1 $$ [values] as values
-    · iframe; ipureintro; exact atU
-    wp_method_call
-    wp_auto
-    wp_apply wp_scalar_neg a.arr canon.1 canon.2 as %neg
-    wp_apply readWord y_ptr _ yw (by decide) $$ y as y
-    wp_method_call
-    wp_auto
-    wp_apply wp_scalar_choose a.arr _ bit canon.1 neg.1 bits
-    let adjusted := array.mk 9 (if bit = 0 then a.arr else Limbs.scalarNeg a.arr)
-    rw [ite_eq_left (And.intro limits.1 less)]
-    wp_apply wp_store_slice_index weights _ out adjusted $$ [values] as values
-    · iframe; ipureintro; word
-    wp_for_post
-    iframe
-    iexists (u+W64 1),u,a,(out.set (sint.nat u) adjusted)
-    iframe
-    ipureintro
-    rw [show sint.nat (u+W64 1) = sint.nat u + 1 by word]
-    refine ⟨by word,by simpa,?_,?_⟩
-    · intro z lt k hk
-      by_cases last : sint.nat u = z
-      · subst z
-        rw [List.getElem?_eq_getElem within] at hk
-        obtain rfl := Option.some.inj hk
-        refine ⟨adjusted,by simp [length,within],?_,?_⟩
-        · unfold adjusted
-          split
-          · exact canon
-          exact ⟨neg.1,by change Limbs.valOf (Limbs.scalarNeg a.arr) < n; rw [neg.2]; exact Nat.mod_lt _ (by decide)⟩
-        · change decodeWords a = keyWeight sp digestBytes (sint.nat u) key at weight
-          change decodeWords adjusted = signed (keyWeight sp digestBytes (sint.nat u) key) (rosterY v)
-          rw [← weight,signed,← low]
-          unfold adjusted
-          rcases bits with h|h <;> rw [h]
-          · rfl
-          · exact neg.2
-      obtain ⟨c,hc,cw,cv⟩ := after z (by omega) k hk
-      exact ⟨c,by simp [last,hc],cw,cv⟩
-    · intro i le
-      rw [List.getElem?_set_ne (by omega)]
-      exact before i (by omega)
-  have stop3 : ¬sint.Z u < sint.Z weights.len := by simpa using Hif
-  have done3 : sint.nat u = ks.length := by word
-  rw [done3] at after
-  wp_apply wp_slice_append (st := go.SliceType (go.ArrayType 67 go.byte)) slice.nil [] keys ks
+  wp_apply wp_slice_append (st := go.SliceType (go.ArrayType 66 go.byte)) slice.nil [] keys ks
     (DFrac.own 1) $$ [input] as %copyK ⟨roster,_,input⟩
   · iframe
     isplitr
     · iapply ownSlice_nil
     iapply ownSliceCap_nil
-  wp_method_call
-  wp_auto
-  wp_apply wp_field_bytes xw xl
   wp_apply wp_slice_append (st := go.SliceType go.byte) slice.nil [] message msg (DFrac.own 1)
     $$ [body] as %copyM ⟨text,_,body⟩
   · iframe
@@ -495,10 +402,10 @@ theorem wp_group (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp :
   iframe
   iunfold groupResult
   unfold digestBytes at partialSum
-  simp only [ite_eq_right accept,partialSum,ite_eq_right finite,List.nil_append]
-  iexists out
+  simp only [ite_eq_right accept,partialSum,ite_eq_right inf,List.nil_append]
+  iexists ws
   iframe
   ipureintro
-  exact ⟨trivial,trivial,heq,(bigBytes_eq xw xl).trans (congrArg (be 66) xval),length,after⟩
+  exact ⟨trivial,trivial,heq,enc,len,matchW⟩
 end
 end Perennial

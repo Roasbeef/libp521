@@ -22,7 +22,7 @@ variable [DecidableEq curve.PublicNonce]
 theorem wp_sign_pending (l r : Loc) (state : round) (msg : List w8) (len : msg.length = 32)
     (ns : List github_com.roasbeef.libp521.internal.curve.PublicNonce)
     (sp : P521.Spec.Profile) (early : Bool) (original : List w8)
-    (key : GoArray w8 67) (own : curve.PublicNonce) (keys : List (GoArray w8 67))
+    (key : GoArray w8 66) (own : curve.PublicNonce) (keys : List (GoArray w8 66))
     (d k1 k2 : Nat) (ws : List curve.scalar) (w : curve.scalar)
     (weight : ws[sint.nat state.index']? = some w) (canonical : CanonicalScalar w)
     (full : state.numNonces' = state.nonces'.len) :

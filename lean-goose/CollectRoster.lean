@@ -26,11 +26,11 @@ variable [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
 -- including an invalid last share or a failed signature parse.
 theorem wp_collect_roster (l r ptr : Loc) (st : round) (z : ShareBytes)
     (room : st.numShares' ≠ st.shares'.len)
-    (m : List w8) (keys : List (GoArray w8 67)) (ws : List scalar) (ns : List PublicNonce)
+    (m : List w8) (keys : List (GoArray w8 66)) (ws : List scalar) (ns : List PublicNonce)
     (xs received : List ShareBytes) (own : ShareBytes) (pair : PublicNonce)
     (nonces : NonceRoster st.index' st.shares'.len st.shares'.len pair ns)
     (roster : ShareRoster st.index' st.numShares' st.shares'.len own received xs)
-    (kw : ∀ k ∈ keys, k.arr.length = 67)
+    (kw : ∀ k ∈ keys, k.arr.length = 66)
     (weights : ∀ w ∈ ws, CanonicalScalar w) (count : ws.length = keys.length)
     (sp : Spec.Profile) (hid : transcriptBytes st.group'.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 98))

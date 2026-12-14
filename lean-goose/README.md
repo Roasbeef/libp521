@@ -1,6 +1,11 @@
 # Following a Go function into Lean
 
-> **Draft 1 only.** This tree retains the original translation and proofs. The [packed protocol](../docs/wiki/specs/packed.md#what-can-we-replay) still needs its own Goose replay.
+This checkout tracks the [packed profile](../docs/wiki/specs/packed.md).
+For example, [PackedPoint.lean](PackedPoint.lean) proves what
+`curve.Pack` and `curve.Unpack` do to the first byte. Unpacking removes
+only bit 527. If a reserved bit is set, the field decoder still sees it
+and rejects the input. [Verify.lean](Verify.lean) compares all 66 bytes
+of the reconstructed nonce, including parity.
 
 Take [`mac` in field.go](../internal/curve/field.go). It multiplies two
 64-bit words, adds an accumulator and a carry, and returns two words.
@@ -29,13 +34,15 @@ that the Go code computes those two words.
 
 From the libp521 root with Go, Git and [elan](https://github.com/leanprover/elan)
 installed, use a separate checkout of [Perennial](https://github.com/mit-pdos/perennial).
-Export the [matching Go source and proofs](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a)
-from Git first. The script compares the translated bodies against their
-source, so running it directly against the new protocol will fail.
-
 ```sh
 git clone https://github.com/mit-pdos/perennial.git ../perennial-p521
 git -C ../perennial-p521 checkout --detach 4b18a8f4bb14e57a2eec31007f881afa45711f2e
+./lean-goose/check.sh ../perennial-p521
+```
+
+For [draft 1](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a), export the matching Go and Lean trees together.
+
+```sh
 v1=$(mktemp -d)
 git archive 514e95eb571c7954e773dbfc6953d51299dde70a | tar -x -C "$v1"
 "$v1/lean-goose/check.sh" ../perennial-p521
@@ -48,6 +55,21 @@ handwritten proofs. [Audit.lean](Audit.lean) rejects dependencies on
 unapproved axioms, including `sorryAx`, for the results it lists.
 
 ## How far does the proof go?
+
+The MuSig2 combiner runs the signature parser after verification.
+[CachedSignature.lean](CachedSignature.lean) takes `PreparationSound` as
+a premise for the successful path. The exact statement is proved as
+[`Batch.prepare_rejects`](../lean/BatchInput.lean) in the mathlib build.
+The premise connects two separate builds. The all-zero packed point
+is finite, so [nonce registration](Register.lean) tracks which slots
+are occupied before comparing their contents.
+
+For adaptor signatures, follow [the parser](PreSignatureBytes.lean)
+through [verification](PrePublic.lean) and [checked completion](AdaptCheckedPublic.lean).
+On successful [extraction](AdaptPublic.lean), the proof also shows why
+the private key parser accepts the recovered scalar. The separate
+[VCVio experiment](../lean-vcv/AdaptorPair.lean) explains why two
+valid responses with the same packed nonce reveal that scalar.
 
 The [coverage table](../docs/wiki/verification/coverage.md) distinguishes
 translated bodies, proved results and conditional results. For example,

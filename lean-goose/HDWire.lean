@@ -46,7 +46,7 @@ theorem private_child_trace (sp : Spec.Profile) (bs : List w8) (cc : Bytes)
     (i : Nat) (label : String) (input : Bytes) (ts : List w8) (chain : GoArray w8 64)
     (r : Loc) (err : GoInterface)
     (path : Triple.privateInput (transcriptBytes bs) i label input)
-    (wire : let node := Spec.split sp label [cc,input,be 4 i]
+    (wire : let node := Spec.split sp label [cc,if 2^31 ≤ i then input else packSEC input,be 4 i]
             transcriptBytes ts = be 66 node.1 ∧ transcriptBytes chain.arr = node.2) :
     childResult (GF := GF) (W8 0) bs ts chain r err ⊢
       (⌜Triple.privateTrace sp (transcriptBytes bs) cc i none⌝ ∗

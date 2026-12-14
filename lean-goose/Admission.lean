@@ -4,6 +4,8 @@ namespace Perennial
 open github_com.roasbeef.libp521.internal.curve
 open P521 P521.Spec
 set_option maxHeartbeats 3000000
+set_option exponentiation.threshold 2048
+set_option maxRecDepth 8000
 
 private theorem erase_loop (xs acc : List Bytes) (unique : xs.Nodup)
     (apart : ∀ x ∈ xs, x ∉ acc) :
@@ -107,10 +109,10 @@ theorem combined_inputs (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
     (keys : List RosterKey) (ws : List scalar) (ns : List PublicNonce)
     (zs : List ShareBytes) (out : GoArray w8 132)
     (size : 2 ≤ keys.length) (distinct : distinctKeys keys keys.length)
-    (kw : ∀ k ∈ keys, k.arr.length = 67) (zw : ∀ z ∈ zs, z.arr.length = 66)
+    (kw : ∀ k ∈ keys, k.arr.length = 66) (zw : ∀ z ∈ zs, z.arr.length = 66)
     (group : ∃ q, rosterSum sp (rosterHash sp keys) keys keys.length = some q ∧
-      q.z ≠ 0 ∧ transcriptBytes g.pk'.arr = be 66 (q.x*q.z^(p-2)%p) ∧
-      weightsMatch sp (rosterHash sp keys) keys ws keys.length (rosterY q))
+      q.z ≠ 0 ∧ transcriptBytes g.pk'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
+      weightsMatch sp (rosterHash sp keys) keys ws keys.length)
     {index total : w64} {own : PublicNonce}
     (h : NonceRoster index total total own ns)
     (done : CombineResult sp g m keys ws ns zs out true) :
@@ -120,7 +122,7 @@ theorem combined_inputs (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
   obtain ⟨q,agg,finite,pk,weights⟩ := group
   obtain ⟨t,live,count,len,checks,wire,_⟩ := combined_signature sp g m keys ws ns zs out done
   exact ⟨by simpa using size,distinct_keys_wire keys distinct,distinct_pairs_wire h,
-    _,_,_,_,_,_,ordered_round sp keys ws ns zs q t kw h.width zw agg count len checks,
+    _,_,_,_,_,ordered_round sp keys ws ns zs q t kw h.width zw agg weights count len checks,
     checked_round sp g m keys ws ns zs q t agg finite pk weights count len live checks,wire⟩
 
 end Perennial

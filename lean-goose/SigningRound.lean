@@ -1,5 +1,5 @@
 import CheckPartial
-import Compressed
+import PackedPoint
 
 namespace Perennial
 noncomputable section
@@ -13,8 +13,8 @@ set_option exponentiation.threshold 2048
 
 variable [GooseExts]
 
-def readPoint (a : GoArray w8 67) : Option Triple :=
-  encodedPoint (a.arr.headD 0) a.arr.tail
+def readPoint (a : GoArray w8 66) : Option Triple :=
+  encodedPoint a.arr
 
 -- Once a parse fails, no later pair can make this sum valid.
 def addNonces (acc : Option (Triple × Triple)) (nonce : PublicNonce) :=
@@ -35,14 +35,14 @@ def RoundResult (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
   | none => fail
   | some (a,c) =>
     if a.z = 0 ∨ c.z = 0 then fail else
-    ∃ aa cc, Compressed a aa true ∧ Compressed c cc true ∧
+    ∃ aa cc, Packed a aa true ∧ Packed c cc true ∧
       let b := Spec.hash sp "musig/binding"
         [transcriptBytes aa.arr,transcriptBytes cc.arr,transcriptBytes g.pk'.arr,transcriptBytes m]
       let q := a.sum (c.scanDigits b 130)
       if q.z = 0 then fail else
       ok = true ∧ out.b'.arr.length = 9 ∧ decodeWords out.b' = b ∧
-      transcriptBytes out.r'.arr = be 66 (q.x*q.z^(p-2)%p) ∧
-      out.odd'.toNat = q.y*q.z^(p-2)%p%2 ∧ out.e'.arr.length = 9 ∧
+      transcriptBytes out.r'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
+      out.e'.arr.length = 9 ∧
       decodeWords out.e' = Spec.hash sp "schnorr/challenge"
         [transcriptBytes out.r'.arr,transcriptBytes g.pk'.arr,transcriptBytes m]
 
@@ -51,34 +51,20 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
 variable [go.IsStrictlyComparable field.ty field]
 
-theorem wp_readPoint (a : GoArray w8 67) (len : a.arr.length = 67)
+theorem wp_readPoint (a : GoArray w8 66) (len : a.arr.length = 66)
     (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
-      (App (Val (@! parsePoint)) (Val #a))
+      (App (Val (@! parsePacked)) (Val #a))
     {{ (q : point) (ok : Bool), RET (PairV #q #ok);
       ⌜match readPoint a with
         | some t => ok = true ∧ PointEncodes q t
         | none => ok = false⌝ }} := by
-  obtain ⟨_ | ⟨tag,xs⟩⟩ := a
-  · contradiction
+  obtain ⟨xs⟩ := a
   wp_start_folded
-  wp_apply wp_parsePoint tag xs (by simpa using len) convert66 as %q %ok %h
+  wp_apply wp_parsePacked xs len convert66 as %q %ok %h
   iapply HΦ
   ipureintro
-  change match encodedPoint tag xs with
-    | some t => ok = true ∧ PointEncodes q t
-    | none => ok = false
-  by_cases valid : CanLift (wideValue xs) (tag - W8 2).toNat
-  · simp only [encodedPoint,ite_eq_left valid]
-    unfold Lifted at h
-    simp only [CanLift] at valid
-    simp only [ite_eq_left valid] at h
-    exact h
-  · simp only [encodedPoint,ite_eq_right valid]
-    unfold Lifted at h
-    simp only [CanLift] at valid
-    simp only [ite_eq_right valid] at h
-    exact h.1
+  exact parsed_point (xs := xs) h
 
 omit [GooseSemantics] [GooseInterp] go_gctx in
 private theorem bad_suffix (xs : List PublicNonce) (j : Nat)
@@ -93,7 +79,7 @@ private theorem bad_suffix (xs : List PublicNonce) (j : Nat)
 
 theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
     (m : List w8) (dq : DFrac)
-    (width : ∀ pair ∈ xs, pair.First'.arr.length = 67 ∧ pair.Second'.arr.length = 67)
+    (width : ∀ pair ∈ xs, pair.First'.arr.length = 66 ∧ pair.Second'.arr.length = 66)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 98))
     (convert66 : SliceArraySpec (GF := GF) 66) (convert98 : SliceArraySpec (GF := GF) 98) :
@@ -205,14 +191,14 @@ theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
   simp only [hsums]
   wp_method_call
   wp_auto
-  wp_apply wp_compressed aa s hleft as %A %ok %ha
+  wp_apply wp_packed aa s hleft convert66 as %A %ok %ha
   wp_method_call
   wp_auto
-  wp_apply wp_compressed cc t hright as %C %valid %hc
+  wp_apply wp_packed cc t hright convert66 as %C %valid %hc
 
-  -- Binding hashes the compressed sums, including their parity bytes.
+  -- Binding hashes the packed sums, including their parity bits.
   by_cases az : s.z = 0
-  · simp only [Compressed,ite_eq_left az] at ha
+  · simp only [Packed,ite_eq_left az] at ha
     have fail : ok = false := ha.1
     subst ok
     wp_auto
@@ -221,11 +207,11 @@ theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
     ipureintro
     simp [RoundResult,az]
   have yes : ok = true := by
-    simp only [Compressed,ite_eq_right az] at ha
+    simp only [Packed,ite_eq_right az] at ha
     exact ha.1
   subst ok
   by_cases cz : t.z = 0
-  · simp only [Compressed,ite_eq_left cz] at hc
+  · simp only [Packed,ite_eq_left cz] at hc
     obtain ⟨rfl,_⟩ := hc
     wp_auto
     iapply HΦ
@@ -233,14 +219,14 @@ theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
     ipureintro
     simp [RoundResult,cz]
   have yes : valid = true := by
-    simp only [Compressed,ite_eq_right cz] at hc
+    simp only [Packed,ite_eq_right cz] at hc
     exact hc.1
   subst valid
   wp_auto
   simp only [show sint.Z (W64 0) = 0 by rfl, go.arrayIndexRef_0,
-    show W64 66 - W64 0 = W64 66 by rfl, show W64 67 - W64 0 = W64 67 by rfl]
-  let aslice := slice.mk aa_ptr (W64 67) (W64 67)
-  let cslice := slice.mk cc_ptr (W64 67) (W64 67)
+    show W64 66 - W64 0 = W64 66 by rfl]
+  let aslice := slice.mk aa_ptr (W64 66) (W64 66)
+  let cslice := slice.mk cc_ptr (W64 66) (W64 66)
   let ps := slice.mk g_ptr.[SigningGroup, go!"pk"] (W64 66) (W64 66)
   wp_apply wp_slice_literal (V := GoSlice) (t := go.SliceType go.byte)
     [aslice,cslice,ps,g.message']
@@ -251,8 +237,8 @@ theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
   ihave %cl := array_len _ _ _ _ $$ cc
   ihave %pl := array_len _ _ _ _ $$ pk
   change (66 : Int) = ↑g.pk'.arr.length at pl
-  ihave ab := slice_array aa_ptr 67 A (by omega) $$ aa
-  ihave cb := slice_array cc_ptr 67 C (by omega) $$ cc
+  ihave ab := slice_array aa_ptr 66 A (by omega) $$ aa
+  ihave cb := slice_array cc_ptr 66 C (by omega) $$ cc
   ihave pb := slice_array g_ptr.[SigningGroup, go!"pk"] 66 g.pk' (by omega) $$ pk
   wp_auto
   wp_method_call
@@ -294,17 +280,19 @@ theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
   wp_apply wp_point_add aa bc _ _ hleft hbc as %q %hq
   wp_method_call
   wp_auto
-  wp_apply wp_isInfinity q
   let binding := Spec.hash sp "musig/binding"
     [transcriptBytes A.arr,transcriptBytes C.arr,transcriptBytes g.pk'.arr,transcriptBytes m]
   let model := s.sum (t.scanDigits binding 130)
   change PointEncodes q (s.sum (t.scanDigits (decodeWords b) 130)) at hq
   rw [hb.2] at hq
   change PointEncodes q model at hq
-  obtain ⟨hx,hy,hz⟩ := hq
-  have zero : Encodes (zero_val field) 0 := ⟨rfl,by change 0 < p; decide,rfl⟩
-  wp_if_destruct
-  · have inf := (hz.equal zero).mp Hif
+  wp_apply wp_packed q model hq convert66 as %r %finite %packed
+  unfold Packed at packed
+  by_cases inf : model.z = 0
+  · rw [ite_eq_left inf] at packed
+    have fail := packed.1
+    subst finite
+    wp_auto
     iapply HΦ
     iframe
     ipureintro
@@ -312,45 +300,23 @@ theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
     refine ⟨A,C,ha,hc,?_⟩
     rw [ite_eq_left inf]
     simp
-  have finite := mt (hz.equal zero).mpr Hif
+  rw [ite_eq_right inf] at packed
+  obtain ⟨rfl,enc⟩ := packed
+  wp_auto
   wp_method_call
   wp_auto
-  obtain ⟨⟨xwords⟩,⟨ywords⟩,⟨zwords⟩⟩ := q
-  wp_apply wp_point_affine xwords ywords zwords hx.len hy.len hz.len hx.small hy.small hz.small
-    as %xv %yv %values
-  obtain ⟨xl,yl,xval,yval⟩ := values
-  obtain ⟨xw⟩ := xv
-  obtain ⟨yw⟩ := yv
-  wp_method_call
-  wp_auto
-  wp_apply wp_field_bytes xw xl
-  wp_method_call
-  wp_auto
-  have rsize : (bigBytes xw).length = 66 := by
-    have size := congrArg Array.size (bigBytes_eq xw xl)
-    simpa [be] using size
-  wp_apply wp_challenge g.suite' sp (bigBytes xw) g.pk'.arr rsize
+  have rsize : r.arr.length = 66 := by
+    have size := congrArg Array.size enc
+    simpa [pack,be] using size
+  wp_apply wp_challenge g.suite' sp r.arr g.pk'.arr rsize
     (by omega) g.message' m hid primitive convert98 $$ [$msg] as %e ⟨msg,%he⟩
-  wp_apply readWord y_ptr _ yw (by decide) $$ y as y
   iapply HΦ
   iframe
   ipureintro
   simp only [RoundResult,ite_eq_right (show ¬ (s.z = 0 ∨ t.z = 0) from fun h => h.elim az cz)]
   refine ⟨A,C,ha,hc,?_⟩
-  rw [ite_eq_right finite]
-  have ex : Limbs.valOf xwords = model.x := hx.eq
-  have ey : Limbs.valOf ywords = model.y := hy.eq
-  have ez : Limbs.valOf zwords = model.z := hz.eq
-  rw [ex,ez] at xval
-  rw [ey,ez] at yval
-  have enc := bigBytes_eq xw xl
-  rw [xval] at enc
-  refine ⟨trivial,hb.1,hb.2,enc,?_,he⟩
-  have low := lowBit _ _ (Encodes.mod _ _ ⟨yl,yval⟩)
-  simp only [W8,uint.Z,BitVec.toNat_and,show (W64 1).toNat = 2^1-1 by decide,
-    Nat.and_two_pow_sub_one_eq_mod,BitVec.toNat_ofInt] at low ⊢
-  change _ = model.y * model.z^(p-2)%p%2
-  omega
+  rw [ite_eq_right inf]
+  exact ⟨trivial,hb.1,hb.2,enc,he⟩
 
 end
 end Perennial

@@ -17,7 +17,7 @@ set_option maxRecDepth 6000
 -- The caller only needs to freeze the group once. Both Sign and
 -- CombineSig can read the same keys and coefficients thereafter.
 omit package_sem in
-theorem freeze_roster (g : curve.SigningGroup) (keys : List (GoArray w8 67))
+theorem freeze_roster (g : curve.SigningGroup) (keys : List (GoArray w8 66))
     (ws : List curve.scalar) :
     (g.keys' ↦* keys ∗ g.weights' ↦* ws : IProp GF) ⊢
       |={⊤}=> g.keys' ↦*□ keys ∗ g.weights' ↦*□ ws := by
@@ -36,7 +36,7 @@ variable [DecidableEq curve.PublicNonce]
 theorem wp_sign_roster (l r : Loc) (state : round) (msg : List w8) (len : msg.length = 32)
     (ns : List github_com.roasbeef.libp521.internal.curve.PublicNonce)
     (sp : P521.Spec.Profile) (early : Bool) (original : List w8)
-    (key : GoArray w8 67) (own : curve.PublicNonce) (keys : List (GoArray w8 67))
+    (key : GoArray w8 66) (own : curve.PublicNonce) (keys : List (GoArray w8 66))
     (d k1 k2 : Nat) (ws : List curve.scalar) (w : curve.scalar)
     (weight : ws[sint.nat state.index']? = some w) (canonical : CanonicalScalar w)
     (roster : NonceRoster state.index' state.nonces'.len state.nonces'.len own ns)

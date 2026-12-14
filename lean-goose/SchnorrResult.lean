@@ -61,8 +61,8 @@ theorem wp_public_sign_trace (l : Loc) (key : PrivateKey) (msg opts : GoSlice)
   ipureintro
   exact ⟨success,rfl⟩
 
--- The zero tag denotes the Go zero value. Every other tag leaves
--- only x for the lift and the challenge.
+-- The zero tag denotes the Go zero value. For a live key, both the lift
+-- and challenge use the original parity bit.
 theorem wp_public_accepts (l s : Loc) (tag : w8) (pk sig : List w8)
     (hp : pk.length = 66) (len : sig.length = 132) (msg : GoSlice) (m : List w8)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
@@ -78,7 +78,7 @@ theorem wp_public_accepts (l s : Loc) (tag : w8) (pk sig : List w8)
     {{ (ok : Bool), RET #ok;
       l ↦ PublicKey.mk (array.mk 67 (tag :: pk)) ∗ s ↦ Signature.mk (array.mk 132 sig) ∗
       msg ↦* m ∗ ⌜ok = true ↔ tag ≠ W8 0 ∧
-        Spec.Triple.accepts Spec.shake (transcriptBytes pk) (transcriptBytes m)
+        Spec.Triple.accepts Spec.shake (transcriptBytes (packedSEC (tag :: pk))) (transcriptBytes m)
           (transcriptBytes (sig.take 66)) (transcriptBytes (sig.drop 66))⌝ }} := by
   wp_start_folded as ⟨#ready,key,signature,message⟩
   wp_apply wp_public_verify l s tag pk sig hp len msg m primitive convert98 convert66

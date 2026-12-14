@@ -14,7 +14,7 @@ set_option exponentiation.threshold 2048
 set_option maxRecDepth 8000
 
 -- XOR on the stored words agrees byte for byte with the model.
-private theorem xor_wire (xs ys : List w8) :
+theorem xor_wire (xs ys : List w8) :
     transcriptBytes (List.zipWith (· ^^^ ·) xs ys) =
     (transcriptBytes xs).zipWith (· ^^^ ·) (transcriptBytes ys) := by
   apply Array.toList_inj.mp
@@ -33,30 +33,24 @@ def signResult (sp : Spec.Profile) (secret msg aux : List w8)
   let x := wideValue secret
   let fail := ok = false ∧ out = zero_val (GoArray w8 132)
   if x < n ∧ x ≠ 0 then
-    ∃ d pk, EvenResult x d pk ∧
+    ∃ pk : GoArray w8 66, Triple.packedEncoding x (transcriptBytes pk.arr) ∧
       let mask := Spec.derive sp 66 "schnorr/aux" [transcriptBytes aux]
-      let masked := (be 66 (decodeWords d)).zipWith (· ^^^ ·) mask
+      let masked := (be 66 x).zipWith (· ^^^ ·) mask
       let k := Spec.hash sp "schnorr/nonce" [masked,transcriptBytes pk.arr,transcriptBytes msg]
       if k = 0 then fail else
-        ∃ a r, EvenResult k a r ∧
+        ∃ r : GoArray w8 66, Triple.packedEncoding k (transcriptBytes r.arr) ∧
           let e := Spec.hash sp "schnorr/challenge"
             [transcriptBytes r.arr,transcriptBytes pk.arr,transcriptBytes msg]
-          let z := response (decodeWords a) e (decodeWords d)
+          let z := response k e x
           ∃ sig : GoArray w8 132, transcriptBytes sig.arr = transcriptBytes r.arr ++ be 66 z ∧
             if verifyTriple sp pk.arr msg sig.arr then ok = true ∧ out = sig else fail
   else fail
 
-theorem evenCanonical {x : Nat} {d : GoArray w64 9} {pk : GoArray w8 66}
-    (h : EvenResult x d pk) (lt : x < n) : CanonicalScalar d ∧ pk.arr.length = 66 := by
-  obtain ⟨len,v,wire⟩ := h
-  refine ⟨⟨len,?_⟩,?_⟩
-  · rw [v]
-    unfold signed
-    split
-    · exact lt
-    exact Nat.mod_lt _ (by decide)
-  have size := congrArg Array.size wire
-  simpa [be] using size
+theorem packedWidth {x : Nat} {pk : GoArray w8 66}
+    (h : Triple.packedEncoding x (transcriptBytes pk.arr)) : pk.arr.length = 66 := by
+  unfold Triple.packedEncoding at h
+  have size := congrArg Array.size h
+  simpa [transcriptBytes,pack,be] using size
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
@@ -111,13 +105,14 @@ theorem wp_profile_sign (pr : github_com.roasbeef.libp521.internal.curve.Profile
     simp [signResult,eq]
   clear dcmp
   have nz := mt (hd.equal zero).mpr Hif
-  wp_apply wp_evenKey d.arr size (by change decodeWords d < n; omega) $$ ready as %priv %pk %even
+  wp_apply wp_signingKey d.arr size convert66 $$ ready as %pk %pub
   have ev : Limbs.valOf d.arr = wideValue bs := value
-  rw [ev] at even
-  obtain ⟨canon,pl⟩ := evenCanonical even small
+  rw [ev] at pub
+  have pl := packedWidth pub
+  have canon : CanonicalScalar d := ⟨size,by change decodeWords d < n; omega⟩
   wp_method_call
   wp_auto
-  wp_apply wp_scalar_bytes priv.arr canon.1
+  wp_apply wp_scalar_bytes d.arr canon.1
   rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 32 - W64 0 = W64 32 by rfl]
   let seed := slice.mk aux_ptr (W64 32) (W64 32)
   wp_apply wp_slice_literal (V := GoSlice) (t := go.SliceType go.byte) [seed]
@@ -139,9 +134,9 @@ theorem wp_profile_sign (pr : github_com.roasbeef.libp521.internal.curve.Profile
   have yl : ys.length = 66 := expanded.1
   have maskedBytes : transcriptBytes ys = Spec.derive sp 66 "schnorr/aux" [transcriptBytes aux] :=
     expanded.2
-  let raw := bigBytes priv.arr
+  let raw := bigBytes d.arr
   have width : raw.length = 66 := by
-    have h := congrArg Array.size (bigBytes_eq priv.arr canon.1)
+    have h := congrArg Array.size (bigBytes_eq d.arr canon.1)
     simpa [raw,be] using h
   ihave %dims := ownSlice_len _ _ _ $$ bytes
   rename_i slot
@@ -210,11 +205,11 @@ theorem wp_profile_sign (pr : github_com.roasbeef.libp521.internal.curve.Profile
     rw [ite_eq_left (show i < sint.nat j by omega),List.getElem?_eq_getElem hi,
         List.getElem?_eq_getElem hj] at h
     exact Option.some.inj h
-  have encoded : transcriptBytes raw = be 66 (decodeWords priv) := bigBytes_eq _ canon.1
+  have encoded : transcriptBytes raw = be 66 (decodeWords d) := bigBytes_eq _ canon.1
   let maskValue := Spec.derive sp 66 "schnorr/aux" [transcriptBytes aux]
-  let masked := (be 66 (decodeWords priv)).zipWith (· ^^^ ·) maskValue
+  let masked := (be 66 (wideValue bs)).zipWith (· ^^^ ·) maskValue
   have wire : transcriptBytes zs = masked := by
-    rw [zipped,xor_wire,encoded,maskedBytes]
+    rw [zipped,xor_wire,encoded,value,maskedBytes]
   rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,go.arrayIndexRef_0,
       show W64 66 - W64 0 = W64 66 by rfl]
   let ds := slice.mk db_ptr (W64 66) (W64 66)
@@ -248,7 +243,7 @@ theorem wp_profile_sign (pr : github_com.roasbeef.libp521.internal.curve.Profile
     iexact data
   simp only [List.map_cons,List.map_nil,wire] at hk
 
-  -- The masked bytes precede the x-only public key and message.
+  -- The masked bytes precede the packed public key and message.
   let nonce := Spec.hash sp "schnorr/nonce" [masked,transcriptBytes pk.arr,transcriptBytes m]
   have kn : nonce < n := Nat.mod_lt _ (by decide)
   have ke : Encodes k nonce := ⟨hk.1,by change decodeWords k < p; rw [hk.2]; exact Nat.lt_trans kn le,hk.2⟩
@@ -261,23 +256,23 @@ theorem wp_profile_sign (pr : github_com.roasbeef.libp521.internal.curve.Profile
     iframe
     ipureintro
     simp only [signResult,ite_eq_left (And.intro small nz)]
-    refine ⟨priv,pk,even,?_⟩
+    refine ⟨pk,pub,?_⟩
     rw [ite_eq_left eq]
     simp
   have nonzero := mt (ke.equal zero).mpr Hif
-  wp_apply wp_evenKey k.arr hk.1 (by change decodeWords k < n; rw [hk.2]; exact kn)
-    $$ ready as %a %r %hr
+  wp_apply wp_signingKey k.arr hk.1 convert66 $$ ready as %r %hr
   have knVal : Limbs.valOf k.arr = nonce := hk.2
   rw [knVal] at hr
-  obtain ⟨ac,rl⟩ := evenCanonical hr kn
+  have rl := packedWidth hr
+  have ac : CanonicalScalar k := ⟨hk.1,by change Limbs.valOf k.arr < n; rw [knVal]; exact kn⟩
   wp_method_call
   wp_auto
   wp_apply wp_challenge pr sp r.arr pk.arr rl pl msg m hid expand98 convert98
     $$ [$message] as %e ⟨message,%he⟩
   have elt : decodeWords e < n := by rw [he.2]; exact Nat.mod_lt _ (by decide)
-  wp_apply wp_scalar_mul e.arr priv.arr he.1 canon.1 elt canon.2 as %ed %hed
-  have bound : Limbs.valOf a.arr + Limbs.valOf ed.arr < 2*n := by
-    have aSmall : Limbs.valOf a.arr < n := ac.2
+  wp_apply wp_scalar_mul e.arr d.arr he.1 canon.1 elt canon.2 as %ed %hed
+  have bound : Limbs.valOf k.arr + Limbs.valOf ed.arr < 2*n := by
+    have aSmall : Limbs.valOf k.arr < n := ac.2
     have edSmall : Limbs.valOf ed.arr < n := by
       change decodeWords ed < n
       rw [hed.2]
@@ -285,17 +280,17 @@ theorem wp_profile_sign (pr : github_com.roasbeef.libp521.internal.curve.Profile
     omega
   wp_method_call
   wp_auto
-  wp_apply wp_scalar_add a.arr ed.arr ac.1 hed.1 bound as %sum
-  let z := Limbs.scalarAdd a.arr ed.arr
+  wp_apply wp_scalar_add k.arr ed.arr ac.1 hed.1 bound as %sum
+  let z := Limbs.scalarAdd k.arr ed.arr
   wp_apply wp_signature r.arr z rl sum.1 as %sig %hsig
   ihave %sl := array_len _ _ _ _ $$ sig
   wp_method_call
   wp_auto
   wp_apply wp_verify pr sp pk.arr sig.arr pl (by omega) msg m hid expand98 convert98 convert66
     $$ [$ready $message] as message
-  have prod : decodeWords ed = decodeWords e * decodeWords priv % n := hed.2
-  have total : decodeWords (array.mk 9 z) = (decodeWords a + decodeWords ed) % n := sum.2
-  rw [total,prod,he.2,Nat.add_mod_mod] at hsig
+  have prod : decodeWords ed = decodeWords e * decodeWords d % n := hed.2
+  have total : decodeWords (array.mk 9 z) = (decodeWords k + decodeWords ed) % n := sum.2
+  rw [total,prod,he.2,Nat.add_mod_mod,hk.2,value] at hsig
 
   -- A failed self-check discards the candidate signature.
   cases verified : verifyTriple sp pk.arr m sig.arr <;> wp_auto
@@ -304,9 +299,9 @@ theorem wp_profile_sign (pr : github_com.roasbeef.libp521.internal.curve.Profile
     iframe
     ipureintro
     simp only [signResult,ite_eq_left (And.intro small nz)]
-    refine ⟨priv,pk,even,?_⟩
+    refine ⟨pk,pub,?_⟩
     rw [ite_eq_right nonzero]
-    refine ⟨a,r,hr,sig,hsig,?_⟩
+    refine ⟨r,hr,sig,hsig,?_⟩
     simp [verified]
 
 end

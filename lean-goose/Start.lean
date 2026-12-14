@@ -1,4 +1,4 @@
-import Compressed
+import PackedPoint
 import ParseScalar
 import Initialize
 
@@ -18,14 +18,15 @@ variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.interna
 variable [go.IsStrictlyComparable field.ty field]
 
 -- The signer must supply a nonzero scalar and select the slot that
--- holds its compressed key. All other inputs fail before expansion.
+-- holds its packed key. All other inputs fail before expansion.
 theorem wp_start_rejected (g : SigningGroup) (i : w64) (bs : List w8)
     (fresh : GoArray w8 32) (early : Bool) (len : bs.length = 66)
-    (roster : List (GoArray w8 67)) (dq : DFrac)
+    (roster : List (GoArray w8 66)) (dq : DFrac)
     (bad : wideValue bs < n → wideValue bs ≠ 0 → 0 ≤ sint.Z i →
       ∀ pk, roster[(sint.Z i).toNat]? = some pk →
-        ¬Compressed (Triple.accumulate (wideValue bs) 105) pk true)
-    [go.IsStrictlyComparable (go.ArrayType 67 go.byte) (GoArray w8 67)]
+        ¬Packed (Triple.accumulate (wideValue bs) 105) pk true)
+    (convert66 : SliceArraySpec (GF := GF) 66)
+    [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
     [go.IsStrictlyComparable scalar.ty scalar] :
     {{ curveReady (GF := GF) ∗ g.keys' ↦*{dq} roster }}
       (App (App (App (App (Val (g @!! SigningGroup.ty @!! go!"Start")) (Val #i))
@@ -61,7 +62,7 @@ theorem wp_start_rejected (g : SigningGroup) (i : w64) (bs : List w8)
     have hi : sint.Z i < sint.Z g.keys'.len := by word
     obtain ⟨ds⟩ := d
     wp_apply wp_mulBase_ready ds size $$ ready as %q %hq
-    wp_apply wp_compressed q _ hq as %pk %valid %compressed
+    wp_apply wp_packed q _ hq convert66 as %pk %valid %packed
     cases valid
     · wp_auto
       wp_end
@@ -72,16 +73,16 @@ theorem wp_start_rejected (g : SigningGroup) (i : w64) (bs : List w8)
     have inside : (sint.Z i).toNat < roster.length := by omega
     have atSlot := List.getElem?_eq_getElem inside
     let expected := roster[(sint.Z i).toNat]
-    -- The successful compression branch would contradict the roster
-    -- hypothesis if these 67 bytes were equal.
+    -- The successful encoding branch would contradict the roster
+    -- hypothesis if these 66 bytes were equal.
     have different : pk ≠ expected := by
       intro same
       apply bad small nz lo _ atSlot
       rw [← value]
-      rw [same] at compressed
-      exact compressed
+      rw [same] at packed
+      exact packed
     haveI := go.tagged_steps _ _ _ _ (go.is_strictly_comparable
-      (t := go.ArrayType 67 go.byte) (V := GoArray w8 67) pk expected)
+      (t := go.ArrayType 66 go.byte) (V := GoArray w8 66) pk expected)
     wp_apply wp_load_slice_index g.keys' _ roster dq expected lo $$ [items] as items
     · iframe
       ipureintro

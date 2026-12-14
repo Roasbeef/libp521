@@ -1,3 +1,4 @@
+import PackedPoint
 import Master
 import NodePublic
 import ChildIndex
@@ -116,7 +117,7 @@ def childResult (tag : w8) (bs ts : List w8) (cc : GoArray w8 64)
     if ok then r ↦ ExtendedKey.mk pub cc ∗ ⌜err = interface.nil⌝
     else parseFailure r err (go!"invalid public child"))
 
--- Both normal paths hash the compressed public key, even when the
+-- Both normal paths hash the packed public key, even when the
 -- parent holds a scalar. Only the child calculation depends on its tag.
 theorem wp_derive_normal (l : Loc) (i : w32) (lo : i.toNat < 2^31)
     (tag : w8) (bs : List w8) (len : bs.length = 66)
@@ -134,7 +135,7 @@ theorem wp_derive_normal (l : Loc) (i : w32) (lo : i.toNat < 2^31)
       ∃ (pk : GoArray w8 67) (ok : Bool), ⌜NodePublic tag bs pk ok⌝ ∗
         if ok then ∃ (t : GoArray w8 66) (chain : GoArray w8 64),
           ⌜let node := Spec.split Spec.shake "hd/normal"
-            [transcriptBytes cc.arr,transcriptBytes pk.arr,be 4 i.toNat];
+            [transcriptBytes cc.arr,packSEC (transcriptBytes pk.arr),be 4 i.toNat];
             transcriptBytes t.arr = be 66 node.1 ∧ transcriptBytes chain.arr = node.2⌝ ∗
           childResult tag bs t.arr chain r err
         else parseFailure r err (go!"invalid parent key") }} := by
@@ -171,21 +172,46 @@ theorem wp_derive_normal (l : Loc) (i : w32) (lo : i.toNat < 2^31)
     ipureintro
     exact ⟨rfl,rfl⟩
   wp_auto
+  have plen : pk.arr.length = 67 := by
+    have h := hpk
+    unfold NodePublic at h
+    split at h
+    · split at h
+      · unfold Compressed at h
+        split at h
+        · exact False.elim ((by decide : true ≠ false) h.1)
+        · have size := congrArg Array.size h.2
+          simpa [be] using size
+      · exact False.elim ((by decide : true ≠ false) h.1)
+    · rw [h.2]; simp [len]
+  ihave #curvePkg : isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve $$ []
+  · iunfold bip32Ready at ready
+    icases ready with ⟨_,curve⟩
+    iunfold curveReady at curve
+    icases curve with ⟨init,_⟩
+    iexact init
+  wp_apply wp_Pack pk.arr plen convert66
   wp_apply wp_global_append32 slice.nil [] i as %idx ⟨index,-⟩
   · isplitr
     · iapply ownSlice_nil
     iapply ownSliceCap_nil
   wp_apply wp_shakeProfile
   iStructNamed node
-  ihave %plen := array_len _ _ _ _ $$ pub
-  change (67 : Int) = (pk.arr.length : Int) at plen
+  have size : (packedSEC pk.arr).length = 66 := by
+    match h : pk.arr with
+    | [] | [_] => simp [h] at plen
+    | tag :: b :: xs =>
+      rw [h] at plen
+      simp only [List.length_cons] at plen
+      simp only [packedSEC,List.length_cons]
+      omega
   let cp := l.[ExtendedKey, go!"chain"]
   let cs := slice.mk cp (W64 64) (W64 64)
-  let ps := slice.mk pub_ptr (W64 67) (W64 67)
+  let ps := slice.mk packed_ptr (W64 66) (W64 66)
   ihave code := slice_array cp 64 cc (by omega) $$ chain
-  ihave data := slice_array pub_ptr 67 pk (by omega) $$ pub
+  ihave data := slice_array packed_ptr 66 (array.mk 66 (packedSEC pk.arr)) (by simp [size]) $$ packed
   simp only [show sint.Z (W64 0) = 0 by rfl, go.arrayIndexRef_0,
-    show W64 64 - W64 0 = W64 64 by rfl, show W64 67 - W64 0 = W64 67 by rfl]
+    show W64 64 - W64 0 = W64 64 by rfl, show W64 66 - W64 0 = W64 66 by rfl]
   wp_apply wp_slice_literal (V := GoSlice) (t := go.SliceType go.byte) [cs,ps,idx]
   isplitr
   · ipureintro; rfl
@@ -194,7 +220,7 @@ theorem wp_derive_normal (l : Loc) (i : w32) (lo : i.toNat < 2^31)
   rw [List.nil_append]
   wp_apply wp_split (Profile.mk (go!"SHAKE256") (functions crypto.sha3.SumSHAKE256 []))
     Spec.shake (go!"hd/normal") "hd/normal" _ [cs,ps,idx]
-    [cc.arr,pk.arr,(u32Le i).reverse] (DFrac.own 1) (DFrac.own 1)
+    [cc.arr,packedSEC pk.arr,(u32Le i).reverse] (DFrac.own 1) (DFrac.own 1)
     rfl rfl rfl primitive convert64 convert98 $$ [headers code data index] as %t %next ⟨-,inputs,%result⟩
   · iframe
     simp only [List.zip_cons_cons,List.zip_nil_left]
@@ -202,6 +228,9 @@ theorem wp_derive_normal (l : Loc) (i : w32) (lo : i.toNat < 2^31)
     iapply BigSepL.bigSepL_nil.2
     iempintro
   simp only [List.map_cons,List.map_nil,child_index_bytes] at result
+  have eq : transcriptBytes (packedSEC pk.arr) = packSEC (transcriptBytes pk.arr) :=
+    packedSEC_bytes pk.arr
+  rw [eq] at result
   icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ inputs with ⟨code,-⟩
   rw [ownSlice_unseal]
   iunfold ownSliceDef at code
@@ -217,7 +246,7 @@ theorem wp_derive_normal (l : Loc) (i : w32) (lo : i.toNat < 2^31)
   have lt : t.arr.length = 66 := by
     have eq := congrArg Array.size result.1
     simpa [transcriptBytes,be] using eq
-  simp only [List.getElem?_cons_zero,Option.some.injEq,nz,not_false_eq_true,and_true]
+  simp only [List.getElem?_cons_zero,Option.some.injEq,nz,not_false_eq_true,_root_.and_true]
   iunfold bip32Ready at ready
   icases ready with ⟨-,#curve⟩
   by_cases priv : tag = W8 0
@@ -473,7 +502,7 @@ theorem wp_derive_hardened (l : Loc) (i : w32) (hi : 2^31 ≤ i.toNat)
   have lt : t.arr.length = 66 := by
     have eq := congrArg Array.size result.1
     simpa [transcriptBytes,be] using eq
-  simp only [List.getElem?_cons_zero,Option.some.injEq,nz,not_false_eq_true,and_true]
+  simp only [List.getElem?_cons_zero,Option.some.injEq,nz,not_false_eq_true,_root_.and_true]
   rw [decide_eq_true priv]
   wp_auto
   iStructNamed node

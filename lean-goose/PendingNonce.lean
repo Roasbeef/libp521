@@ -25,7 +25,7 @@ theorem wp_pending_nonce (l r : Loc) (state : round) (ns : List curve.PublicNonc
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
       pendingRound l r state ns sp early original key own keys d k1 k2 }}
       (App (Val (l @!! go.GoType.PointerType Session.ty @!! go!"PublicNonce")) (Val #()))
-    {{ RET #(array.mk 134 (own.First'.arr ++ own.Second'.arr));
+    {{ RET #(array.mk 132 (own.First'.arr ++ own.Second'.arr));
       pendingRound l r state ns sp early original key own keys d k1 k2 }} := by
   wp_start_folded as pending
   iunfold pendingRound at pending
@@ -45,7 +45,7 @@ theorem wp_pending_nonce (l r : Loc) (state : round) (ns : List curve.PublicNonc
 theorem wp_bound_mismatch (l r : Loc) (state : round) (msg : List w8) (len : msg.length = 32)
     (ns : List github_com.roasbeef.libp521.internal.curve.PublicNonce)
     (sp : P521.Spec.Profile) (original : List w8) (wrong : msg ≠ original)
-    (key : GoArray w8 67) (own : curve.PublicNonce) (keys : List (GoArray w8 67))
+    (key : GoArray w8 66) (own : curve.PublicNonce) (keys : List (GoArray w8 66))
     (d k1 k2 : Nat) (ws : List curve.scalar) (w : curve.scalar)
     (weight : ws[sint.nat state.index']? = some w) (canonical : CanonicalScalar w)
     (full : state.numNonces' = state.nonces'.len) :

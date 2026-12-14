@@ -21,25 +21,24 @@ theorem round_agreement (sp : Spec.Profile) (g h : SigningGroup)
     (m : List w8) (ns : List PublicNonce) (t u : round) (pk : g.pk' = h.pk')
     (first : RoundResult sp g m (sumNonces ns) t true)
     (second : RoundResult sp h m (sumNonces ns) u true) :
-    decodeWords t.b' = decodeWords u.b' ∧ decodeWords t.e' = decodeWords u.e' ∧
-      t.odd'.toNat = u.odd'.toNat := by
+    decodeWords t.b' = decodeWords u.b' ∧ decodeWords t.e' = decodeWords u.e' := by
   obtain ⟨a,c,sums,left⟩ := round_trace _ _ _ _ _ first
   obtain ⟨a',c',sums',right⟩ := round_trace _ _ _ _ _ second
   rw [pk] at left
   obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj (sums.symm.trans sums'))
-  obtain ⟨x,y,hx,hy,b,_,rx,odd,e⟩ := left
-  obtain ⟨z,w,hz,hw,b',_,rx',odd',e'⟩ := right
+  obtain ⟨x,y,hx,hy,b,_,rx,e⟩ := left
+  obtain ⟨z,w,hz,hw,b',_,rx',e'⟩ := right
   rw [hz.2.trans hx.2.symm,hw.2.trans hy.2.symm] at b'
   have same := b.trans b'.symm
-  rw [same] at rx odd
+  rw [same] at rx
   rw [rx.trans rx'.symm] at e
-  exact ⟨same,e.trans e'.symm,odd.trans odd'.symm⟩
+  exact ⟨same,e.trans e'.symm⟩
 
-private theorem signer_weights (sp : Spec.Profile) (keys : List RosterKey)
+private theorem signer_weights (keys : List RosterKey)
     (ws : List scalar) (ns : List PublicNonce) (zs : List ShareBytes)
     (count : ws.length = keys.length) :
     ws.map decodeWords =
-      ((List.range keys.length).map (signerAt sp keys ws ns zs)).map Triple.RawSigner.weight := by
+      ((List.range keys.length).map (signerAt keys ws ns zs)).map Triple.RawSigner.weight := by
   apply List.ext_getElem
   · simp [count]
   intro i hi _
@@ -57,11 +56,11 @@ theorem session_trace (sp : Spec.Profile) (c : Context) (keys : List RosterKey)
     (total : w64) (w : scalar) (z : ShareBytes) (zs received : List ShareBytes)
     (g h : SigningGroup) (sig : GoArray w8 132)
     (size : 2 ≤ keys.length) (distinct : distinctKeys keys keys.length)
-    (kw : ∀ k ∈ keys, k.arr.length = 67) (count : ws.length = keys.length)
+    (kw : ∀ k ∈ keys, k.arr.length = 66) (count : ws.length = keys.length)
     (digest : transcriptBytes c.group'.list'.arr = rosterHash sp keys)
     (group : ∃ q, rosterSum sp (rosterHash sp keys) keys keys.length = some q ∧
-      q.z ≠ 0 ∧ transcriptBytes c.group'.pk'.arr = be 66 (q.x*q.z^(p-2)%p) ∧
-      weightsMatch sp (rosterHash sp keys) keys ws keys.length (rosterY q))
+      q.z ≠ 0 ∧ transcriptBytes c.group'.pk'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
+      weightsMatch sp (rosterHash sp keys) keys ws keys.length)
     (signer : matchedSigner c keys key) (width : c.key'.key'.arr.length = 66)
     (entropy : fresh.length = 32)
     (weight : ws[sint.nat c.index']? = some w)
@@ -96,9 +95,9 @@ theorem session_trace (sp : Spec.Profile) (c : Context) (keys : List RosterKey)
   cases valid
   · cases localTrace.1
   obtain ⟨u,second,len,shareLen,checked,wire,_⟩ := combined_signature _ _ _ _ _ _ _ _ combined
-  obtain ⟨binding,challenge,sign⟩ := round_agreement sp g h m ns t u
+  obtain ⟨binding,challenge⟩ := round_agreement sp g h m ns t u
     (before.trans after.symm) first second
-  simp only [ite_true,binding,challenge,sign] at localTrace
+  simp only [ite_true,binding,challenge] at localTrace
   obtain ⟨q,agg,finite,pk,weights⟩ := group
   have roundOk := checked_round sp h m keys ws ns zs q u agg finite
     (by rw [after,pk]) weights len shareLen second checked
@@ -108,9 +107,9 @@ theorem session_trace (sp : Spec.Profile) (c : Context) (keys : List RosterKey)
     have slot : keys[i]? = some key := signer.2.2.2.1
     exact (List.getElem?_eq_some_iff.mp slot).choose
   refine ⟨by simpa using size,distinct_keys_wire keys distinct,distinct_pairs_wire nonces,?_,
-    _,_,_,_,_,_,signerAt sp keys ws ns zs i,k "1",k "2",
-    ordered_round sp keys ws ns zs q u kw nonces.width shares.width agg len shareLen checked,
-    roundOk,signer_weights sp keys ws ns zs count,?_,init,?_,?_,?_,wire⟩
+    _,_,_,_,_,signerAt keys ws ns zs i,k "1",k "2",
+    ordered_round sp keys ws ns zs q u kw nonces.width shares.width agg weights len shareLen checked,
+    roundOk,signer_weights keys ws ns zs count,?_,init,?_,?_,?_,wire⟩
   · simp only [digest,key_list,Array.empty_append,rosterHash]
   · simp [i,pos]
   · cases early
@@ -120,6 +119,6 @@ theorem session_trace (sp : Spec.Profile) (c : Context) (keys : List RosterKey)
   · simp [nonces.localPair]
   · unfold i signerAt
     rw [weight]
-    exact localTrace.2.2
+    exact localTrace.2
 
 end Perennial

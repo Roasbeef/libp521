@@ -2,7 +2,7 @@ import Combine
 import BindMessage
 import NonceGuard
 import HashScalar
-import Compressed
+import PackedPoint
 import ParseScalar
 import Initialize
 
@@ -25,23 +25,23 @@ def NonceOutput (k1 k2 : Nat) (out : PublicNonce) (finish : GoFunc) (ok : Bool) 
   let a := Triple.accumulate k1 105
   let b := Triple.accumulate k2 105
   if a.z = 0 ∨ b.z = 0 then ok = false ∧ out = zero_val PublicNonce ∧ finish = func.nil
-  else ok = true ∧ Compressed a out.First' true ∧ Compressed b out.Second' true ∧ finish ≠ func.nil
+  else ok = true ∧ Packed a out.First' true ∧ Packed b out.Second' true ∧ finish ≠ func.nil
 
 omit [GooseSemantics] [GooseInterp] go_gctx in
-private theorem nonce_failed {k1 k2 : Nat} {a b : GoArray w8 67}
+private theorem nonce_failed {k1 k2 : Nat} {a b : GoArray w8 66}
     {first second : Bool}
-    (ha : Compressed (Triple.accumulate k1 105) a first)
-    (hb : Compressed (Triple.accumulate k2 105) b second) (bad : (first && second) = false) :
+    (ha : Packed (Triple.accumulate k1 105) a first)
+    (hb : Packed (Triple.accumulate k2 105) b second) (bad : (first && second) = false) :
     NonceOutput k1 k2 (zero_val PublicNonce) func.nil false := by
-  unfold NonceOutput Compressed at *
+  unfold NonceOutput Packed at *
   split at ha <;> split at hb <;> simp_all
 
 omit [GooseSemantics] [GooseInterp] go_gctx in
-private theorem nonce_live {k1 k2 : Nat} {a b : GoArray w8 67} {f : GoFunc}
-    (ha : Compressed (Triple.accumulate k1 105) a true)
-    (hb : Compressed (Triple.accumulate k2 105) b true) (live : f ≠ func.nil) :
+private theorem nonce_live {k1 k2 : Nat} {a b : GoArray w8 66} {f : GoFunc}
+    (ha : Packed (Triple.accumulate k1 105) a true)
+    (hb : Packed (Triple.accumulate k2 105) b true) (live : f ≠ func.nil) :
     NonceOutput k1 k2 ⟨a,b⟩ f true := by
-  unfold NonceOutput Compressed at *
+  unfold NonceOutput Packed at *
   split at ha <;> split at hb <;> simp_all
 
 open sync.atomic
@@ -61,18 +61,18 @@ variable [DecidableEq PublicNonce]
 -- The first caller must supply the local commitment in the same
 -- slot. Only the preprocessed path can bind a new message.
 def FinishResult (sp : Spec.Profile) (g : SigningGroup) (i : w64) (early : Bool)
-    (m supplied : List w8) (key : GoArray w8 67) (own : PublicNonce)
+    (m supplied : List w8) (key : GoArray w8 66) (own : PublicNonce)
     (ns : List PublicNonce) (w : scalar) (d k1 k2 : Nat)
     (out : GoArray w8 66) (ok : Bool) : Prop :=
   let fail := ok = false ∧ out = zero_val (GoArray w8 66)
   if ns.length = (sint.Z g.keys'.len).toNat ∧ ns[sint.nat i]? = some own ∧
       (early = true ∨ supplied = m) then
     ∃ t valid, RoundResult sp g supplied (sumNonces ns) t valid ∧
-      let z := response (signed ((k1 + decodeWords t.b' * k2) % n) t.odd'.toNat)
+      let z := response ((k1 + decodeWords t.b' * k2) % n)
         (decodeWords t.e') (decodeWords w * d)
       if valid = true ∧ partialEquation (readPoint key) (readPoint own.First')
           (readPoint own.Second') z (decodeWords t.b') (decodeWords t.e')
-          (decodeWords w) t.odd' = true then
+          (decodeWords w) = true then
         ok = true ∧ transcriptBytes out.arr = be 66 z
       else fail
   else fail
@@ -81,13 +81,13 @@ def FinishResult (sp : Spec.Profile) (g : SigningGroup) (i : w64) (early : Bool)
 -- of the exact closure returned by Start. The first call consumes
 -- ownership of the unset flag on every exit.
 def NonceCalls (f : GoFunc) (sp : Spec.Profile) (g : SigningGroup) (i : w64)
-    (early : Bool) (m : List w8) (key : GoArray w8 67) (own : PublicNonce)
-    (roster : List (GoArray w8 67)) (dq : DFrac) (d k1 k2 : Nat) : IProp GF :=
+    (early : Bool) (m : List w8) (key : GoArray w8 66) (own : PublicNonce)
+    (roster : List (GoArray w8 66)) (dq : DFrac) (d k1 k2 : Nat) : IProp GF :=
   iprop(∃ used : Loc, ownBool used (DFrac.own 1) false ∗ ReuseRejected f used ∗
     ∀ (ns msg : GoSlice) (xs : List PublicNonce) (supplied : List w8) (ws : List scalar)
       (w : scalar) (Φ : val → IProp GF),
       ⌜ws[sint.nat i]? = some w ∧ CanonicalScalar w ∧
-        (∀ pair ∈ xs, pair.First'.arr.length = 67 ∧ pair.Second'.arr.length = 67)⌝ -∗
+        (∀ pair ∈ xs, pair.First'.arr.length = 66 ∧ pair.Second'.arr.length = 66)⌝ -∗
       ownBool used (DFrac.own 1) false -∗
       g.keys' ↦*{dq} roster -∗ g.weights' ↦*{dq} ws -∗ g.message' ↦* m -∗
       ns ↦* xs -∗ msg ↦* supplied -∗
@@ -102,16 +102,16 @@ def NonceCalls (f : GoFunc) (sp : Spec.Profile) (g : SigningGroup) (i : w64)
 -- callback captures the same scalars that produced those points.
 theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
     (fresh : GoArray w8 32) (early : Bool) (len : bs.length = 66)
-    (roster : List (GoArray w8 67)) (dq : DFrac) (m : List w8)
+    (roster : List (GoArray w8 66)) (dq : DFrac) (m : List w8)
     (small : wideValue bs < n) (nz : wideValue bs ≠ 0) (lo : 0 ≤ sint.Z i)
-    (key : GoArray w8 67) (slot : roster[(sint.Z i).toNat]? = some key)
-    (matchKey : Compressed (Triple.accumulate (wideValue bs) 105) key true)
+    (key : GoArray w8 66) (slot : roster[(sint.Z i).toNat]? = some key)
+    (matchKey : Packed (Triple.accumulate (wideValue bs) 105) key true)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 98))
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
     (convert98 : SliceArraySpec (GF := GF) 98)
-    [go.IsStrictlyComparable (go.ArrayType 67 go.byte) (GoArray w8 67)]
+    [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
     [go.IsStrictlyComparable scalar.ty scalar] :
     {{ curveReady (GF := GF) ∗ isPkgInit pkg_id.sync.atomic ∗ g.keys' ↦*{dq} roster ∗ g.message' ↦* m }}
       (App (App (App (App (Val (g @!! SigningGroup.ty @!! go!"Start")) (Val #i))
@@ -156,35 +156,34 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
   · exfalso; word
   obtain ⟨ds⟩ := d
   wp_apply wp_mulBase_ready ds size $$ ready as %q %hq
-  wp_apply wp_compressed q _ hq as %pk %valid %compressed
-  rw [value] at compressed
-  -- Compression determines all 67 bytes, including the parity prefix.
+  wp_apply wp_packed q _ hq convert66 as %pk %valid %packed
+  rw [value] at packed
+  -- The packed key includes the parity bit.
   have same : valid = true ∧ pk = key := by
-    unfold Compressed at *
+    unfold Packed at *
     split at matchKey
     · simp at matchKey
     rename_i finite
-    rw [ite_eq_right finite] at compressed
-    refine ⟨compressed.1,?_⟩
+    rw [ite_eq_right finite] at packed
+    refine ⟨packed.1,?_⟩
     have bytes := congrArg (fun a : Array UInt8 => a.toList.map UInt8.toBitVec)
-      (compressed.2.trans matchKey.2.symm)
+      (packed.2.trans matchKey.2.symm)
     simp [Function.comp_def] at bytes
     cases pk; cases key; congr
   obtain ⟨rfl,rfl⟩ := same
   wp_auto
   rw [ite_eq_left (And.intro lo hi)]
   haveI := go.tagged_steps _ _ _ _ (go.is_strictly_comparable
-    (t := go.ArrayType 67 go.byte) (V := GoArray w8 67) pk pk)
+    (t := go.ArrayType 66 go.byte) (V := GoArray w8 66) pk pk)
   wp_apply wp_load_slice_index g.keys' _ roster dq pk lo $$ [items] as items
   · iframe
     ipureintro
     exact slot
   simp only [show sint.Z (W64 0) = 0 by rfl, go.arrayIndexRef_0,
-    show W64 32 - W64 0 = W64 32 by rfl, show W64 66 - W64 0 = W64 66 by rfl,
-    show W64 67 - W64 0 = W64 67 by rfl, show W64 64 - W64 0 = W64 64 by rfl]
+    show W64 32 - W64 0 = W64 32 by rfl, show W64 66 - W64 0 = W64 66 by rfl, show W64 64 - W64 0 = W64 64 by rfl]
   let fs := slice.mk fresh_ptr (W64 32) (W64 32)
   let ds' := slice.mk secret_ptr (W64 66) (W64 66)
-  let ks := slice.mk pk_ptr (W64 67) (W64 67)
+  let ks := slice.mk pk_ptr (W64 66) (W64 66)
   let ls := slice.mk g_ptr.[SigningGroup, go!"list"] (W64 64) (W64 64)
   let ps := slice.mk g_ptr.[SigningGroup, go!"pk"] (W64 66) (W64 66)
   wp_apply wp_slice_literal (V := GoSlice) (t := go.SliceType go.byte) [fs,ds',ks,ls,ps]
@@ -199,7 +198,7 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
   change (66 : Int) = ↑g.pk'.arr.length at hp
   ihave fb := slice_array fresh_ptr 32 fresh (by omega) $$ fresh
   ihave db := slice_array secret_ptr 66 (array.mk 66 bs) (by simp [len]) $$ secret
-  ihave kb := slice_array pk_ptr 67 pk (by omega) $$ pk
+  ihave kb := slice_array pk_ptr 66 pk (by omega) $$ pk
   ihave lb := slice_array g_ptr.[SigningGroup, go!"list"] 64 g.list' (by omega) $$ list
   ihave pb := slice_array g_ptr.[SigningGroup, go!"pk"] 66 g.pk' (by omega) $$ aggregate
 
@@ -271,9 +270,9 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
     obtain ⟨xs⟩ := k1
     obtain ⟨ys⟩ := k2
     wp_apply wp_mulBase_ready xs h1.1 $$ ready as %u %hu
-    wp_apply wp_compressed u _ hu as %a %first %ha
+    wp_apply wp_packed u _ hu convert66 as %a %first %ha
     wp_apply wp_mulBase_ready ys h2.1 $$ ready as %v %hv
-    wp_apply wp_compressed v _ hv as %b %second %hb
+    wp_apply wp_packed v _ hv convert66 as %b %second %hb
     rw [h1.2] at ha
     rw [h2.2] at hb
     cases first <;> cases second <;> wp_auto
@@ -397,7 +396,7 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
         ipureintro
         simp [FinishResult,plen,here]
         exact ⟨t,Or.inl session⟩
-      obtain ⟨bindOk,challengeOk,bit,_⟩ := round_canonical session
+      obtain ⟨bindOk,challengeOk,_⟩ := round_canonical session
       wp_auto
       ihave %wdims := ownSlice_len _ _ _ $$ coeffs
       obtain ⟨wbound,_⟩ := List.getElem?_eq_some_iff.mp assumptions.1
@@ -414,18 +413,18 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
         rw [h2.2]
         exact Nat.mod_lt _ (by decide)
       have cd : CanonicalScalar (array.mk 9 ds) := ⟨size,by rw [value]; exact small⟩
-      wp_apply wp_partial _ _ _ w t c1 c2 cd assumptions.2.1 bindOk challengeOk bit as %z %hz
+      wp_apply wp_partial _ _ _ w t c1 c2 cd assumptions.2.1 bindOk challengeOk as %z %hz
       wp_method_call
       wp_auto
       have pw := assumptions.2.2 pair (List.getElem_mem within)
       wp_apply wp_check_entry boundG i z t pk pair w (by omega) pw roster ws dq lo slot
-        assumptions.1 hz.1 assumptions.2.1 bindOk challengeOk bit convert66
+        assumptions.1 hz.1 assumptions.2.1 bindOk challengeOk convert66
         $$ [$ready roster coeffs] as ⟨-,-⟩
       · iframe
 
       -- The share is released only after its own equation passes.
       cases accepted : partialEquation (readPoint pk) (readPoint pair.First') (readPoint pair.Second')
-          (decodeWords z) (decodeWords t.b') (decodeWords t.e') (decodeWords w) t.odd'
+          (decodeWords z) (decodeWords t.b') (decodeWords t.e') (decodeWords w)
       · wp_auto
         ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
         iapply finish

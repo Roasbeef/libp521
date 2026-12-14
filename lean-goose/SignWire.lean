@@ -38,8 +38,8 @@ theorem signResult_trace (sp : Spec.Profile) (secret m aux : List w8)
     rfl
   rename_i good
   rw [ite_eq_left good]
-  obtain ⟨d,pk,hd,h⟩ := h
-  refine ⟨decodeWords d,transcriptBytes pk.arr,hd.2,?_⟩
+  obtain ⟨pk,hd,h⟩ := h
+  refine ⟨transcriptBytes pk.arr,hd,?_⟩
   unfold Triple.signNonce
   dsimp only
   split at h
@@ -48,11 +48,10 @@ theorem signResult_trace (sp : Spec.Profile) (secret m aux : List w8)
     rfl
   rename_i nonzero
   rw [ite_eq_right nonzero]
-  obtain ⟨a,r,hr,sig,wire,check⟩ := h
-  refine ⟨decodeWords a,transcriptBytes r.arr,hr.2,?_⟩
+  obtain ⟨r,hr,sig,wire,check⟩ := h
+  refine ⟨transcriptBytes r.arr,hr,?_⟩
   have len : (transcriptBytes r.arr).size = 66 := by
-    have width := congrArg Array.size hr.2.2
-    simpa only [transcriptBytes,be,Array.size_map,Array.size_range] using width
+    simpa [transcriptBytes] using packedWidth hr
   obtain ⟨left,right⟩ := split_candidate _ _ _ len wire
   have test := verifyTriple_iff sp pk.arr m sig.arr
   rw [left,right] at test

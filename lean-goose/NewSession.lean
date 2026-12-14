@@ -58,20 +58,20 @@ def optionMessage (o : sessionOptions) (m : List w8) : IProp GF :=
   if o.msg' = Loc.null then iprop(⌜m = []⌝)
   else iprop(o.msg' ↦{DFrac.discard} array.mk 32 m)
 
-def matchedSigner (c : Context) (ks : List (GoArray w8 67)) (pk : GoArray w8 67) :=
+def matchedSigner (c : Context) (ks : List (GoArray w8 66)) (pk : GoArray w8 66) :=
   let d := wideValue c.key'.key'.arr
   d < n ∧ d ≠ 0 ∧ 0 ≤ sint.Z c.index' ∧ ks[(sint.Z c.index').toNat]? = some pk ∧
-    Compressed (Triple.accumulate d 105) pk true
+    Packed (Triple.accumulate d 105) pk true
 
 variable [DecidableEq PublicNonce]
 
-def newRound (c : Context) (ks : List (GoArray w8 67)) (dq : DFrac) (o : sessionOptions)
+def newRound (c : Context) (ks : List (GoArray w8 66)) (dq : DFrac) (o : sessionOptions)
     (m fresh : List w8) (sp : Spec.Profile) (l : Loc) (err : GoInterface) : IProp GF :=
   let fail := parseFailure l err (go!"nonce generation failed")
   let early := decide (o.msg' = Loc.null)
   let d := c.key'.key'.arr
   iprop((⌜¬∃ pk, matchedSigner c ks pk⌝ ∗ fail) ∨
-    ∃ (pk : GoArray w8 67) (bound : GoSlice) (own : PublicNonce) (finish : GoFunc) (ok : Bool),
+    ∃ (pk : GoArray w8 66) (bound : GoSlice) (own : PublicNonce) (finish : GoFunc) (ok : Bool),
       let g := {c.group' with message' := bound}
       let fields := [fresh,d,pk.arr,g.list'.arr,g.pk'.arr]
       let k := fun j => if early then Spec.hash sp ("musig/pre/nonce" ++ j) (fields.map transcriptBytes)
@@ -87,13 +87,13 @@ def newRound (c : Context) (ks : List (GoArray w8 67)) (dq : DFrac) (o : session
         else fail))
 
 variable [go.IsStrictlyComparable field.ty field] [go.IsStrictlyComparable scalar.ty scalar]
-variable [go.IsStrictlyComparable (go.ArrayType 67 go.byte) (GoArray w8 67)]
+variable [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
 variable [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
 
 theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc)
     (values : List (sessionOptions → sessionOptions)) (count : fs.length = values.length)
     (o : sessionOptions) (selected : selectedSession values = o) (m : List w8)
-    (ks : List (GoArray w8 67)) (dq : DFrac) (size : c.keys'.len = c.group'.keys'.len)
+    (ks : List (GoArray w8 66)) (dq : DFrac) (size : c.keys'.len = c.group'.keys'.len)
     (sp : Spec.Profile) (hid : transcriptBytes c.group'.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) c.group'.suite'.expand' sp.expand (W64 98))
     (convert66 : SliceArraySpec (GF := GF) 66) (convert98 : SliceArraySpec (GF := GF) 98)
@@ -288,9 +288,9 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
     case neg =>
       have bad : wideValue c.key'.key'.arr < Spec.n → wideValue c.key'.key'.arr ≠ 0 →
           0 ≤ sint.Z c.index' → ∀ pk, ks[(sint.Z c.index').toNat]? = some pk →
-          ¬Compressed (Triple.accumulate (wideValue c.key'.key'.arr) 105) pk true :=
+          ¬Packed (Triple.accumulate (wideValue c.key'.key'.arr) 105) pk true :=
         fun h z lo pk slot eq => valid ⟨pk,h,z,lo,slot,eq⟩
-      wp_apply wp_start_rejected groupVal c.index' _ _ early kl ks dq bad
+      wp_apply wp_start_rejected groupVal c.index' _ _ early kl ks dq bad convert66
         $$ [$curve $roster] as roster
       wp_apply errors.New.wp_proof _ as %e ⟨ptr,reason⟩
       iapply HΦ

@@ -25,19 +25,11 @@ theorem key_list (ks : List RosterKey) (acc : Bytes) :
     rw [List.map_cons,List.foldl_cons,ih,Array.append_assoc]
     simp only [keyWire,rosterBytes,List.flatMap_cons,bytes_append]
 
-private theorem wire_read (k : RosterKey) (width : k.arr.length = 67)
+private theorem wire_read (k : RosterKey) (width : k.arr.length = 66)
     (a : Triple) (h : readPoint k = some a) :
     Triple.readsPoint (keyWire k) (unpack k) := by
-  refine ⟨UInt8.ofBitVec (k.arr.headD 0),transcriptBytes k.arr.tail,?_,?_,?_⟩
-  · unfold keyWire
-    cases list : k.arr with
-    | nil => rw [list] at width; contradiction
-    | cons tag bs =>
-      apply Array.toList_inj.mp
-      simp [transcriptBytes]
-  · simp [transcriptBytes,width]
-  · rw [unpack,h]
-    exact (decoded_iff _ _ _).mp h
+  rw [unpack,h]
+  exact ⟨by simp [keyWire,transcriptBytes,width],(decoded_iff _ _).mp h⟩
 
 variable [GooseExts]
 
@@ -66,14 +58,15 @@ private theorem coefficient_live (sp : Spec.Profile) (ks : List RosterKey)
 theorem ordered_round (sp : Spec.Profile)
     (keys : List RosterKey) (ws : List scalar) (ns : List PublicNonce)
     (zs : List ShareBytes) (q : Triple) (t : round)
-    (kw : ∀ k ∈ keys, k.arr.length = 67) (nw : ∀ p ∈ ns, pairWidth p)
+    (kw : ∀ k ∈ keys, k.arr.length = 66) (nw : ∀ p ∈ ns, pairWidth p)
     (zw : ∀ z ∈ zs, z.arr.length = 66)
     (agg : rosterSum sp (rosterHash sp keys) keys keys.length = some q)
+    (weights : weightsMatch sp (rosterHash sp keys) keys ws keys.length)
     (count : ns.length = keys.length) (size : zs.length = keys.length)
     (checked : CheckedPrefix keys ws ns t zs zs.length) :
     Triple.roundInputs sp (keys.map keyWire) (ns.map nonceWire)
       (zs.map fun z => transcriptBytes z.arr)
-      ((List.range keys.length).map (signerAt sp keys ws ns zs)) := by
+      ((List.range keys.length).map (signerAt keys ws ns zs)) := by
   unfold Triple.roundInputs
   simp only [List.length_map,List.length_range,count,size,key_list,Array.empty_append]
   refine ⟨trivial,trivial,trivial,?_⟩
@@ -85,10 +78,11 @@ theorem ordered_round (sp : Spec.Profile)
   obtain ⟨k,u,v,pk,first,second,_⟩ := test
   simp only [List.getElem?_eq_getElem hi,List.getElem?_eq_getElem hn,Option.getD_some]
     at pk first second
+  obtain ⟨w,hw,_,weight⟩ := weights i hi keys[i] (List.getElem?_eq_getElem hi)
   have widths := nw ns[i] (List.getElem_mem hn)
   simp only [List.getElem_map,List.getElem_range,signerAt,List.getElem?_map,
     List.getElem?_eq_getElem hi,List.getElem?_eq_getElem hn,List.getElem?_eq_getElem hz,
-    Option.getD_some,Option.map_some]
+    Option.getD_some,Option.map_some,hw,weight]
   refine ⟨keyWire keys[i],keyWire ns[i].First',keyWire ns[i].Second',transcriptBytes zs[i].arr,
     rfl,rfl,rfl,wire_read _ (kw _ (List.getElem_mem hi)) _ pk,
     wire_read _ widths.1 _ first,wire_read _ widths.2 _ second,?_,rfl,

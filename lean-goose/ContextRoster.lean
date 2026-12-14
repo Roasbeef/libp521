@@ -16,8 +16,8 @@ set_option exponentiation.threshold 2048
 variable [GooseExts]
 
 theorem weights_canonical (sp : Spec.Profile) (digest : Bytes) (ks : List RosterKey)
-    (ws : List scalar) (parity : Nat) (size : ws.length = ks.length)
-    (weights : weightsMatch sp digest ks ws ks.length parity) :
+    (ws : List scalar) (size : ws.length = ks.length)
+    (weights : weightsMatch sp digest ks ws ks.length) :
     ∀ w ∈ ws, CanonicalScalar w := by
   intro w hw
   obtain ⟨i,hi,eq⟩ := List.mem_iff_getElem.mp hw
@@ -30,7 +30,7 @@ variable [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
--- On success the signed coefficients cover every key. Freeze both
+-- On success the coefficients cover every key. Freeze both
 -- slices before giving the callback its read permission.
 theorem group_roster (pr : internal.curve.Profile) (sp : Spec.Profile)
     (ks : List RosterKey) (g : SigningGroup) :
@@ -40,8 +40,8 @@ theorem group_roster (pr : internal.curve.Profile) (sp : Spec.Profile)
           transcriptBytes g.list'.arr = rosterHash sp ks ∧
           ws.length = ks.length ∧ (∀ w ∈ ws, CanonicalScalar w) ∧
           ∃ q, rosterSum sp (rosterHash sp ks) ks ks.length = some q ∧
-            q.z ≠ 0 ∧ transcriptBytes g.pk'.arr = be 66 (q.x*q.z^(p-2)%p) ∧
-            weightsMatch sp (rosterHash sp ks) ks ws ks.length (rosterY q)⌝ := by
+            q.z ≠ 0 ∧ transcriptBytes g.pk'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
+            weightsMatch sp (rosterHash sp ks) ks ws ks.length⌝ := by
   classical
   unfold groupResult
   dsimp only
@@ -71,14 +71,14 @@ theorem group_roster (pr : internal.curve.Profile) (sp : Spec.Profile)
     obtain ⟨_,suite,digest,pk,size,coeffs⟩ := ok
     exact ⟨Nat.le_of_not_gt (fun h => valid (.inl h)),
       Classical.byContradiction (fun h => valid (.inr h)),suite,digest,size,
-      weights_canonical _ _ _ _ _ size coeffs,q,rfl,by assumption,pk,coeffs⟩
+      weights_canonical _ _ _ _ size coeffs,q,rfl,by assumption,pk,coeffs⟩
 
 -- A nil error excludes each constructor failure. The context and
 -- the signing group own distinct slices with the same ordered keys.
 theorem context_roster (key : Option PrivateKey) (sort : Bool)
-    (ptrs : List Loc) (ks : List RosterKey) (l : Loc)
-    (width : ∀ k ∈ ks, k.arr.length = 67) :
-    contextResult (GF := GF) key sort ptrs ks l interface.nil ⊢
+    (inputs : List (Option RosterKey)) (l : Loc) :
+    let ks := inputs.map (·.getD (zero_val RosterKey))
+    contextResult (GF := GF) key sort inputs l interface.nil ⊢
       |={⊤}=> ∃ (c : Context) (out : List RosterKey) (ws : List scalar),
         l ↦ c ∗ c.keys' ↦* out ∗ c.group'.keys' ↦*□ out ∗
         c.group'.weights' ↦*□ ws ∗ c.group'.message' ↦* ([] : List w8) ∗
@@ -87,12 +87,13 @@ theorem context_roster (key : Option PrivateKey) (sort : Bool)
           c.group'.suite' = internal.curve.Profile.mk (go!"SHAKE256")
             (functions crypto.sha3.SumSHAKE256 []) ∧
           transcriptBytes c.group'.list'.arr = rosterHash Spec.shake out ∧
-          ws.length = out.length ∧ (∀ k ∈ out, k.arr.length = 67) ∧
+          ws.length = out.length ∧ (∀ k ∈ out, k.arr.length = 66) ∧
           (∀ w ∈ ws, CanonicalScalar w) ∧
           (∃ q, rosterSum Spec.shake (rosterHash Spec.shake out) out out.length = some q ∧
-            q.z ≠ 0 ∧ transcriptBytes c.group'.pk'.arr = be 66 (q.x*q.z^(p-2)%p) ∧
-            weightsMatch Spec.shake (rosterHash Spec.shake out) out ws out.length (rosterY q)) ∧
+            q.z ≠ 0 ∧ transcriptBytes c.group'.pk'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
+            weightsMatch Spec.shake (rosterHash Spec.shake out) out ws out.length) ∧
           ∃ pk, matchedSigner c out pk⌝ := by
+  intro ks
   unfold contextResult
   cases key with
   | none =>
@@ -123,7 +124,7 @@ theorem context_roster (key : Option PrivateKey) (sort : Bool)
         icases rest with ⟨%e,%bad,-⟩
         cases bad.2
       simp only [ite_true] at *
-      icases rest with ⟨%sl,items,ctx,-⟩
+      icases rest with ⟨%sl,items,ctx,%success⟩
       imod group_roster _ _ _ _ $$ group with ⟨%ws,#keys,#weights,empty,%facts⟩
       ihave %a := ownSlice_len _ _ _ $$ items
       ihave %b := ownSlice_len _ _ _ $$ keys
@@ -136,15 +137,9 @@ theorem context_roster (key : Option PrivateKey) (sort : Bool)
       · iexact weights
       ipureintro
       obtain ⟨size,distinct,suite,digest,count,canonical,aggregate⟩ := facts
-      refine ⟨rfl,order,?_,size,distinct,suite,digest,count,?_,canonical,aggregate,self,?_⟩
+      refine ⟨rfl,order,?_,size,distinct,suite,digest,count,success.2,canonical,aggregate,self,?_⟩
       · change sl.len = g.keys'.len
         word
-      · intro x hx
-        apply width
-        unfold orderedRoster at order
-        split at order
-        · exact order.1.mem_iff.mpr hx
-        · exact order ▸ hx
       · split at pub
         · rename_i good
           exact ⟨good.1,good.2,slot.1,slot.2,pub⟩

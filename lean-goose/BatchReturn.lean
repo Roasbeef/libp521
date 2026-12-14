@@ -20,7 +20,7 @@ private theorem row_status (x : BatchInput) (present : itemMissing x = false) :
   · apply Array.toList_inj.mp
     simp only [wireItem,transcriptBytes,Array.toList_append,List.toList_toArray,
       ← List.map_append,List.take_append_drop]
-  · simp [wireItem,transcriptBytes,x.keyLen]
+  · simp [wireItem,transcriptBytes,x.packedKeyLen]
   · simp [transcriptBytes,x.sigLen]
   · simp [transcriptBytes,x.sigLen]
   · simp only [wireItem,← prepareRow_exact,Option.isSome_map,itemRow,present,Bool.false_eq_true,ite_false]

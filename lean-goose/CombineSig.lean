@@ -85,14 +85,14 @@ def collected (st : round) : round := {st with numShares' := st.numShares' + W64
 -- The count advances before Combine runs. A rejected final share
 -- therefore leaves the round full and the cached signature unchanged.
 def collectionResult (r : Loc) (st : round) (sp : Spec.Profile) (m : List w8)
-    (keys : List (GoArray w8 67)) (ws : List scalar) (ns : List PublicNonce)
+    (keys : List (GoArray w8 66)) (ws : List scalar) (ns : List PublicNonce)
     (xs : List ShareBytes) (done : Bool) (err : GoInterface) : IProp GF :=
   if sint.Z (collected st).numShares' < sint.Z st.shares'.len then
     iprop(r ↦ collected st ∗ ⌜done = false ∧ err = interface.nil⌝)
   else iprop(∃ (sig : GoArray w8 132) (ok : Bool),
     ⌜CombineResult sp st.group' m keys ws ns xs sig ok⌝ ∗
     if ok then
-      if wideValue (sig.arr.take 66) < p ∧ wideValue (sig.arr.drop 66) < n then
+      if PackedValid (sig.arr.take 66) ∧ wideValue (sig.arr.drop 66) < n then
         ∃ final : Loc, r ↦ {(collected st) with final' := final} ∗
           final ↦ Signature.mk sig ∗ ⌜done = true ∧ err = interface.nil⌝
       else r ↦ collected st ∗ ⌜done = false⌝ ∗ parseFailure Loc.null err (go!"noncanonical signature")
@@ -103,10 +103,10 @@ variable [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
 
 theorem wp_combineSig (l r ptr : Loc) (st : round) (z : ShareBytes)
     (legal : 1 ≤ sint.Z st.numShares' ∧ sint.Z st.numShares' < sint.Z st.shares'.len)
-    (m : List w8) (keys : List (GoArray w8 67)) (ws : List scalar) (ns : List PublicNonce)
+    (m : List w8) (keys : List (GoArray w8 66)) (ws : List scalar) (ns : List PublicNonce)
     (xs : List ShareBytes) (dq : DFrac)
-    (width : ∀ pair ∈ ns, pair.First'.arr.length = 67 ∧ pair.Second'.arr.length = 67)
-    (kw : ∀ k ∈ keys, k.arr.length = 67) (sw : ∀ x ∈ xs, x.arr.length = 66)
+    (width : ∀ pair ∈ ns, pair.First'.arr.length = 66 ∧ pair.Second'.arr.length = 66)
+    (kw : ∀ k ∈ keys, k.arr.length = 66) (sw : ∀ x ∈ xs, x.arr.length = 66)
     (weights : ∀ w ∈ ws, CanonicalScalar w) (count : ws.length = keys.length)
     (sp : Spec.Profile) (hid : transcriptBytes st.group'.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 98))
@@ -217,7 +217,7 @@ theorem wp_combineSig (l r ptr : Loc) (st : round) (z : ShareBytes)
   rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 132 - W64 0 = W64 132 by rfl]
   wp_apply wp_parseSignature _ sig.arr (DFrac.own 1) (by omega) convert132 convert66
     $$ [$buf] as %loc %err ⟨-,parsed⟩
-  by_cases valid : wideValue (sig.arr.take 66) < p ∧ wideValue (sig.arr.drop 66) < n
+  by_cases valid : PackedValid (sig.arr.take 66) ∧ wideValue (sig.arr.drop 66) < n
   · rw [ite_eq_left valid]
     icases parsed with ⟨output,%herr⟩
     subst err

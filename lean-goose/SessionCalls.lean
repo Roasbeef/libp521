@@ -78,11 +78,11 @@ def SessionSource.grouped (x : SessionSource) :=
   x.ctx.group'.suite' = curve.Profile.mk (go!"SHAKE256")
     (functions crypto.sha3.SumSHAKE256 []) ∧
   transcriptBytes x.ctx.group'.list'.arr = rosterHash shake x.keys ∧
-  x.ws.length = x.keys.length ∧ (∀ k ∈ x.keys, k.arr.length = 67) ∧
+  x.ws.length = x.keys.length ∧ (∀ k ∈ x.keys, k.arr.length = 66) ∧
   (∀ w ∈ x.ws, CanonicalScalar w) ∧
   ∃ q, rosterSum shake (rosterHash shake x.keys) x.keys x.keys.length = some q ∧
-    q.z ≠ 0 ∧ transcriptBytes x.ctx.group'.pk'.arr = be 66 (q.x*q.z^(p-2)%p) ∧
-    weightsMatch shake (rosterHash shake x.keys) x.keys x.ws x.keys.length (rosterY q)
+    q.z ≠ 0 ∧ transcriptBytes x.ctx.group'.pk'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
+    weightsMatch shake (rosterHash shake x.keys) x.keys x.ws x.keys.length
 
 def signedCollection (x : SessionSource) (l r : Loc) (st : round) (m : List w8)
     (ns : List PublicNonce) (own : ShareBytes) (received xs : List ShareBytes) : IProp GF :=
@@ -168,7 +168,8 @@ variable [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
 
 -- The terminal case retains the failure or returns a cache entry
 -- whose bytes are tied to the nonce pair and local signature.
-theorem wp_session_submit (x : SessionSource) (l r ptr : Loc) (st : round) (z : ShareBytes)
+theorem wp_session_submit (rejects : PreparationSound)
+    (x : SessionSource) (l r ptr : Loc) (st : round) (z : ShareBytes)
     (room : st.numShares' ≠ st.shares'.len)
     (m : List w8) (ns : List PublicNonce) (xs received : List ShareBytes) (own : ShareBytes)
     (group : x.grouped (GF := GF)) (opened : x.initialized)
@@ -216,7 +217,7 @@ theorem wp_session_submit (x : SessionSource) (l r ptr : Loc) (st : round) (z : 
     · iexact ks
     isplitl []
     · iexact ws
-    ihave cases := terminal_collection r st shake m x.keys x.ws ns all done err full $$ terminal
+    ihave cases := terminal_collection rejects r st shake m x.keys x.ws ns all done err full $$ terminal
     icases cases with (bad | ⟨%final,%sig,state,cache,%ok⟩)
     · ileft
       iexact bad

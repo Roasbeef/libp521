@@ -1,4 +1,4 @@
-import ParsePoint
+import PackedPoint
 import KeyMethods
 
 namespace Perennial
@@ -172,17 +172,12 @@ theorem wp_parsePublic (b : GoSlice) (tag : w8) (xs : List w8) (dq : DFrac)
     iframe
     ipureintro
     exact ⟨rfl,rfl⟩
-end
 
-section
-open github_com.roasbeef.libp521.schnorr
-variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.schnorr.Assumptions]
-
-theorem wp_parseX_length (b : GoSlice) (bad : b.len ≠ W64 66) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr }}
-      (App (Val (@! github_com.roasbeef.libp521.schnorr.ParsePubKey)) (Val #b))
+theorem wp_parsePackedKey_length (b : GoSlice) (bad : b.len ≠ W64 66) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521 }}
+      (App (Val (@! ParsePacked)) (Val #b))
     {{ (l : Loc) (err : GoInterface), RET (PairV #l #err);
-      parseFailure l err (go!"invalid x-only key length") }} := by
+      parseFailure l err (go!"invalid packed key length") }} := by
   wp_start
   wp_auto
   rw [decide_eq_false bad]
@@ -195,18 +190,16 @@ theorem wp_parseX_length (b : GoSlice) (bad : b.len ≠ W64 66) :
   ipureintro
   exact ⟨rfl,rfl⟩
 
--- The x-only API always constructs the even SEC prefix. The root
--- parser then checks the coordinate and square root.
-theorem wp_parseX (b : GoSlice) (xs : List w8) (dq : DFrac)
+-- Unpack restores the parity prefix before the SEC parser runs.
+theorem wp_parsePackedKey (b : GoSlice) (xs : List w8) (dq : DFrac)
     (len : xs.length = 66) (convert67 : SliceArraySpec (GF := GF) 67)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable internal.curve.field.ty internal.curve.field] :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr ∗ b ↦*{dq} xs }}
-      (App (Val (@! github_com.roasbeef.libp521.schnorr.ParsePubKey)) (Val #b))
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521 ∗ b ↦*{dq} xs }}
+      (App (Val (@! ParsePacked)) (Val #b))
     {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); b ↦*{dq} xs ∗
-      if wideValue xs < p ∧
-          rootValue (wideValue xs) * rootValue (wideValue xs) % p = rhsValue (wideValue xs) then
-        l ↦ PublicKey.mk (array.mk 67 (W8 2 :: xs)) ∗ ⌜err = interface.nil⌝
+      if PackedValid xs then
+        l ↦ PublicKey.mk (array.mk 67 (unpackedSEC xs)) ∗ ⌜err = interface.nil⌝
       else parseFailure l err (go!"invalid compressed point") }} := by
   wp_start as src
   ihave %dims := ownSlice_len _ _ _ $$ src
@@ -214,18 +207,59 @@ theorem wp_parseX (b : GoSlice) (xs : List w8) (dq : DFrac)
   wp_auto
   rw [full]
   wp_auto
-  wp_apply wp_slice_literal (V := w8) (t := go.byte) [W8 2]
-  isplitr
-  · ipureintro; rfl
-  iintro %loc ⟨tag,cap⟩
-  wp_auto
-  wp_apply wp_slice_append (st := go.SliceType go.byte) _ [W8 2] b xs dq
-    $$ [$tag $cap $src] as %buf ⟨data,space,src⟩
-  rw [List.singleton_append]
-  wp_apply wp_parsePublic buf (W8 2) xs (DFrac.own 1) len convert67 convert66
+  wp_apply convert66 b _ dq len $$ src as src
+  wp_apply wp_Unpack xs len
+  obtain _ | ⟨t,rest⟩ := xs
+  · contradiction
+  rw [unpackedSEC]
+  let tag := W8 2 + (t >>> W64 7)
+  let point := (t &&& W8 127) :: rest
+  have v := unpacked_values t rest (by simpa using len)
+  have valid : tag = W8 2 ∨ tag = W8 3 := by
+    have bit := v.2.2
+    rw [← v.2.1] at bit
+    unfold tag
+    word
+  rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 67 - W64 0 = W64 67 by rfl]
+  ihave data := slice_array sec_ptr 67 (array.mk 67 (tag :: point)) (by simp [point]; simp at len; omega) $$ sec
+  wp_apply wp_parsePublic _ tag point (DFrac.own 1) len convert67 convert66
     $$ [$data] as %l %err ⟨-,parsed⟩
   iapply HΦ
-  simp only [_root_.true_or,_root_.true_and]
+  have x : wideValue point = wideValue (t :: rest) % 2^527 := v.1
+  simp only [valid,_root_.true_and,x]
+  iframe
+
+end
+
+section
+open github_com.roasbeef.libp521.schnorr
+variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.schnorr.Assumptions]
+
+theorem wp_parseX_length (b : GoSlice) (bad : b.len ≠ W64 66) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr }}
+      (App (Val (@! github_com.roasbeef.libp521.schnorr.ParsePubKey)) (Val #b))
+    {{ (l : Loc) (err : GoInterface), RET (PairV #l #err);
+      parseFailure l err (go!"invalid packed key length") }} := by
+  wp_start
+  wp_auto
+  wp_apply wp_parsePackedKey_length b bad as %l %err result
+  iapply HΦ
+  iexact result
+
+theorem wp_parseX (b : GoSlice) (xs : List w8) (dq : DFrac)
+    (len : xs.length = 66) (convert67 : SliceArraySpec (GF := GF) 67)
+    (convert66 : SliceArraySpec (GF := GF) 66)
+    [go.IsStrictlyComparable internal.curve.field.ty internal.curve.field] :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr ∗ b ↦*{dq} xs }}
+      (App (Val (@! github_com.roasbeef.libp521.schnorr.ParsePubKey)) (Val #b))
+    {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); b ↦*{dq} xs ∗
+      if PackedValid xs then
+        l ↦ PublicKey.mk (array.mk 67 (unpackedSEC xs)) ∗ ⌜err = interface.nil⌝
+      else parseFailure l err (go!"invalid compressed point") }} := by
+  wp_start as src
+  wp_auto
+  wp_apply wp_parsePackedKey b xs dq len convert67 convert66 $$ [$src] as %l %err ⟨src,result⟩
+  iapply HΦ
   iframe
 
 theorem wp_parseSignature_length (b : GoSlice) (bad : b.len ≠ W64 132) :
@@ -245,7 +279,7 @@ theorem wp_parseSignature_length (b : GoSlice) (bad : b.len ≠ W64 132) :
   ipureintro
   exact ⟨rfl,rfl⟩
 
--- Parsing enforces two different integer bounds. Signature verification
+-- Parsing checks the packed point and scalar. Signature verification
 -- still needs to check the Schnorr equation against a key and message.
 theorem wp_parseSignature (b : GoSlice) (xs : List w8) (dq : DFrac)
     (len : xs.length = 132) (convert132 : SliceArraySpec (GF := GF) 132)
@@ -255,7 +289,7 @@ theorem wp_parseSignature (b : GoSlice) (xs : List w8) (dq : DFrac)
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr ∗ b ↦*{dq} xs }}
       (App (Val (@! ParseSignature)) (Val #b))
     {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); b ↦*{dq} xs ∗
-      if wideValue (xs.take 66) < p ∧ wideValue (xs.drop 66) < n then
+      if PackedValid (xs.take 66) ∧ wideValue (xs.drop 66) < n then
         l ↦ Signature.mk (array.mk 132 xs) ∗ ⌜err = interface.nil⌝
       else parseFailure l err (go!"noncanonical signature") }} := by
   wp_start as src

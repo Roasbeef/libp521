@@ -61,7 +61,7 @@ theorem wp_private_step (l : Loc) (i : w32) (bs : List w8) (len : bs.length = 66
     iexists chain
     have path : Triple.privateInput (transcriptBytes bs) i.toNat "hd/hardened" (transcriptBytes bs) :=
       by rw [Triple.privateInput,ite_eq_left hi]; exact ⟨rfl,rfl⟩
-    iapply private_child_trace shake bs (transcriptBytes cc.arr) i.toNat _ _ t.arr chain r err path wire
+    iapply private_child_trace shake bs (transcriptBytes cc.arr) i.toNat _ _ t.arr chain r err path (by simpa only [ite_eq_left hi] using wire)
     iexact res
   have lo := Nat.lt_of_not_ge hi
   wp_apply wp_derive_normal l i lo (W8 0) bs len nz cc width primitive
@@ -73,11 +73,11 @@ theorem wp_private_step (l : Loc) (i : w32) (bs : List w8) (len : bs.length = 66
   iapply HΦ
   iframe
   iexists chain
-  iapply private_child_trace shake bs (transcriptBytes cc.arr) i.toNat _ _ t.arr chain r err path wire
+  iapply private_child_trace shake bs (transcriptBytes cc.arr) i.toNat _ _ t.arr chain r err path (by simpa only [ite_eq_right hi] using wire)
   iexact res
 
 -- Public parents reject a hardened index before expansion. For
--- normal indices the transcript includes the original prefix byte.
+-- normal indices the transcript packs the original parity bit.
 theorem wp_public_step (l : Loc) (i : w32) (tag : w8) (pub : tag ≠ W8 0)
     (bs : List w8) (len : bs.length = 66) (cc : GoArray w8 64) (width : cc.arr.length = 64)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])

@@ -33,7 +33,7 @@ theorem wp_combined_nil :
 
 variable [go.IsStrictlyComparable internal.curve.field.ty internal.curve.field]
 
--- An empty roster is a separate error from an invalid aggregate x.
+-- An empty roster is a separate error from an invalid aggregate point.
 theorem wp_combined_key (l : Loc) (c : Context)
     (convert67 : SliceArraySpec (GF := GF) 67) (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
@@ -44,9 +44,8 @@ theorem wp_combined_key (l : Loc) (c : Context)
       if c.keys'.len = W64 0 then parseFailure pkey err (go!"missing signer roster")
       else
         let xs := c.group'.pk'.arr
-        if wideValue xs < p ∧
-            rootValue (wideValue xs) * rootValue (wideValue xs) % p = rhsValue (wideValue xs) then
-          iprop(pkey ↦ PublicKey.mk (array.mk 67 (W8 2 :: xs)) ∗ ⌜err = interface.nil⌝)
+        if PackedValid xs then
+          iprop(pkey ↦ PublicKey.mk (array.mk 67 (unpackedSEC xs)) ∗ ⌜err = interface.nil⌝)
         else parseFailure pkey err (go!"invalid compressed point") }} := by
   wp_start as ctx
   ihave %hl := typedPointsto_not_null _ _ _ $$ ctx
@@ -116,17 +115,13 @@ theorem wp_context_key (l : Loc) (c : Context)
   ipureintro
   exact encoded
 
-def rosterEntry (ptr : Loc) (key : GoArray w8 67) : IProp GF :=
-  match key.arr with
-  | [] => iprop(False)
-  | tag :: bs =>
-    let x := wideValue bs
-    if (tag = W8 2 ∨ tag = W8 3) ∧ x < p ∧ rootValue x * rootValue x % p = rhsValue x then
-      iprop(ptr ↦ PublicKey.mk key)
-    else iprop(⌜ptr = Loc.null⌝)
+def rosterEntry (ptr : Loc) (key : GoArray w8 66) : IProp GF :=
+  if PackedValid key.arr then
+    iprop(ptr ↦ PublicKey.mk (array.mk 67 (unpackedSEC key.arr)))
+  else iprop(⌜ptr = Loc.null⌝)
 
-theorem wp_signing_keys (l : Loc) (c : Context) (keys : List (GoArray w8 67)) (dq : DFrac)
-    (width : ∀ k ∈ keys, k.arr.length = 67)
+theorem wp_signing_keys (l : Loc) (c : Context) (keys : List (GoArray w8 66)) (dq : DFrac)
+    (width : ∀ k ∈ keys, k.arr.length = 66)
     (convert67 : SliceArraySpec (GF := GF) 67) (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
       isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521 ∗
@@ -180,12 +175,9 @@ theorem wp_signing_keys (l : Loc) (c : Context) (keys : List (GoArray w8 67)) (d
     have inside : sint.Z j < sint.Z out.len := by word
     rw [ite_eq_left (And.intro range.1 inside)]
     wp_auto
-    obtain ⟨_ | ⟨tag,bs⟩⟩ := k
-    · contradiction
-    have bslen : bs.length = 66 := by simpa using kw
-    rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 67 - W64 0 = W64 67 by rfl]
-    ihave data := slice_array k_ptr 67 (array.mk 67 (tag :: bs)) (by simp [bslen]) $$ k
-    wp_apply wp_parsePublic _ tag bs (DFrac.own 1) bslen convert67 convert66 $$ [$data]
+    rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 66 - W64 0 = W64 66 by rfl]
+    ihave data := slice_array k_ptr 66 k (by omega) $$ k
+    wp_apply wp_parsePackedKey _ k.arr (DFrac.own 1) kw convert67 convert66 $$ [$data]
       as %ptr %err ⟨-,parsed⟩
     ihave %dsize := ownSlice_len _ _ _ $$ dest
     have plen : ptrs.length = (sint.Z j).toNat := len
@@ -193,9 +185,8 @@ theorem wp_signing_keys (l : Loc) (c : Context) (keys : List (GoArray w8 67)) (d
     wp_apply wp_store_slice_index out _ (ptrs ++ rest) ptr $$ [dest] as dest
     · iframe; ipureintro; rw [List.length_append]; word
     wp_for_post
-    ihave entry : (rosterEntry ptr (array.mk 67 (tag :: bs)) : IProp GF) $$ [parsed]
+    ihave entry : (rosterEntry ptr k : IProp GF) $$ [parsed]
     · iunfold rosterEntry
-      dsimp only
       split
       · icases parsed with ⟨data,-⟩
         iexact data
