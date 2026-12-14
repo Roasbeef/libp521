@@ -454,7 +454,7 @@ noncomputable instance PublicNonce_access_load_First (l : Loc) (v : github_com.r
  by
   solve_pointsto_access_struct
 
-noncomputable instance PublicNonce_access_store_First (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PublicNonce) (First' : (GoArray w8 67)) :
+noncomputable instance PublicNonce_access_store_First (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PublicNonce) (First' : (GoArray w8 66)) :
     AccessStrict (PROP := IProp GF)
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNonce go!"First" l) v.First' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNonce go!"First" l) First' (DFrac.own 1))
@@ -470,7 +470,7 @@ noncomputable instance PublicNonce_access_load_Second (l : Loc) (v : github_com.
  by
   solve_pointsto_access_struct
 
-noncomputable instance PublicNonce_access_store_Second (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PublicNonce) (Second' : (GoArray w8 67)) :
+noncomputable instance PublicNonce_access_store_Second (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.PublicNonce) (Second' : (GoArray w8 66)) :
     AccessStrict (PROP := IProp GF)
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNonce go!"Second" l) v.Second' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.PublicNonce go!"Second" l) Second' (DFrac.own 1))
@@ -495,7 +495,6 @@ noncomputable instance round_typed_pointsto :
     "b" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.round go!"b" l) v.b' dq ∗
     "e" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.round go!"e" l) v.e' dq ∗
     "r" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.round go!"r" l) v.r' dq ∗
-    "odd" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.round go!"odd" l) v.odd' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -550,22 +549,6 @@ noncomputable instance round_access_store_r (l : Loc) (v : github_com.roasbeef.l
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.round go!"r" l) v.r' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.round go!"r" l) r' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with r' := r' } : github_com.roasbeef.libp521.internal.curve.round) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance round_access_load_odd (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.round) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.round go!"odd" l) v.odd' dq)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.round go!"odd" l) v.odd' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance round_access_store_odd (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.round) (odd' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.round go!"odd" l) v.odd' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.round go!"odd" l) odd' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with odd' := odd' } : github_com.roasbeef.libp521.internal.curve.round) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

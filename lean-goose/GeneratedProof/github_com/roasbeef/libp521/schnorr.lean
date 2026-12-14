@@ -123,7 +123,7 @@ noncomputable instance PreSignature_access_load_data (l : Loc) (v : github_com.r
  by
   solve_pointsto_access_struct
 
-noncomputable instance PreSignature_access_store_data (l : Loc) (v : github_com.roasbeef.libp521.schnorr.PreSignature) (data' : (GoArray w8 133)) :
+noncomputable instance PreSignature_access_store_data (l : Loc) (v : github_com.roasbeef.libp521.schnorr.PreSignature) (data' : (GoArray w8 132)) :
     AccessStrict (PROP := IProp GF)
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.PreSignature go!"data" l) v.data' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.PreSignature go!"data" l) data' (DFrac.own 1))
