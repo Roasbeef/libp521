@@ -1,5 +1,128 @@
 # Following a Go function into Lean
 
+Take [`mac` in field.go](../internal/curve/field.go). It multiplies two
+64-bit words, adds an accumulator and a carry, and returns two words.
+How do we know we kept every bit?
+
+**Goose** is a translator for Go programs. It reads the Go we ship and
+expresses the supported code in **GooseLang**, a small programming
+language whose execution rules live in Lean. That lets us ask Lean a
+question about the implementation. When Go adds a word to the low half
+of a product, does the carry actually reach the high half?
+
+We use [Perennial](https://github.com/mit-pdos/perennial/tree/4b18a8f4bb14e57a2eec31007f881afa45711f2e)
+to reason about the translated program. It supplies a model of Go
+operations and proof rules for calls, loops, memory and other effects.
+It builds on [Iris](https://github.com/leanprover-community/iris-lean),
+a logic that lets us specify which memory a function can read or change.
+Lean checks the proofs we write using those rules.
+
+## Why translate the Go?
+
+In [the arithmetic model](../lean/Field.lean), we can multiply two
+natural numbers and split the result into words. In Go, we have to
+choose the order of the instructions, save intermediate values and
+propagate carries ourselves. Suppose we left out the first update to
+`hi` below. The mathematical identity would still hold in the model.
+The Go function would give the wrong answer whenever that addition
+carried.
+
+```go
+func mac(a, b, t, c uint64) (uint64, uint64) {
+	hi, lo := bits.Mul64(a, b)
+	lo, k := bits.Add64(lo, t, 0)
+	hi, _ = bits.Add64(hi, 0, k)
+	lo, k = bits.Add64(lo, c, 0)
+	hi, _ = bits.Add64(hi, 0, k)
+	return hi, lo
+}
+```
+
+Try $a=2^{64}-1$, $b=1$, $t=1$ and $c=0$. The product fills the low
+word. Adding one wraps it to zero and sets the carry. The next line
+must put that one in the high word. The answer is `(1, 0)`.
+
+A test can check that example. The theorem we want covers **every**
+choice of the four 64-bit inputs, including the case where all four
+are maximal.
+
+$$
+\mathrm{lo} + 2^{64}\mathrm{hi} = ab + t + c.
+$$
+
+## What Goose generates
+
+Start at [`mac.impl` in the generated curve package](Code/github_com/roasbeef/libp521/internal/curve.lean#L2263).
+The first few lines introduce the four arguments. Look for `GoLoad`
+to see the reads of `a` and `b`, then `FuncResolve` for the call to
+`bits.Mul64`. The following `Fst` and `Snd` select the two return values.
+These steps make the evaluation order and assignments explicit.
+
+When following a call, it helps to know which files to read.
+
+| Where | Who writes it | What it contains |
+|---|---|---|
+| [Code](Code/) | `goose` with our [translation settings](Code/github_com/roasbeef/libp521/internal/curve.toml) | Go declarations and the selected function bodies expressed in GooseLang. |
+| [GeneratedProof](GeneratedProof/) | `proofgen` | Definitions and lemmas for working with Go types in proofs, such as [the fields of a curve point](GeneratedProof/github_com/roasbeef/libp521/internal/curve.lean). |
+| [Mac.lean](Mac.lean), [Product.lean](Product.lean), [FieldMul.lean](FieldMul.lean) | libp521 contributors | The specifications and proofs that connect those programs to the arithmetic. |
+
+## How to read a proof
+
+Open [`wp_mac`](Mac.lean#L43). The prefix `wp` stands for *weakest
+precondition*. We start with a result we want and prove that the
+assumptions the caller supplies suffice to establish it. Read the
+statement as a contract with three parts.
+
+1. The first `{{ ... }}` says the curve package has been initialized.
+2. The expression between the braces calls the translated `mac` on the
+   four input words.
+3. The second `{{ ... }}` names the returned words and states the
+   equation above. The `.toNat` conversions let us compare the result
+   using natural numbers, so a lost carry can't disappear behind
+   another 64-bit wraparound.
+
+Here are the first four lines of the proof.
+
+```lean
+  wp_start
+  wp_auto
+  wp_apply math.bits.Mul64.wp_proof
+  iterate 4 wp_apply wp_add64
+```
+
+`wp_start` opens the function body. `wp_auto` handles routine program
+steps. Each `wp_apply` uses a result about a callee. Count the four
+calls to `bits.Add64` in Go, then look at the last line above.
+The rest of the proof accounts for the carries. In particular,
+[`mac_bound`](../lean/Field.lean#L43) shows why Go can discard the
+carry out of the high word. Even the largest possible sum fits.
+
+$$
+(2^{64}-1)^2 + 2(2^{64}-1) = 2^{128}-1.
+$$
+
+## From one word to a field element
+
+P-521 uses nine 64-bit words per field element in this library.
+[Product.lean](Product.lean) uses `wp_mac` to account for one step
+of a multiplication row. [FieldMul.lean](FieldMul.lean) combines
+the rows and applies [the reduction proof](Reduce.lean). For inputs
+below $p=2^{521}-1$, the result decodes to their product modulo $p$.
+
+There’s another question once we start passing pointers. What happens
+to the inputs when we write the result? In [`wp_field_mulTo`](FieldMul.lean#L15),
+the caller supplies three separate arrays.
+
+```lean
+z ↦ old ∗ x ↦ array.mk 9 a ∗ y ↦ array.mk 9 b
+```
+
+Read `z ↦ old` as ownership of the array at `z` with its old contents.
+The `∗` separates the memory each assertion describes. After the call,
+the proof gives back the two input arrays unchanged and the product at
+`z`. This contract requires separate storage. It does not establish
+what happens if the caller passes the same pointer for `z` and `x`.
+
 This checkout tracks the [packed profile](../docs/wiki/specs/packed.md).
 For example, [PackedPoint.lean](PackedPoint.lean) proves what
 `curve.Pack` and `curve.Unpack` do to the first byte. Unpacking removes
@@ -7,33 +130,11 @@ only bit 527. If a reserved bit is set, the field decoder still sees it
 and rejects the input. [Verify.lean](Verify.lean) compares all 66 bytes
 of the reconstructed nonce, including parity.
 
-Take [`mac` in field.go](../internal/curve/field.go). It multiplies two
-64-bit words, adds an accumulator and a carry, and returns two words.
-How do we know we kept every bit?
-
-$$
-\mathrm{lo} + 2^{64}\mathrm{hi} = ab + t + c.
-$$
-
-The right side is ordinary integer arithmetic. Even if all four inputs
-are $2^{64}-1$, the result still fits in 128 bits. Here’s how we check
-that the Go code computes those two words.
-
-1. Find `mac` in the [Goose translation](Code/github_com/roasbeef/libp521/internal/curve.lean).
-   Goose turns the Go body into a program we can reason about in Lean.
-2. Open [Mac.lean](Mac.lean) at `wp_mac`. The first pair of braces states
-   the precondition, which includes package initialization. The last pair
-   specifies what the caller gets back. The proof applies Perennial’s rule
-   for `bits.Mul64`, accounts for the carries from `bits.Add64` and uses
-   [`mac_bound`](../lean/Field.lean) to rule out overflow.
-3. Follow the calculation up to [`wp_field_mul`](FieldMul.lean). Given
-   two nine-word inputs that each represent an integer below $p$, the
-   returned words decode to their product modulo $p = 2^{521}-1$.
-
 ## Replay the proofs
 
 From the libp521 root with Go, Git and [elan](https://github.com/leanprover/elan)
 installed, use a separate checkout of [Perennial](https://github.com/mit-pdos/perennial).
+
 ```sh
 git clone https://github.com/mit-pdos/perennial.git ../perennial-p521
 git -C ../perennial-p521 checkout --detach 4b18a8f4bb14e57a2eec31007f881afa45711f2e
@@ -54,7 +155,23 @@ Goose and proofgen, and compares their output byte for byte with
 handwritten proofs. [Audit.lean](Audit.lean) rejects dependencies on
 unapproved axioms, including `sorryAx`, for the results it lists.
 
+What if we drop that first carry update in Go? The regenerated
+`mac.impl` would differ from the checked-in copy, so the replay would
+stop at the comparison. Updating the translation would expose the
+changed program to `wp_mac`. The example above gives a counterexample
+to its postcondition, so we couldn't prove the same result for that
+program.
+
 ## How far does the proof go?
+
+Consider [the Schnorr challenge](Challenge.lean#L14). The theorem
+relates the scalar returned by Go to the [Lean specification](../lean/Spec.lean)
+for the nonce, public key and message in that order. Read the arguments
+above the first pair of braces. They include a contract for the expansion
+function and a rule for converting a slice to a 98-byte array. A proof
+can pass the axiom audit while still requiring those hypotheses. The
+[coverage table](../docs/wiki/verification/coverage.md) lists the
+premises for individual Go bodies.
 
 The MuSig2 combiner runs the signature parser after verification.
 [CachedSignature.lean](CachedSignature.lean) takes `PreparationSound` as
@@ -71,14 +188,15 @@ the private key parser accepts the recovered scalar. The separate
 [VCVio experiment](../lean-vcv/AdaptorPair.lean) explains why two
 valid responses with the same packed nonce reveal that scalar.
 
-The [coverage table](../docs/wiki/verification/coverage.md) distinguishes
-translated bodies, proved results and conditional results. For example,
-a proof can describe which bytes Go passes to SHAKE256 while assuming a
-contract for the hash function. Array equality, slice conversions and
-caller-provided I/O also appear as premises. The translator, Go semantics,
-compiler and timing behavior remain outside the scope of these checks.
+Replaying the translation catches a stale copy of the Go code. We
+still rely on the translator and Perennial’s model of Go. These proofs
+also leave the compiler, machine code and timing behavior outside their
+scope.
 
 See the [replay notes](../docs/wiki/verification/overview.md#replay)
-for tool versions and warnings. The [mathematical model](../lean/) and
-[security experiments](../lean-vcv/) answer separate questions about
-the equations and the assumptions behind the protocols.
+for tool versions and warnings. For a guided next step, follow [one field product](../docs/wiki/implementation/field.md)
+or try [Perennial’s Lean proof tutorial](https://github.com/mit-pdos/perennial/blob/4b18a8f4bb14e57a2eec31007f881afa45711f2e/docs/PERENNIAL_PROOF_TUTORIAL.md).
+The [proof catalog](../docs/wiki/verification/proof-catalog.md) covers
+the rest of the implementation. The [VCVio walkthrough](../docs/wiki/verification/vcvio.md)
+asks a different question. Given the protocol and its assumptions,
+how likely is a forgery?
