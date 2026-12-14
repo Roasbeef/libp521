@@ -107,10 +107,9 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
     (key : GoArray w8 66) (slot : roster[(sint.Z i).toNat]? = some key)
     (matchKey : Packed (Triple.accumulate (wideValue bs) 105) key true)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 98))
+    (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
-    (convert98 : SliceArraySpec (GF := GF) 98)
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
     [go.IsStrictlyComparable scalar.ty scalar] :
     {{ curveReady (GF := GF) ∗ isPkgInit pkg_id.sync.atomic ∗ g.keys' ↦*{dq} roster ∗ g.message' ↦* m }}
@@ -217,7 +216,7 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
     wp_auto
     wp_apply wp_hashScalar g.suite' sp (go!"musig/nonce" ++ go!"1") "musig/nonce1"
       _ [fs,ds',ks,ls,ps,g.message'] [fresh.arr,bs,pk.arr,g.list'.arr,g.pk'.arr,m]
-      (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) primitive convert98
+      (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) primitive convert66
       $$ [headers fb db kb lb pb msg] as %k1 ⟨headers,inputs,%h1⟩
     · iframe
       simp only [List.zip_cons_cons,List.zip_nil_left]
@@ -228,7 +227,7 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
     wp_auto
     wp_apply wp_hashScalar g.suite' sp (go!"musig/nonce" ++ go!"2") "musig/nonce2"
       _ [fs,ds',ks,ls,ps,g.message'] [fresh.arr,bs,pk.arr,g.list'.arr,g.pk'.arr,m]
-      (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) primitive convert98
+      (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) primitive convert66
       $$ [$headers inputs] as %k2 ⟨-,inputs,%h2⟩
     · simp only [List.zip_cons_cons,List.zip_nil_left] at *
       iexact inputs
@@ -244,7 +243,7 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
     wp_auto
     wp_apply wp_hashScalar g.suite' sp (go!"musig/pre/nonce" ++ go!"1") "musig/pre/nonce1"
       _ [fs,ds',ks,ls,ps] [fresh.arr,bs,pk.arr,g.list'.arr,g.pk'.arr]
-      (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) primitive convert98
+      (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) primitive convert66
       $$ [headers fb db kb lb pb] as %k1 ⟨headers,inputs,%h1⟩
     · iframe
       simp only [List.zip_cons_cons,List.zip_nil_left]
@@ -255,7 +254,7 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
     wp_auto
     wp_apply wp_hashScalar g.suite' sp (go!"musig/pre/nonce" ++ go!"2") "musig/pre/nonce2"
       _ [fs,ds',ks,ls,ps] [fresh.arr,bs,pk.arr,g.list'.arr,g.pk'.arr]
-      (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) primitive convert98
+      (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) primitive convert66
       $$ [$headers inputs] as %k2 ⟨-,inputs,%h2⟩
     · simp only [List.zip_cons_cons,List.zip_nil_left] at *
       iexact inputs
@@ -368,7 +367,7 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
         wp_method_call
         wp_auto
         wp_apply wp_session boundG ns pairs supplied (DFrac.own 1) assumptions.2.2 sp hid
-          primitive convert66 convert98 $$ [$rosterData $data] as %t %valid ⟨rosterData,-,%session⟩
+          primitive convert66 $$ [$rosterData $data] as %t %valid ⟨rosterData,-,%session⟩
       | wp_apply wp_bytes_to_string buf supplied (DFrac.own 1) $$ src as src
         iStructNamed group
         wp_apply wp_bytes_to_string g.message' m (DFrac.own 1) $$ original as original
@@ -383,7 +382,7 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
         wp_method_call
         wp_auto
         wp_apply wp_session g ns pairs m (DFrac.own 1) assumptions.2.2 sp hid
-          primitive convert66 convert98 $$ [$rosterData $original] as %t %valid ⟨rosterData,-,%session⟩
+          primitive convert66 $$ [$rosterData $original] as %t %valid ⟨rosterData,-,%session⟩
 
       -- Both branches now have a signing round for the supplied bytes.
       have lenEq : ns.len = g.keys'.len := by assumption

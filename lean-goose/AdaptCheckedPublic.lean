@@ -70,8 +70,8 @@ private theorem wp_completion_pub (l : Loc) (k : PublicKey) (dq : DFrac)
 theorem wp_public_adaptVerified (p sk pk t : Loc) (pre : PreSignature) (secret : PrivateKey)
     (pub adaptor : PublicKey) (dp ds dk dt : DFrac) (msg : GoSlice) (m : List w8)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98) (convert66 : SliceArraySpec (GF := GF) 66)
+      Spec.shake.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable internal.curve.field.ty internal.curve.field]
     [go.IsStrictlyComparable internal.curve.scalar.ty internal.curve.scalar]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
@@ -165,7 +165,7 @@ theorem wp_public_adaptVerified (p sk pk t : Loc) (pre : PreSignature) (secret :
           wp_apply wp_shakeProfile
           wp_apply wp_adaptVerified (internal.curve.Profile.mk (go!"SHAKE256")
             (functions crypto.sha3.SumSHAKE256 [])) Spec.shake _ _ pre.data'.arr _
-            hp (by omega) hs msg m rfl primitive convert98 convert66
+            hp (by omega) hs msg m rfl primitive convert66
             $$ [$curve $message] as %sig %ok ⟨message,%checked⟩
           ihave input : (completionRead p pre dp : IProp GF) $$ [data]
           · iunfold completionRead

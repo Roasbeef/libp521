@@ -95,8 +95,8 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
     (o : sessionOptions) (selected : selectedSession values = o) (m : List w8)
     (ks : List (GoArray w8 66)) (dq : DFrac) (size : c.keys'.len = c.group'.keys'.len)
     (sp : Spec.Profile) (hid : transcriptBytes c.group'.suite'.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) c.group'.suite'.expand' sp.expand (W64 98))
-    (convert66 : SliceArraySpec (GF := GF) 66) (convert98 : SliceArraySpec (GF := GF) 98)
+    (primitive : ExpansionSpec (GF := GF) c.group'.suite'.expand' sp.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66)
     (Pre : List w8 → Nat → Prop) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (start : List w8)
     (eof : GoInterface) (unexpected : GoInterfaceOk)
@@ -314,7 +314,7 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
     obtain ⟨pk,matched⟩ := valid
     obtain ⟨small,nz,lo,slot,eq⟩ := matched
     wp_apply wp_start_nonces groupVal c.index' _ _ early kl ks dq m small nz lo pk slot eq
-      sp hid primitive convert66 convert98 $$ [$curve $atomic $roster $boundMsg]
+      sp hid primitive convert66 $$ [$curve $atomic $roster $boundMsg]
       as %own %finish %ok ⟨roster,boundMsg,%out,callback⟩
     cases ok
     · wp_auto

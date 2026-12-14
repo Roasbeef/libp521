@@ -52,7 +52,7 @@ $$
 
 ## What Goose generates
 
-Start at [`mac.impl` in the generated curve package](Code/github_com/roasbeef/libp521/internal/curve.lean#L2263).
+Start at [`mac.impl` in the generated curve package](Code/github_com/roasbeef/libp521/internal/curve.lean#L2345).
 The first few lines introduce the four arguments. Look for `GoLoad`
 to see the reads of `a` and `b`, then `FuncResolve` for the call to
 `bits.Mul64`. The following `Fst` and `Snd` select the two return values.
@@ -130,6 +130,12 @@ only bit 527. If a reserved bit is set, the field decoder still sees it
 and rejects the input. [Verify.lean](Verify.lean) compares all 66 bytes
 of the reconstructed nonce, including parity.
 
+The very same width appears in [scalar reduction](Wide.lean). This time
+the first byte has eight bits of entropy. The proof follows all seven
+high bits through the five multiply-adds in [reduceWide](../internal/curve/expand.go).
+Masking those bits as if they were the spare bits of a point would
+change the answer.
+
 ## Replay the proofs
 
 From the libp521 root with Go, Git and [elan](https://github.com/leanprover/elan)
@@ -168,7 +174,7 @@ Consider [the Schnorr challenge](Challenge.lean#L14). The theorem
 relates the scalar returned by Go to the [Lean specification](../lean/Spec.lean)
 for the nonce, public key and message in that order. Read the arguments
 above the first pair of braces. They include a contract for the expansion
-function and a rule for converting a slice to a 98-byte array. A proof
+function and a rule for converting a slice to a 66-byte array. A proof
 can pass the axiom audit while still requiring those hypotheses. The
 [coverage table](../docs/wiki/verification/coverage.md) lists the
 premises for individual Go bodies.

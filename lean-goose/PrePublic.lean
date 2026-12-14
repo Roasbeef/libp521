@@ -84,8 +84,7 @@ theorem wp_public_preVerify (l t s : Loc) (tag ttag : w8) (pk tp pre : List w8)
     (dq tq : DFrac) (hp : pk.length = 66) (ht : tp.length = 66)
     (len : pre.length = 132) (msg : GoSlice) (m : List w8)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98)
+      Spec.shake.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable internal.curve.field.ty internal.curve.field] :
     {{ schnorrReady (GF := GF) ∗ publicInput l tag pk dq ∗ publicInput t ttag tp tq ∗
@@ -134,7 +133,7 @@ theorem wp_public_preVerify (l t s : Loc) (tag ttag : w8) (pk tp pre : List w8)
   wp_apply convert66 _ _ (DFrac.own 1) pl $$ encX as -
   wp_apply wp_shakeProfile
   wp_apply wp_preVerify (internal.curve.Profile.mk (go!"SHAKE256") (functions crypto.sha3.SumSHAKE256 []))
-    Spec.shake (packedSEC (tag :: pk)) (packedSEC (ttag :: tp)) pre pl tl len msg m rfl primitive convert98 convert66
+    Spec.shake (packedSEC (tag :: pk)) (packedSEC (ttag :: tp)) pre pl tl len msg m rfl primitive convert66
     $$ [$curve $message] as message
   rw [ite_eq_right (not_or.mpr ⟨nil,not_or.mpr ⟨mt missingX.mpr nilX,mt missingT.mpr nilT⟩⟩)]
   iapply HΦ
@@ -151,9 +150,7 @@ theorem wp_public_preSign (l t : Loc) (key : PrivateKey) (tag : w8) (tp : List w
     (count : fs.length = values.length)
     (expand66 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
       Spec.shake.expand (W64 66))
-    (expand98 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98) (convert66 : SliceArraySpec (GF := GF) 66)
+    (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable internal.curve.field.ty internal.curve.field]
     [go.IsStrictlyComparable internal.curve.scalar.ty internal.curve.scalar] :
     {{ schnorrReady (GF := GF) ∗ (if l = Loc.null then True else l ↦ key) ∗
@@ -272,7 +269,7 @@ theorem wp_public_preSign (l t : Loc) (key : PrivateKey) (tag : w8) (tp : List w
   wp_apply wp_shakeProfile
   wp_apply wp_preSign (internal.curve.Profile.mk (go!"SHAKE256")
     (functions crypto.sha3.SumSHAKE256 [])) Spec.shake key.key'.arr (selectedAux values).arr
-    (packedSEC (tag :: tp)) kl (by omega) tl msg m rfl expand66 expand98 convert98 convert66
+    (packedSEC (tag :: tp)) kl (by omega) tl msg m rfl expand66 convert66
     $$ [$curve $message] as %sig %ok ⟨message,%signed⟩
   cases ok <;> wp_auto
   · wp_apply errors.New.wp_proof _ as %e ⟨ptr,msg⟩

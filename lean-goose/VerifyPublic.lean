@@ -46,8 +46,7 @@ theorem wp_verify_nil_signature (l : Loc) (key : PublicKey) (msg : GoSlice)
 theorem wp_public_verify (l s : Loc) (tag : w8) (pk sig : List w8)
     (hp : pk.length = 66) (len : sig.length = 132) (msg : GoSlice) (m : List w8)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98)
+      Spec.shake.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable internal.curve.field.ty internal.curve.field]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
@@ -88,7 +87,7 @@ theorem wp_public_verify (l s : Loc) (tag : w8) (pk sig : List w8)
     wp_apply convert66 _ _ (DFrac.own 1) packedLen $$ encoded as encoded
     wp_apply wp_shakeProfile
     wp_apply wp_verify (internal.curve.Profile.mk (go!"SHAKE256") (functions crypto.sha3.SumSHAKE256 []))
-      Spec.shake (packedSEC (tag :: pk)) sig packedLen len msg m (by rfl) primitive convert98 convert66
+      Spec.shake (packedSEC (tag :: pk)) sig packedLen len msg m (by rfl) primitive convert66
       $$ [$curve $message] as message
     iapply HΦ
     iframe

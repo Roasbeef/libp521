@@ -20,9 +20,9 @@ variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.bip32.A
 -- seed length is recovered from slice ownership in both branches.
 theorem wp_master_trace (seed : GoSlice) (bs : List w8)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 162))
+      Spec.shake.expand (W64 130))
     (convert64 : SliceArraySpec (GF := GF) 64)
-    (convert98 : SliceArraySpec (GF := GF) 98)
+    (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
     {{ bip32Ready (GF := GF) ∗ seed ↦* bs }}
       (App (Val (@! NewMaster)) (Val #seed))
@@ -40,7 +40,7 @@ theorem wp_master_trace (seed : GoSlice) (bs : List w8)
     simpa [transcriptBytes] using size.1
   by_cases valid : 32 ≤ sint.Z seed.len ∧ sint.Z seed.len ≤ 64
   · have good : 32 ≤ (transcriptBytes bs).size ∧ (transcriptBytes bs).size ≤ 64 := by omega
-    wp_apply wp_newMaster seed bs valid.1 valid.2 primitive convert64 convert98
+    wp_apply wp_newMaster seed bs valid.1 valid.2 primitive convert64 convert66
       $$ [$ready $data] as %l %err ⟨data,%d,%chain,%wire,rest⟩
     iapply HΦ
     iframe

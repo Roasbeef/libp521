@@ -44,9 +44,7 @@ theorem wp_sign_public (l : Loc) (key : PrivateKey) (msg opts : GoSlice)
     (count : fs.length = values.length)
     (expand66 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
       Spec.shake.expand (W64 66))
-    (expand98 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98) (convert66 : SliceArraySpec (GF := GF) 66)
+    (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable internal.curve.field.ty internal.curve.field]
     [go.IsStrictlyComparable internal.curve.scalar.ty internal.curve.scalar]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
@@ -130,7 +128,7 @@ theorem wp_sign_public (l : Loc) (key : PrivateKey) (msg opts : GoSlice)
   wp_apply wp_shakeProfile
   wp_apply wp_profile_sign (internal.curve.Profile.mk (go!"SHAKE256")
     (functions crypto.sha3.SumSHAKE256 [])) Spec.shake key.key'.arr (selectedAux values).arr
-    kl (by omega) msg m rfl expand66 expand98 convert98 convert66
+    kl (by omega) msg m rfl expand66 convert66
     $$ [$curve $message] as %sig %ok ⟨message,%signed⟩
   cases ok <;> wp_auto
   · wp_apply errors.New.wp_proof _ as %e ⟨ptr,msg⟩

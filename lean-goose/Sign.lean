@@ -62,8 +62,7 @@ theorem wp_profile_sign (pr : github_com.roasbeef.libp521.internal.curve.Profile
     (msg : GoSlice) (m : List w8)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
     (expand66 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
-    (expand98 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98) (convert66 : SliceArraySpec (GF := GF) 66)
+    (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable scalar.ty scalar]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
     {{ curveReady (GF := GF) ∗ msg ↦* m }}
@@ -224,7 +223,7 @@ theorem wp_profile_sign (pr : github_com.roasbeef.libp521.internal.curve.Profile
   wp_method_call
   wp_auto
   wp_apply wp_hashScalar pr sp (go!"schnorr/nonce") "schnorr/nonce" _ [ds,ps,msg]
-    [zs,pk.arr,m] (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) expand98 convert98
+    [zs,pk.arr,m] (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) expand66 convert66
     $$ [headers dbs pbs message] as %k ⟨-,inputs,%hk⟩
   · iframe
     simp only [List.zip_cons_cons,List.zip_nil_left]
@@ -267,7 +266,7 @@ theorem wp_profile_sign (pr : github_com.roasbeef.libp521.internal.curve.Profile
   have ac : CanonicalScalar k := ⟨hk.1,by change Limbs.valOf k.arr < n; rw [knVal]; exact kn⟩
   wp_method_call
   wp_auto
-  wp_apply wp_challenge pr sp r.arr pk.arr rl pl msg m hid expand98 convert98
+  wp_apply wp_challenge pr sp r.arr pk.arr rl pl msg m hid expand66 convert66
     $$ [$message] as %e ⟨message,%he⟩
   have elt : decodeWords e < n := by rw [he.2]; exact Nat.mod_lt _ (by decide)
   wp_apply wp_scalar_mul e.arr d.arr he.1 canon.1 elt canon.2 as %ed %hed
@@ -286,7 +285,7 @@ theorem wp_profile_sign (pr : github_com.roasbeef.libp521.internal.curve.Profile
   ihave %sl := array_len _ _ _ _ $$ sig
   wp_method_call
   wp_auto
-  wp_apply wp_verify pr sp pk.arr sig.arr pl (by omega) msg m hid expand98 convert98 convert66
+  wp_apply wp_verify pr sp pk.arr sig.arr pl (by omega) msg m hid expand66 convert66
     $$ [$ready $message] as message
   have prod : decodeWords ed = decodeWords e * decodeWords d % n := hed.2
   have total : decodeWords (array.mk 9 z) = (decodeWords k + decodeWords ed) % n := sum.2

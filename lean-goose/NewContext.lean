@@ -147,11 +147,10 @@ theorem wp_newContext (p : Loc) (key : Option PrivateKey) (sort : Bool) (opts : 
     (bound : inputs.length ≤ 2^62)
     (expand64 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
       Spec.shake.expand (W64 64))
-    (expand98 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 98))
+    (expand66 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
+      Spec.shake.expand (W64 66))
     (convert64 : SliceArraySpec (GF := GF) 64)
-    (convert66 : SliceArraySpec (GF := GF) 66)
-    (convert98 : SliceArraySpec (GF := GF) 98) :
+    (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ musigReady (GF := GF) ∗ keysReady ∗
       isPkgInit (PROP := IProp GF) pkg_id.slices ∗ isPkgInit (PROP := IProp GF) pkg_id.bytes ∗
       contextKey p key ∗ opts ↦*{dq} fs ∗ ([∗list] pair ∈ fs.zip values, setsKeys pair.1 pair.2) ∗
@@ -476,7 +475,7 @@ theorem wp_newContext (p : Loc) (key : Option PrivateKey) (sort : Bool) (opts : 
     iexact init
   wp_apply wp_shakeProfile
   wp_apply wp_group (internal.curve.Profile.mk (go!"SHAKE256") (functions crypto.sha3.SumSHAKE256 []))
-    Spec.shake keys slice.nil sorted [] valid rfl expand64 expand98 convert64 convert66 convert98
+    Spec.shake keys slice.nil sorted [] valid rfl expand64 expand66 convert64 convert66
     $$ [dest] as %g %ok ⟨dest,-,groupRes⟩
   · iframe
     iapply ownSlice_nil

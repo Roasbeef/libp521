@@ -29,10 +29,9 @@ theorem wp_private_step (l : Loc) (i : w32) (bs : List w8) (len : bs.length = 66
     (normal : i.toNat < 2^31 → (wideValue bs < n ∧ wideValue bs ≠ 0) ∧
       (Triple.accumulate (wideValue bs) 105).z ≠ 0)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      shake.expand (W64 162))
+      shake.expand (W64 130))
     (convert64 : SliceArraySpec (GF := GF) 64)
-    (convert66 : SliceArraySpec (GF := GF) 66)
-    (convert98 : SliceArraySpec (GF := GF) 98) :
+    (convert66 : SliceArraySpec (GF := GF) 66) :
     let parent := ExtendedKey.mk (array.mk 67 (W8 0 :: bs)) cc
     let trace := Triple.privateTrace shake (transcriptBytes bs) (transcriptBytes cc.arr) i.toNat
     {{ bip32Ready (GF := GF) ∗ l ↦ parent }}
@@ -55,7 +54,7 @@ theorem wp_private_step (l : Loc) (i : w32) (bs : List w8) (len : bs.length = 66
     exact (zero_wire (array.mk 66 (List.replicate 66 (W8 0)))).mpr rfl
   by_cases hi : 2^31 ≤ i.toNat
   · wp_apply wp_derive_hardened l i hi (W8 0) rfl bs len nz cc width primitive
-      convert64 convert66 convert98 $$ [$ready $node] as %r %err ⟨node,%t,%chain,%wire,res⟩
+      convert64 convert66 $$ [$ready $node] as %r %err ⟨node,%t,%chain,%wire,res⟩
     iapply HΦ
     iframe
     iexists chain
@@ -65,7 +64,7 @@ theorem wp_private_step (l : Loc) (i : w32) (bs : List w8) (len : bs.length = 66
     iexact res
   have lo := Nat.lt_of_not_ge hi
   wp_apply wp_derive_normal l i lo (W8 0) bs len nz cc width primitive
-    convert64 convert66 convert98 $$ [$ready $node] as %r %err ⟨node,%pk,%ok,%input,rest⟩
+    convert64 convert66 $$ [$ready $node] as %r %err ⟨node,%pk,%ok,%input,rest⟩
   obtain ⟨valid,finite⟩ := normal lo
   obtain ⟨success,path⟩ := normal_input bs i.toNat lo pk ok input valid finite
   rw [success,ite_eq_left rfl]
@@ -81,10 +80,9 @@ theorem wp_private_step (l : Loc) (i : w32) (bs : List w8) (len : bs.length = 66
 theorem wp_public_step (l : Loc) (i : w32) (tag : w8) (pub : tag ≠ W8 0)
     (bs : List w8) (len : bs.length = 66) (cc : GoArray w8 64) (width : cc.arr.length = 64)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      shake.expand (W64 162))
+      shake.expand (W64 130))
     (convert64 : SliceArraySpec (GF := GF) 64)
-    (convert66 : SliceArraySpec (GF := GF) 66)
-    (convert98 : SliceArraySpec (GF := GF) 98) :
+    (convert66 : SliceArraySpec (GF := GF) 66) :
     let parent := ExtendedKey.mk (array.mk 67 (tag :: bs)) cc
     let trace := Triple.publicTrace shake (UInt8.ofBitVec tag) (transcriptBytes bs)
       (transcriptBytes cc.arr) i.toNat
@@ -107,7 +105,7 @@ theorem wp_public_step (l : Loc) (i : w32) (tag : w8) (pub : tag ≠ W8 0)
     exact nonzero rfl
   by_cases lo : i.toNat < 2^31
   · wp_apply wp_derive_normal l i lo tag bs len nz cc width primitive
-      convert64 convert66 convert98 $$ [$ready $node] as %r %err ⟨node,%pk,%ok,%input,rest⟩
+      convert64 convert66 $$ [$ready $node] as %r %err ⟨node,%pk,%ok,%input,rest⟩
     obtain ⟨success,bytes⟩ := public_parent_input tag bs pk ok pub input
     rw [success,ite_eq_left rfl]
     icases rest with ⟨%t,%chain,%wire,res⟩

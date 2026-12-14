@@ -124,10 +124,9 @@ theorem wp_derive_normal (l : Loc) (i : w32) (lo : i.toNat < 2^31)
     (nz : array.mk 67 (tag :: bs) ≠ zero_val (GoArray w8 67))
     (cc : GoArray w8 64) (width : cc.arr.length = 64)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 162))
+      Spec.shake.expand (W64 130))
     (convert64 : SliceArraySpec (GF := GF) 64)
-    (convert66 : SliceArraySpec (GF := GF) 66)
-    (convert98 : SliceArraySpec (GF := GF) 98) :
+    (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ bip32Ready (GF := GF) ∗ l ↦ ExtendedKey.mk (array.mk 67 (tag :: bs)) cc }}
       (App (Val (l @!! go.GoType.PointerType ExtendedKey.ty @!! go!"Derive")) (Val #i))
     {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
@@ -221,7 +220,7 @@ theorem wp_derive_normal (l : Loc) (i : w32) (lo : i.toNat < 2^31)
   wp_apply wp_split (Profile.mk (go!"SHAKE256") (functions crypto.sha3.SumSHAKE256 []))
     Spec.shake (go!"hd/normal") "hd/normal" _ [cs,ps,idx]
     [cc.arr,packedSEC pk.arr,(u32Le i).reverse] (DFrac.own 1) (DFrac.own 1)
-    rfl rfl rfl primitive convert64 convert98 $$ [headers code data index] as %t %next ⟨-,inputs,%result⟩
+    rfl rfl rfl primitive convert64 convert66 $$ [headers code data index] as %t %next ⟨-,inputs,%result⟩
   · iframe
     simp only [List.zip_cons_cons,List.zip_nil_left]
     iframe
@@ -402,10 +401,9 @@ theorem wp_derive_hardened (l : Loc) (i : w32) (hi : 2^31 ≤ i.toNat)
     (nz : array.mk 67 (tag :: bs) ≠ zero_val (GoArray w8 67))
     (cc : GoArray w8 64) (width : cc.arr.length = 64)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 162))
+      Spec.shake.expand (W64 130))
     (convert64 : SliceArraySpec (GF := GF) 64)
-    (convert66 : SliceArraySpec (GF := GF) 66)
-    (convert98 : SliceArraySpec (GF := GF) 98) :
+    (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ bip32Ready (GF := GF) ∗ l ↦ ExtendedKey.mk (array.mk 67 (tag :: bs)) cc }}
       (App (Val (l @!! go.GoType.PointerType ExtendedKey.ty @!! go!"Derive")) (Val #i))
     {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
@@ -469,7 +467,7 @@ theorem wp_derive_hardened (l : Loc) (i : w32) (hi : 2^31 ≤ i.toNat)
   wp_apply wp_split (Profile.mk (go!"SHAKE256") (functions crypto.sha3.SumSHAKE256 []))
     Spec.shake (go!"hd/hardened") "hd/hardened" _ [cs,ps,idx]
     [cc.arr,bs,(u32Le i).reverse] (DFrac.own 1) (DFrac.own 1)
-    rfl rfl rfl primitive convert64 convert98 $$ [headers code data index] as %t %next ⟨-,inputs,%result⟩
+    rfl rfl rfl primitive convert64 convert66 $$ [headers code data index] as %t %next ⟨-,inputs,%result⟩
   · iframe
     simp only [List.zip_cons_cons,List.zip_nil_left]
     iframe

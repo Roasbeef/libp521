@@ -81,8 +81,8 @@ theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
     (m : List w8) (dq : DFrac)
     (width : ∀ pair ∈ xs, pair.First'.arr.length = 66 ∧ pair.Second'.arr.length = 66)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 98))
-    (convert66 : SliceArraySpec (GF := GF) 66) (convert98 : SliceArraySpec (GF := GF) 98) :
+    (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
        ns ↦*{dq} xs ∗ g.message' ↦* m }}
       (App (Val (g @!! SigningGroup.ty @!! go!"session")) (Val #ns))
@@ -245,7 +245,7 @@ theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
   wp_auto
   wp_apply wp_hashScalar g.suite' sp (go!"musig/binding") "musig/binding"
     _ [aslice,cslice,ps,g.message'] [A.arr,C.arr,g.pk'.arr,m]
-    (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) primitive convert98
+    (DFrac.own 1) (DFrac.own 1) rfl hid (by decide) primitive convert66
     $$ [headers ab cb pb msg] as %b ⟨-,inputs,%hb⟩
   · iframe
     simp only [List.zip_cons_cons,List.zip_nil_left]
@@ -309,7 +309,7 @@ theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
     have size := congrArg Array.size enc
     simpa [pack,be] using size
   wp_apply wp_challenge g.suite' sp r.arr g.pk'.arr rsize
-    (by omega) g.message' m hid primitive convert98 $$ [$msg] as %e ⟨msg,%he⟩
+    (by omega) g.message' m hid primitive convert66 $$ [$msg] as %e ⟨msg,%he⟩
   iapply HΦ
   iframe
   ipureintro

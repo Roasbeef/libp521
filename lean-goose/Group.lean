@@ -75,10 +75,9 @@ theorem wp_group (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp :
     (ks : List RosterKey) (msg : List w8) (width : ∀ k ∈ ks, k.arr.length = 66)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
     (expand64 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 64))
-    (expand98 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 98))
+    (expand66 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
     (convert64 : SliceArraySpec (GF := GF) 64)
-    (convert66 : SliceArraySpec (GF := GF) 66)
-    (convert98 : SliceArraySpec (GF := GF) 98) :
+    (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
       keys ↦* ks ∗ message ↦* msg }}
       (App (App (Val (pr @!! Profile.ty @!! go!"Group")) (Val #keys)) (Val #message))
@@ -296,7 +295,7 @@ theorem wp_group (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp :
       wp_auto
       wp_apply wp_hashScalar pr sp (go!"musig/weight") "musig/weight" _
         [ls,ks'] [bs,k.arr] (DFrac.own 1) (DFrac.own 1) rfl hid (by decide)
-        expand98 convert98 $$ [hdrs lb kb] as %h ⟨-,inputs,%hv⟩
+        expand66 convert66 $$ [hdrs lb kb] as %h ⟨-,inputs,%hv⟩
       · iframe
         simp only [List.zip_cons_cons,List.zip_nil_left]
         iframe

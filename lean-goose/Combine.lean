@@ -106,8 +106,8 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
     (kw : ∀ k ∈ keys, k.arr.length = 66) (sw : ∀ x ∈ shares, x.arr.length = 66)
     (weights : ∀ w ∈ ws, CanonicalScalar w) (count : ws.length = keys.length)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 98))
-    (convert66 : SliceArraySpec (GF := GF) 66) (convert98 : SliceArraySpec (GF := GF) 98)
+    (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
     (rosterDQ : DFrac := dq) :
     {{ curveReady (GF := GF) ∗ g.keys' ↦*{rosterDQ} keys ∗ g.weights' ↦*{rosterDQ} ws ∗
@@ -125,7 +125,7 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
   wp_auto
   wp_method_call
   wp_auto
-  wp_apply wp_session g pairs ns m dq width sp hid primitive convert66 convert98
+  wp_apply wp_session g pairs ns m dq width sp hid primitive convert66
     $$ [$nonceData $msg] as %t %valid ⟨nonceData,msg,%session⟩
   ihave %ks := ownSlice_len _ _ _ $$ roster
   ihave %ps := ownSlice_len _ _ _ $$ nonceData
@@ -290,7 +290,7 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
   wp_method_call
   wp_auto
   wp_apply wp_verify g.suite' sp g.pk'.arr sig.arr (by omega) (by omega)
-    g.message' m hid primitive convert98 convert66 $$ [$ready $msg] as msg
+    g.message' m hid primitive convert66 $$ [$ready $msg] as msg
   have wire : transcriptBytes sig.arr = transcriptBytes t.r'.arr ++ be 66 (sharesTotal shares) := by
     rw [← total]
     exact hsig
