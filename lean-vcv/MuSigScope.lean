@@ -1,7 +1,7 @@
 import MuSigForgery
 
 /-!
-The verifier sees only the x-only aggregate key. Two different lists
+The verifier sees only the packed aggregate key. Two different lists
 of signers could produce that key. The freshness rules disagree only
 when a successful Finish on the other list used the target message.
 -/
@@ -65,7 +65,7 @@ def observe (sp : Profile) (nonce : NonceAlgorithm) (adv : Opponent sp) (steps :
     ProbComp (View sp) := do
   let x ← setup sp adv
   let d := x.1.val.val
-  (fun history => View.mk (compressed d) x.2 history) <$>
+  (fun history => View.mk (pack (base d)) x.2 history) <$>
     transcript nonce sp d x.2.act steps [] ⟨∅,[],[]⟩
 
 def View.wins {sp : Profile} (v : View sp) (scope : Scope) : Prop :=

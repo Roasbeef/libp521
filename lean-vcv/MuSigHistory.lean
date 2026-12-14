@@ -58,7 +58,7 @@ private theorem passed {p : Prop} [Decidable p] {u : Unit}
 
 private theorem checked_share (sp : Profile) (d : Nat) (t : Secrets) (m : Bytes)
     (pairs : List Bytes) (z : Bytes) (ok : share sp t d m pairs = some z) :
-    (publicPart t).Checked sp (compressed d) m pairs z := by
+    (publicPart t).Checked sp (pack (base d)) m pairs z := by
   unfold share at ok
   obtain ⟨_,msg,rest⟩ := Option.bind_eq_some_iff.mp ok
   obtain ⟨_,slot,rest⟩ := Option.bind_eq_some_iff.mp rest
@@ -97,7 +97,7 @@ private theorem nonce_origin (nonce : NonceAlgorithm) (game : nonce = run ∨ no
 private theorem check_step (nonce : NonceAlgorithm) (game : nonce = run ∨ nonce = fresh)
     (sp : Profile) (d : Nat) (cmd : Command) (st : State) (z : Reply × State)
     (mem : z ∈ support (step nonce sp d cmd st)) :
-    Allowed sp (compressed d) (publicHandles st) cmd z.1 ∧
+    Allowed sp (pack (base d)) (publicHandles st) cmd z.1 ∧
       updateHandles (publicHandles st) cmd z.1 = publicHandles z.2 := by
   cases cmd with
   | probe mode j fields =>
@@ -140,9 +140,9 @@ private theorem check_step (nonce : NonceAlgorithm) (game : nonce = run ∨ nonc
 
 private theorem next_handle (nonce : NonceAlgorithm) (game : nonce = run ∨ nonce = fresh)
     (sp : Profile) (d : Nat) (a : Strategy) (past : List Reply) (st : State)
-    (valid : Authorized sp (compressed d) a past) (same : handles a past = publicHandles st)
+    (valid : Authorized sp (pack (base d)) a past) (same : handles a past = publicHandles st)
     (r : Reply) (next : State) (mem : (r,next) ∈ support (step nonce sp d (a past) st)) :
-    Authorized sp (compressed d) a (r :: past) ∧ handles a (r :: past) = publicHandles next := by
+    Authorized sp (pack (base d)) a (r :: past) ∧ handles a (r :: past) = publicHandles next := by
   obtain ⟨ok,update⟩ := check_step nonce game sp d _ _ _ mem
   rw [Authorized,handles,same]
   exact ⟨⟨valid,ok⟩,update⟩
@@ -153,11 +153,11 @@ theorem play_handles (nonce : NonceAlgorithm) (game : nonce = run ∨ nonce = fr
     (sp : Profile) (d : Nat) (a : Strategy) (steps : Nat) (tape : List Seed)
     (z : List Reply × State)
     (mem : z ∈ support (play nonce sp d a steps [] ⟨∅,tape,[]⟩)) :
-    Authorized sp (compressed d) a z.1 ∧
+    Authorized sp (pack (base d)) a z.1 ∧
     handles a z.1 = z.2.handles.map (Option.map fun t => ⟨t.group,t.position,t.message,t.pair⟩) := by
-  suffices ∀ past st, Authorized sp (compressed d) a past → handles a past = publicHandles st →
+  suffices ∀ past st, Authorized sp (pack (base d)) a past → handles a past = publicHandles st →
       z ∈ support (play nonce sp d a steps past st) →
-      Authorized sp (compressed d) a z.1 ∧ handles a z.1 = publicHandles z.2 from
+      Authorized sp (pack (base d)) a z.1 ∧ handles a z.1 = publicHandles z.2 from
     this [] ⟨∅,tape,[]⟩ trivial rfl mem
   clear mem
   induction steps with
@@ -176,10 +176,10 @@ theorem play_handles (nonce : NonceAlgorithm) (game : nonce = run ∨ nonce = fr
 theorem transcript_authorized (nonce : NonceAlgorithm) (game : nonce = run ∨ nonce = fresh)
     (sp : Profile) (d : Nat) (a : Strategy) (steps : Nat) (history : List Reply)
     (mem : history ∈ support (transcript nonce sp d a steps [] ⟨∅,[],[]⟩)) :
-    Authorized sp (compressed d) a history := by
-  suffices ∀ past st, Authorized sp (compressed d) a past → handles a past = publicHandles st →
+    Authorized sp (pack (base d)) a history := by
+  suffices ∀ past st, Authorized sp (pack (base d)) a past → handles a past = publicHandles st →
       history ∈ support (transcript nonce sp d a steps past st) →
-      Authorized sp (compressed d) a history from
+      Authorized sp (pack (base d)) a history from
     this [] ⟨∅,[],[]⟩ trivial rfl mem
   clear mem
   induction steps with
@@ -325,7 +325,7 @@ def readShare (sp : Profile) (a : Strategy) (past : List Reply) (z : Bytes) :
   let r ← prepare sp t.group m pairs
   return ⟨t.group,r,t.slot,z⟩
 
-/-- The draft's checked share and its signed group equation refer to
+/-- The draft's checked share and its group equation refer to
     the same handle, the same issued bytes and the same roster slot. -/
 theorem Authorized.equation {sp : Profile} {pk : Bytes} {a : Strategy}
     {later past : List Reply} {z : Bytes}
@@ -334,8 +334,8 @@ theorem Authorized.equation {sp : Profile} {pk : Bytes} {a : Strategy}
       readShare sp a past z = some row ∧ row.group = t.group ∧ row.slot = t.slot ∧
       row.raw = z ∧ prepare sp t.group m pairs = some row.round ∧
       unpack pk = some (affinePoint p) ∧
-      unpack (t.pair.extract 0 67) = some (affinePoint u) ∧
-      unpack (t.pair.extract 67 134) = some (affinePoint v) ∧
+      unpack (t.pair.extract 0 66) = some (affinePoint u) ∧
+      unpack (t.pair.extract 66 132) = some (affinePoint v) ∧
       row.accepts p u v ∧
       row.value • generator = u + row.binding • v + row.coefficient • p := by
   obtain ⟨h,m,pairs,t,cmd,live,pending,check⟩ := ok.share
@@ -349,9 +349,9 @@ theorem Authorized.equation {sp : Profile} {pk : Bytes} {a : Strategy}
 theorem session_checked (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Bytes)
     (bound : Option Bytes) (m pair z : Bytes) (pairs shares : List Bytes) (sig : Bytes)
     (trace : Triple.sessionTrace sp g i sk fresh bound m pair z pairs shares sig) :
-    (Issued.mk g i bound pair).Checked sp (compressed (num sk)) m pairs z := by
+    (Issued.mk g i bound pair).Checked sp (pack (base (num sk))) m pairs z := by
   obtain ⟨_,⟨t,started,_,signed⟩,_⟩ := Triple.session_exact _ _ _ _ _ _ _ _ _ _ _ _ trace
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,init,_⟩ := trace
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,init,_⟩ := trace
   rw [Triple.start_exact _ _ _ _ _ _ _ _ _ init,Option.map_some] at started
   obtain rfl := Option.some.inj started.symm
   exact checked_share sp (num sk) _ m pairs z (congrArg Prod.snd signed)
@@ -374,10 +374,10 @@ theorem session_authorized (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Byt
     (bound : Option Bytes) (m pair z : Bytes) (pairs shares : List Bytes) (sig : Bytes)
     (trace : Triple.sessionTrace sp g i sk fresh bound m pair z pairs shares sig)
     (a : Strategy) (past : List Reply) (h : Nat) (next : h = (handles a past).length)
-    (valid : Authorized sp (compressed (num sk)) a past)
+    (valid : Authorized sp (pack (base (num sk))) a past)
     (beginCmd : a past = .begin g i bound)
     (finishCmd : a (.began h pair :: past) = .finish h m pairs) :
-    Authorized sp (compressed (num sk)) a (.finished z :: .began h pair :: past) ∧
+    Authorized sp (pack (base (num sk))) a (.finished z :: .began h pair :: past) ∧
     handles a (.finished z :: .began h pair :: past) = handles a past ++ [none] := by
   have ok := session_checked _ _ _ _ _ _ _ _ _ _ _ _ trace
   rw [Authorized,Authorized,handles,handles,finishCmd,beginCmd,updateHandles,updateHandles]

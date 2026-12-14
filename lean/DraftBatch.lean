@@ -14,13 +14,13 @@ set_option maxRecDepth 6000
 noncomputable def draftRow (row : RawRow) : Equation :=
   ⟨affinePoint (value row.key),affinePoint (value row.nonce),row.response,row.challenge⟩
 
-private theorem lift_even (bs : Bytes) (width : bs.size = 66) (ok : liftable bs) :
-    liftX bs 0 = some (affinePoint (value (evenTriple bs))) := by
+private theorem lift_packed (bs : Bytes) (width : bs.size = 66) (ok : liftable bs) :
+    unpack bs = some (affinePoint (value (packedTriple bs))) := by
   obtain ⟨q,h⟩ := (liftable_iff bs).mp ok
-  rw [value_eq _ _ (even_represents _ _ h)]
+  rw [value_eq _ _ (packed_represents _ _ h)]
   obtain ⟨x,y,g,rfl,hx,hy⟩ := h
-  rw [← hy]
-  exact liftX_recovers bs x y g width hx
+  rw [← packed_bytes width hx hy]
+  exact unpack_pack x y g
 
 theorem draft_prepare (sp : Profile) (pk m r s : Bytes)
     (width : pk.size = 66) (hr : r.size = 66) (hs : s.size = 66) :
@@ -30,21 +30,20 @@ theorem draft_prepare (sp : Profile) (pk m r s : Bytes)
   have right : (r ++ s).extract 66 132 = s := by
     rw [show 132 = r.size+s.size by omega,← hr,Array.extract_append_right]
     simp
-  have valid (bs : Bytes) (a : J) (h : liftX bs 0 = some a) : liftable bs := by
-    obtain ⟨_,x,y,g,hx,even,_⟩ := liftX_sound bs 0 a h
-    exact (liftable_iff bs).mpr ⟨.some _ _ g,x,y,g,rfl,hx,even⟩
+  have valid (bs : Bytes) (a : J) (h : unpack bs = some a) : liftable bs := by
+    exact (liftable_iff bs).mpr (packed_of_unpack _ _ h)
   unfold prepare
   by_cases good : num s < n ∧ liftable pk ∧ liftable r
   · rw [ite_eq_left good]
     simp only [equation,fields,left,right,guard_true,pure_bind,
-      lift_even pk width good.2.1,lift_even r hr good.2.2,good.1]
+      lift_packed pk width good.2.1,lift_packed r hr good.2.2,good.1]
     rfl
   rw [ite_eq_right good]
   simp only [equation,fields,left,right,guard_true,pure_bind]
-  cases a : liftX pk 0 with
+  cases a : unpack pk with
   | none => rfl
   | some key =>
-    cases b : liftX r 0 with
+    cases b : unpack r with
     | none => rfl
     | some nonce =>
       have bad : ¬num s < n := fun h => good ⟨h,valid _ _ a,valid _ _ b⟩

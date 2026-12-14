@@ -1,4 +1,5 @@
 import HDPoint
+import PackedBytes
 
 namespace P521.Spec
 open Triple
@@ -49,8 +50,8 @@ theorem hardened_child (sp : Profile) (bs cc t chain : Bytes) (i : Nat)
 theorem normal_child (sp : Profile) (d : Nat) (cc pk t chain : Bytes) (i : Nat)
     (small : d < n) (nz : d ≠ 0) (normal : i < 2^31)
     (parent : compressedBytes (accumulate d 105) = some pk)
-    (wire : t = be 66 (split sp "hd/normal" [cc,pk,be 4 i]).1)
-    (tail : chain = (split sp "hd/normal" [cc,pk,be 4 i]).2) :
+    (wire : t = be 66 (split sp "hd/normal" [cc,packSEC pk,be 4 i]).1)
+    (tail : chain = (split sp "hd/normal" [cc,packSEC pk,be 4 i]).2) :
     let q := accumulate d 105
     let u := num (be 66 (q.x*q.z^(p-2)%p))
     let bit := q.y*q.z^(p-2)%p%2
@@ -61,9 +62,9 @@ theorem normal_child (sp : Profile) (d : Nat) (cc pk t chain : Bytes) (i : Nat)
     let scalar := (d+num t)%n
     (u < p ∧ bit ≤ 1 ∧ root*root%p = rhs) ∧
     (pub,chain) = (compressedBytes (accumulate scalar 105),
-      (split sp "hd/normal" [cc,pk,be 4 i]).2) ∧
+      (split sp "hd/normal" [cc,packSEC pk,be 4 i]).2) ∧
     (pub = none ↔ be 66 scalar = Array.replicate 66 (0 : UInt8)) ∧
-    (pk = compressed d → child sp (d,cc) i = (scalar,chain)) ∧
+    (packSEC pk = pack (base d) → child sp (d,cc) i = (scalar,chain)) ∧
     pk = #[UInt8.ofNat (2+bit)] ++ be 66 (q.x*q.z^(p-2)%p) := by
   intro q u bit rhs root a pub scalar
   obtain ⟨eq,lt⟩ := split_tweak _ _ _ _ wire

@@ -12,7 +12,7 @@ noncomputable section
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 6000
 
-def verifyBody {tail : Nat} (pk : XOnly) (m : Msg) (sig : Bytes) :
+def verifyBody {tail : Nat} (pk : PackedPoint) (m : Msg) (sig : Bytes) :
     OracleComp (Frontend tail) Bool :=
   match unpack sig with
   | some (some r,z) => do
@@ -20,7 +20,7 @@ def verifyBody {tail : Nat} (pk : XOnly) (m : Msg) (sig : Bytes) :
     return rSigma.verify (point pk) (some r) (reducedChallenge e) z
   | _ => pure false
 
-theorem verifyBody_wire (id : String) (pk : XOnly) {tail : Nat} (stream : Bytes → Raw tail)
+theorem verifyBody_wire (id : String) (pk : PackedPoint) {tail : Nat} (stream : Bytes → Raw tail)
     (m : Msg) (sig : Bytes) :
     simulateQ (fixedWorld id pk stream) (verifyBody pk m sig) =
       pure (verify (profile id stream) pk.val m.val sig) := by
@@ -54,17 +54,17 @@ theorem verifyBody_wire (id : String) (pk : XOnly) {tail : Nat} (stream : Bytes 
       simp only [simulateQ_bind,simulateQ_pure,askCell,HasQuery.query,simulateQ_spec_query,fixedWorld,
         pure_bind,scalar,← wire_valid,wire]
 
-def frontendGame (id : String) (pk : XOnly) (tail : Nat) (d : Scalar)
+def frontendGame (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
     (a : WireAdversary tail) : OracleComp (Frontend tail) (Bool × DynamicLog) := do
   let ((m,sig),s) ← (simulateQ (handleLogged id tail d pk) (a pk)).run (State.empty tail)
   let ok ← verifyBody pk m sig
   return (decide (m ∉ s.seen) && ok,⟨s.auxLog,s.rawLog⟩)
 
-def byteGame (id : String) (pk : XOnly) (tail : Nat) (d : Scalar)
+def byteGame (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
     (a : WireAdversary tail) : OracleComp (PrefixWorld tail) (Bool × DynamicLog) :=
   simulateQ (compilePrefix id pk tail) (frontendGame id pk tail d a)
 
-theorem byteGame_raw (id : String) (pk : XOnly) (tail : Nat) (d : Scalar)
+theorem byteGame_raw (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
     (a : WireAdversary tail) :
     simulateQ TwoRoleOracle.rawBare (byteGame id pk tail d a) =
       simulateQ (singleFrontend id pk tail) (frontendGame id pk tail d a) :=

@@ -47,7 +47,7 @@ def view (id : String) (tail : Nat) : QueryImpl World (OracleComp (Source tail))
   | .inr (m,some k,some r) => ask id tail (m,k,r)
   | .inr _ => pure (0 : Scalar)
 
-theorem signing_read (sp : Profile) (tail : Nat) (m : Bytes) (k r : XOnly) :
+theorem signing_read (sp : Profile) (tail : Nat) (m : Bytes) (k r : PackedPoint) :
     simulateQ (view sp.id tail) (read sp k.val m r.val) = ask sp.id tail (m,k,r) := by
   simp [read,SchnorrAdapter.decode_ok,view]
 
@@ -187,10 +187,10 @@ def sessions (nonce : NonceSource) (sp : Profile) (d : Nat) (a : Peer sp tail σ
     sessions nonce sp d a steps ((cmd,r) :: log) mem' next
 
 def submit (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
-    (a : Peer sp tail σ) (steps : Nat) : ByteProgram tail sp (compressed d.val.val) := do
+    (a : Peer sp tail σ) (steps : Nat) : ByteProgram tail sp (pack (base d.val.val)) := do
   let (log,mem) ← sessions nonce sp d.val.val a steps [] a.initial ⟨∅,[],[]⟩
   let out ← a.output log mem
-  return parse sp (compressed d.val.val) scope log out
+  return parse sp (pack (base d.val.val)) scope log out
 
 private theorem sessions_cost (nonce : NonceSource) (sp : Profile) (d : Nat) (a : Peer sp tail σ)
     (steps q : Nat) (cost : ∀ log mem, (a.act log mem).IsQueryBoundP (charge sp.id tail) q)
@@ -220,7 +220,7 @@ theorem submit_cost (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scop
     sessions and the peer's final output. Both belong to one run. -/
 def historyOf (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
     (a : Peer sp tail σ) (steps : Nat) (x : Trace) : Prop :=
-  ∃ past memory, ∃ c : Candidate sp (compressed d.val.val), ∃ s t next last e,
+  ∃ past memory, ∃ c : Candidate sp (pack (base d.val.val)), ∃ s t next last e,
     (((past,memory),s),t) ∈ support ((simulateQ handler ((simulateQ (adapter sp.id tail)
       (sessions nonce sp d.val.val a steps [] a.initial ⟨∅,[],[]⟩)).run ∅)).run (∅,[])) ∧
     ((c.target,next),last) ∈ support ((simulateQ handler ((simulateQ (adapter sp.id tail)
@@ -241,7 +241,7 @@ private theorem recover (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (
     bind_map_left,bind_assoc,pure_bind] at hz
   obtain ⟨⟨⟨⟨past,memory⟩,s⟩,t⟩,hp,rest⟩ := mem_support_bind_peel _ _ hz
   obtain ⟨⟨⟨out,next⟩,last⟩,ho,rest⟩ := mem_support_bind_peel _ _ rest
-  cases parsed : parse sp (compressed d.val.val) scope past out with
+  cases parsed : parse sp (pack (base d.val.val)) scope past out with
   | none =>
     simp only [parsed,simulateQ_pure,StateT.run_pure] at rest
     obtain rfl := eq_of_mem_support_pure _ rest
@@ -438,7 +438,7 @@ theorem shared_trial (id : String) (stream : Bytes → Raw tail) (d : Forgery.Ke
       (submit .shared sp d scope a steps >>= verifyBytes id tail) = (do
         let (log,mem) ← directSessions id stream d.val.val a steps [] a.initial ⟨∅,[],[]⟩
         let out ← simulateQ (streamHandler stream) (a.output log mem)
-        simulateQ (fixed sp) (check (parse sp (compressed d.val.val) scope log out))) := by
+        simulateQ (fixed sp) (check (parse sp (pack (base d.val.val)) scope log out))) := by
   intro sp
   rw [submit,bind_assoc,simulateQ_bind,shared_sessions_fixed]
   apply bind_congr
@@ -471,7 +471,7 @@ def drawPeer (keys : ProbComp Forgery.Key) {q qOut : Nat}
     (choose : Bytes → ProbComp (BoundedPeer sp tail q qOut σ)) :
     ProbComp (Forgery.Key × BoundedPeer sp tail q qOut σ) := do
   let d ← keys
-  let a ← choose (compressed d.val.val)
+  let a ← choose (pack (base d.val.val))
   return (d,a)
 
 /-- Use the same key and private setup for the two paths. Apply

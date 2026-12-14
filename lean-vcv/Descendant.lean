@@ -4,7 +4,7 @@ namespace P521.Spec.HDOracle.Multi
 
 def childAddress (id : String) (p : Node) (i : Nat) : Bytes :=
   let hard := i ≥ 2^31
-  let data := if hard then be 66 p.1 else compressed p.1
+  let data := if hard then be 66 p.1 else packedParent p.1
   let label := if hard then "hd/hardened" else "hd/normal"
   Security.query id 162 label [p.2, data, be 4 i]
 

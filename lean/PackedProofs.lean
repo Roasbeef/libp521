@@ -71,7 +71,7 @@ theorem complete (z e t : Nat) (key r : curve.Point)
 
 theorem extract (z t : Nat) (hz : z < n) (ht : t < n) :
     ((z+t)%n + n - z)%n = t := by
-  simpa only [signed, Nat.zero_mod, ite_true] using extract_scalar z t 0 hz ht
+  exact extract_scalar z t hz ht
 
 end P521.Packed
 

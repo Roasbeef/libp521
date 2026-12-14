@@ -36,7 +36,7 @@ theorem AdaptiveWorld.solve_sound (w : AdaptiveWorld) (pub : Bytes × Bytes) (k 
 def adaptiveExperiment (keys : ProbComp Secret) (cc : Bytes)
     (setup : (Bytes × Bytes) → ProbComp AdaptiveWorld) : ProbComp (Bool × Bool × Bool) := do
   let x ← keys
-  let pub := (compressed x.val,cc)
+  let pub := (packedParent x.val,cc)
   let w ← setup pub
   return (adaptiveHard w.table w.adversary x.val cc w.z.val w.quotient.val w.chain w.tail,
     (w.baseline pub).1,(w.solve pub).isSome)
@@ -59,7 +59,7 @@ theorem adaptive_advantage (keys : ProbComp Secret) (cc : Bytes)
     · rename_i h
       have got := adaptive_extract w.table w.adversary d.val cc w.z.val w.quotient.val
         w.chain w.tail d.property.2 d.property.1 w.z.isLt w.quotient.isLt h
-      have ok : (w.solve (compressed d.val,cc)).isSome = true := got
+      have ok : (w.solve (packedParent d.val,cc)).isSome = true := got
       rw [ite_eq_left ok]
     · exact zero_le
   rw [ENNReal.absDiff_le_iff]

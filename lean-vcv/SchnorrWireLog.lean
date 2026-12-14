@@ -41,7 +41,7 @@ theorem signLogged_address (id : String) (tail : Nat) (d : Scalar) (ask : WireSi
   subst x
   exact ⟨by simp [maskDraw,be],rfl⟩
 
-def handleLogged (id : String) (tail : Nat) (d : Scalar) (pk : XOnly) :
+def handleLogged (id : String) (tail : Nat) (d : Scalar) (pk : PackedPoint) :
     QueryImpl (Wire tail) (StateT (State tail) (OracleComp (Frontend tail))) where
   toFun
   | .inl q => handleBody id tail d pk (.inl q)

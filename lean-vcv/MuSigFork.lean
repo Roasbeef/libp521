@@ -27,19 +27,19 @@ local instance : SampleableType Scalar := SampleableType.ofFintype _
 local instance : UniformAnswerMeasure (Unit →ₒ Scalar) :=
   UniformAnswerMeasure.ofFiniteNonempty _
 
-abbrev Commitment := Option XOnly × Option XOnly
-abbrev Witness := Option XOnly × Scalar
+abbrev Commitment := Option PackedPoint × Option PackedPoint
+abbrev Witness := Option PackedPoint × Scalar
 
 /-- Keep the roster in the output, outside the challenge address.
     An absent roster denotes an aborted attempt. -/
 structure Response where
   roster : Option (List Bytes)
-  key : Option XOnly
+  key : Option PackedPoint
   s : Scalar
 
 def relation (_ : Unit) (w : Witness) := decide (w.2 • generator = lift w.1)
 
-/-- This packages the normalized Schnorr check for Fork.runTrace.
+/-- This packages the packed Schnorr check for Fork.runTrace.
     The key travels in the commitment so the fork fixes it before
     sampling the challenge. The response repeats it for extraction. -/
 def protocol : SigmaProtocol ProbComp Unit Witness Commitment Scalar Scalar Response relation where
@@ -56,11 +56,11 @@ def keys : GenerableRelation Unit Witness relation where
   gen := do
     let d ← $ᵗ Scalar
     let p := d • generator
-    return ((),SchnorrCurve.encode p,orient (flip p) d)
+    return ((),SchnorrCurve.encode p,d)
   gen_sound _ _ h := by
     obtain ⟨d,_,h⟩ := mem_support_bind_peel _ _ h
     obtain ⟨_,rfl⟩ := Prod.mk.inj (eq_of_mem_support_pure _ h)
-    simp only [relation,decide_eq_true_eq,lift_encode,normal_raw_eq _ _ rfl]
+    simp only [relation,decide_eq_true_eq,lift_encode]
 
 abbrev Trace := Fork.Trace Commitment Scalar Response Bytes
 abbrev Adversary := SignatureAlg.ManagedRoNmaAdversary (inROM protocol keys Bytes)
@@ -75,8 +75,8 @@ def accepts (c : Commitment) (e s : Scalar) : Prop :=
 structure Candidate (sp : Profile) (pk : Bytes) where
   keys : List Bytes
   message : Bytes
-  key : XOnly
-  nonce : XOnly
+  key : PackedPoint
+  nonce : PackedPoint
   s : Scalar
   member : pk ∈ keys
   built : ∃ g, roster sp keys = some g ∧ key.val = g.pk

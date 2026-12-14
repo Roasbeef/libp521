@@ -85,7 +85,7 @@ theorem session_replay (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Bytes)
       pairs[i]? = some pair ∧ shares[i]? = some z ∧
       combine sp g m pairs shares = some sig ∧ verify sp g.pk m sig = true := by
   obtain ⟨_,⟨t,startOk,same,done⟩,rest⟩ := session_exact _ _ _ _ _ _ _ _ _ _ _ _ trace
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,init,_⟩ := trace
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,init,_⟩ := trace
   obtain ⟨u,hu⟩ := seed_bytes fresh init.2.1
   refine ⟨u,hu,?_,rest⟩
   rw [← hu] at startOk

@@ -16,13 +16,14 @@ open scoped ENNReal
 
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
+set_option exponentiation.threshold 2048
 
 structure Target where
   keys : List Bytes
   message : Bytes
   signature : Bytes
 
-/-- Two rosters can in principle have the same x-only aggregate key.
+/-- Two rosters can in principle have the same packed aggregate key.
     Keep the two freshness tests separate. -/
 inductive Scope where
   | ordered
@@ -57,7 +58,7 @@ theorem Released.checked {sp : Profile} {pk : Bytes} {a : Strategy}
     exact ⟨later,past,z,h,pairs,t,rfl,cmd,rfl,pending,checked⟩
 
 /-- A randomized opponent samples its plan after learning the honest
-    compressed key. It supplies ordered keys to the draft constructor,
+    packed key. It supplies ordered keys to the draft constructor,
     so it cannot assign arbitrary weights to the honest signer. -/
 structure Plan (sp : Profile) where
   act : Strategy
@@ -78,7 +79,7 @@ private theorem roster_keys {sp : Profile} {keys : List Bytes} {g : Roster}
   obtain ⟨_,_,rest⟩ := Option.bind_eq_some_iff.mp rest
   obtain ⟨_,_,result⟩ := Option.bind_eq_some_iff.mp rest
   rw [← Option.some.inj result]
-  simp [be]
+  simp [pack,be]
 
 /-- A share released for these exact keys also counts against the
     aggregate key. No collision assumption is needed in this direction. -/
@@ -114,7 +115,7 @@ theorem session_not_win (sp : Profile) (g : Roster) (i : Nat) (sk seed : Bytes)
     (beginCmd : a past = .begin g i bound)
     (finishCmd : a (.began h pair :: past) = .finish h m pairs)
     (candidate : Bytes) (scope : Scope) :
-    ¬ (Target.mk g.keys m candidate).Wins scope sp (compressed (num sk)) a
+    ¬ (Target.mk g.keys m candidate).Wins scope sp (pack (base (num sk))) a
         (later ++ .finished z :: .began h pair :: past) := by
   have made := (Triple.session_exact _ _ _ _ _ _ _ _ _ _ _ _ trace).1
   apply released_not_win made
@@ -127,7 +128,7 @@ theorem session_not_win (sp : Profile) (g : Roster) (i : Nat) (sk seed : Bytes)
 theorem Target.Wins.equation {goal : Target} {sp : Profile} {pk : Bytes}
     {a : Strategy} {history : List Reply} {scope : Scope}
     (win : goal.Wins scope sp pk a history) :
-    ∃ (g : Roster) (key nonce : XOnly) (s : Scalar), roster sp goal.keys = some g ∧
+    ∃ (g : Roster) (key nonce : PackedPoint) (s : Scalar), roster sp goal.keys = some g ∧
       key.val = g.pk ∧ goal.signature = nonce.val ++ be 66 s.val ∧
       s • generator = point nonce + challenge sp g.pk goal.message nonce.val • point key := by
   obtain ⟨_,g,made,valid,_⟩ := win
@@ -159,7 +160,7 @@ abbrev Opponent (sp : Profile) := Bytes → ProbComp (Plan sp)
 /-- Keep the key and opponent coins identical across games. -/
 def setup (sp : Profile) (adv : Opponent sp) : ProbComp (Key × Plan sp) := do
   let d ← $ᵗ Key
-  let plan ← adv (compressed d.val.val)
+  let plan ← adv (pack (base d.val.val))
   return (d,plan)
 
 open scoped Classical in
@@ -167,7 +168,7 @@ def trial (sp : Profile) (nonce : NonceAlgorithm) (scope : Scope) (steps : Nat)
     (x : Key × Plan sp) : ProbComp Bool :=
   let d := x.1.val.val
   let plan := x.2
-  (fun history => decide ((plan.output history).Wins scope sp (compressed d) plan.act history)) <$>
+  (fun history => decide ((plan.output history).Wins scope sp (pack (base d)) plan.act history)) <$>
     transcript nonce sp d plan.act steps [] ⟨∅,[],[]⟩
 
 def advantage (sp : Profile) (nonce : NonceAlgorithm) (scope : Scope)

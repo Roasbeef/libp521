@@ -46,7 +46,7 @@ theorem hardened_queryScalar (s : Profile) (d : Nat) (cc : Bytes) (i : Nat) (hd 
 -- This only recognizes a candidate by its public key. Accepting any
 -- candidate suffices to solve the encoded discrete-log search problem.
 def IsLog (pk : Bytes) (k : Nat) : Prop :=
-  0 < k ∧ k < n ∧ compressed k = pk
+  0 < k ∧ k < n ∧ packedParent k = pk
 
 instance (pk : Bytes) (k : Nat) : Decidable (IsLog pk k) := by unfold IsLog; infer_instance
 
@@ -224,21 +224,21 @@ def hardGame (s : Profile) (a : (Bytes × Bytes) → Option Node → Probe)
     (d : Nat) (cc : Bytes) (i z quotient : Nat) (c : Block 64) (tail : Bytes) : Bool :=
   let table := program s (query s "hd/hardened" [cc,be 66 d,be 4 i])
     (prepared d z quotient c tail)
-  (run table (a (compressed d,cc) (privateChild table (d,cc) i))).1
+  (run table (a (packedParent d,cc) (privateChild table (d,cc) i))).1
 
 theorem hardened_extract (s : Profile) (a : (Bytes × Bytes) → Option Node → Probe)
     (d : Nat) (cc : Bytes) (i z quotient : Nat) (c : Block 64) (tail : Bytes)
     (hd : d < n) (nz : 0 < d) (hard : 2^31 ≤ i) (legal : i < 2^32)
     (hz : z < n) (hq : quotient < 256^98/n) :
     let real := hardGame s a d cc i z quotient c tail
-    let base := hardBaseline s a (compressed d,cc) z c
-    real ≠ base.1 → (extractLog (compressed d) base.2).isSome := by
+    let base := hardBaseline s a (packedParent d,cc) z c
+    real ≠ base.1 → (extractLog (packedParent d) base.2).isSome := by
   intro real base gap
-  have hit := hardened_hit s (prepared d z quotient c tail) (a (compressed d,cc))
+  have hit := hardened_hit s (prepared d z quotient c tail) (a (packedParent d,cc))
     d cc i hard legal
   rw [prepared_output d z quotient c tail hd hz hq] at hit
   have found := hit gap
-  refine extractLog_complete (compressed d) base.2 _ found ?_
+  refine extractLog_complete (packedParent d) base.2 _ found ?_
   rw [hardened_queryScalar s d cc i hd]
   exact ⟨nz,hd,rfl⟩
 
@@ -251,7 +251,7 @@ def normalParent (s : Profile) (pub : Bytes × Bytes) (i x : Nat) : Nat :=
 
 theorem normal_recover_parent (s : Profile) (d : Nat) (cc : Bytes) (i : Nat) (x : Node)
     (hd : d < n) (normal : i < 2^31) (exposed : privateChild s (d,cc) i = some x) :
-    normalParent s (compressed d,cc) i x.1 = d := by
+    normalParent s (packedParent d,cc) i x.1 = d := by
   have hi : i < 2^32 := Nat.lt_trans normal (by decide)
   simp only [privateChild,guard,ite_eq_left hi,pure_bind,child,ge_iff_le,
     Nat.not_le_of_lt normal,ite_false] at exposed

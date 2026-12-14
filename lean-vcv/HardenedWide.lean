@@ -83,7 +83,7 @@ structure WideWorld where
   tail : Bytes
 
 def WideWorld.play (w : WideWorld) (d : Nat) (cc : Bytes) (x : Nat) : Bool :=
-  let (r,pre) := choose w.table (w.adversary (compressed d,cc))
+  let (r,pre) := choose w.table (w.adversary (packedParent d,cc))
   let addr := query w.table "hd/hardened" [cc,be 66 d,be 4 r.index]
   let answer : Stream := fun len => (be 98 x ++ w.chain.val ++ w.tail).extract 0 len
   let table := if addr ∈ pre then w.table else program w.table addr answer
@@ -125,7 +125,7 @@ private theorem after_draw {α β γ : Type} (mx : ProbComp α) (f : α → Prob
 def wideExperiment (keys : ProbComp Secret) (cc : Bytes)
     (setup : (Bytes × Bytes) → ProbComp WideWorld) : ProbComp Bool := do
   let d ← keys
-  let w ← setup (compressed d.val,cc)
+  let w ← setup (packedParent d.val,cc)
   let x ← $ᵗ Wide
   return w.play d.val cc x.val
 

@@ -39,17 +39,16 @@ theorem freshMessage_not_mem (seen : List Bytes) : freshMessage seen ∉ seen :=
   simp [freshMessage] at bound
 
 def witnessResponse (a c : Scalar) : TypedSig :=
-  (SchnorrCurve.encode generator, orient (flip generator) 1 + c*a)
+  (SchnorrCurve.encode generator, 1 + c*a)
 
 theorem witnessResponse_valid (pk : Point) (a c : Scalar) (h : a • generator = pk) :
     let sig := witnessResponse a c
     rSigma.verify pk sig.1 c sig.2 = true := by
-  simp only [witnessResponse,rSigma,P521.NormalizedSchnorr.sigma]
+  simp only [witnessResponse,rSigma,P521.PackedSchnorr.sigma]
   refine @decide_eq_true _ ?_ ?_
   change _ = lift (SchnorrCurve.encode generator) + c • pk
   rw [lift_encode,add_smul,mul_smul,h]
-  have nonce := normal_raw_eq generator 1 (one_smul _ _)
-  rw [nonce]
+  rw [one_smul]
 
 def witnessForge (a : Scalar) (seen : List Bytes) : OracleComp TypedWorld (Bytes × TypedSig) := do
   let m := freshMessage seen

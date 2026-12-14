@@ -4,7 +4,7 @@ import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 
 /-!
 A peer can ask for arbitrary bytes before choosing the roster.
-Recover both x-only coordinates from the input and check the entire
+Recover both packed points from the input and check the entire
 framing before treating any byte string as a challenge address.
 -/
 namespace P521.Spec.Security.MuSig.Live.RawChallenge
@@ -16,7 +16,7 @@ noncomputable section
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
 
-abbrev Cell := Bytes × XOnly × XOnly
+abbrev Cell := Bytes × PackedPoint × PackedPoint
 abbrev Source (tail : Nat) := unifSpec + (Bytes →ₒ Raw tail)
 abbrev Store (tail : Nat) := (Bytes →ₒ Raw tail).QueryCache
 
@@ -41,14 +41,14 @@ private theorem skip_left (a b : Bytes) : skip (a ++ b) a.size = b := by
   rw [skip,Array.size_append,Array.extract_append_right]
   simp
 
-private theorem first (a : XOnly) (b : Bytes) :
+private theorem first (a : PackedPoint) (b : Bytes) :
     (a.val ++ b).extract 0 66 = a.val := by
   have cut (x : Bytes) (sz : x.size = 66) : (x ++ b).extract 0 66 = x := by
     rw [← sz,Array.extract_append_left]
     exact Array.extract_eq_self_of_le le_rfl
   exact cut _ a.property.1
 
-private theorem skip_field (a : XOnly) (b c : Bytes) :
+private theorem skip_field (a : PackedPoint) (b c : Bytes) :
     skip (a.val ++ (be 8 b.size ++ c)) (66+8) = c := by
   have size : 66 + 8 = (a.val ++ be 8 b.size).size := by simp [be,a.property.1]
   rw [← Array.append_assoc,size,skip_left]

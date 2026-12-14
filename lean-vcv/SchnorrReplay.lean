@@ -12,6 +12,8 @@ namespace P521.Spec.Security.Nonce
 open OracleComp OracleSpec
 open scoped ENNReal
 
+set_option exponentiation.threshold 2048
+
 def Request.mask (s : Request) (sp : Profile) := derive sp 66 "schnorr/aux" [s.aux]
 
 def Request.masked (s : Request) (sp : Profile) :=
@@ -32,7 +34,7 @@ theorem Request.recover (s : Request) (sp : Profile) (h : (s.mask sp).size = 66)
 -- A raw caller need not submit a parsed tuple. The first field of a
 -- nonce input has a public offset and, for a 66-byte aux mask, fixed size.
 def nonceOffset (sp : Profile) : Nat :=
-  (frame (text "libp521/v1") ++ frame (text sp.id) ++
+  (frame (text "libp521/v3") ++ frame (text sp.id) ++
     frame (text "schnorr/nonce") ++ be 8 98 ++ be 8 66).size
 
 def candidate (sp : Profile) (aux raw : Bytes) : Nat :=
@@ -47,7 +49,7 @@ theorem Request.candidate_of_hit (s : Request) (sp : Profile) (raw : Bytes)
     (hit : raw = s.address sp) :
     candidate sp s.aux raw = s.secret := by
   subst raw
-  let hdr := frame (text "libp521/v1") ++ frame (text sp.id) ++
+  let hdr := frame (text "libp521/v3") ++ frame (text sp.id) ++
     frame (text "schnorr/nonce") ++ be 8 98 ++ be 8 66
   have bytes : s.address sp = hdr ++ (s.masked sp ++ (frame s.pk ++ frame s.m)) := by
     change query sp.id 98 "schnorr/nonce" [s.masked sp,s.pk,s.m] = _
@@ -67,16 +69,12 @@ theorem Request.secret_range (s : Request) (h : s.valid) : 0 < s.secret ∧ s.se
     by_contra bad
     have impossible := h.1
     simp [publicX, guard, bad] at impossible
-  unfold Request.secret signed
-  split
-  · exact hk.2
-  · rw [Nat.mod_eq_of_lt (by omega : n - num s.sk < n)]
-    exact ⟨by omega, by omega⟩
+  exact hk.2
 
 def Request.publicTag (s : Request) (sp : Profile) : Bytes × Bytes × Bytes :=
   (s.mask sp, s.pk, s.m)
 
--- For one normalized signing key, the private nonce cache can be
+-- For one signing key, the private nonce cache can be
 -- indexed by public values without changing which requests replay.
 -- In particular, distinct aux values with equal masks *still replay*.
 theorem Request.address_eq_iff (s t : Request) (sp : Profile)
@@ -92,13 +90,13 @@ theorem Request.address_eq_iff (s t : Request) (sp : Profile)
       simp only [List.mem_cons, List.not_mem_nil, or_false]
       rintro b (rfl | rfl | rfl)
       · rw [s.masked_width sp sw]; decide
-      · simp [Request.pk, be]
+      · simp [Request.pk, Spec.pack, be]
       · exact sm
     have tf : ∀ b ∈ [t.masked sp,t.pk,t.m], b.size < 2^64 := by
       simp only [List.mem_cons, List.not_mem_nil, or_false]
       rintro b (rfl | rfl | rfl)
       · rw [t.masked_width sp tw]; decide
-      · simp [Request.pk, be]
+      · simp [Request.pk, Spec.pack, be]
       · exact tm
     have parts := (query_inj (by decide : (text "schnorr/nonce").size < 2^64)
       (by decide : (text "schnorr/nonce").size < 2^64)

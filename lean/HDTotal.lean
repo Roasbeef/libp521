@@ -23,14 +23,14 @@ private theorem private_exists (sp : Profile) (p : Node) (i : Nat) (good : valid
     rw [privateInput,ite_eq_right h,dec]
     exact ⟨rfl,finite,(Option.some.inj enc).symm⟩
   obtain ⟨label,input,h⟩ := path
-  let next := split sp label [p.2,input,be 4 i]
+  let next := split sp label [p.2,if 2^31 ≤ i then input else packSEC input,be 4 i]
   let t := be 66 next.1
   let d := be 66 ((num (be 66 p.1)+num t)%n)
   refine ⟨if d = Array.replicate 66 (0 : UInt8) then none else some (d,next.2),
     label,input,h,t,next.2,rfl,rfl,?_⟩
   have dec := num_be 66 p.1 (lt_trans good.1 (by decide))
   have small : num (be 66 p.1) < n := dec.symm ▸ good.1
-  have ht := (split_tweak sp label [p.2,input,be 4 i] t rfl).2
+  have ht := (split_tweak sp label [p.2,if 2^31 ≤ i then input else packSEC input,be 4 i] t rfl).2
   split
   case isFalse bad => exact False.elim (bad ⟨small,ht⟩)
   exact ⟨d,rfl,rfl⟩
@@ -48,7 +48,7 @@ private theorem public_exists (sp : Profile) (p : Node) (i : Nat) :
       exact ⟨out,tag,bs,rfl,trace⟩
     unfold publicTrace
     dsimp only
-    let node := split sp "hd/normal" [p.2,#[tag] ++ bs,be 4 i]
+    let node := split sp "hd/normal" [p.2,packSEC (#[tag] ++ bs),be 4 i]
     rw [exists_comm]
     refine ⟨be 66 node.1,?_⟩
     rw [exists_comm]

@@ -118,7 +118,7 @@ def setup (keys : ProbComp Forgery.Key) {q qOut : Nat}
     (choose : Bytes → ProbComp (Bounded sp q qOut)) :
     ProbComp (Forgery.Key × Bounded sp q qOut) := do
   let d ← keys
-  let a ← choose (compressed d.val.val)
+  let a ← choose (pack (base d.val.val))
   return (d,a)
 
 /-- Average over keys and player choices before applying the

@@ -9,15 +9,14 @@ set_option maxRecDepth 6000
 
 private theorem recover_point {wire : Bytes} {a : Triple} (h : readsPoint wire a) :
     wire = pack (materialize a) := by
-  obtain ⟨tag,bs,rfl,width,parsed⟩ := h
-  exact (pack_and_unpack_decoded tag bs a width parsed).1.symm
+  exact (pack_and_unpack_decoded wire a h.1 h.2).1.symm
 
 -- The Go loops keep keys, nonce pairs and shares in separate slices.
 -- The draft must assign each coefficient to the same signer.
 theorem recover_inputs (sp : Profile) (keys pairs shares : List Bytes) (xs : List RawSigner)
     (inputs : roundInputs sp keys pairs shares xs) :
     keys = keyBytes xs ∧ pairs = xs.map pairBytes ∧ shares = xs.map responseBytes ∧
-    coefficients sp keys = xs.map RawSigner.coefficient ∧ (∀ s ∈ xs, s.coefficient ≠ 0) := by
+    coefficients sp keys = xs.map RawSigner.weight ∧ (∀ s ∈ xs, s.weight ≠ 0) := by
   obtain ⟨kl,pl,sl,slot⟩ := inputs
   have ks : keys = keyBytes xs := by
     apply List.ext_getElem
@@ -40,7 +39,7 @@ theorem recover_inputs (sp : Profile) (keys pairs shares : List Bytes) (xs : Lis
     obtain ⟨_,_,_,z,_,_,hz,_,_,_,width,val,_⟩ := slot i (by omega)
     rw [List.getElem?_eq_getElem hi] at hz
     rw [Option.some.inj hz,List.getElem_map,responseBytes,← val,← width,be_num]
-  have coeff : coefficients sp keys = xs.map RawSigner.coefficient := by
+  have coeff : coefficients sp keys = xs.map RawSigner.weight := by
     apply List.ext_getElem
     · simp [coefficients,kl]
     intro i hi hx
@@ -49,7 +48,7 @@ theorem recover_inputs (sp : Profile) (keys pairs shares : List Bytes) (xs : Lis
     rw [List.getElem?_eq_getElem pos] at hk
     simp only [coefficients,List.getElem_map,List.getElem_zipIdx,Nat.zero_add,Option.some.inj hk]
     exact eq.symm
-  have nz : ∀ s ∈ xs, s.coefficient ≠ 0 := by
+  have nz : ∀ s ∈ xs, s.weight ≠ 0 := by
     intro s hs
     obtain ⟨i,h,rfl⟩ := List.getElem_of_mem hs
     obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,nonzero,_⟩ := slot i h
@@ -57,24 +56,24 @@ theorem recover_inputs (sp : Profile) (keys pairs shares : List Bytes) (xs : Lis
   exact ⟨ks,ps,zs,coeff,nz⟩
 
 theorem original_combination (sp : Profile) (pk m rx : Bytes) (xs : List RawSigner)
-    (keys pairs shares : List Bytes) (b e odd total : Nat)
+    (keys pairs shares : List Bytes) (b e total : Nat)
     (size : 2 ≤ keys.length) (distinct : keys.eraseDups = keys)
     (unique : pairs.eraseDups = pairs)
     (inputs : roundInputs sp keys pairs shares xs)
-    (checked : checkedRound sp pk m rx xs b e odd total) :
+    (checked : checkedRound sp pk m rx xs b e total) :
     (roster sp keys).bind (fun g => combine sp g m pairs shares) =
       some (rx ++ be 66 total) := by
   have kl := inputs.1
   obtain ⟨ks,ps,zs,coeff,nz⟩ := recover_inputs sp keys pairs shares xs inputs
   rw [kl] at size
   subst keys pairs shares
-  exact checked_combination sp pk m rx xs b e odd total size distinct coeff nz unique checked
+  exact checked_combination sp pk m rx xs b e total size distinct coeff nz unique checked
 
 theorem combined_result (sp : Profile) (pk m : Bytes) (keys pairs shares : List Bytes)
     (signature : Bytes) (h : combinedInputs sp pk m keys pairs shares signature) :
     (roster sp keys).bind (fun g => combine sp g m pairs shares) = some signature := by
-  obtain ⟨size,distinct,unique,xs,rx,b,e,odd,total,inputs,checked,rfl⟩ := h
-  exact original_combination sp pk m rx xs keys pairs shares b e odd total size distinct
+  obtain ⟨size,distinct,unique,xs,rx,b,e,total,inputs,checked,rfl⟩ := h
+  exact original_combination sp pk m rx xs keys pairs shares b e total size distinct
     unique inputs checked
 
 end P521.Spec.Triple

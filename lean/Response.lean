@@ -9,52 +9,56 @@ set_option maxHeartbeats 1500000
 
 open WeierstrassCurve.Affine
 
-theorem even_correct (d a : Nat) (pk : Bytes) (small : d < n) (nz : d ≠ 0)
-    (enc : evenEncoding d a pk) :
+theorem packed_correct (d : Nat) (pk : Bytes) (small : d < n) (nz : d ≠ 0)
+    (enc : packedEncoding d pk) :
     ∃ x y : K, ∃ h : curve.Nonsingular x y,
-      a • generator = .some x y h ∧ y.val%2 = 0 ∧ pk = be 66 x.val := by
+      d • generator = .some x y h ∧ pk = pack ⟨x.val,y.val,1⟩ := by
   obtain ⟨_,x,y,h,eq,res⟩ := publicKey_correct d small nz
   simp only [Prod.mk.injEq] at res
-  unfold evenEncoding at enc
+  unfold packedEncoding at enc
   dsimp only at enc
   rw [res.1,res.2] at enc
-  rw [enc.1,normalize_key d _ small,eq]
-  split
-  · exact ⟨x,y,h,rfl,by assumption,enc.2⟩
-  · rename_i odd
-    have ny : y ≠ 0 := y_nonzero (.some x y h) (all_killed _)
-    rw [Point.neg_some]
-    refine ⟨x,curve.negY x y,(nonsingular_neg x y).mpr h,rfl,?_,enc.2⟩
-    rw [neg_y,parity_flip y ny]
-    omega
+  exact ⟨x,y,h,eq,enc⟩
 
--- The verifier must accept the exact candidate constructed before
--- Go runs its self-check. This holds for any expansion profile.
-theorem response_accepted (sp : Profile) (pk m r : Bytes) (d a k b : Nat)
+theorem packed_parts (x y : K) :
+    let a := num (pack ⟨x.val,y.val,1⟩)
+    a % 2^527 = x.val ∧ a / 2^527 = y.val % 2 := by
+  have hx : x.val < p := modulus_eq ▸ x.val_lt
+  have small : x.val < 2^527 := lt_trans hx (by decide)
+  have bound : x.val + y.val%2 * 2^527 < 256^66 := by omega
+  simp only [pack,num_be _ _ bound]
+  omega
+
+theorem accepts_of_eq (sp : Profile) (m : Bytes) (s : Nat) (hs : s < n)
+    (x y u v : K) (hk : curve.Nonsingular x y) (hr : curve.Nonsingular u v)
+    (eq : s • generator - hash sp "schnorr/challenge"
+      [pack ⟨u.val,v.val,1⟩,pack ⟨x.val,y.val,1⟩,m] •
+      (Point.some x y hk : curve.Point) = .some u v hr) :
+    accepts sp (pack ⟨x.val,y.val,1⟩) m (pack ⟨u.val,v.val,1⟩) (be 66 s) := by
+  apply (accepts_correct _ _ _ _ _).mpr
+  rw [num_be _ _ (lt_trans hs (by decide)),(packed_parts x y).1,
+    (packed_parts x y).2,ZMod.natCast_zmod_val]
+  refine ⟨modulus_eq ▸ x.val_lt,hs,y,hk,rfl,?_⟩
+  rw [eq]
+
+-- The verifier accepts the exact candidate constructed before the self-check.
+theorem response_accepted (sp : Profile) (pk m r : Bytes) (d k : Nat)
     (hd : d < n) (dn : d ≠ 0) (hk : k < n) (kn : k ≠ 0)
-    (key : evenEncoding d a pk) (nonce : evenEncoding k b r) :
+    (key : packedEncoding d pk) (nonce : packedEncoding k r) :
     let e := hash sp "schnorr/challenge" [r,pk,m]
-    accepts sp pk m r (be 66 (response b e a)) := by
-  intro e
-  obtain ⟨x,y,h,q,even,hpk⟩ := even_correct _ _ _ hd dn key
-  obtain ⟨u,v,j,t,parity,hr⟩ := even_correct _ _ _ hk kn nonce
-  have fits (z : K) : z.val < p := modulus_eq ▸ z.val_lt
-  have decode (z : K) : num (be 66 z.val) = z.val :=
-    num_be _ _ (lt_trans (fits z) (by decide))
-  have small : response b e a < n := Nat.mod_lt _ (by decide)
-  have hx : num pk = x.val := hpk ▸ decode x
-  have hu : num r = u.val := hr ▸ decode u
-  apply (accepts_correct sp pk m r (be 66 (response b e a))).mpr
-  rw [num_be _ _ (lt_trans small (by decide)),hx,hu,ZMod.natCast_zmod_val]
-  refine ⟨fits x,fits u,small,y,h,even,?_⟩
-  rw [← q,schnorr_response,t]
-  exact ⟨parity,hr.symm⟩
+    accepts sp pk m r (be 66 (response k e d)) := by
+  obtain ⟨x,y,h,q,rfl⟩ := packed_correct _ _ hd dn key
+  obtain ⟨u,v,j,t,rfl⟩ := packed_correct _ _ hk kn nonce
+  apply accepts_of_eq _ _ _ (Nat.mod_lt _ prime_n.pos) x y u v h j
+  rw [← q]
+  exact (schnorr_response k _ d).trans t
 
 end P521.Spec.Triple
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.Triple.be_num, ``P521.Spec.Triple.num_be, ``P521.Spec.Triple.even_correct,
+  for name in [``P521.Spec.Triple.be_num, ``P521.Spec.Triple.num_be, ``P521.Spec.Triple.packed_correct,
+      ``P521.Spec.Triple.accepts_of_eq,
       ``P521.Spec.Triple.response_accepted] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)

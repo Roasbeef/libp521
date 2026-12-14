@@ -43,8 +43,7 @@ theorem fresh_success {sp : Profile} {s : Session} {c : Cache}
     (fun y => y.val % n ≠ 0) (fun x => x.val % n ≠ 0) (fun _ => nz)
   have test (x y : Draw) :
       (sampled s x y).isSome = true ↔ y.val % n ≠ 0 ∧ x.val % n ≠ 0 := by
-    by_cases a : x.val % n = 0 <;> by_cases b : y.val % n = 0 <;>
-      simp [sampled,guard,a,b]
+    exact sampled_success s x y
   rw [run_fresh hs first second,pow_two]
   rw [nz] at both
   simpa only [prEvent_norm,test] using both

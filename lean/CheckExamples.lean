@@ -1,5 +1,6 @@
 -- Keep every displayed definition and collapsed proof tied to its source.
-def main : IO Unit := do
+def main (args : List String) : IO Unit := do
+  let [archive] := args | throw <| IO.userError "Use lean/check.sh to supply the draft 1 sources."
   let packed ← ["Packed", "PackedProofs"].mapM fun name =>
     IO.FS.readFile s!"{name}.lean"
   let original ← ["Spec", "Drafts", "Group", "Coordinates", "Batch",
@@ -7,7 +8,7 @@ def main : IO Unit := do
       "DraftRoster", "SessionRound", "Registration", "PairRecords", "Adaptor", "AdaptorGroup",
       "../lean-vcv/MuSigScope", "../lean-vcv/MuSigWide",
       "../lean-vcv/MuSigRawLive"].mapM fun name =>
-    IO.FS.readFile s!"{name}.lean"
+    IO.FS.readFile s!"{archive}/lean/{name}.lean"
   for (name,required) in [
       ("packed", ["word","pack","roundtrip","child","schnorr","share","complete","extract"]),
       ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",

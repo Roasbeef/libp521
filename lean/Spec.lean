@@ -30,7 +30,7 @@ structure Profile where
 def shake : Profile := ⟨"SHAKE256", shake256⟩
 
 def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v1") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  let header := frame (text "libp521/v3") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
   s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
 
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
@@ -84,21 +84,21 @@ def compressed (k : Nat) : Bytes :=
   let q := base k
   #[2+(q.y%2).toUInt8] ++ be 66 q.x
 
+-- Bits 521 through 526 are reserved. The high bit carries the sign.
+def pack (q : J) : Bytes := be 66 (q.x + q.y%2 * 2^527)
+
 def signed (d parity : Nat) := if parity % 2 = 0 then d else (n-d)%n
 
 def response (k e d : Nat) := (k+e*d)%n
 
 def schnorr (s : Profile) (d : Nat) (msg aux : Bytes) : Bytes :=
-  let q := base d
-  let pk := be 66 q.x
-  let a := signed d q.y
+  let pk := pack (base d)
   let mask := derive s 66 "schnorr/aux" [aux]
-  let masked := (be 66 a).zipWith (· ^^^ ·) mask
+  let masked := (be 66 d).zipWith (· ^^^ ·) mask
   let k := hash s "schnorr/nonce" [masked,pk,msg]
-  let r := base k
-  let rx := be 66 r.x
+  let rx := pack (base k)
   let e := hash s "schnorr/challenge" [rx,pk,msg]
-  rx ++ be 66 (response (signed k r.y) e a)
+  rx ++ be 66 (response k e d)
 
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
   let buf := derive s 162 label parts
@@ -106,7 +106,7 @@ def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
 
 def child (s : Profile) (parent : Nat × Bytes) (i : Nat) : Nat × Bytes :=
   let hard := i ≥ 2^31
-  let data := if hard then be 66 parent.1 else compressed parent.1
+  let data := if hard then be 66 parent.1 else pack (base parent.1)
   let label := if hard then "hd/hardened" else "hd/normal"
   let (t,c) := split s label [parent.2,data,be 4 i]
   ((parent.1+t)%n,c)
@@ -120,12 +120,12 @@ namespace P521.Spec
 def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
     (preprocess : Bool := false) :
     List (String × Bytes) :=
-  let a := compressed d
-  let b := compressed f
+  let a := pack (base d)
+  let b := pack (base f)
   let l := derive s 64 "musig/list" [a ++ b]
   let w := hash s "musig/weight" [l,a]
   let q := base ((w*d+f)%n)
-  let pk := be 66 q.x
+  let pk := pack q
   let nonce := fun (i : String) (seed : Bytes) (x : Nat) (key : Bytes) =>
     if preprocess then hash s ("musig/pre/nonce" ++ i) [seed,be 66 x,key,l,pk]
     else hash s ("musig/nonce" ++ i) [seed,be 66 x,key,l,pk,m]
@@ -135,16 +135,16 @@ def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
   let b2 := nonce "2" seedB f b
   let u := (a1+b1)%n
   let v := (a2+b2)%n
-  let c := hash s "musig/binding" [compressed u,compressed v,pk,m]
+  let c := hash s "musig/binding" [pack (base u),pack (base v),pk,m]
   let r := base ((u+c*v)%n)
-  let rx := be 66 r.x
+  let rx := pack r
   let e := hash s "schnorr/challenge" [rx,pk,m]
   let share := fun (x y t : Nat) =>
-    response (signed ((x+c*y)%n) r.y) e (signed t q.y)
+    response ((x+c*y)%n) e t
   let s₁ := share a1 a2 (w*d%n)
   let s₂ := share b1 b2 f
-  [("aggregate",pk), ("nonceA",compressed a1 ++ compressed a2),
-   ("nonceB",compressed b1 ++ compressed b2), ("shareA",be 66 s₁),
+  [("aggregate",pk), ("nonceA",pack (base a1) ++ pack (base a2)),
+   ("nonceB",pack (base b1) ++ pack (base b2)), ("shareA",be 66 s₁),
    ("shareB",be 66 s₂), ("combined",rx ++ be 66 ((s₁+s₂)%n))]
 
 end P521.Spec

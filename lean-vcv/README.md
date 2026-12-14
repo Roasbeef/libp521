@@ -1,6 +1,7 @@
 # Ideal-oracle proofs for libp521
 
-> **Draft 1 only.** The packed profile changes the oracle inputs. See [draft 3](../docs/wiki/specs/packed.md#what-can-we-replay) for the remaining security proofs.
+These experiments use [draft 3](../docs/wiki/specs/packed.md) and its
+98-byte draws. The [x-only games](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a/lean-vcv) live at the draft 1 revision.
 
 Start with the [VCVio walkthrough](../docs/wiki/verification/vcvio.md)
 for worked examples of the three protocol experiments.
@@ -21,39 +22,38 @@ The remaining cross-game assumptions are listed below.
 
 [FreshDraw](FreshDraw.lean) and [MasterExposure](MasterExposure.lean)
 use the [exact zero count](HardenedWide.lean) for a uniform 98-byte
-prefix. Each of the three protocols rejects zero. The MuSig2 product
-law requires cache misses at both nonce addresses.
+prefix. A zero signing nonce or master secret triggers rejection.
+An HD child tweak can be zero. The MuSig2 product law requires
+cache misses at both nonce addresses.
 
-## Schnorr with a sign-normalized nonce
+## Schnorr with a packed commitment
 
-[NormalizedSchnorr.lean](NormalizedSchnorr.lean) changes the commitment
-in the textbook Schnorr protocol. For `R = r • g`, the codec supplies a
-commitment `x` and a sign such that lifting `x` gives either `R` or `-R`.
-The signer negates `r` in the second case. The challenge oracle is keyed
-by the message and **encoded** commitment, not by the original point.
+The [codec](P521Schnorr.lean) maps a finite commitment to its x
+coordinate and y parity. The typed game has a separate identity symbol.
+The [Schnorr proof](NormalizedSchnorr.lean) uses this left inverse to
+recover the original point from its encoding.
 
-* `complete` checks the normalized response. `sound` reuses Schnorr
-  extraction at the lifted point for two distinct accepting challenges.
-* `hvzk` maps the ordinary simulator's transcript to the encoded one.
-  When the point flips, **both** the challenge and the response flip.
-  For fixed signer randomness, negation permutes the uniform challenges.
-* `predictability` bounds any encoded commitment probability by `2/N`
-  because its preimages are among the two signs of its lift. No
-  injectivity of an x-coordinate on the whole group is assumed.
+* `complete` verifies the original response. `sound` extracts from
+  two accepting transcripts with a common commitment and distinct challenges.
+* `hvzk` maps the ordinary simulator's commitment through the same codec.
+  The challenge and response stay unchanged.
+* `predictability` bounds the probability of guessing the encoded commitment
+  by `1/N` for a uniform draw from a field of size `N`. Encoding preserves
+  the distinction between a point and its negative.
 * `euf_cma` applies VCVio's Fiat–Shamir reduction. Given a finite scalar
   field of size `N`, a group on which scalar multiplication by the
   generator is bijective, and at most `qS` sign and `qH` hash queries,
-  set `e = max(0, Adv - qS (qS + qH) 2/N)`. The reduction solves the
+  set `e = max(0, Adv - qS (qS + qH) / N)`. The reduction solves the
   discrete-log relation with probability at least
   `e max(0, e/(qH+1) - 1/N)`. This is a reduction, not a hardness proof.
 
 [P521Schnorr.lean](P521Schnorr.lean) instantiates the reduction with
-the verified P-521 group, its generator, x-only encoding, and normalized
-public key. It translates recovery of the normalized scalar to ordinary
+the verified P-521 group, its generator and full public keys.
+It translates recovery of the original scalar to ordinary
 discrete-log recovery. [SchnorrCurve](../lean/SchnorrCurve.lean) relates
 the byte verifier to the group equation, shows that an accepted signature
 parses into valid points and a canonical scalar, and equates the checked
-signature from a wide draw to the normalized response (or rejection on
+signature from a wide draw to the packed signer’s response (or rejection on
 zero). Identity is a reserved typed value, not a wire key or nonce.
 The typed security theorem still samples keys, nonces and challenges over
 the full field, including zero. [SchnorrEnd](SchnorrEnd.lean) accounts
@@ -100,6 +100,17 @@ replacement of repeated answers.
   ideal table and independent replacement with the same stream law.
   It is not an adaptive HD-tree or related-key exposure proof.
 
+## A pre-signature and signature with a common nonce
+
+[AdaptorPair](AdaptorPair.lean) lets a player choose a key, message,
+nonce and two responses after receiving a random adaptor point.
+`extract_wire` proves that when both Lean verifiers accept, the
+executable extractor returns the scalar difference. `success_le_dlog`
+bounds the chance of producing that pair by a discrete-log experiment.
+[Try the game](../docs/wiki/verification/adaptor-security.md) to see
+why the same packed nonce matters. This experiment gives the player
+no signing oracle. Adaptive adaptor unforgeability remains open.
+
 ## Adaptive nonce and derivation games
 
 * [SchnorrReplay](SchnorrReplay.lean) compares a single lazy nonce oracle
@@ -109,7 +120,7 @@ replacement of repeated answers.
   by the public mask, public key, and message for a fixed signing key;
   identical masks still replay even if the auxiliary inputs differ.
   [SchnorrHidden](SchnorrHidden.lean) shows that a logged overlapping probe
-  yields a discrete-log witness for the normalized P-521 public key using
+  yields a discrete-log witness for the packed P-521 public key using
   only the public auxiliary inputs and raw probes. The local probability
   statement takes log coverage as a premise. The complete byte game
   proves it in [SchnorrLogCoverage](SchnorrLogCoverage.lean).
@@ -162,8 +173,8 @@ replacement of repeated answers.
   consecutively. The public checks use the supplied roster. To infer
   its construction from ordered keys, `Pending.roster` requires the caller to use
   `roster` for its start commands.
-* [MuSigShare](MuSigShare.lean) derives the signed row equation from
-  `checkShare`. Two rows with a common binding and distinct signed
+* [MuSigShare](MuSigShare.lean) derives the share equation from
+  `checkShare`. Two rows with a common binding and distinct effective
   coefficients, or three independent rows, suffice for extraction
   when the signer key and public nonce pair match. `success_le_dlog`
   bounds the three-row event for a public-key-only adversary. It
@@ -203,7 +214,7 @@ replacement of repeated answers.
   keys and player choices with a common query budget. The signer
   still uses its secret.
 * [MuSigRaw](MuSigRaw.lean) routes a framed challenge using both
-  x-only coordinates. [MuSigRawFork](MuSigRawFork.lean) couples the
+  packed points. [MuSigRawFork](MuSigRawFork.lean) couples the
   byte table to the managed scalar table, including the final read.
   [MuSigRawLive](MuSigRawLive.lean) proves `raw_live_bound` for
   a bounded peer with private memory and `raw_averaged_bound` over
@@ -244,7 +255,7 @@ replacement of repeated answers.
   across the full transcript. For a uniform nonzero parent and fixed
   chain code, [`hardened_dlog`](HardenedDLog.lean) bounds this last
   probability by the success of a VCVio P-521 discrete-log solver.
-  Decoding the compressed parent fixes the sign of the scalar. The
+  Decoding the packed parent fixes the sign of the scalar. The
   solver returns zero on the identity, so including zero in the
   discrete-log experiment costs no extra factor. The result covers
   one parent.
@@ -313,7 +324,7 @@ uses those masks as public data for the overlap scanner.
 the final verifier. For a nonzero scalar, `byte_forgery_or_witness`
 bounds the shared-table forgery probability by one event in the split
 game. Either the forgery succeeds or the public logs yield a scalar
-for `normal (d • generator)`. The verifier key `pk` is a separate input.
+for `d • generator`. The verifier key `pk` is a separate input.
 A run satisfying both counts once.
 
 [SchnorrPhysical](SchnorrPhysical.lean) projects the reweighted raw

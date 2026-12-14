@@ -1,4 +1,5 @@
 import PointModel
+import PackedBytes
 
 namespace P521.Spec.Triple
 
@@ -10,7 +11,7 @@ def withChain (q : Triple) (chain : Bytes) : Option (Bytes × Bytes) :=
 -- Keeping that subtraction here also accounts for a malformed prefix.
 def publicTrace (sp : Profile) (tag : UInt8) (bs cc : Bytes) (i : Nat)
     (result : Option (Bytes × Bytes)) : Prop :=
-  let node := split sp "hd/normal" [cc,#[tag] ++ bs,be 4 i]
+  let node := split sp "hd/normal" [cc,packSEC (#[tag] ++ bs),be 4 i]
   ∃ t chain, t = be 66 node.1 ∧ chain = node.2 ∧
     let x := num bs
     let bit := (tag - 2).toNat

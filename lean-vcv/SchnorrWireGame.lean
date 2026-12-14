@@ -50,7 +50,7 @@ def signBody (id : String) (tail : Nat) (d : Scalar) (ask : WireSign) :
 -- Fixed tables let us check the executable wire algorithm, independent
 -- of how that table is later sampled. The extra query at the ideal-zero
 -- address has no effect on the return value for a zero nonce.
-def fixedWorld (id : String) (pk : XOnly) {tail : Nat} (stream : Bytes → Raw tail) :
+def fixedWorld (id : String) (pk : PackedPoint) {tail : Nat} (stream : Bytes → Raw tail) :
     QueryImpl (Frontend tail) ProbComp where
   toFun
   | .inl (.inl i) => query (spec := unifSpec) i
@@ -97,7 +97,7 @@ private theorem fixed_sampled (id : String) {tail : Nat} (stream : Bytes → Raw
   rw [same] at solved
   exact solved
 
-theorem signBody_wire (id : String) (pk : XOnly) {tail : Nat} (stream : Bytes → Raw tail)
+theorem signBody_wire (id : String) (pk : PackedPoint) {tail : Nat} (stream : Bytes → Raw tail)
     (d : Scalar) (hd : d ≠ 0) (key : SchnorrCurve.encode (d • generator) = some pk)
     (ask : WireSign) :
     simulateQ (fixedWorld id pk stream) (signBody id tail d ask) =
@@ -122,17 +122,17 @@ theorem signBody_wire (id : String) (pk : XOnly) {tail : Nat} (stream : Bytes �
   generalize heq : reducedChallenge out.1 = k
   by_cases hk : k = 0
   · rw [hk,pack_round_zero,pack_round_zero]
-  · have bp : pk.val = be 66 (base d.val).x := by
+  · have bp : pk.val = Spec.pack (base d.val) := by
       have rhs := (encode_bytes (d • generator)).trans (generator_raw d hd)
       simpa only [key,Option.map_some,Option.some.injEq] using rhs
     have br := (encode_bytes (k • generator)).trans (generator_raw k hk)
     cases hr : SchnorrCurve.encode (k • generator) with
     | none => simp [hr] at br
     | some r =>
-      have rv : r.val = be 66 (base k.val).x := by
+      have rv : r.val = Spec.pack (base k.val) := by
         simpa only [hr,Option.map_some,Option.some.injEq] using br
       have hash_eq : reducedChallenge (stream (encodeCell id pk (.inr (ask.2,some r)))).1 =
-          challenge sp (be 66 (base d.val).x) req.m (be 66 (base k.val).x) := by
+          challenge sp (Spec.pack (base d.val)) req.m (Spec.pack (base k.val)) := by
         rw [← bp,← rv]
         change ((num (be 98 _)%n : Nat) : Scalar) =
           ((hash sp "schnorr/challenge" [r.val,pk.val,ask.2.val] : Nat) : Scalar)
@@ -143,7 +143,7 @@ theorem signBody_wire (id : String) (pk : XOnly) {tail : Nat} (stream : Bytes �
       rw [hash_eq]
 
 def handleBody (id : String) (tail : Nat) (d : Scalar)
-    (_pk : XOnly) : QueryImpl (Wire tail) (StateT (State tail) (OracleComp (Frontend tail))) where
+    (_pk : PackedPoint) : QueryImpl (Wire tail) (StateT (State tail) (OracleComp (Frontend tail))) where
   toFun
   | .inl (.inl i) => liftM (query (spec := Frontend tail) (.inl (.inl i)) :
         OracleComp (Frontend tail) (Fin (i+1)))

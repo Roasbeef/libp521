@@ -1,4 +1,5 @@
 import PointModel
+import PackedBytes
 
 namespace P521.Spec.Triple
 
@@ -26,7 +27,7 @@ def privateTrace (sp : Profile) (bs cc : Bytes) (i : Nat)
     (result : Option (Bytes × Bytes)) : Prop :=
   ∃ label input, privateInput bs i label input ∧
     ∃ (t chain : Bytes),
-      let node := split sp label [cc,input,be 4 i]
+      let node := split sp label [cc,if 2^31 ≤ i then input else packSEC input,be 4 i]
       t = be 66 node.1 ∧ chain = node.2 ∧
       if num bs < n ∧ num t < n then
         ∃ d : Bytes, d = be 66 ((num bs+num t)%n) ∧

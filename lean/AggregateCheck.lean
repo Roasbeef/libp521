@@ -7,7 +7,6 @@ set_option exponentiation.threshold 2048
 set_option maxHeartbeats 2000000
 
 -- Pair each decoded triple with its interpretation on the curve.
--- The scalar weight already incorporates the aggregate key parity.
 structure Participant where
   key : Triple
   first : Triple
@@ -18,13 +17,13 @@ structure Participant where
   weight : Nat
   z : Nat
 
-def Participant.checked (s : Participant) (b e odd : Nat) :=
+def Participant.checked (s : Participant) (b e : Nat) :=
   represents s.key.coords s.q ∧ represents s.first.coords s.u ∧
   represents s.second.coords s.v ∧ s.z < n ∧
-  shareCheck s.key s.first s.second s.z b e s.weight odd
+  shareCheck s.key s.first s.second s.z b e s.weight
 
-def Participant.share (s : Participant) (b odd : Nat) : Share :=
-  ⟨s.z,if odd = 0 then s.u + b • s.v else -(s.u + b • s.v),s.weight • s.q⟩
+def Participant.share (s : Participant) (b : Nat) : Share :=
+  ⟨s.z,s.u + b • s.v,s.weight • s.q⟩
 
 private theorem total_response (xs : List Participant) (a : Nat) (ha : a < n) :
     xs.foldl (fun z s => (z+s.z)%n) a = (a + (xs.map Participant.z).sum)%n := by
@@ -35,30 +34,29 @@ private theorem total_response (xs : List Participant) (a : Nat) (ha : a < n) :
       List.map_cons,List.sum_cons,add_assoc]
 
 -- The final challenge is common to every signer. Summing the checked
--- equations applies the supplied sign to the total nonce.
-theorem combine_equation (xs : List Participant) (b e odd : Nat) (small : b < n)
-    (checked : ∀ s ∈ xs, s.checked b e odd) :
+-- equations gives the aggregate nonce.
+theorem combine_equation (xs : List Participant) (b e : Nat) (small : b < n)
+    (checked : ∀ s ∈ xs, s.checked b e) :
     let k := xs.foldl (fun z s => (z+s.z)%n) 0
     let r := (xs.map Participant.u).sum + b • (xs.map Participant.v).sum
-    k • generator - e • (xs.map fun s => s.weight • s.q).sum =
-      if odd = 0 then r else -r := by
-  have valid := aggregate_verified (xs.map fun s => s.share b odd) e (by
+    k • generator - e • (xs.map fun s => s.weight • s.q).sum = r := by
+  have valid := aggregate_verified (xs.map fun s => s.share b) e (by
     intro item hi
     obtain ⟨s,hs,rfl⟩ := List.mem_map.mp hi
     obtain ⟨hk,ha,hc,hz,test⟩ := checked s hs
-    have eq := (share_check_correct _ _ _ _ _ _ _ _ hk ha hc hz small).mp test
+    have eq := (share_check_correct _ _ _ _ _ _ _ hk ha hc hz small).mp test
     rw [mul_smul] at eq
     exact eq)
-  have nonces : ((xs.map fun s => s.share b odd).map Share.nonce).sum =
-      if odd = 0 then (xs.map Participant.u).sum + b • (xs.map Participant.v).sum
-      else -((xs.map Participant.u).sum + b • (xs.map Participant.v).sum) := by
+  have nonces : ((xs.map fun s => s.share b).map Share.nonce).sum =
+      (xs.map Participant.u).sum + b • (xs.map Participant.v).sum := by
     clear valid checked
     induction xs with
     | nil => simp
     | cons s xs ih =>
       simp only [List.map_cons,List.sum_cons,ih]
       unfold Participant.share
-      split <;> simp only [nsmul_add] <;> abel
+      simp only [nsmul_add]
+      abel
   rw [nonces] at valid
   simp only [List.map_map,Function.comp_def,Participant.share] at valid
   dsimp only
@@ -68,42 +66,25 @@ theorem combine_equation (xs : List Participant) (b e odd : Nat) (small : b < n)
 open WeierstrassCurve.Affine
 
 -- The round has already rejected an infinite aggregate key or nonce.
--- The two affine x coordinates supply the exact bytes in the challenge.
+-- The two packed points supply the exact bytes in the challenge.
 theorem combine_accepted (sp : Profile) (m : Bytes) (xs : List Participant)
     (b : Nat) (small : b < n) (x y u v : K)
     (hk : curve.Nonsingular x y) (hr : curve.Nonsingular u v)
     (key : (xs.map fun s => s.weight • s.q).sum = .some x y hk)
-    (even : y.val%2 = 0)
     (nonce : (xs.map Participant.u).sum + b • (xs.map Participant.v).sum = .some u v hr)
     (checked : ∀ s ∈ xs, s.checked b
-      (hash sp "schnorr/challenge" [be 66 u.val,be 66 x.val,m]) (v.val%2)) :
-    accepts sp (be 66 x.val) m (be 66 u.val)
+      (hash sp "schnorr/challenge" [pack ⟨u.val,v.val,1⟩,pack ⟨x.val,y.val,1⟩,m])) :
+    accepts sp (pack ⟨x.val,y.val,1⟩) m (pack ⟨u.val,v.val,1⟩)
       (be 66 (xs.foldl (fun z s => (z+s.z)%n) 0)) := by
   let k := xs.foldl (fun z s => (z+s.z)%n) 0
   have bound : k < n := by
     unfold k
     rw [total_response _ _ prime_n.pos]
     exact Nat.mod_lt _ prime_n.pos
-  have fits (z : K) : z.val < p := modulus_eq ▸ z.val_lt
-  have decode (z : K) : num (be 66 z.val) = z.val :=
-    num_be _ _ (lt_trans (fits z) (by decide))
-  have eq := combine_equation xs b _ (v.val%2) small checked
+  have eq := combine_equation xs b _ small checked
   dsimp only at eq
   rw [key,nonce] at eq
-  apply (accepts_correct sp _ _ _ (be 66 k)).mpr
-  rw [num_be _ _ (lt_trans bound (by decide)),decode x,decode u,ZMod.natCast_zmod_val]
-  refine ⟨fits x,fits u,bound,y,hk,even,?_⟩
-  unfold k
-  rw [eq]
-  by_cases odd : v.val%2 = 0
-  · rw [ite_eq_left odd]
-    exact ⟨odd,rfl⟩
-  · rw [ite_eq_right odd]
-    have nv : v ≠ 0 := y_nonzero (.some u v hr) (all_killed _)
-    rw [Point.neg_some]
-    refine ⟨?_,rfl⟩
-    rw [neg_y,parity_flip v nv]
-    omega
+  exact accepts_of_eq sp m k bound x y u v hk hr eq
 
 end P521.Spec.Triple
 

@@ -7,6 +7,8 @@ namespace P521.Spec.HDOracle
 -- field. Separate the *bytes* before reasoning about that bias.
 abbrev Block (k : Nat) := { b : Bytes // b.size = k }
 
+def packedParent (d : Nat) := pack (base d)
+
 def decode (b : Bytes) : Nat × Bytes :=
   (num (b.extract 0 98) % n, b.extract 98 162)
 
@@ -197,14 +199,14 @@ theorem hardened_hit (s : Profile) (r : Stream) (a : Option Node → Probe)
 -- cannot give a meaningful hiding argument for normal tweaks.
 theorem normal_public (s : Profile) (d : Nat) (cc : Bytes) (i : Nat)
     (normal : i < 2^31) :
-    let pub := neuter (d,cc)
+    let pub := (packedParent d,cc)
     let target := query s "hd/normal" [pub.2,pub.1,be 4 i]
     privateChild s (d,cc) i = independentChild d (s.expand target) := by
   have valid : i < 2^32 := Nat.lt_trans normal (by decide)
   have link (parts : List Bytes) :
       decode (s.expand (query s "hd/normal" parts) 162) = split s "hd/normal" parts := rfl
   simp only [privateChild,guard,ite_eq_left valid,pure_bind,child,ge_iff_le,
-    Nat.not_le_of_lt normal,ite_false,independentChild,neuter,link]
+    Nat.not_le_of_lt normal,ite_false,independentChild,packedParent,link]
   split <;> rfl
 
 end P521.Spec.HDOracle

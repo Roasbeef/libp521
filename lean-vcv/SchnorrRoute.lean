@@ -19,7 +19,7 @@ set_option exponentiation.threshold 2048
 
 abbrev Aux := { b : Bytes // b.size = 32 }
 abbrev Msg := { b : Bytes // b.size < 2^64 }
-abbrev Hash := Msg × Option XOnly
+abbrev Hash := Msg × Option PackedPoint
 abbrev Cell := Aux ⊕ Hash
 abbrev Draw := Fin (256^98)
 abbrev Typed := Cell →ₒ Draw
@@ -27,22 +27,22 @@ abbrev Raw (tail : Nat) := Draw × Fin (256^tail)
 abbrev World (tail : Nat) := unifSpec + (Typed + (Bytes →ₒ Raw tail))
 
 def header (id label : String) (width : Nat) : Bytes :=
-  frame (text "libp521/v1") ++ frame (text id) ++ frame (text label) ++ be 8 width
+  frame (text "libp521/v3") ++ frame (text id) ++ frame (text label) ++ be 8 width
 
-def nonceLabel (r : Option XOnly) :=
+def nonceLabel (r : Option PackedPoint) :=
   if r.isSome then "schnorr/challenge" else "schnorr/ideal-zero"
 
-def nonceBytes (r : Option XOnly) : Bytes := r.elim #[] Subtype.val
+def nonceBytes (r : Option PackedPoint) : Bytes := r.elim #[] Subtype.val
 
-def encodeCell (id : String) (pk : XOnly) : Cell → Bytes
+def encodeCell (id : String) (pk : PackedPoint) : Cell → Bytes
   | .inl a => query id 66 "schnorr/aux" [a.val]
   | .inr (m,r) => query id 98 (nonceLabel r) [nonceBytes r,pk.val,m.val]
 
-private theorem aux_eq (id : String) (pk : XOnly) (a : Aux) :
+private theorem aux_eq (id : String) (pk : PackedPoint) (a : Aux) :
     encodeCell id pk (.inl a) = (header id "schnorr/aux" 66 ++ be 8 32) ++ a.val := by
   simp [encodeCell, Security.query, derive, frame, header, a.property, Array.append_assoc]
 
-private theorem challenge_eq (id : String) (pk : XOnly) (m : Msg) (r : Option XOnly) :
+private theorem challenge_eq (id : String) (pk : PackedPoint) (m : Msg) (r : Option PackedPoint) :
     encodeCell id pk (.inr (m,r)) =
       ((header id (nonceLabel r) 98 ++ frame (nonceBytes r)) ++ frame pk.val ++ be 8 m.val.size) ++
         m.val := by
@@ -54,24 +54,6 @@ private def checkAux (b : Bytes) : Option Aux :=
 private def checkMsg (b : Bytes) : Option Msg :=
   if h : b.size < 2^64 then some ⟨b,h⟩ else none
 
-private def checkNonce (b : Bytes) : Option XOnly :=
-  match h : liftX b 0 with
-  | none => none
-  | some j =>
-    let spec := liftX_sound b 0 j h
-    some ⟨b, spec.1, by
-      obtain ⟨x,y,hxy,hx,hy,_⟩ := spec.2
-      exact ⟨.some x y hxy,x,y,hxy,rfl,hx,hy⟩⟩
-
-private theorem checkNonce_some (b : XOnly) : checkNonce b.val = some b := by
-  obtain ⟨q,x,y,h,_,num,parity⟩ := b.property.2
-  have h := liftX_recovers b.val x y h b.property.1 num
-  rw [parity] at h
-  unfold checkNonce
-  split
-  · rename_i bad; rw [h] at bad; contradiction
-  · rfl
-
 private def guessAux (id : String) (raw : Bytes) : Option Cell :=
   .inl <$> checkAux (raw.extract (header id "schnorr/aux" 66 ++ be 8 32).size raw.size)
 
@@ -79,7 +61,7 @@ private def rhead (id : String) : Bytes :=
   header id "schnorr/challenge" 98 ++ be 8 66
 
 private def guessNonce (id : String) (raw : Bytes) : Option Cell := do
-  let r ← checkNonce (raw.extract (rhead id).size ((rhead id).size + 66))
+  let r ← decodePoint (raw.extract (rhead id).size ((rhead id).size + 66))
   let m ← checkMsg (raw.extract ((rhead id).size + 66 + 8 + 66 + 8) raw.size)
   return .inr (m,some r)
 
@@ -87,11 +69,11 @@ private def guessZero (id : String) (raw : Bytes) : Option Cell := do
   let m ← checkMsg (raw.extract ((header id "schnorr/ideal-zero" 98).size + 8 + 8 + 66 + 8) raw.size)
   return .inr (m,none)
 
-private def confirmed (id : String) (pk : XOnly) (raw : Bytes) (candidate : Option Cell) :
+private def confirmed (id : String) (pk : PackedPoint) (raw : Bytes) (candidate : Option Cell) :
     Option Cell :=
   candidate.filter (fun q => encodeCell id pk q == raw)
 
-def route (id : String) (pk : XOnly) (raw : Bytes) : Option Cell :=
+def route (id : String) (pk : PackedPoint) (raw : Bytes) : Option Cell :=
   (confirmed id pk raw (guessAux id raw)).or
     ((confirmed id pk raw (guessNonce id raw)).or (confirmed id pk raw (guessZero id raw)))
 
@@ -99,13 +81,13 @@ private theorem suffix (a b : Bytes) : (a ++ b).extract a.size (a ++ b).size = b
   rw [Array.size_append, Array.extract_append_right]
   simp
 
-private theorem guessAux_ok (id : String) (pk : XOnly) (a : Aux) :
+private theorem guessAux_ok (id : String) (pk : PackedPoint) (a : Aux) :
     guessAux id (encodeCell id pk (.inl a)) = some (.inl a) := by
   rw [aux_eq]
   simp only [guessAux, suffix, checkAux, a.property, dite_true]
   rfl
 
-private theorem guessNonce_ok (id : String) (pk : XOnly) (m : Msg) (r : XOnly) :
+private theorem guessNonce_ok (id : String) (pk : PackedPoint) (m : Msg) (r : PackedPoint) :
     guessNonce id (encodeCell id pk (.inr (m,some r))) = some (.inr (m,some r)) := by
   let mid := (((rhead id ++ r.val) ++ be 8 66) ++ pk.val) ++ be 8 m.val.size
   have enc : encodeCell id pk (.inr (m,some r)) = mid ++ m.val := by
@@ -122,10 +104,10 @@ private theorem guessNonce_ok (id : String) (pk : XOnly) (m : Msg) (r : XOnly) :
   have sz : (rhead id).size + 66 + 8 + 66 + 8 = mid.size := by
     simp [mid, Array.size_append, be, r.property.1, pk.property.1]
   rw [enc]
-  simp only [guessNonce, cut, checkNonce_some, sz, suffix, checkMsg, m.property, dite_true,
+  simp only [guessNonce, cut, decodePoint_ok, sz, suffix, checkMsg, m.property, dite_true,
     Option.pure_def, Option.bind_eq_bind, Option.bind_some]
 
-private theorem guessZero_ok (id : String) (pk : XOnly) (m : Msg) :
+private theorem guessZero_ok (id : String) (pk : PackedPoint) (m : Msg) :
     guessZero id (encodeCell id pk (.inr (m,none))) = some (.inr (m,none)) := by
   let head := header id "schnorr/ideal-zero" 98 ++ frame #[] ++ frame pk.val ++ be 8 m.val.size
   have enc : encodeCell id pk (.inr (m,none)) = head ++ m.val := by
@@ -136,15 +118,15 @@ private theorem guessZero_ok (id : String) (pk : XOnly) (m : Msg) :
   simp only [guessZero, enc, sz, suffix, checkMsg, m.property, dite_true, Option.pure_def, Option.bind_eq_bind,
     Option.bind_some]
 
-private theorem role_codes_distinct : ∀ s t : Option XOnly,
+private theorem role_codes_distinct : ∀ s t : Option PackedPoint,
     (nonceLabel s = nonceLabel t) → s.isSome = t.isSome := by
   intro s t h
   cases s <;> cases t <;> simp [nonceLabel] at h ⊢
 
 -- Role separation holds even for an arbitrary profile identifier and
 -- an empty valid message. No equality of oracle *outputs* is presumed.
-theorem encodeCell_inj (id : String) (pk : XOnly) : Function.Injective (encodeCell id pk) := by
-  have fit (r : Option XOnly) (m : Msg) : ∀ b ∈ [nonceBytes r,pk.val,m.val], b.size < 2^64 := by
+theorem encodeCell_inj (id : String) (pk : PackedPoint) : Function.Injective (encodeCell id pk) := by
+  have fit (r : Option PackedPoint) (m : Msg) : ∀ b ∈ [nonceBytes r,pk.val,m.val], b.size < 2^64 := by
     simp only [List.mem_cons,List.not_mem_nil,or_false]
     rintro b (rfl | rfl | rfl)
     · cases r with
@@ -152,7 +134,7 @@ theorem encodeCell_inj (id : String) (pk : XOnly) : Function.Injective (encodeCe
       | some r => change r.val.size < _; rw [r.property.1]; decide
     · rw [pk.property.1]; decide
     · exact m.property
-  have label (r : Option XOnly) : (text (nonceLabel r)).size < 2^64 := by
+  have label (r : Option PackedPoint) : (text (nonceLabel r)).size < 2^64 := by
     cases r <;> simp only [nonceLabel, Option.isSome_none, Option.isSome_some, Bool.false_eq_true,
       ite_false, ite_true] <;> decide
   intro a b e
@@ -189,13 +171,13 @@ theorem encodeCell_inj (id : String) (pk : XOnly) : Function.Injective (encodeCe
         rw [guessNonce_ok,guessNonce_ok] at h
         exact Option.some.inj h
 
-private theorem confirmed_sound {id : String} {pk : XOnly} {raw : Bytes}
+private theorem confirmed_sound {id : String} {pk : PackedPoint} {raw : Bytes}
     {cand : Option Cell} {q : Cell} (h : confirmed id pk raw cand = some q) :
     encodeCell id pk q = raw := by
   rw [confirmed, Option.filter_eq_some_iff] at h
   exact beq_iff_eq.mp h.2
 
-theorem route_sound {id : String} {pk : XOnly} {raw : Bytes} {q : Cell}
+theorem route_sound {id : String} {pk : PackedPoint} {raw : Bytes} {q : Cell}
     (h : route id pk raw = some q) : encodeCell id pk q = raw := by
   unfold route at h
   cases a : confirmed id pk raw (guessAux id raw) with
@@ -206,11 +188,11 @@ theorem route_sound {id : String} {pk : XOnly} {raw : Bytes} {q : Cell}
     | some u => simp only [r, Option.some_or] at h; exact confirmed_sound (r.trans h)
     | none => simp only [r, Option.none_or] at h; exact confirmed_sound h
 
-private theorem confirmed_ok {id : String} {pk : XOnly} {cand : Option Cell} {q : Cell}
+private theorem confirmed_ok {id : String} {pk : PackedPoint} {cand : Option Cell} {q : Cell}
     (h : cand = some q) : confirmed id pk (encodeCell id pk q) cand = some q := by
   simp [confirmed,h]
 
-theorem route_encode (id : String) (pk : XOnly) (q : Cell) :
+theorem route_encode (id : String) (pk : PackedPoint) (q : Cell) :
     route id pk (encodeCell id pk q) = some q := by
   have any (cand : Option Cell) : (confirmed id pk (encodeCell id pk q) cand =
       none) ∨ (confirmed id pk (encodeCell id pk q) cand = some q) := by
@@ -261,13 +243,13 @@ theorem prefix66 {tail : Nat} (x : Raw tail) :
 
 noncomputable section
 
-def encoding (id : String) (pk : XOnly) (tail : Nat) :
+def encoding (id : String) (pk : PackedPoint) (tail : Nat) :
     RandomOracleEncoding Typed Bytes (Raw tail) :=
   RandomOracleEncoding.ofSplit (encodeCell id pk) (route id pk)
     (fun h => route_sound h) (fun q => by simp [route_encode])
     (fun _ => Equiv.refl (Raw tail))
 
-theorem route_rom (id : String) (pk : XOnly) (tail : Nat) {α : Type}
+theorem route_rom (id : String) (pk : PackedPoint) (tail : Nat) {α : Type}
     (body : OracleComp (World tail) α) (event : α → Prop) :
     Pr{let z ← (simulateQ (encoding id pk tail).singleImpl body).run ∅}[event z.1] =
       Pr{let z ← (simulateQ (encoding id pk tail).typedImpl body).run (∅,∅)}[event z.1] := by

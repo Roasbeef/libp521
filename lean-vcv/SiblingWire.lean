@@ -31,9 +31,11 @@ theorem child_trace (sp : Profile) (d : Secret) (cc : Block 64) (i : Index) :
   have dec := num_be 66 d.val (lt_trans d.property.2 (by decide))
   have small : num (be 66 d.val) < n := by rw [dec]; exact d.property.2
   have ht := (split_tweak sp "hd/hardened" [cc.val,be 66 d.val,be 4 i.val] _ rfl).2
-  refine ⟨"hd/hardened",be 66 d.val,?_,be 66 node.1,node.2,rfl,rfl,?_⟩
+  refine ⟨"hd/hardened",be 66 d.val,?_,be 66 node.1,node.2,?_,?_,?_⟩
   · rw [privateInput,ite_eq_left i.property.1]
     exact ⟨rfl,rfl⟩
+  · rw [ite_eq_left i.property.1]; rfl
+  · rw [ite_eq_left i.property.1]; rfl
   · split
     · exact ⟨_,rfl,rfl⟩
     · rename_i bad
@@ -77,7 +79,7 @@ theorem fresh_eq (d : Secret) (cc : Block 64) (tail : Index → Bytes) :
 def wireExperiment (setup : PublicSetup) (k : Nat) : Option HD.Wire → ProbComp Bool
   | none => pure false
   | some parent => do
-    let w ← setup (compressed (num parent.1),parent.2)
+    let w ← setup (packedParent (num parent.1),parent.2)
     let xs ← tape drawRaw k
     return (play (wireFresh parent w.tail) w.table [] (fun _ => none) xs w.strategy).1
 
@@ -143,7 +145,7 @@ theorem wire_hardened (seed : Bytes) (cc : Block 64)
       derive sp 162 "hd/master" [seed] = be 98 x.val ++ cc.val)
     (setup : PublicSetup) (k : Nat) :
     let real := ($ᵗ Wide) >>= fun x => wireExperiment setup k (out x)
-    let sim := parents >>= fun d => simulate (compressed d.val,cc.val) setup k
+    let sim := parents >>= fun d => simulate (packedParent d.val,cc.val) setup k
     ENNReal.absDiff Pr{let b ← real}[b = true] Pr{let b ← sim}[b.1 = true] ≤
       (drawEpsilon + 1 / (n : ℝ≥0∞)) + ((k : ℝ≥0∞) * prefixLoss +
         Pr{let ok ← dlogExperiment generator (solver cc.val setup k)}[ok = true]) := by

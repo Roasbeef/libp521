@@ -4,7 +4,7 @@ import DraftHD
 import VCVio.CryptoFoundations.HardnessAssumptions.DiffieHellman
 
 /-!
-The HD simulator sees a compressed public key, including its parity.
+The HD simulator sees a packed public key, including its parity.
 Its successful output identifies the original scalar, not just a
 representative of the same x coordinate.
 -/
@@ -29,24 +29,12 @@ def parentSecret (d : Parent) : Secret :=
 
 def parents : ProbComp Secret := parentSecret <$> ($ᵗ Parent)
 
-private theorem affine_injective : Function.Injective affinePoint := by
-  intro p q h
-  cases p <;> cases q <;> simp only [affinePoint,J.mk.injEq] at h
-  · rfl
-  · exact False.elim (zero_ne_one h.2.2)
-  · exact False.elim (one_ne_zero h.2.2)
-  · obtain ⟨hx,hy,_⟩ := h
-    have ex := ZMod.val_injective _ hx
-    have ey := ZMod.val_injective _ hy
-    cases ex
-    cases ey
-    rfl
-
 theorem exact_log (d : Parent) (k : Nat)
-    (ok : IsLog (compressed (parentSecret d).val) k) : (k : Scalar) = d.val := by
+    (ok : IsLog (packedParent (parentSecret d).val) k) : (k : Scalar) = d.val := by
   obtain ⟨pos,small,same⟩ := ok
+  unfold packedParent at same
   have eq := congrArg unpack same
-  rw [unpack_compressed k small pos.ne', unpack_compressed _ (parentSecret d).property.2
+  rw [unpack_base k small pos.ne', unpack_base _ (parentSecret d).property.2
     (parentSecret d).property.1.ne',Option.some.injEq,base_affine _ small,
     base_affine _ (parentSecret d).property.2] at eq
   apply generator_bijective.1
@@ -54,7 +42,7 @@ theorem exact_log (d : Parent) (k : Nat)
   rw [nat_action,scalar_action]
   exact affine_injective eq
 
-/-- The identity has a known discrete log and no compressed wire key. -/
+/-- The identity has a known discrete log and no packed wire key. -/
 def solver (cc : Bytes) (setup : PublicSetup) (k : Nat) : DLogAdversary Scalar Point :=
   fun _ p => if p = 0 then pure 0 else do
     let result ← simulate (pack (affinePoint p),cc) setup k
@@ -66,12 +54,12 @@ private def trial (cc : Bytes) (setup : PublicSetup) (k : Nat) (d : Scalar) :
   return decide (x = d)
 
 private theorem recover (cc : Bytes) (setup : PublicSetup) (k : Nat) (d : Parent) :
-    Pr{let b ← simulate (compressed (parentSecret d).val, cc) setup k}[b.2.isSome] ≤
+    Pr{let b ← simulate (packedParent (parentSecret d).val, cc) setup k}[b.2.isSome] ≤
       Pr{let b ← trial cc setup k d.val}[b = true] := by
   have nz : d.val • generator ≠ 0 := fun h =>
     d.property (generator_bijective.1 (h.trans (zero_smul Scalar generator).symm))
-  have pk : pack (affinePoint (d.val • generator)) = compressed (parentSecret d).val := by
-    rw [compressed,base_affine _ (parentSecret d).property.2]
+  have pk : pack (affinePoint (d.val • generator)) = packedParent (parentSecret d).val := by
+    rw [packedParent,base_affine _ (parentSecret d).property.2]
     rfl
   simp only [trial,solver,nz,↓reduceIte,pk,prEvent_norm,decide_eq_true_eq]
   apply prEvent_mono_of_support
@@ -120,7 +108,7 @@ private theorem add_zero_key {A : Type} [Fintype A] [DecidableEq A] [SampleableT
 /-- The setup takes the full parent xpub. The chain code and exposure
     budget are fixed before sampling the nonzero parent scalar. -/
 theorem hardened_dlog (cc : Bytes) (setup : PublicSetup) (k : Nat) :
-    let sim := parents >>= fun d => simulate (compressed d.val, cc) setup k
+    let sim := parents >>= fun d => simulate (packedParent d.val, cc) setup k
     ENNReal.absDiff Pr{let bit ← experiment parents cc setup k}[bit = true]
       Pr{let b ← sim}[b.1 = true] ≤
       (k : ℝ≥0∞) * prefixLoss +
@@ -131,7 +119,7 @@ theorem hardened_dlog (cc : Bytes) (setup : PublicSetup) (k : Nat) :
     simp [trial,solver]
   refine le_trans ?_ (add_zero_key (0 : Scalar) (trial cc setup k) zero)
   have h := prEvent_bind_mono_of_forall_le ($ᵗ Parent)
-    (fun d => simulate (compressed (parentSecret d).val,cc) setup k)
+    (fun d => simulate (packedParent (parentSecret d).val,cc) setup k)
     (fun d => trial cc setup k d.val) (fun b => b.2.isSome = true)
     (fun b => b = true) (recover cc setup k)
   simpa only [parents,map_eq_bind_pure_comp,bind_assoc,Function.comp_def,pure_bind] using h

@@ -13,8 +13,8 @@ structure Request where
   m : Bytes
   aux : Bytes
 
-def Request.pk (s : Request) := be 66 (base (num s.sk)).x
-def Request.secret (s : Request) := signed (num s.sk) (base (num s.sk)).y
+def Request.pk (s : Request) := pack (base (num s.sk))
+def Request.secret (s : Request) := num s.sk
 
 def Request.valid (s : Request) :=
   publicX s.sk = some s.pk ∧ s.aux.size = 32
@@ -43,9 +43,9 @@ def sampled (sp : Profile) (s : Request) (x : Draw) : Option Bytes := do
   let k := x.val % n
   guard (k ≠ 0)
   let r := base k
-  let rx := be 66 r.x
+  let rx := pack r
   let e := hash sp "schnorr/challenge" [rx, s.pk, s.m]
-  let sig := rx ++ be 66 (response (signed k r.y) e s.secret)
+  let sig := rx ++ be 66 (response k e s.secret)
   guard (verify sp s.pk s.m sig)
   return sig
 

@@ -23,7 +23,7 @@ structure Session where
 
 def Session.valid (s : Session) :=
   (0 < s.secret ∧ s.secret < n ∧ s.fresh.size = 32) ∧
-    s.group.keys[s.index]? = some (compressed s.secret)
+    s.group.keys[s.index]? = some (pack (base s.secret))
 
 def label (m : Option Bytes) (j : Slot) : String :=
   match m, j with
@@ -33,7 +33,7 @@ def label (m : Option Bytes) (j : Slot) : String :=
   | some _, .second => "musig/nonce" ++ "2"
 
 def Session.fields (s : Session) : List Bytes :=
-  s.fresh :: be 66 s.secret :: compressed s.secret :: s.group.digest ::
+  s.fresh :: be 66 s.secret :: pack (base s.secret) :: s.group.digest ::
     s.group.pk :: s.message.toList
 
 def Session.request (s : Session) (id : String) (j : Slot) : Bytes :=
@@ -72,11 +72,34 @@ theorem same_request (hs : ∀ b ∈ s.fields, b.size < 2^64)
 -- leading zeroes. Reduce both samples, do not resample on zero.
 abbrev Draw := Fin (256^98)
 
-def sampled (s : Session) (x y : Draw) : Option Secrets := do
-  let a := x.val % n
-  let b := y.val % n
+private def fromNonces (g : Roster) (i : Nat) (m : Option Bytes) (a b : Nat) :
+    Option Secrets := do
   guard (a ≠ 0 ∧ b ≠ 0)
-  return ⟨a, b, compressed a ++ compressed b, s.message, s.group, s.index⟩
+  return ⟨a,b,pack (base a) ++ pack (base b),m,g,i⟩
+
+def sampled (s : Session) (x y : Draw) : Option Secrets :=
+  fromNonces s.group s.index s.message (x.val % n) (y.val % n)
+
+theorem sampled_success (s : Session) (x y : Draw) :
+    (sampled s x y).isSome = true ↔ y.val % n ≠ 0 ∧ x.val % n ≠ 0 := by
+  unfold sampled fromNonces guard
+  split
+  · rename_i good
+    exact iff_of_true rfl good.symm
+  · rename_i bad
+    exact iff_of_false (by intro h; cases h) (fun h => bad h.symm)
+
+-- Keep the public bytes abstract while comparing both nonce domains.
+private theorem started (sp : Profile) (g : Roster) (i d : Nat) (m : Option Bytes)
+    (fresh pk : Bytes) (valid : 0 < d ∧ d < n ∧ fresh.size = 32)
+    (slot : g.keys[i]? = some pk) (pub : pack (base d) = pk) :
+    let fields := fresh :: be 66 d :: pk :: g.digest :: g.pk :: m.toList
+    start sp g i d m fresh = fromNonces g i m
+      (hash sp (label m .first) fields) (hash sp (label m .second) fields) := by
+  cases m <;>
+    simp only [start, valid, and_self, guard, ite_true, Option.pure_def, slot,
+      Option.bind_eq_bind, Option.bind_some, pub, eq_self, label, Option.toList, fromNonces,
+      List.nil_append, List.cons_append] <;> rfl
 
 theorem start_eq_sampled (sp : Profile) (hs : s.valid) (x y : Draw)
     (first : sp.expand (s.request sp.id .first) 98 = be 98 x.val)
@@ -88,11 +111,9 @@ theorem start_eq_sampled (sp : Profile) (hs : s.valid) (x y : Draw)
     rw [derive_eq, ← Session.request, answer, Triple.num_be _ _ z.isLt]
   have a := nonce .first x first
   have b := nonce .second y second
-  simp only [start, guard, hs.1, and_self, ite_true, Option.pure_def, hs.2, Option.bind_eq_bind,
-    Option.bind_some, eq_self]
-  cases hm : s.message <;>
-    simp only [Session.fields, hm, label, Option.toList,
-      List.nil_append, List.cons_append] at a b ⊢ <;>
-    simp only [a, b, sampled, hm, guard, Option.pure_def, Option.bind_eq_bind]
+  have h := started sp _ _ _ s.message _ _ hs.1 hs.2 rfl
+  change start _ _ _ _ _ _ = fromNonces _ _ _ (hash _ _ s.fields) (hash _ _ s.fields) at h
+  rw [h,a,b]
+  rfl
 
 end P521.Spec.Security.MuSig

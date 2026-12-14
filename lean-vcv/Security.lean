@@ -1,3 +1,4 @@
+import AdaptorPair
 import SchnorrEnd
 import SchnorrMemoEager
 import SchnorrMemoLog
@@ -58,6 +59,10 @@ import P521WideChallenge
 open Lean Elab Command in
 run_cmd do
   for name in [
+      ``P521.Spec.Security.AdaptorPair.pre_equation,
+      ``P521.Spec.Security.AdaptorPair.extract_correct,
+      ``P521.Spec.Security.AdaptorPair.extract_wire,
+      ``P521.Spec.Security.AdaptorPair.success_le_dlog,
       ``P521.Spec.SchnorrAdapter.typed_average,
       ``P521.Spec.SchnorrAdapter.wire_to_typed,
       ``P521.Spec.SchnorrAdapter.wire_euf_cma,
@@ -297,11 +302,12 @@ run_cmd do
       ``P521.Spec.HDOracle.Multi.exact_log,
       ``P521.Spec.HDOracle.Multi.hardened_dlog,
       ``P521.Spec.HDOracle.adaptive_advantage,
-      ``P521.NormalizedSchnorr.complete,
-      ``P521.NormalizedSchnorr.sound,
-      ``P521.NormalizedSchnorr.hvzk,
-      ``P521.NormalizedSchnorr.predictability,
-      ``P521.NormalizedSchnorr.euf_cma,
+      ``P521.Spec.Security.MuSig.sampled_success,
+      ``P521.PackedSchnorr.complete,
+      ``P521.PackedSchnorr.sound,
+      ``P521.PackedSchnorr.hvzk,
+      ``P521.PackedSchnorr.predictability,
+      ``P521.PackedSchnorr.euf_cma,
       ``P521.Spec.Security.query_inj,
       ``P521.Spec.Security.wideIndex_bytes,
       ``P521.Spec.Security.wideBytes_index,
@@ -313,7 +319,7 @@ run_cmd do
       ``P521.Spec.Security.MuSig.run_replay,
       ``P521.Spec.Security.MuSig.store_other,
       ``P521.Spec.Security.MuSig.prior_hits,
-      ``P521.Spec.SchnorrCurve.normalized_dlog,
+      ``P521.Spec.SchnorrCurve.packed_dlog,
       ``P521.Spec.SchnorrCurve.wire_valid,
       ``P521.Spec.SchnorrCurve.p521_euf_cma,
       ``P521.Spec.Security.challenge_tv,

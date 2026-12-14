@@ -30,31 +30,27 @@ theorem maskWitness_sound (id : String) {pk : Point} {auxLog : List (Aux × Byte
     a • generator = pk :=
   of_decide_eq_true ((List.find?_eq_some_iff_append.mp h).1)
 
-theorem maskWitness_complete (id : String) (d : Scalar) (hd : d ≠ 0)
+theorem maskWitness_complete (id : String) (d : Scalar) (_hd : d ≠ 0)
     (auxLog : List (Aux × Bytes)) (rawLog : List Bytes)
     (aux : Aux) (mask msg : Bytes) (hm : mask.size = 66)
     (aux_mem : (aux, mask) ∈ auxLog)
     (hit : (Request.address ⟨be 66 d.val, msg, aux.val⟩ (maskProfile id mask)) ∈ rawLog) :
-    (maskWitness id (normal (d • generator)) auxLog rawLog).isSome = true := by
+    (maskWitness id (d • generator) auxLog rawLog).isSome = true := by
   let s : Request := ⟨be 66 d.val, msg, aux.val⟩
   let pr := maskProfile id mask
   let raw := s.address pr
   have dval : d.val < 256^66 := d.val_lt.trans (by decide)
-  have sec : s.secret = signed d.val (base d.val).y := by
+  have sec : s.secret = d.val := by
     unfold Request.secret
-    change signed (num (be 66 d.val)) (base (num (be 66 d.val))).y = _
+    change num (be 66 d.val) = _
     rw [Triple.num_be _ _ dval]
   have small : s.secret < 256^66 := by
     rw [sec]
-    unfold signed
-    split
-    · exact dval
-    · exact (Nat.mod_lt _ (by decide : 0 < n)).trans (by decide)
+    exact dval
   have a := s.candidate_of_hit pr raw hm small rfl
-  have checked : (candidate pr aux.val raw : Scalar) • generator = normal (d • generator) := by
+  have checked : (candidate pr aux.val raw : Scalar) • generator = d • generator := by
     change (candidate pr s.aux raw : Scalar) • generator = _
-    rw [a, sec, scalar_normal d hd]
-    exact normal_raw_eq _ _ rfl
+    rw [a, sec, ZMod.natCast_zmod_val]
   apply List.find?_isSome.mpr
   exact ⟨_, List.mem_flatMap.mpr ⟨(aux,mask),aux_mem,List.mem_map.mpr ⟨raw,hit,rfl⟩⟩,
     decide_eq_true checked⟩
@@ -76,7 +72,7 @@ theorem dynamic_overlap_charge {tail : Nat} (id : String) (d : Scalar) (hd : d �
       Pr{let z ← (simulateQ rawBare program).run ∅}[z.1.1 = true]
       Pr{let z ← (simulateQ (rawHandler false) program).run Tables.empty}[z.1.1 = true] ≤
       Pr{let z ← (simulateQ (rawHandler false) program).run Tables.empty}[
-        (maskWitness id (normal (d • generator)) z.1.2.masks z.1.2.probes).isSome = true] := by
+        (maskWitness id (d • generator) z.1.2.masks z.1.2.probes).isSome = true] := by
   refine (prefix_nonce_split program (fun x => x.1 = true)).trans ?_
   apply prEvent_mono_of_support
   intro z hz h

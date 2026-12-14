@@ -246,7 +246,7 @@ theorem complete (z e t : Nat) (key r : curve.Point)
 
 theorem extract (z t : Nat) (hz : z < n) (ht : t < n) :
     ((z+t)%n + n - z)%n = t := by
-  simpa only [signed, Nat.zero_mod, ite_true] using extract_scalar z t 0 hz ht
+  exact extract_scalar z t hz ht
 ```
 
 </details>
@@ -261,17 +261,15 @@ tests invalid encodings and flipped parity. The [theorems](../../../lean/PackedP
 cover the codec and group equations. They do not prove the entire
 transcript, the Go implementation or unforgeability.
 
-The [original proofs](../../../lean-goose/README.md) remain tied to
-draft 1. Outstanding work for this profile includes
+[Goose](../../../lean-goose/README.md) checks the translated parsing,
+hashing, HD derivation, Schnorr, batch and MuSig2 paths. The
+[inventory](../verification/coverage.md) lists the individual contracts
+and the adaptor functions. The [VCVio experiments](../verification/vcvio.md#packed-points)
+use packed keys and nonces. The [x-only proofs](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a) can be replayed
+at the draft 1 revision.
 
-* Regenerate Goose and proofgen output and prove the changed parsers,
-  hash inputs, HD normal path, session logic and adaptor bodies.
-* Connect packed byte verification to the group equations, including
-  failure paths and the single-use rules for preprocessed nonces.
-* Rebuild the [VCVio games](../verification/vcvio.md) for the new
-  domain and point encodings. Use full commitments and public keys
-  throughout Schnorr extraction and MuSig2 aggregation. Revisit
-  the HD exposure game with the new public inputs and fingerprints.
-  The 98-byte reduction arithmetic is unchanged.
-* Review the profile choice, cross-profile separation and external
-  framing of equal-size signatures and pre-signatures before adoption.
+The HD exposure game models the disclosed parent key and chain code.
+It does not model metadata leakage from the envelope. MuSig2 still
+needs a reduction for malicious cosigners. [Matched adaptor pairs](../verification/adaptor-security.md) have a discrete-log bound.
+Adaptive adaptor security and the
+external framing of signatures and pre-signatures remain open.

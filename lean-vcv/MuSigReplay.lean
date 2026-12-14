@@ -88,7 +88,7 @@ theorem invalid_start (sp : Profile) (s : Session) (bad : ¬s.valid) :
   · cases key : s.group.keys[s.index]? with
     | none => simp [h]
     | some k =>
-      have ne : compressed s.secret ≠ k := by
+      have ne : pack (base s.secret) ≠ k := by
         rintro rfl
         exact bad ⟨h,key⟩
       simp [guard,h,ne]

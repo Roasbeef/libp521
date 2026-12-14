@@ -141,7 +141,7 @@ def exposeSiblings (cc : Block 64) (setup : PublicSetup) (k : Nat) : Option Secr
 
 theorem master_hardened (cc : Block 64) (setup : PublicSetup) (k : Nat) :
     let real := (reducedChallenge <$> ($ᵗ Wide)) >>= fun d => exposeSiblings cc setup k (root d)
-    let sim := parents >>= fun d => simulate (compressed d.val,cc.val) setup k
+    let sim := parents >>= fun d => simulate (packedParent d.val,cc.val) setup k
     ENNReal.absDiff Pr{let b ← real}[b = true] Pr{let b ← sim}[b.1 = true] ≤
       (drawEpsilon + 1 / (n : ℝ≥0∞)) + ((k : ℝ≥0∞) * prefixLoss +
         Pr{let ok ← dlogExperiment generator (solver cc.val setup k)}[ok = true]) := by
