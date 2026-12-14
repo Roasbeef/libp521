@@ -1,13 +1,70 @@
 ---
 title: Reading the VCVio security proofs
 type: walkthrough
-updated: 2026-12-12
+updated: 2026-12-14
 sources: [lean-vcv/Security.lean, lean-vcv/lake-manifest.json]
 ---
 
 # Reading the VCVio security proofs
 
-> **Draft 1.** These protocol results cover the original profile. See [draft 3](../specs/packed.md#what-can-we-replay) for the packed proof status and [the pinned replay](../../../lean-goose/README.md#replay-the-proofs) for Goose.
+## Packed points
+
+Start with a nonzero signing nonce $k$. In draft 1 the verifier saw
+only $x(kG)$. Both $k$ and $n-k$ produced that coordinate. In
+[draft 3](../specs/packed.md), the high bit of $C(kG)$ gives the
+parity of $y$. Pick a commitment and ask how many scalars could have
+produced it. The left inverse in the
+[codec](../../../lean-vcv/P521Schnorr.lean) gives the answer.
+
+$$
+\mathrm{lift}(C(kG))=kG,\qquad
+\Pr_{k\gets\mathbb{Z}_n}[C(kG)=c]\leq\frac{1}{n}.
+$$
+
+This is a uniform scalar in the intermediate game. Zero maps to a
+separate identity symbol. The wire signer rejects zero and reduces
+98-byte draws. The [wire reduction](../../../lean-vcv/SchnorrEnd.lean)
+accounts for both differences. With $h=q_H+q_S+1$, the commitment
+prediction term falls from $2q_S(q_S+h)/n$ to $q_S(q_S+h)/n$.
+This changes one term in the proof, leaving the wide reduction cost
+unchanged.
+
+Try the actual statements after `cd lean-vcv && lake build Security`.
+Save this in a Lean file and run `lake env lean` on that file from
+the same directory.
+
+```lean
+import Security
+
+#check P521.PackedSchnorr.predictability
+#check P521.Spec.SchnorrAdapter.wire_euf_cma
+#check P521.Spec.HDOracle.Multi.shared_tree
+#check P521.Spec.Security.AdaptorPair.success_le_dlog
+#check P521.Spec.Security.MuSig.Live.RawChallenge.raw_averaged_bound
+```
+
+* **HD.** Follow [the simulation](../../../lean-vcv/HardenedDLog.lean)
+  from the disclosed packed parent to `exact_log`. Recovering the
+  encoded point fixes its sign. Normal derivation hashes that same
+  packed key. Hardened derivation still hashes a scalar.
+* **MuSig2.** In [a share](../../../lean-vcv/MuSigShare.lean), the
+  coefficients of the nonce points are $1,b$. The coefficient of
+  signer $i$'s key is $ea_i$. No parity corrections enter those
+  coefficients. [The live game](../../../lean-vcv/MuSigRawLive.lean)
+  still uses the secret during signing and a fixed profile for roster
+  and binding hashes. Extracting an aggregate log leaves the malicious
+  cosigner problem open.
+* **Adaptors.** [Completion and extraction](../../../lean/AdaptorGroup.lean)
+  give a discrete-log solver for [a pair of accepted responses](adaptor-security.md)
+  with the same packed nonce. The player has no signing oracle.
+  Adaptive pre-signature unforgeability remains open.
+
+## Replaying the x-only experiments
+
+The detailed examples below describe draft 1. Use the
+[matching sources](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a)
+for their names, encodings and bounds. For draft 3 see the
+[current experiment guide](../../../lean-vcv/README.md).
 
 Suppose the Schnorr signer reads 98 bytes from the XOF at address
 $a$. A caller then asks for the first 32 bytes at exactly $a$. What

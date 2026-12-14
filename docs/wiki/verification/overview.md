@@ -1,13 +1,13 @@
 ---
 title: From a residue to Go
 type: verification
-updated: 2026-12-12
+updated: 2026-12-14
 sources: [docs/wiki/sources/references.md]
 ---
 
 # From a residue to Go
 
-> **Draft 1.** These protocol results cover the original profile. See [draft 3](../specs/packed.md#what-can-we-replay) for the packed proof status and [the pinned replay](../../../lean-goose/README.md#replay-the-proofs) for Goose.
+> **Packed points, draft 3.** Start with the [current protocol](../specs/packed.md#what-can-we-replay), [Go contracts](coverage.md) and [games](vcvio.md#packed-points). The historical explanations below refer to [draft 1 and its source](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/overview.md).
 
 The [field reduction](../implementation/field.md) gives us a first
 contract. Given two arrays representing a and b in [0, p), multiplication
@@ -1725,27 +1725,19 @@ triggers group verification. Run the benchmarks with
 go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime 300ms
 ```
 
-### Coverage totals
+### Coverage in draft 3
 
-The [inventory](coverage.md) lists all 136 named library functions and
-methods, and Goose translates 133 of them. The thirteen
-[adaptor functions](coverage.md#adaptorgo) have no proofs yet. Of the
-other 123 bodies, 66 have audited proofs under the
-stated input and semantics assumptions. Fifty-seven have conditional results.
-Seventeen need array equality alone and one needs the expansion callback
-alone. Seventeen need both array equality and slice conversion. Three need
-both the callback and slice conversion. Thirteen need all three.
-One requires the callback resources from `Start`. Five depend on caller I/O
-contracts. Of those, decoding also needs field equality and key
-generation needs array equality and slice conversion. Batch verification
-and session construction need both plus expansion. Every one of these
-123 bodies has a theorem for its stated input domain. We still need to relate the
-remaining array loops to the arithmetic, and the
-projective point and protocol implementations to the specifications.
+The [current inventory](coverage.md) covers 142 named Go functions and
+methods across five packages. These include [five internal adaptor
+operations](coverage.md#adaptorgo) and [seven public wrappers](coverage.md#presignaturego).
+The inventory links each contract to its assumptions. For example,
+the Go signing proof assumes a contract for SHAKE256. The [security
+proof](vcvio.md#packed-points) models an ideal source of bytes.
 
 ## Replay
 
-Use Go 1.24 or later for the library. We ran the full replay with Go
+Use a checkout containing the [draft 1 revision](../../../lean-goose/README.md#replay-the-proofs)
+for the historical examples. Use Go 1.24 or later for the library. We ran the full replay with Go
 1.27.3 and Lean 4.34.1. From the project root, with elan installed, run
 
 ```sh
@@ -1754,9 +1746,8 @@ Use Go 1.24 or later for the library. We ran the full replay with Go
 go test -race -tags stdlib ./...
 git clone https://github.com/mit-pdos/perennial.git ../perennial-p521
 git -C ../perennial-p521 checkout --detach 4b18a8f4bb14e57a2eec31007f881afa45711f2e
-v1=$(mktemp -d)
-git archive 514e95eb571c7954e773dbfc6953d51299dde70a | tar -x -C "$v1"
-"$v1/lean-goose/check.sh" ../perennial-p521
+./lean-goose/check.sh ../perennial-p521
+(cd lean-vcv && lake build Security)
 ```
 
 The [script](../../../lean-goose/check.sh) compares regenerated files
