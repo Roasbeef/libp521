@@ -10,7 +10,7 @@ def main (args : List String) : IO Unit := do
       "../lean-vcv/MuSigRawLive"].mapM fun name =>
     IO.FS.readFile s!"{archive}/lean/{name}.lean"
   for (name,required) in [
-      ("packed", ["word","pack","roundtrip","child","schnorr","share","complete","extract"]),
+      ("packed", ["word","pack","roundtrip","hash","split","child","schnorr","share","complete","extract"]),
       ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",
               "fingerprint","readNode","writeNode","public_derivation","neuter_path",
               "normal_walk_exact","masterTrace","master_exact","walk_result","master_walk",

@@ -18,7 +18,7 @@ private def addresses (sp : Profile) (secret : Nat) (cmd : Command) (u : Seed) :
   | .begin g i m =>
     let s : Session := ⟨g, i, secret, m, be 32 u.val⟩
     [s.request sp.id .first, s.request sp.id .second]
-  | .probe m j fields => [query sp.id 98 (label m j) fields]
+  | .probe m j fields => [query sp.id 66 (label m j) fields]
   | .finish _ _ _ => []
 
 private def prior (sp : Profile) (secret : Nat) (cmd : Command) (seen : List Bytes)

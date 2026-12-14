@@ -37,7 +37,7 @@ def Session.fields (s : Session) : List Bytes :=
     s.group.pk :: s.message.toList
 
 def Session.request (s : Session) (id : String) (j : Slot) : Bytes :=
-  query id 98 (label s.message j) s.fields
+  query id 66 (label s.message j) s.fields
 
 private theorem label_size (m : Option Bytes) (j : Slot) :
     (text (label m j)).size < 2^64 := by cases m <;> cases j <;> simp only [label] <;> decide
@@ -47,7 +47,7 @@ variable {s t : Session} {id : String} {j k : Slot}
 theorem same_domain (h : s.request id j = t.request id k) :
     j = k ∧ s.message.isSome = t.message.isSome := by
   have eq := (domain_inj (label_size s.message j) (label_size t.message k)
-    (by decide : 98 < 2^64) (by decide : 98 < 2^64) h).1
+    (by decide : 66 < 2^64) (by decide : 66 < 2^64) h).1
   cases hm : s.message <;> cases hn : t.message <;> cases j <;> cases k <;>
     simp [hm, hn, label] at eq ⊢
 
@@ -61,16 +61,16 @@ theorem same_request (hs : ∀ b ∈ s.fields, b.size < 2^64)
     (ht : ∀ b ∈ t.fields, b.size < 2^64) (h : s.request id j = t.request id k) :
     j = k ∧ s.fresh = t.fresh ∧ s.message = t.message := by
   obtain ⟨_, _, parts⟩ := query_inj (label_size s.message j) (label_size t.message k)
-    (by decide : 98 < 2^64) (by decide : 98 < 2^64) hs ht h
+    (by decide : 66 < 2^64) (by decide : 66 < 2^64) hs ht h
   simp only [Session.fields, List.cons.injEq] at parts
   refine ⟨(same_domain h).1, parts.1, ?_⟩
   have eq := parts.2.2.2.2.2
   cases hm : s.message <;> cases hn : t.message <;> simp [hm, hn] at eq ⊢
   exact eq
 
--- A 98-byte string is represented by its big-endian integer including
+-- A 66-byte string is represented by its big-endian integer including
 -- leading zeroes. Reduce both samples, do not resample on zero.
-abbrev Draw := Fin (256^98)
+abbrev Draw := Fin (256^66)
 
 private def fromNonces (g : Roster) (i : Nat) (m : Option Bytes) (a b : Nat) :
     Option Secrets := do
@@ -102,10 +102,10 @@ private theorem started (sp : Profile) (g : Roster) (i d : Nat) (m : Option Byte
       List.nil_append, List.cons_append] <;> rfl
 
 theorem start_eq_sampled (sp : Profile) (hs : s.valid) (x y : Draw)
-    (first : sp.expand (s.request sp.id .first) 98 = be 98 x.val)
-    (second : sp.expand (s.request sp.id .second) 98 = be 98 y.val) :
+    (first : sp.expand (s.request sp.id .first) 66 = be 66 x.val)
+    (second : sp.expand (s.request sp.id .second) 66 = be 66 y.val) :
     start sp s.group s.index s.secret s.message s.fresh = sampled s x y := by
-  have nonce (j : Slot) (z : Draw) (answer : sp.expand (s.request sp.id j) 98 = be 98 z.val) :
+  have nonce (j : Slot) (z : Draw) (answer : sp.expand (s.request sp.id j) 66 = be 66 z.val) :
       hash sp (label s.message j) s.fields = z.val % n := by
     unfold hash
     rw [derive_eq, ← Session.request, answer, Triple.num_be _ _ z.isLt]

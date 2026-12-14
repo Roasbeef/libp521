@@ -30,7 +30,7 @@ theorem nonceAddr_actual {tail : Nat} (id : String) (stream : Bytes → Raw tail
     nonceAddr id d ask ((request d ask).mask (profile id stream)) =
       (request d ask).address (profile id stream) := rfl
 
-def maskDraw (x : ChallengeDraw) : Bytes := (be 98 x.val).extract 0 66
+def maskDraw (x : ChallengeDraw) : Bytes := (be 66 x.val).extract 0 66
 
 def askCell {tail : Nat} (c : Cell) : OracleComp (Frontend tail) ChallengeDraw :=
   query (spec := Frontend tail) (.inl (.inr (.inl c)))
@@ -86,8 +86,8 @@ private theorem fixed_sampled (id : String) {tail : Nat} (stream : Bytes → Raw
     funext q w
     by_cases h : q = addr
     · subst q
-      by_cases w' : w = 98
-      · subst w; simp [t,prefix98]
+      by_cases w' : w = 66
+      · subst w; simp [t,scalarPrefix]
       · simp [t,w']
         rfl
     · simp only [t, h, ite_false]
@@ -134,12 +134,12 @@ theorem signBody_wire (id : String) (pk : PackedPoint) {tail : Nat} (stream : By
       have hash_eq : reducedChallenge (stream (encodeCell id pk (.inr (ask.2,some r)))).1 =
           challenge sp (Spec.pack (base d.val)) req.m (Spec.pack (base k.val)) := by
         rw [← bp,← rv]
-        change ((num (be 98 _)%n : Nat) : Scalar) =
+        change ((num (be 66 _)%n : Nat) : Scalar) =
           ((hash sp "schnorr/challenge" [r.val,pk.val,ask.2.val] : Nat) : Scalar)
         unfold hash
         rw [derive_eq]
-        change _ = ((num (rawPrefix (stream (encodeCell id pk (.inr (ask.2,some r)))) 98)%n : Nat) : Scalar)
-        rw [prefix98]
+        change _ = ((num (rawPrefix (stream (encodeCell id pk (.inr (ask.2,some r)))) 66)%n : Nat) : Scalar)
+        rw [scalarPrefix]
       rw [hash_eq]
 
 def handleBody (id : String) (tail : Nat) (d : Scalar)

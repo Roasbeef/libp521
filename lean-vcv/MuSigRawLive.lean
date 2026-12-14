@@ -22,19 +22,19 @@ variable {tail : Nat} {sp : Profile}
 
 /-- A prefix query does not change the requested length encoded in
     the input. Peers may also inspect the entire bounded response. -/
-def prefixAt (tail : Nat) (x : Bytes) (len : Fin (98+tail+1)) :
+def prefixAt (tail : Nat) (x : Bytes) (len : Fin (66+tail+1)) :
     OracleComp (Source tail) Bytes :=
   (fun v : Raw tail => rawPrefix v len.val) <$>
     (liftM ((Source tail).query (.inr x)) : OracleComp (Source tail) _)
 
 theorem ask_prefix (id : String) (tail : Nat) (h : Cell) :
     ask id tail h = (fun b => ((num b % n : Nat) : Scalar)) <$>
-      prefixAt tail (address id h) ⟨98,by omega⟩ := by
+      prefixAt tail (address id h) ⟨66,by omega⟩ := by
   rw [ask,prefixAt,Functor.map_map]
   have eq : (fun v : Raw tail => reducedChallenge v.1) =
-      (fun b => ((num b % n : Nat) : Scalar)) ∘ (fun v => rawPrefix v 98) := by
+      (fun b => ((num b % n : Nat) : Scalar)) ∘ (fun v => rawPrefix v 66) := by
     funext v
-    rw [Function.comp_apply,SchnorrRoute.prefix98]
+    rw [Function.comp_apply,SchnorrRoute.scalarPrefix]
     rfl
   rw [eq]
   rfl
@@ -87,7 +87,7 @@ def Peer.bounded (a : Peer sp tail σ) (q qOut : Nat) : Prop :=
     consume a challenge slot, even with an arbitrary payload. -/
 theorem other_domain (id label : String) (width : Nat) (parts : List Bytes)
     (short : (text label).size < 2^64) (fits : width < 2^64)
-    (away : label ≠ "schnorr/challenge" ∨ width ≠ 98) :
+    (away : label ≠ "schnorr/challenge" ∨ width ≠ 66) :
     route id (Security.query id width label parts) = none := by
   cases h : route id (Security.query id width label parts) with
   | none => rfl
@@ -106,12 +106,12 @@ inductive NonceSource where
 def nonceDraw (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
     OracleComp (Source tail) Draw :=
   (fun v : Raw tail => v.1) <$>
-    (liftM ((Source tail).query (.inr (Security.query id 98 (label m j) parts))) :
+    (liftM ((Source tail).query (.inr (Security.query id 66 (label m j) parts))) :
       OracleComp (Source tail) _)
 
 theorem nonce_cost (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
     (nonceDraw tail id m j parts).IsQueryBoundP (charge id tail) 0 := by
-  have away := other_domain id (label m j) 98 parts
+  have away := other_domain id (label m j) 66 parts
     (by cases m <;> cases j <;> simp only [label] <;> decide) (by decide)
     (.inl (by cases m <;> cases j <;> simp only [label] <;> decide))
   simp [nonceDraw,charge,SchnorrRoute.chargeRaw,onCell,away]
@@ -160,7 +160,7 @@ def respond (tail : Nat) (nonce : NonceSource) (sp : Profile) (d : Nat)
   | .shared, .begin g i m => beginShared tail sp.id d g i m st
   | .shared, .probe m j parts => do
     let x ← nonceDraw tail sp.id m j parts
-    return (.answer (be 98 x.val),st)
+    return (.answer (be 66 x.val),st)
   | .shared, .finish .. => simulateQ (view sp.id tail) (execute run sp d cmd st)
 
 theorem respond_cost (tail : Nat) (nonce : NonceSource) (sp : Profile) (d : Nat)
@@ -350,13 +350,13 @@ def directNonce : NonceAlgorithm := fun sp s cache =>
 
 def directStep (sp : Profile) (d : Nat) (cmd : Command) (st : State) : ProbComp (Reply × State) :=
   match cmd with
-  | .probe m j parts => pure (.answer (sp.expand (Security.query sp.id 98 (label m j) parts) 98),st)
+  | .probe m j parts => pure (.answer (sp.expand (Security.query sp.id 66 (label m j) parts) 66),st)
   | _ => step directNonce sp d cmd st
 
 private theorem draw_fixed (stream : Bytes → Raw tail) (id : String)
     (m : Option Bytes) (j : Slot) (parts : List Bytes) :
     simulateQ (streamHandler stream) (nonceDraw tail id m j parts) =
-      pure (stream (Security.query id 98 (label m j) parts)).1 := by
+      pure (stream (Security.query id 66 (label m j) parts)).1 := by
   simp [nonceDraw,streamHandler]
 
 theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
@@ -368,7 +368,7 @@ theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
   cases cmd with
   | probe m j parts =>
     simp only [respond,directStep,simulateQ_bind,draw_fixed,pure_bind,simulateQ_pure]
-    simp [sp,streamProfile,SchnorrRoute.prefix98]
+    simp [sp,streamProfile,SchnorrRoute.scalarPrefix]
   | finish h m pairs =>
     change simulateQ _ (simulateQ (view id tail) (execute run sp d (.finish h m pairs) st)) = _
     rw [view_fixed,execute_fixed]
@@ -381,8 +381,8 @@ theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
       by_cases valid : s.valid
       · have same := start_eq_sampled sp valid (stream (s.request id .first)).1
           (stream (s.request id .second)).1
-          (by simp [sp,streamProfile,SchnorrRoute.prefix98])
-          (by simp [sp,streamProfile,SchnorrRoute.prefix98])
+          (by simp [sp,streamProfile,SchnorrRoute.scalarPrefix])
+          (by simp [sp,streamProfile,SchnorrRoute.scalarPrefix])
         dsimp only [s] at valid same
         simp only [respond,beginShared,directStep,step,hs,valid,ite_true,simulateQ_bind,
           draw_fixed,pure_bind,simulateQ_pure,directNonce,same]

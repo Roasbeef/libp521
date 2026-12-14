@@ -7,7 +7,7 @@ calculate the successful examples.
 
 How do we know that deriving a public child gives us the same key as
 deriving the private child and then taking its public key? We can run both
-paths on a [test vector](../testdata/packed/hd.txt). In Lean, we can also state
+paths on a [test vector](../testdata/packed66/hd.txt). In Lean, we can also state
 what has to hold for *every* valid parent and tweak.
 
 [Lean 4](https://lean-lang.org/doc/reference/latest/Introduction/) is
@@ -38,12 +38,12 @@ code and index to derive a scalar called the *tweak*. Here’s the
 
 ```lean
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
-  let buf := derive s 162 label parts
-  (num (buf.extract 0 98) % n, buf.extract 98 162)
+  let buf := derive s 130 label parts
+  (num (buf.extract 0 66) % n, buf.extract 66 130)
 ```
 
 Read `def` as a function definition. Its result type, `Nat × Bytes`,
-is a pair. The first 98 bytes give us a number we reduce modulo the
+is a pair. The first 66 bytes give us a number we reduce modulo the
 group order $n$. The remaining 64 become the child chain code.
 A hardened child uses the parent secret in the input, so the server
 can't take that step.
@@ -136,7 +136,7 @@ Use a Git checkout containing [draft 1](https://github.com/Roasbeef/libp521/tree
 reads the historical source with `git archive` to check the old drafts.
 
 The [first command](check.sh) runs the executable specification, checks
-excerpts in the drafts, regenerates the [vectors](../testdata/packed/)
+excerpts in the drafts, regenerates the [vectors](../testdata/packed66/)
 and compares them and the generator certificate byte for byte with the
 checked-in files. The second uses Lake, Lean’s build tool, to check the
 [proof targets](lakefile.toml) with the pinned mathlib dependency.

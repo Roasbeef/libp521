@@ -5,7 +5,7 @@ import MuSigReplayTrace
 /-!
 The Go trace uses the SHAKE256 profile. Realize its local replies as
 possible outcomes of the nonce game. The seed is the one in the trace.
-The oracle can choose the exact 98-byte answer on a miss and must keep
+The oracle can choose the exact 66-byte answer on a miss and must keep
 an earlier answer on a hit.
 -/
 namespace P521.Spec.Security.MuSig
@@ -16,7 +16,7 @@ set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
 set_option exponentiation.threshold 2048
 
-theorem shake_full : FullWidth shake := fun q => shake_size q 98
+theorem shake_full : FullWidth shake := fun q => shake_size q 66
 
 /-- A caller can resume with prior handles and an agreeing cache. The
     history and state are initial conditions for this suffix. -/

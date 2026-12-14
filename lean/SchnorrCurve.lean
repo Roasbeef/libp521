@@ -218,8 +218,8 @@ theorem verify_parsed (sp : Profile) (pk m r s : Bytes)
 -- cannot hide different valid commitments or messages.
 theorem challenge_address_inj {id : String} {pk pk' r r' : PackedPoint} {m m' : Bytes}
     (hm : m.size < 2^64) (hm' : m'.size < 2^64)
-    (eq : Security.query id 98 "schnorr/challenge" [r.val,pk.val,m] =
-      Security.query id 98 "schnorr/challenge" [r'.val,pk'.val,m']) :
+    (eq : Security.query id 66 "schnorr/challenge" [r.val,pk.val,m] =
+      Security.query id 66 "schnorr/challenge" [r'.val,pk'.val,m']) :
     r = r' ∧ pk = pk' ∧ m = m' := by
   have width (r : PackedPoint) : r.val.size < 2^64 := by rw [r.property.1]; decide
   have valid (r pk : PackedPoint) (m : Bytes) (hm : m.size < 2^64) :
@@ -231,7 +231,7 @@ theorem challenge_address_inj {id : String} {pk pk' r r' : PackedPoint} {m m' : 
   obtain ⟨_,_,same⟩ := Security.query_inj
     (by decide : (text "schnorr/challenge").size < 2^64)
     (by decide : (text "schnorr/challenge").size < 2^64)
-    (by decide : 98 < 2^64) (by decide : 98 < 2^64)
+    (by decide : 66 < 2^64) (by decide : 66 < 2^64)
     (valid r pk m hm) (valid r' pk' m' hm') eq
   simpa [Subtype.ext_iff] using same
 

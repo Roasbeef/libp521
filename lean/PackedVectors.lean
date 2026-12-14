@@ -13,14 +13,14 @@ def hexBytes (a : Bytes) : String := Id.run do
 def hdRecord (label : String) (parts : List Bytes) (node : Nat × Bytes)
     (depth index : Nat) (parent : Bytes) : List (String × Bytes) :=
   let inspect : Profile := ⟨shake.id,fun input _ => input⟩
-  let input := Packed.derive inspect 162 label parts
-  let stream := Packed.derive shake 162 label parts
+  let input := Packed.derive inspect 130 label parts
+  let stream := Packed.derive shake 130 label parts
   let pk := pointBytesOf node.1
   let id := Packed.derive shake 32 "hd/id" [pk]
   let envelope := fun (kind : UInt8) (key : Bytes) =>
-    text "P521" ++ #[3,1,kind,depth.toUInt8] ++ parent ++ be 4 index ++ node.2 ++ key
+    text "P521" ++ #[4,1,kind,depth.toUInt8] ++ parent ++ be 4 index ++ node.2 ++ key
   [(label ++ ".input",input), (label ++ ".stream",stream),
-   (label ++ ".scalar",be 66 (num (stream.extract 0 98) % n)),
+   (label ++ ".scalar",be 66 (num (stream.extract 0 66) % n)),
    (label ++ ".id",id), (label ++ ".private",envelope 0 (be 66 node.1)),
    (label ++ ".public",envelope 1 pk)]
 

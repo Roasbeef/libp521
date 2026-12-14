@@ -33,7 +33,7 @@ private theorem unmask_right (secret : Nat) (m : Mask) :
     exact xorTwice _ _
 
 def privateAddr (id : String) (pk : PackedPoint) (secret : Nat) (t : Label) : Bytes :=
-  Security.query id 98 "schnorr/nonce" [maskSecret secret t.1.val,pk.val,t.2.val]
+  Security.query id 66 "schnorr/nonce" [maskSecret secret t.1.val,pk.val,t.2.val]
 
 theorem privateAddr_inj (id : String) (pk : PackedPoint) (secret : Nat) :
     Function.Injective (privateAddr id pk secret) := by
@@ -45,8 +45,8 @@ theorem privateAddr_inj (id : String) (pk : PackedPoint) (secret : Nat) :
     · rw [pk.property.1]; decide
     · exact t.2.property
   have fields := (query_inj (by decide : (text "schnorr/nonce").size < 2^64)
-    (by decide : (text "schnorr/nonce").size < 2^64) (by decide : 98 < 2^64)
-    (by decide : 98 < 2^64) (fit a) (fit b) same).2.2
+    (by decide : (text "schnorr/nonce").size < 2^64) (by decide : 66 < 2^64)
+    (by decide : 66 < 2^64) (fit a) (fit b) same).2.2
   simp only [List.cons.injEq, and_true, eq_self, true_and] at fields
   have mask := congrArg (fun x : Bytes => x.zipWith (· ^^^ ·) (be 66 secret)) fields.1
   rw [unmask_right,unmask_right] at mask
@@ -60,7 +60,7 @@ theorem privateAddr_actual (id : String) (pk : PackedPoint) (d : Scalar)
   have pkBytes := (encode_bytes (d • generator)).trans (generator_raw d hd)
   rw [key,Option.map_some,Option.some.injEq] at pkBytes
   unfold nonceAddr privateAddr Security.Nonce.Request.address
-  change Security.query id 98 "schnorr/nonce"
+  change Security.query id 66 "schnorr/nonce"
     [maskSecret (num (be 66 d.val)) m.val,
       Spec.pack (base (num (be 66 d.val))),s.2.val] = _
   rw [ds,pkBytes]

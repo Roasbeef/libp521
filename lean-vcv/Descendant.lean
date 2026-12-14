@@ -6,10 +6,10 @@ def childAddress (id : String) (p : Node) (i : Nat) : Bytes :=
   let hard := i ≥ 2^31
   let data := if hard then be 66 p.1 else packedParent p.1
   let label := if hard then "hd/hardened" else "hd/normal"
-  Security.query id 162 label [p.2, data, be 4 i]
+  Security.query id 130 label [p.2, data, be 4 i]
 
 private theorem reply_eq (s : Profile) (p : Node) (i : Nat) (valid : i < 2^32) :
-    independentChild p.1 (fun _ => s.expand (childAddress s.id p i) 162) =
+    independentChild p.1 (fun _ => s.expand (childAddress s.id p i) 130) =
       privateChild s p i := by
   change (if (child s p i).1 ≠ 0 then some (child s p i) else none) = _
   simp only [privateChild, guard, ite_eq_left valid, pure_bind]
@@ -24,7 +24,7 @@ def descend (id : String) (parent : Option Node) (path : List Nat)
   | some p, [] => next (some p)
   | some p, i :: tail =>
     if i < 2^32 then
-      .ask (childAddress id p i) 162 fun buf =>
+      .ask (childAddress id p i) 130 fun buf =>
         descend id (independentChild p.1 (fun _ => buf)) tail next
     else next none
 

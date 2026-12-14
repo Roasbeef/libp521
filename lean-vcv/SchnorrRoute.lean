@@ -3,8 +3,8 @@ import VCVio.OracleComp.QueryTracking.RandomOracle.Encoded
 
 /-!
 Exact bounded-prefix routing of the raw XOF in a single-key Schnorr
-game. Role-specific cells retain the entire 98-byte prefix, including
-the unused suffix of an aux answer. Arbitrary raw queries share those
+game. Role-specific cells retain the entire 66-byte prefix for
+each auxiliary or nonce answer. Arbitrary raw queries share those
 cells precisely when they equal a canonical encoding.
 -/
 namespace P521.Spec.SchnorrRoute
@@ -21,13 +21,13 @@ abbrev Aux := { b : Bytes // b.size = 32 }
 abbrev Msg := { b : Bytes // b.size < 2^64 }
 abbrev Hash := Msg × Option PackedPoint
 abbrev Cell := Aux ⊕ Hash
-abbrev Draw := Fin (256^98)
+abbrev Draw := Fin (256^66)
 abbrev Typed := Cell →ₒ Draw
 abbrev Raw (tail : Nat) := Draw × Fin (256^tail)
 abbrev World (tail : Nat) := unifSpec + (Typed + (Bytes →ₒ Raw tail))
 
 def header (id label : String) (width : Nat) : Bytes :=
-  frame (text "libp521/v3") ++ frame (text id) ++ frame (text label) ++ be 8 width
+  frame (text "libp521/v4") ++ frame (text id) ++ frame (text label) ++ be 8 width
 
 def nonceLabel (r : Option PackedPoint) :=
   if r.isSome then "schnorr/challenge" else "schnorr/ideal-zero"
@@ -36,7 +36,7 @@ def nonceBytes (r : Option PackedPoint) : Bytes := r.elim #[] Subtype.val
 
 def encodeCell (id : String) (pk : PackedPoint) : Cell → Bytes
   | .inl a => query id 66 "schnorr/aux" [a.val]
-  | .inr (m,r) => query id 98 (nonceLabel r) [nonceBytes r,pk.val,m.val]
+  | .inr (m,r) => query id 66 (nonceLabel r) [nonceBytes r,pk.val,m.val]
 
 private theorem aux_eq (id : String) (pk : PackedPoint) (a : Aux) :
     encodeCell id pk (.inl a) = (header id "schnorr/aux" 66 ++ be 8 32) ++ a.val := by
@@ -44,7 +44,7 @@ private theorem aux_eq (id : String) (pk : PackedPoint) (a : Aux) :
 
 private theorem challenge_eq (id : String) (pk : PackedPoint) (m : Msg) (r : Option PackedPoint) :
     encodeCell id pk (.inr (m,r)) =
-      ((header id (nonceLabel r) 98 ++ frame (nonceBytes r)) ++ frame pk.val ++ be 8 m.val.size) ++
+      ((header id (nonceLabel r) 66 ++ frame (nonceBytes r)) ++ frame pk.val ++ be 8 m.val.size) ++
         m.val := by
   simp [encodeCell, Security.query, derive, frame, header, Array.append_assoc]
 
@@ -58,7 +58,7 @@ private def guessAux (id : String) (raw : Bytes) : Option Cell :=
   .inl <$> checkAux (raw.extract (header id "schnorr/aux" 66 ++ be 8 32).size raw.size)
 
 private def rhead (id : String) : Bytes :=
-  header id "schnorr/challenge" 98 ++ be 8 66
+  header id "schnorr/challenge" 66 ++ be 8 66
 
 private def guessNonce (id : String) (raw : Bytes) : Option Cell := do
   let r ← decodePoint (raw.extract (rhead id).size ((rhead id).size + 66))
@@ -66,7 +66,7 @@ private def guessNonce (id : String) (raw : Bytes) : Option Cell := do
   return .inr (m,some r)
 
 private def guessZero (id : String) (raw : Bytes) : Option Cell := do
-  let m ← checkMsg (raw.extract ((header id "schnorr/ideal-zero" 98).size + 8 + 8 + 66 + 8) raw.size)
+  let m ← checkMsg (raw.extract ((header id "schnorr/ideal-zero" 66).size + 8 + 8 + 66 + 8) raw.size)
   return .inr (m,none)
 
 private def confirmed (id : String) (pk : PackedPoint) (raw : Bytes) (candidate : Option Cell) :
@@ -109,11 +109,11 @@ private theorem guessNonce_ok (id : String) (pk : PackedPoint) (m : Msg) (r : Pa
 
 private theorem guessZero_ok (id : String) (pk : PackedPoint) (m : Msg) :
     guessZero id (encodeCell id pk (.inr (m,none))) = some (.inr (m,none)) := by
-  let head := header id "schnorr/ideal-zero" 98 ++ frame #[] ++ frame pk.val ++ be 8 m.val.size
+  let head := header id "schnorr/ideal-zero" 66 ++ frame #[] ++ frame pk.val ++ be 8 m.val.size
   have enc : encodeCell id pk (.inr (m,none)) = head ++ m.val := by
     rw [challenge_eq]
     rfl
-  have sz : (header id "schnorr/ideal-zero" 98).size + 8 + 8 + 66 + 8 = head.size := by
+  have sz : (header id "schnorr/ideal-zero" 66).size + 8 + 8 + 66 + 8 = head.size := by
     simp [head, frame, be, Array.size_append, pk.property.1]
   simp only [guessZero, enc, sz, suffix, checkMsg, m.property, dite_true, Option.pure_def, Option.bind_eq_bind,
     Option.bind_some]
@@ -147,18 +147,18 @@ theorem encodeCell_inj (id : String) (pk : PackedPoint) : Function.Injective (en
       exact Option.some.inj same
     | inr mr =>
       have w := (domain_inj (by decide : (text "schnorr/aux").size < 2^64) (label mr.2)
-        (by decide : 66 < 2^64) (by decide : 98 < 2^64) e).2
-      contradiction
+        (by decide : 66 < 2^64) (by decide : 66 < 2^64) e).1
+      cases tag : mr.2 <;> simp [tag,nonceLabel] at w
   | inr ar =>
     cases b with
     | inl b =>
       have w := (domain_inj (label ar.2) (by decide : (text "schnorr/aux").size < 2^64)
-        (by decide : 98 < 2^64) (by decide : 66 < 2^64) e).2
-      contradiction
+        (by decide : 66 < 2^64) (by decide : 66 < 2^64) e).1
+      cases tag : ar.2 <;> simp [tag,nonceLabel] at w
     | inr br =>
       have same := role_codes_distinct ar.2 br.2
-        (domain_inj (label ar.2) (label br.2) (by decide : 98 < 2^64)
-          (by decide : 98 < 2^64) e).1
+        (domain_inj (label ar.2) (label br.2) (by decide : 66 < 2^64)
+          (by decide : 66 < 2^64) e).1
       rcases ar with ⟨a,ar⟩
       rcases br with ⟨b,br⟩
       cases ar <;> cases br
@@ -213,15 +213,15 @@ theorem route_encode (id : String) (pk : PackedPoint) (q : Cell) :
         simp only [route,a,Option.some_or,Option.none_or,confirmed_ok (guessNonce_ok id pk m nonce)]
 
 def rawBytes {tail : Nat} (z : Raw tail) : Bytes :=
-  be 98 z.1.val ++ be tail z.2.val
+  be 66 z.1.val ++ be tail z.2.val
 
 def rawPrefix {tail : Nat} (z : Raw tail) (len : Nat) : Bytes :=
   (rawBytes z).extract 0 len
 
-theorem raw_size {tail : Nat} (x : Raw tail) : (rawBytes x).size = 98 + tail := by
+theorem raw_size {tail : Nat} (x : Raw tail) : (rawBytes x).size = 66 + tail := by
   simp [rawBytes,be]
 
-theorem prefix_size {tail : Nat} (x : Raw tail) (len : Nat) (h : len ≤ 98+tail) :
+theorem prefix_size {tail : Nat} (x : Raw tail) (len : Nat) (h : len ≤ 66+tail) :
     (rawPrefix x len).size = len := by
   simp [rawPrefix,raw_size,h]
 
@@ -229,16 +229,16 @@ theorem prefix_consistent {tail : Nat} (x : Raw tail) {i j : Nat} (h : i ≤ j) 
     (rawPrefix x j).extract 0 i = rawPrefix x i := by
   simp [rawPrefix,Array.extract_extract,min_eq_left h]
 
-theorem prefix98 {tail : Nat} (x : Raw tail) :
-    rawPrefix x 98 = be 98 x.1.val := by
-  have step (a b : Bytes) (h : a.size = 98) : (a ++ b).extract 0 98 = a := by
+theorem scalarPrefix {tail : Nat} (x : Raw tail) :
+    rawPrefix x 66 = be 66 x.1.val := by
+  have step (a b : Bytes) (h : a.size = 66) : (a ++ b).extract 0 66 = a := by
     rw [← h, Array.extract_append_left]
     exact Array.extract_eq_self_of_le le_rfl
   exact step _ _ (by simp [be])
 
 theorem prefix66 {tail : Nat} (x : Raw tail) :
-    rawPrefix x 66 = (be 98 x.1.val).extract 0 66 := by
-  rw [← prefix98 x]
+    rawPrefix x 66 = (be 66 x.1.val).extract 0 66 := by
+  rw [← scalarPrefix x]
   exact (prefix_consistent x (by decide)).symm
 
 noncomputable section

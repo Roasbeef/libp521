@@ -88,11 +88,11 @@ run_cmd do
       ``P521.Spec.HDOracle.Multi.extract,
       ``P521.Spec.HDOracle.Multi.tape_gap,
       ``P521.Spec.HDOracle.Multi.simulate_sound,
-      ``P521.Spec.HDOracle.Multi.hardened_162,
+      ``P521.Spec.HDOracle.Multi.hardened_130,
       ``P521.Spec.HDOracle.prefix_gap,
       ``P521.Spec.HDOracle.wide_step,
       ``P521.Spec.HDOracle.adaptive_wide_advantage,
-      ``P521.Spec.HDOracle.hardened_162,
+      ``P521.Spec.HDOracle.hardened_130,
       ``P521.Spec.HDOracle.prefixLoss_lt,
       ``P521.Spec.SchnorrAdapter.canonical_law,
       ``P521.Spec.SchnorrAdapter.canonical_of_law,
@@ -322,6 +322,8 @@ run_cmd do
       ``P521.Spec.SchnorrCurve.packed_dlog,
       ``P521.Spec.SchnorrCurve.wire_valid,
       ``P521.Spec.SchnorrCurve.p521_euf_cma,
+      ``P521.Spec.Security.reduction_tv,
+      ``P521.Spec.Security.draw_comparison,
       ``P521.Spec.Security.challenge_tv,
       ``P521.Spec.HDOracle.master_advantage] do
     let deps ← liftCoreM (collectAxioms name)

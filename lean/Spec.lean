@@ -30,11 +30,11 @@ structure Profile where
 def shake : Profile := ⟨"SHAKE256", shake256⟩
 
 def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v3") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  let header := frame (text "libp521/v4") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
   s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
 
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
-  num (derive s 98 label parts) % n
+  num (derive s 66 label parts) % n
 
 -- The executable oracle uses Jacobian coordinates and mixed addition.
 structure J where
@@ -101,8 +101,8 @@ def schnorr (s : Profile) (d : Nat) (msg aux : Bytes) : Bytes :=
   rx ++ be 66 (response k e d)
 
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
-  let buf := derive s 162 label parts
-  (num (buf.extract 0 98) % n, buf.extract 98 162)
+  let buf := derive s 130 label parts
+  (num (buf.extract 0 66) % n, buf.extract 66 130)
 
 def child (s : Profile) (parent : Nat × Bytes) (i : Nat) : Nat × Bytes :=
   let hard := i ≥ 2^31

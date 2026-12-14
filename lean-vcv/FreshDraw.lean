@@ -3,7 +3,7 @@ import MuSigOracle
 import SchnorrCurve
 
 /-!
-A fresh 98-byte draw can reduce to zero. The executable Schnorr signer
+A fresh 66-byte draw can reduce to zero. The executable Schnorr signer
 uses one such nonce. MuSig2 needs two, and the product law requires a
 miss at both framed addresses. Cached failures are replayed unchanged.
 -/
@@ -17,7 +17,7 @@ noncomputable section
 set_option maxHeartbeats 1500000
 set_option exponentiation.threshold 2048
 
-def zeroRate : ℝ≥0∞ := ((256^98 / n + 1 : Nat) : ℝ≥0∞) / (256^98 : Nat)
+def zeroRate : ℝ≥0∞ := ((256^66 / n + 1 : Nat) : ℝ≥0∞) / (256^66 : Nat)
 
 theorem schnorr_reject (sp : Profile) (req : Nonce.Request)
     (d : Scalar) (hd : d ≠ 0) (key : req.sk = be 66 d.val) :

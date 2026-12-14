@@ -53,7 +53,7 @@ set_option exponentiation.threshold 2048
 
 theorem adaptive_extract (s : Profile) (a : (Bytes × Bytes) → PickProbe)
     (d : Nat) (cc : Bytes) (z q : Nat) (c : Block 64) (tail : Bytes)
-    (hd : d < n) (nz : 0 < d) (hz : z < n) (hq : q < 256^98/n) :
+    (hd : d < n) (nz : 0 < d) (hz : z < n) (hq : q < 256^66/n) :
     let baseline := adaptiveBaseline s a (packedParent d,cc) z c
     adaptiveHard s a d cc z q c tail ≠ baseline.1 →
       (extractLog (packedParent d) baseline.2).isSome := by

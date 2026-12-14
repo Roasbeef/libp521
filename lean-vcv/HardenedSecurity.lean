@@ -5,7 +5,7 @@ import VCVio.OracleComp.Constructions.SampleableType.Measure
 /-!
 A search reduction for one exposed hardened child in the balanced
 three-field game. A sample can include the independent ideal XOF table,
-child scalar, chain code, quotient and post-162-byte stream tail. To
+child scalar, chain code, quotient and post-130-byte stream tail. To
 interpret this as the balanced random-oracle experiment, use uniform
 independent draws for the scalar, chain code and quotient. The theorem
 itself compares exactly the two computations below, without assuming a
@@ -24,7 +24,7 @@ structure HardWorld where
   table : Profile
   adversary : (Bytes × Bytes) → Option Node → Probe
   z : Fin n
-  quotient : Fin (256^98/n)
+  quotient : Fin (256^66/n)
   chain : Block 64
   tail : Bytes
 
@@ -84,11 +84,11 @@ theorem hardened_advantage (keys : ProbComp Secret) (cc : Bytes) (i : Nat)
 -- residue blocks, drawing the exposed child and quotient independently
 -- gives the same uniform prefix as direct sampling of the raw bytes.
 local instance : NeZero n := ⟨by decide⟩
-local instance : NeZero (256^98/n) := ⟨by decide⟩
-local instance : NeZero (n*(256^98/n)) := ⟨by decide⟩
+local instance : NeZero (256^66/n) := ⟨by decide⟩
+local instance : NeZero (n*(256^66/n)) := ⟨by decide⟩
 
 theorem balanced_uniform (d : Nat) (hd : d < n) (p : FullBlocks → Prop) :
-    Pr{let z ← $ᵗ (Fin n); let q ← $ᵗ (Fin (256^98/n))}[p (balancedChoice d z q)] =
+    Pr{let z ← $ᵗ (Fin n); let q ← $ᵗ (Fin (256^66/n))}[p (balancedChoice d z q)] =
     Pr{let raw ← $ᵗ FullBlocks}[p raw] := by
   apply SampleableType.prEvent_uniformSample_pair_of_bijective
   constructor

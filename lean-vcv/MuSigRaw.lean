@@ -23,12 +23,12 @@ abbrev Store (tail : Nat) := (Bytes →ₒ Raw tail).QueryCache
 def tag (h : Cell) : Bytes × Commitment := (h.1,some h.2.1,some h.2.2)
 
 def address (id : String) (h : Cell) : Bytes :=
-  Security.query id 98 "schnorr/challenge" [h.2.2.val,h.2.1.val,h.1]
+  Security.query id 66 "schnorr/challenge" [h.2.2.val,h.2.1.val,h.1]
 
 private def skip (b : Bytes) (n : Nat) := b.extract n b.size
 
 private def guess (id : String) (x : Bytes) : Option Cell := do
-  let rs := skip x ((SchnorrRoute.header id "schnorr/challenge" 98).size + 8)
+  let rs := skip x ((SchnorrRoute.header id "schnorr/challenge" 66).size + 8)
   let r ← SchnorrAdapter.decode (rs.extract 0 66)
   let ks := skip rs (66 + 8)
   let k ← SchnorrAdapter.decode (ks.extract 0 66)
@@ -55,7 +55,7 @@ private theorem skip_field (a : PackedPoint) (b c : Bytes) :
 
 theorem route_address (id : String) (h : Cell) : route id (address id h) = some h := by
   rcases h with ⟨m,k,r⟩
-  let top := SchnorrRoute.header id "schnorr/challenge" 98
+  let top := SchnorrRoute.header id "schnorr/challenge" 66
   have enc : address id (m,k,r) =
       (top ++ be 8 r.val.size) ++ (r.val ++ (be 8 k.val.size ++
         (k.val ++ (be 8 m.size ++ m)))) := by
@@ -78,7 +78,7 @@ variable {tail : Nat}
 
 /-- On a cache miss, a canonical challenge gets one scalar from the
     managed oracle. Complete it to a byte string once, including the
-    suffix beyond the 98 bytes used by the protocol. -/
+    suffix beyond the 66 bytes used by the protocol. -/
 def fill (id : String) (tail : Nat) (x : Bytes) : OracleComp World (Raw tail) :=
   match route id x with
   | none => liftComp ($ᵗ Raw tail : ProbComp _) World

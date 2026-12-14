@@ -13,11 +13,11 @@ def pack (q : J) : Bytes := be 66 (word q.x q.y)
 def pointBytesOf (k : Nat) : Bytes := pack (base k)
 
 def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v3") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  let header := frame (text "libp521/v4") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
   s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
 
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
-  num (derive s 98 label parts) % n
+  num (derive s 66 label parts) % n
 
 def maskSecret (s : Profile) (d : Nat) (aux : Bytes) :=
   (be 66 d).zipWith (· ^^^ ·) (derive s 66 "schnorr/aux" [aux])
@@ -41,8 +41,8 @@ def adaptor (s : Profile) (d t : Nat) (msg aux : Bytes) : Bytes × Bytes × Byte
   (r ++ be 66 z,r ++ be 66 completed,be 66 ((completed+n-z)%n))
 
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
-  let buf := derive s 162 label parts
-  (num (buf.extract 0 98) % n, buf.extract 98 162)
+  let buf := derive s 130 label parts
+  (num (buf.extract 0 66) % n, buf.extract 66 130)
 
 def child (s : Profile) (parent : Nat × Bytes) (i : Nat) : Nat × Bytes :=
   let hard := i ≥ 2^31
