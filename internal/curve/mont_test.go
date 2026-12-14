@@ -15,7 +15,7 @@ func (a scalar) mulBits(b scalar) (z scalar) {
 	return z
 }
 
-// reduceBits consumes 784 bits in big-endian order. After each bit the
+// reduceBits consumes 528 bits in big-endian order. After each bit the
 // accumulator is the residue of the prefix processed so far.
 func reduceBits(buf [wideSize]byte) (z scalar) {
 	for i := 0; i < wideSize; i++ {
@@ -36,7 +36,7 @@ func TestMontConstants(t *testing.T) {
 	x := scalar{1}
 	for i := 1; i <= 1152; i++ {
 		x = x.add(x)
-		if i == 1088 && x != power1088() || i == 1152 && x != power1152() {
+		if i == 521 && x != power521() || i == 1152 && x != power1152() {
 			t.Fatalf("incorrect residue for 2^%d", i)
 		}
 	}
@@ -58,7 +58,7 @@ func TestMontProduct(t *testing.T) {
 	}
 
 	max, _ := order().minus(scalar{1})
-	cases := []scalar{{}, {1}, {2}, max, {8: 511}, power1088(), power1152()}
+	cases := []scalar{{}, {1}, {2}, max, {8: 511}, power521(), power1152()}
 	for i := 0; i < 9; i++ {
 		var x scalar
 		x[i] = 1
@@ -122,7 +122,7 @@ func BenchmarkScalar(b *testing.B) {
 	d := s.hashScalar("study/private", []byte("key"))
 	w := s.hashScalar("study/challenge", []byte("challenge"))
 	msg := []byte("example")
-	buf := [98]byte(s.Expand(98, "study/wide", msg))
+	buf := [66]byte(s.Expand(66, "study/wide", msg))
 	k := d.bytes()
 	pk := signingKey(d)
 	aux := [32]byte{1}
@@ -160,4 +160,51 @@ func BenchmarkScalar(b *testing.B) {
 			}
 		}
 	})
+}
+
+// TestDrawBoundaries checks all 129 preimages of zero, including the
+// partial block at 128*n. The neighboring inputs exercise both sides
+// of the final masked subtraction.
+func TestDrawBoundaries(t *testing.T) {
+	n := order().bytes()
+	var multiple [wideSize]byte
+	for i := 0; i <= 128; i++ {
+		if got := reduceWide(multiple); got != (scalar{}) {
+			t.Fatalf("%d*n reduced to %x", i, got)
+		}
+
+		// The low byte of n is 0x09. Propagate the carry or
+		// borrow when a neighboring input crosses a byte boundary.
+		for _, delta := range []int{-1, 1} {
+			if i == 0 && delta < 0 {
+				continue
+			}
+
+			buf := multiple
+			carry := delta
+			for j := len(buf) - 1; j >= 0; j-- {
+				sum := int(buf[j]) + carry
+				buf[j], carry = byte(sum), sum>>8
+			}
+			want := scalar{1}
+			if delta < 0 {
+				want = want.neg()
+			}
+			if got := reduceWide(buf); got != want {
+				t.Fatalf("%d*n%+d reduced to %x", i, delta, got)
+			}
+		}
+
+		if i == 128 {
+			break
+		}
+		carry := 0
+		for j := len(n) - 1; j >= 0; j-- {
+			sum := int(multiple[j]) + int(n[j]) + carry
+			multiple[j], carry = byte(sum), sum>>8
+		}
+		if carry != 0 {
+			t.Fatalf("unexpected overflow at %d*n", i+1)
+		}
+	}
 }

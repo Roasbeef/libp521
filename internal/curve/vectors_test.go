@@ -9,7 +9,7 @@ import (
 
 // TestLeanVectors checks the signing records emitted by lean/PackedVectors.lean.
 func TestLeanVectors(t *testing.T) {
-	buf, err := os.ReadFile("../../testdata/packed/shake256.txt")
+	buf, err := os.ReadFile("../../testdata/packed66/shake256.txt")
 	if err != nil {
 		t.Fatal(err)
 	}

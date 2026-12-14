@@ -29,7 +29,7 @@ func signer(t *testing.T, v byte) *p521.PrivateKey {
 }
 
 func TestOracle(t *testing.T) {
-	data, err := os.ReadFile("testdata/packed/shake256.txt")
+	data, err := os.ReadFile("testdata/packed66/shake256.txt")
 	check(t, err)
 	want := func(label string, b []byte) {
 		t.Helper()
@@ -237,7 +237,7 @@ func TestSessionVectors(t *testing.T) {
 func checkSessionVector(t *testing.T, name string, first, second byte,
 	opts ...musig2.SessionOption) {
 
-	data, err := os.ReadFile("testdata/packed/" + name + ".txt")
+	data, err := os.ReadFile("testdata/packed66/" + name + ".txt")
 	check(t, err)
 	var got bytes.Buffer
 	record := func(name string, b []byte) {
@@ -505,5 +505,86 @@ func TestZeroNoncePair(t *testing.T) {
 		if !done {
 			t.Fatal("missing final nonce pair")
 		}
+	}
+}
+
+// TestProfileSeparation checks that changing either draw width or point
+// encoding changes the signature challenge, wallet and aggregate key.
+// Use the original odd public point for v4 and also check each earlier
+// signature with the exact public bytes that accompanied it.
+func TestProfileSeparation(t *testing.T) {
+	for _, profile := range []struct {
+		name  string
+		path  string
+		xOnly bool
+	}{
+		{"v1", "testdata/shake256.txt", true},
+		{"v2", "testdata/draw66/shake256.txt", true},
+		{"v3", "testdata/packed/shake256.txt", false},
+	} {
+		t.Run(profile.name, func(t *testing.T) {
+			checkEarlierProfile(t, profile.path, profile.xOnly)
+		})
+	}
+}
+
+func checkEarlierProfile(t *testing.T, path string, xOnly bool) {
+	t.Helper()
+
+	data, err := os.ReadFile(path)
+	check(t, err)
+
+	legacy := make(map[string][]byte)
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		name, value, ok := strings.Cut(line, " ")
+		if !ok {
+			t.Fatal("malformed earlier vector")
+		}
+		legacy[name], err = hex.DecodeString(value)
+		check(t, err)
+	}
+
+	key := signer(t, 3)
+	pub := key.PubKey()
+	encoded := pub.SerializePacked()
+	if xOnly {
+		// The two x-only profiles discard the parity of 3G.
+		encoded[0] &= 1
+	}
+	if !bytes.Equal(encoded, legacy["public"]) {
+		t.Fatal("unexpected public key encoding")
+	}
+	original, err := schnorr.ParsePubKey(legacy["public"])
+	check(t, err)
+	sig, err := schnorr.ParseSignature(legacy["signature"])
+	check(t, err)
+	if sig.Verify([]byte("libp521"), original) || sig.Verify([]byte("libp521"), pub) {
+		t.Fatal("earlier signature verified under v4")
+	}
+
+	var seed [64]byte
+	for i := range seed {
+		seed[i] = byte(i)
+	}
+	root, err := bip32.NewMaster(seed[:])
+	check(t, err)
+	priv, err := root.ECPrivKey()
+	check(t, err)
+	old := legacy["master"]
+	if len(old) != 130 || bytes.Equal(priv.Serialize(), old[:66]) ||
+		bytes.Equal(root.ChainCode(), old[66:]) {
+
+		t.Fatal("expected a distinct v4 root and chain code")
+	}
+
+	keys := []*p521.PublicKey{pub, signer(t, 5).PubKey()}
+	ctx, err := musig2.NewContext(key, false, musig2.WithKnownSigners(keys))
+	check(t, err)
+	aggregate, err := ctx.CombinedKey()
+	check(t, err)
+	if len(legacy["aggregate"]) != 66 ||
+		bytes.Equal(schnorr.SerializePubKey(aggregate), legacy["aggregate"]) {
+
+		t.Fatal("expected a distinct v4 aggregate")
 	}
 }

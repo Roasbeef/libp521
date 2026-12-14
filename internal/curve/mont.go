@@ -3,12 +3,11 @@ package curve
 // nInv is -1/n modulo 2^64. The low word of n is odd.
 const nInv uint64 = 0x1d2f5ccd79a995c7
 
-// power1088 returns 2^512 times the Montgomery radix R = 2^576 modulo n.
-func power1088() scalar {
+// power521 returns 2^521 mod n, the gap between the order and 2^521.
+func power521() scalar {
 	return scalar{
-		0x1163115a61c64ca7, 0x18354a564374a642, 0x5d4dd6d30791d9dc,
-		0x4fb35b72d3402705, 0xcff3d142b7756e3a, 0x5bcc6d61a8e567bc,
-		0x2d8e03d1492d0d45, 0x5b5a3afe8c44383d, 0x19a,
+		0x449048e16ec79bf7, 0xc44a36477663b851, 0x8033feb708f65a2f,
+		0xae79787c40d06994, 0x5,
 	}
 }
 

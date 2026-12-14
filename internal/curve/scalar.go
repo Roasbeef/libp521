@@ -49,7 +49,8 @@ func (a scalar) choose(b scalar, bit uint64) (z scalar) {
 	return z
 }
 
-// Two reduced inputs sum to less than 2n, so a single subtraction suffices.
+// add requires a+b < 2n. This also covers the low part of an XOF
+// draw before reduction, which can be slightly larger than n.
 func (a scalar) add(b scalar) (z scalar) {
 	var c uint64
 	for i := 0; i < 9; i++ {

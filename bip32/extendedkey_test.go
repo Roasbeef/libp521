@@ -60,7 +60,7 @@ func TestHD(t *testing.T) {
 
 // TestLeanVectors checks the four HD records in the original shared file.
 func TestLeanVectors(t *testing.T) {
-	data, err := os.ReadFile("../testdata/packed/shake256.txt")
+	data, err := os.ReadFile("../testdata/packed66/shake256.txt")
 	check(t, err)
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
 	if len(lines) != 12 {
@@ -102,7 +102,7 @@ func TestLeanVectors(t *testing.T) {
 // TestHDTranscript independently frames the three derivations and writes
 // the proposal's provisional envelope. No wallet export API is implied.
 func TestHDTranscript(t *testing.T) {
-	want, err := os.ReadFile("../testdata/packed/hd.txt")
+	want, err := os.ReadFile("../testdata/packed66/hd.txt")
 	check(t, err)
 
 	var got bytes.Buffer
@@ -146,17 +146,17 @@ func TestHDTranscript(t *testing.T) {
 		}
 		check(t, err)
 
-		input := frame(nil, []byte("libp521/v3"))
+		input := frame(nil, []byte("libp521/v4"))
 		input = frame(input, []byte("SHAKE256"))
 		input = frame(input, []byte(tag))
-		input = binary.BigEndian.AppendUint64(input, 162)
+		input = binary.BigEndian.AppendUint64(input, 130)
 		for _, field := range fields {
 			input = frame(input, field)
 		}
 
-		stream := sha3.SumSHAKE256(input, 162)
+		stream := sha3.SumSHAKE256(input, 130)
 		tweak, chain := split(curve.ShakeProfile(), tag, fields...)
-		if chain != node.chain || !bytes.Equal(chain[:], stream[98:]) {
+		if chain != node.chain || !bytes.Equal(chain[:], stream[66:]) {
 			t.Fatal("wrong chain code")
 		}
 
@@ -172,7 +172,7 @@ func TestHDTranscript(t *testing.T) {
 		for kind, key := range []*ExtendedKey{node, pub} {
 			var out [146]byte
 			copy(out[:4], "P521")
-			out[4], out[5] = 3, 1
+			out[4], out[5] = 4, 1
 			out[6], out[7] = byte(kind), byte(depth)
 			copy(out[8:12], parent[:])
 			copy(out[12:16], i)

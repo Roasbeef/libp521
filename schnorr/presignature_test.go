@@ -22,12 +22,12 @@ func adaptorKeys(t *testing.T, v byte) (*p521.PrivateKey, *p521.PublicKey) {
 	return priv, pub
 }
 
-// TestAdaptorVectors replays testdata/packed/adaptor.txt, which the Lean draft
+// TestAdaptorVectors replays testdata/packed66/adaptor.txt, which the Lean draft
 // generates. Secret 3 pre-signs "libp521" with auxiliary integer 4 under
 // adaptor secrets 5 and 7. The nonce point R has even y for the first and
 // odd y for the second.
 func TestAdaptorVectors(t *testing.T) {
-	data, err := os.ReadFile("../testdata/packed/adaptor.txt")
+	data, err := os.ReadFile("../testdata/packed66/adaptor.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestAdaptorVectors(t *testing.T) {
 func TestAdaptorRoundTrip(t *testing.T) {
 	for _, k := range []byte{1, 3, 200} {
 		priv, pub := adaptorKeys(t, k)
-		for _, v := range []byte{2, 5, 7, 11, 254} {
+		for _, v := range []byte{1, 2, 3, 4, 5, 7, 11, 254} {
 			secret, adaptor := adaptorKeys(t, v)
 			for _, msg := range [][]byte{nil, []byte("a"), bytes.Repeat([]byte{9}, 100)} {
 				pre, err := PreSign(priv, msg, adaptor)
@@ -266,7 +266,7 @@ func TestAdaptVerified(t *testing.T) {
 	priv, pub := adaptorKeys(t, 3)
 	msg := []byte("commitment")
 	parities := map[byte]bool{}
-	for _, v := range []byte{2, 5, 7, 11, 254} {
+	for _, v := range []byte{1, 2, 3, 4, 5, 7, 11, 254} {
 		secret, adaptor := adaptorKeys(t, v)
 		pre, err := PreSign(priv, msg, adaptor)
 		if err != nil {
