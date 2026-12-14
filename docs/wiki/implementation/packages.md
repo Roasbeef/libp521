@@ -11,7 +11,7 @@ The exported packages handle key ownership, wire formats and call order.
 ## From seed to signature
 
 1. [bip32.NewMaster](../../../bip32/extendedkey.go) takes a 32 to 64 byte
-   seed. The same file specifies the 98-byte reduction input, 64-byte
+   seed. The same file specifies the 66-byte reduction input, 64-byte
    chain code and tags for all three HD operations. Derive hardened children before calling Neuter. For a normal
    index, either path produces the same compressed point and chain code.
 2. Use ECPrivKey for signing and ECPubKey for verification. Keep the

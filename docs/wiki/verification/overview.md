@@ -7,7 +7,7 @@ sources: [docs/wiki/sources/references.md]
 
 # From a residue to Go
 
-> **Packed points, draft 3.** Start with the [current protocol](../specs/packed.md#what-can-we-replay), [Go contracts](coverage.md) and [games](vcvio.md#packed-points). The historical explanations below refer to [draft 1 and its source](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/overview.md).
+> **Packed points, draft 4.** Start with the [current protocol](../specs/packed.md#what-can-we-replay), [Go contracts](coverage.md) and [games](vcvio.md#packed-points). The historical explanations below refer to [draft 1 and its source](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/overview.md).
 
 The [field reduction](../implementation/field.md) gives us a first
 contract. Given two arrays representing a and b in [0, p), multiplication
@@ -1725,7 +1725,7 @@ triggers group verification. Run the benchmarks with
 go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime 300ms
 ```
 
-### Coverage in draft 3
+### Coverage in draft 4
 
 The [current inventory](coverage.md) covers 142 named Go functions and
 methods across five packages. These include [five internal adaptor

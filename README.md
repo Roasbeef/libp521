@@ -7,8 +7,10 @@ fixed-size limbs for field, scalar and point arithmetic. The root
 module has no external Go dependencies or `math/big` dependency.
 The [packed draft](docs/wiki/specs/packed.md) puts the parity of y
 in the high bit of the first byte. A full verification key and signature
-still take 198 bytes together. The [Lean model](lean/Packed.lean) uses
-the same 98-byte draws as draft 1, independently of [PR #12](https://github.com/Roasbeef/libp521/pull/12).
+still take 198 bytes together. Draft 4 combines [66-byte scalar draws](https://github.com/Roasbeef/libp521/pull/12)
+with [packed points](https://github.com/Roasbeef/libp521/pull/13).
+The [profile table](docs/wiki/specs/packed.md#profile-history) shows
+which transcripts and examples go together.
 
 **Experimental. Do not use real keys.** The P-521 drafts define new
 transcripts and encodings. Their keys and signatures are incompatible
@@ -20,10 +22,15 @@ verified.
 
 | Protocol | Implemented draft changes | Open design or proof question |
 |---|---|---|
-| [HD derivation](docs/wiki/specs/packed.md#hd-derivation), from BIP 32 | Expand 162 bytes and split them into a 98-byte wide tweak input and a 64-byte chain code. Preserve the parent point's parity for normal public derivation. Support private and public child paths, neutering and a provisional binary envelope specification. | Choose the final expansion primitive and text encoding. Prove the remaining Go refinement and broader related-key security. |
+| [HD derivation](docs/wiki/specs/packed.md#hd-derivation), from BIP 32 | Expand 130 bytes and split them into a 66-byte tweak input and a 64-byte chain code. Preserve the parent point's parity for normal public derivation. Support private and public child paths, neutering and a provisional binary envelope specification. | Choose the final expansion primitive and text encoding. Prove the remaining Go refinement and broader related-key security. |
 | [Schnorr](docs/wiki/specs/packed.md#schnorr-and-batch-verification), from BIP 340 | Use 66-byte packed keys and 132-byte `(R,s)` signatures. Keep masked-secret nonce generation, wide challenge reduction and randomized batch verification. | Review the new point encoding and close the concrete primitive and Go proof gaps. |
 | [MuSig2](docs/wiki/specs/packed.md#musig2), from BIP 327 | Preserve the aggregate key and nonce signs. Exchange 132-byte nonce pairs. Generate two wide nonces per session. Let signers publish nonces before learning the message, then bind the message at signing. Consume a nonce after any signing attempt. | Prove unforgeability against malicious cosigners, settle the freshness rule and review packed roster ordering. |
 | [Adaptor signatures](docs/wiki/specs/packed.md#adaptor-signatures) | Use a 132-byte pre-signature with a packed nonce and complete it to an ordinary 132-byte Schnorr signature. | Prove security against adaptive requests for signatures and pre-signatures. |
+
+A packed point and a scalar draw both take 66 bytes. The point stores
+parity and requires six reserved bits to be zero. The [scalar reducer](internal/curve/expand.go)
+uses all 528 bits. Its [one-draw distance from uniform](docs/wiki/specs/packed.md#why-66-bytes)
+is below $2^{-262}$. Serialized scalars must still be canonical.
 
 The [expansion profile](docs/wiki/specs/packed.md#domain-separation) currently uses
 domain-separated SHAKE256 and wide reduction. The drafts leave
@@ -46,7 +53,7 @@ The active proofs use the [packed profile](docs/wiki/specs/packed.md).
 Start with [one parity bit](lean/PackedBytes.lean), follow it through
 [Goose](lean-goose/PackedPoint.lean), then see how it changes the
 [security experiments](docs/wiki/verification/vcvio.md#packed-points).
-Both Lean vector generators reproduce the [Go fixtures](testdata/packed/).
+Both Lean vector generators reproduce the [Go fixtures](testdata/packed66/).
 The [original x-only proofs](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a) remain replayable at that revision.
 
 | Area | Established | Remaining boundary |

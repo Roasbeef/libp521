@@ -11,7 +11,7 @@ sources: [lean-vcv/Security.lean, lean-vcv/lake-manifest.json]
 
 Start with a nonzero signing nonce $k$. In draft 1 the verifier saw
 only $x(kG)$. Both $k$ and $n-k$ produced that coordinate. In
-[draft 3](../specs/packed.md), the high bit of $C(kG)$ gives the
+[draft 4](../specs/packed.md), the high bit of $C(kG)$ gives the
 parity of $y$. Pick a commitment and ask how many scalars could have
 produced it. The left inverse in the
 [codec](../../../lean-vcv/P521Schnorr.lean) gives the answer.
@@ -23,11 +23,30 @@ $$
 
 This is a uniform scalar in the intermediate game. Zero maps to a
 separate identity symbol. The wire signer rejects zero and reduces
-98-byte draws. The [wire reduction](../../../lean-vcv/SchnorrEnd.lean)
+66-byte draws. The [wire reduction](../../../lean-vcv/SchnorrEnd.lean)
 accounts for both differences. With $h=q_H+q_S+1$, the commitment
 prediction term falls from $2q_S(q_S+h)/n$ to $q_S(q_S+h)/n$.
-This changes one term in the proof, leaving the wide reduction cost
-unchanged.
+
+How does the shorter draw affect the same bound? The [counting
+proof](../../../lean-vcv/P521WideChallenge.lean) starts with
+$M=256^{66}$ and $r=M\bmod n$. The first $r$ scalars each have one
+extra preimage. For $q_S$ signing requests and $q_H$ public probes,
+the [wire game](../../../lean-vcv/SchnorrEnd.lean) charges at most
+
+$$
+(q_H+2q_S+1)\delta,\qquad
+\delta=\frac{r(n-r)}{nM}<2^{-262}.
+$$
+
+Each signature can need one nonce and one challenge. Verification can
+need a final challenge. A cache hit reuses the answer. In particular,
+changing the width from 98 to 66 does not make the auxiliary mask a
+second scalar. We use those 66 bytes directly. The
+[framed labels](../../../lean-vcv/SchnorrRoute.lean) now distinguish
+roles even when all three calls request the same number of bytes.
+The [public encoding](../../../lean-vcv/SchnorrRoute.lean#L37) separates
+the mask and challenge. The [disjointness proof](../../../lean-vcv/SchnorrLogCoverage.lean#L31)
+shows that neither can have the private nonce address.
 
 Try the actual statements after `cd lean-vcv && lake build Security`.
 Save this in a Lean file and run `lake env lean` on that file from
@@ -37,6 +56,10 @@ the same directory.
 import Security
 
 #check P521.PackedSchnorr.predictability
+#check P521.Spec.Security.draw_comparison
+#print P521.Spec.SchnorrRoute.encodeCell
+#check P521.Spec.SchnorrRoute.encodeCell_inj
+#check P521.Spec.SchnorrAdapter.cell_disjoint
 #check P521.Spec.SchnorrAdapter.wire_euf_cma
 #check P521.Spec.HDOracle.Multi.shared_tree
 #check P521.Spec.Security.AdaptorPair.success_le_dlog
@@ -63,7 +86,7 @@ import Security
 
 The detailed examples below describe draft 1. Use the
 [matching sources](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a)
-for their names, encodings and bounds. For draft 3 see the
+for their names, encodings and bounds. For draft 4 see the
 [current experiment guide](../../../lean-vcv/README.md).
 
 Suppose the Schnorr signer reads 98 bytes from the XOF at address

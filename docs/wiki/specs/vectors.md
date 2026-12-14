@@ -1,6 +1,6 @@
 # Replaying the SHAKE256 examples
 
-> **Draft 1.** The default Go implementation now follows the [packed-point changes in draft 3](packed.md).
+> **Draft 1.** The default Go implementation now follows the [packed points and 66-byte draws in draft 4](packed.md).
 
 Run `./lean/check.sh` from the root. It checks the Lean files, runs
 [Vectors.lean](../../../lean/Vectors.lean) and compares stdout with

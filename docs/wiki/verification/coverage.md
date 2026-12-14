@@ -120,7 +120,7 @@ curve initialization.
 
 ### [expand.go](../../../internal/curve/expand.go)
 
-- `reduceWide` has [`wp_reduceWide`](../../../lean-goose/Wide.lean).
+- `reduceWide` has [`wp_reduceWide`](../../../lean-goose/Wide.lean) for every 66-byte draw. The seven high bits contribute a multiple of $2^{521}-n$.
 - `frame` has [`wp_frame`](../../../lean-goose/Frame.lean) for a destination with owned capacity and a separately readable field.
 - `Profile.Expand` has [`wp_expand`](../../../lean-goose/Expand.lean) for a nonnegative output size, conditional on the expansion callback contract.
 - `Profile.hashScalar` has [`wp_hashScalar`](../../../lean-goose/HashScalar.lean) conditional on the expansion callback and slice conversion.
@@ -138,7 +138,7 @@ curve initialization.
 
 ### [mont.go](../../../internal/curve/mont.go)
 
-- `power1088` has [`wp_power1088`](../../../lean-goose/ScalarMul.lean) for the wide reduction constant.
+- `power521` has [`wp_power521`](../../../lean-goose/ScalarMul.lean) for the gap $2^{521}-n$.
 - `power1152` has [`wp_power1152`](../../../lean-goose/ScalarMul.lean) for the squared Montgomery radix.
 - `mont` has [`wp_mont`](../../../lean-goose/ScalarMul.lean) for a reduced first operand and any nine-word multiplier.
 
@@ -146,7 +146,7 @@ curve initialization.
 
 - `partial` has [`wp_partial`](../../../lean-goose/Partial.lean) for canonical scalar inputs.
 - `SigningGroup.checkPartial` has [`wp_checkPartial`](../../../lean-goose/CheckPartial.lean) for an index present in both rosters, canonical scalars and packed points. Parsing depends on array equality and 66-byte slice conversion.
-- `SigningGroup.session` has [`wp_session`](../../../lean-goose/SigningRound.lean) for fixed-width nonce pairs, conditional on expansion, field equality and 66-byte and 98-byte slice conversion.
+- `SigningGroup.session` has [`wp_session`](../../../lean-goose/SigningRound.lean) for fixed-width nonce pairs, conditional on expansion, field equality and 66-byte slice conversion.
 - `SigningGroup.Combine` has [`wp_combine`](../../../lean-goose/Combine.lean) for aligned key and canonical weight lists and fixed-width inputs. The round and verifier require expansion, array equality and slice conversion.
 - [`wp_group`](../../../lean-goose/Group.lean) follows `Profile.Group` from duplicate detection through the original weights under array equality, expansion and slice conversion.
 - `SigningGroup.Start` has two conditional proofs. [`wp_start_rejected`](../../../lean-goose/Start.lean) covers invalid scalars, invalid indices and roster key mismatches under array equality and 66-byte slice conversion. [`wp_start_nonces`](../../../lean-goose/NonceGen.lean) covers both transcripts, compression failure and the returned nonce pair for matching signers under the expansion, equality and slice conversion premises. Its `NonceCalls` postcondition covers the first call with an in-range canonical weight, fixed-width pairs and exclusive flag ownership, plus rejection of later calls. Concurrent closure execution remains open. The [atomic exchange proofs](../../../lean-goose/NonceGuard.lean) cover the flag operation separately. They add no library bodies to the count.

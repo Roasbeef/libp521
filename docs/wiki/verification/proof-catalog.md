@@ -7,7 +7,7 @@ sources: [lean-goose/Audit.lean, lean-vcv/Security.lean]
 
 # Proof catalog
 
-> **Packed points, draft 3.** Start with the [current protocol](../specs/packed.md#what-can-we-replay), [Go contracts](coverage.md) and [games](vcvio.md#packed-points). The historical explanations below refer to [draft 1 and its source](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/proof-catalog.md).
+> **Packed points, draft 4.** Start with the [current protocol](../specs/packed.md#what-can-we-replay), [Go contracts](coverage.md) and [games](vcvio.md#packed-points). The historical explanations below refer to [draft 1 and its source](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/proof-catalog.md).
 
 The packed proofs include the [adaptor bodies](coverage.md#adaptorgo)
 and their [public wrappers](coverage.md#presignaturego). The
