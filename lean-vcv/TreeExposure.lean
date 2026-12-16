@@ -70,17 +70,40 @@ def Tree.Fits (q : Nat) : Tree → Prop
   | .ask _ _ next => 0 < q ∧ ∀ b, Fits (q-1) (next b)
   | .derive _ _ next => ∀ out, Fits q (next out)
 
-theorem Tree.guess_bound (parent : HD.Wire) (tail : Index → Bytes) (a : Tree)
+/-- Charge explicit probes as before, but a derivation whose label
+    excludes the master address needs no seed-guess budget. It still
+    runs through the same byte oracle and appears in the solver log. -/
+def Tree.SeedFits (id : String) (q : Nat) : Tree → Prop
+  | .done _ => True
+  | .ask m _ next =>
+    (0 < q ∧ ∀ b, SeedFits id (q-1) (next b)) ∨
+    ((∀ seed, m ≠ Security.query id 130 "hd/master" [seed]) ∧
+      ∀ b, SeedFits id q (next b))
+  | .derive _ _ next => ∀ out, SeedFits id q (next out)
+
+theorem Tree.Fits.seedFits (id : String) (a : Tree) (q : Nat) (h : a.Fits q) :
+    a.SeedFits id q := by
+  induction a generalizing q with
+  | done => trivial
+  | ask _ _ _ ih => exact Or.inl ⟨h.1,fun b => ih b _ (h.2 b)⟩
+  | derive _ _ _ ih => exact fun out => ih out _ (h out)
+
+theorem Tree.seed_guess_bound (parent : HD.Wire) (tail : Index → Bytes) (a : Tree)
     (s : Profile) (log : List Bytes) (cache : Cache) (xs : List Raw)
-    (q : Nat) (fits : a.Fits q) :
+    (q : Nat) (fits : a.SeedFits s.id q) :
     let run := play (wireFresh parent tail) s log cache xs (a.compile s.id)
     (guesses s run.2).length ≤ (guesses s log).length + q := by
   classical
   induction a generalizing s log cache xs q with
   | done bit => exact Nat.le_add_right _ _
   | ask m len next ih =>
-    rw [Fits] at fits
+    rw [SeedFits] at fits
     simp only [compile,play]
+    rcases fits with fits | ⟨miss,free⟩
+    case inr =>
+      have h := ih (s.expand m len) s (m :: log) cache xs q (free _)
+      rw [guesses_cons s log m miss] at h
+      exact h
     refine (ih (s.expand m len) s (m :: log) cache xs (q-1) (fits.2 _)).trans ?_
     have pos := fits.1
     simp only [guesses,List.filter_cons]
@@ -89,17 +112,17 @@ theorem Tree.guess_bound (parent : HD.Wire) (tail : Index → Bytes) (a : Tree)
       omega
     · omega
   | derive i path next ih =>
-    rw [Fits] at fits
-    have rest (t : Profile) (child : Option Node) (c : Cache) (ys : List Raw) :
+    rw [SeedFits] at fits
+    have rest (t : Profile) (child : Option Node) (c : Cache) (ys : List Raw) (same : t.id = s.id) :
         (guesses t (play (wireFresh parent tail) t log c ys
           (descend t.id child path fun out => (next out).compile t.id)).2).length ≤
           (guesses t log).length + q := by
       rw [play_descend]
-      refine (ih _ t _ c ys q (fits _)).trans ?_
+      refine (ih _ t _ c ys q (by rw [same]; exact fits _)).trans ?_
       rw [walkLog_guesses]
     cases hit : cache i with
     | some child =>
-      cases xs <;> simp only [compile,play,hit] <;> exact rest s child _ _
+      cases xs <;> simp only [compile,play,hit] <;> exact rest s child _ _ rfl
     | none =>
       cases xs with
       | nil =>
@@ -112,9 +135,16 @@ theorem Tree.guess_bound (parent : HD.Wire) (tail : Index → Bytes) (a : Tree)
           unfold step wireFresh
           dsimp only
           split <;> rfl
-        have h := rest step.1 step.2 (Function.update cache i (some step.2)) xs
+        have h := rest step.1 step.2 (Function.update cache i (some step.2)) xs same
         simp only [guesses,masterAddr,HDOracle.query,same] at h ⊢
         exact h
+
+theorem Tree.guess_bound (parent : HD.Wire) (tail : Index → Bytes) (a : Tree)
+    (s : Profile) (log : List Bytes) (cache : Cache) (xs : List Raw)
+    (q : Nat) (fits : a.Fits q) :
+    let run := play (wireFresh parent tail) s log cache xs (a.compile s.id)
+    (guesses s run.2).length ≤ (guesses s log).length + q := by
+  exact Tree.seed_guess_bound parent tail a s log cache xs q (fits.seedFits s.id a q)
 
 structure TreeSetup where
   table : Profile
@@ -129,8 +159,8 @@ abbrev PublicTree := (Bytes × Bytes) → ProbComp TreeSetup
 def lowerTree (setup : PublicTree) : PublicSetup :=
   fun pub => TreeSetup.lower <$> setup pub
 
-theorem tree_budget (cc : Block 64) (setup : PublicTree) (k q : Nat)
-    (bound : ∀ pub, ∀ t ∈ support (setup pub), t.strategy.Fits q) :
+theorem seed_budget (cc : Block 64) (setup : PublicTree) (k q : Nat)
+    (bound : ∀ pub, ∀ t ∈ support (setup pub), t.strategy.SeedFits t.table.id q) :
     GuessBudget cc (lowerTree setup) k q := by
   intro o ho
   unfold openings at ho
@@ -148,10 +178,15 @@ theorem tree_budget (cc : Block 64) (setup : PublicTree) (k q : Nat)
     subst o
     simp only [lowerTree,support_map,Set.mem_image] at hw
     obtain ⟨t,ht,rfl⟩ := hw
-    have h := Tree.guess_bound parent t.tail t.strategy t.table [] (fun _ => none)
+    have h := Tree.seed_guess_bound parent t.tail t.strategy t.table [] (fun _ => none)
       xs q (bound _ t ht)
     rw [show (guesses t.table []).length = 0 from rfl, zero_add] at h
     exact h
+
+theorem tree_budget (cc : Block 64) (setup : PublicTree) (k q : Nat)
+    (bound : ∀ pub, ∀ t ∈ support (setup pub), t.strategy.Fits q) :
+    GuessBudget cc (lowerTree setup) k q := by
+  exact seed_budget cc setup k q fun pub t ht => (bound pub t ht).seedFits _ _ _
 
 local instance : SampleableType Scalar := SampleableType.ofFintype _
 
