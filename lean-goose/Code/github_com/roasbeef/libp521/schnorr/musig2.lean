@@ -57,6 +57,11 @@ noncomputable def SessionOption.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] SessionOption.ty
 
+noncomputable def Nonces.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/roasbeef/libp521/schnorr/musig2.Nonces" [])
+
+attribute [irreducible] Nonces.ty
+
 noncomputable def Session.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"github.com/roasbeef/libp521/schnorr/musig2.Session" [])
 
@@ -73,8 +78,17 @@ attribute [irreducible] round.ty
 noncomputable def WithKnownSigners [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/schnorr/musig2.WithKnownSigners"
 
+noncomputable def WithTweaks [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/schnorr/musig2.WithTweaks"
+
 noncomputable def NewContext [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/schnorr/musig2.NewContext"
+
+noncomputable def GenNonces [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/schnorr/musig2.GenNonces"
+
+noncomputable def WithPreGeneratedNonce [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/schnorr/musig2.WithPreGeneratedNonce"
 
 noncomputable def WithMessage [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/schnorr/musig2.WithMessage"
@@ -84,7 +98,7 @@ noncomputable def WithNonceReader [GooseExts] [GoGlobalContext] : GoString :=
 
 /-- WithKnownSigners supplies the complete roster, including our own key.
 
-    go: context.go:30:6 -/
+    go: context.go:31:6 -/
 noncomputable def WithKnownSigners.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "keys"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc ContextOption.ty))) (App (Val (GoInstruction (GoZeroVal ContextOption.ty))) (Val #())))
@@ -104,10 +118,36 @@ noncomputable def WithKnownSigners.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore ContextOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad ContextOption.ty))) (Var "$res0")))))
 
+/-- WithTweaks adds public scalar offsets to the aggregate key in order.
+    Each offset must be below n. Every intermediate point must be finite.
+    Repeated options append to the sequence.
+
+    go: context.go:38:6 -/
+noncomputable def WithTweaks.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "tweaks"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc ContextOption.ty))) (App (Val (GoInstruction (GoZeroVal ContextOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "tweaks" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.ArrayType 66 go.byte))))) (Var "tweaks"))
+  (Let "$r0" (Lam "o"
+  (Seq (App (Val exceptionDo)
+  (Let "o" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType contextOptions.ty)))) (Var "o"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.ArrayType 66 go.byte))))) (App (Val (GoInstruction (StructFieldRef contextOptions.ty go!"tweaks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType contextOptions.ty)))) (Var "o"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.ArrayType 66 go.byte))))) (Var "tweaks"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.ArrayType 66 go.byte))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.ArrayType 66 go.byte))))) (Pair (App (Val (GoInstruction (StructFieldRef contextOptions.ty go!"tweaks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType contextOptions.ty)))) (Var "o"))) (Var "$r0")))))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ContextOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad ContextOption.ty))) (Var "$res0")))))
+
 /-- NewContext copies the packed keys before applying the optional sort.
     Every signer must use the same order since the weights depend on it.
 
-    go: context.go:36:6 -/
+    go: context.go:46:6 -/
 noncomputable def NewContext.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "key"
   (Lam "shouldSort"
@@ -148,6 +188,7 @@ noncomputable def NewContext.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc Context.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "key")))
   (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.ArrayType 66 go.byte))))) (Var "keys"))
   (Let "$v2" (App (Val (GoInstruction (GoLoad go.int))) (Var "index"))
@@ -162,6 +203,43 @@ noncomputable def NewContext.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Context.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.ArrayType 66 go.byte))))) (App (Val (GoInstruction (StructFieldRef contextOptions.ty go!"tweaks"))) (Var "o")))
+  (Let "tweak" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.ArrayType 66 go.byte))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "tweak"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty) go!"ApplyTweak"))) (Var "group")) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Context.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"invalid aggregate key tweak"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Context.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty))) (Pair (Var "group") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "tweak") (Var "$value")))))))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Context.ty)))) (Val UntypedNil))
   (Let "$r1" (Let "$a0" (Val #(go!"invalid signer roster"))
@@ -293,9 +371,9 @@ noncomputable def NewContext.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore ContextOption.ty))) (Pair (Var "opt") (Var "$value"))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Context.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- CombinedKey returns the full aggregate signing key.
+/-- CombinedKey returns the aggregate signing key after all tweaks.
 
-    go: context.go:80:19 -/
+    go: context.go:97:19 -/
 noncomputable def Context.CombinedKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -343,7 +421,7 @@ noncomputable def Context.CombinedKey.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- PubKey returns the local signer.
 
-    go: context.go:92:19 -/
+    go: context.go:109:19 -/
 noncomputable def Context.PubKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -360,7 +438,7 @@ noncomputable def Context.PubKey.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- SigningKeys returns independent keys in registration order.
 
-    go: context.go:97:19 -/
+    go: context.go:114:19 -/
 noncomputable def Context.SigningKeys.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -406,7 +484,7 @@ noncomputable def Context.SigningKeys.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- NumRegisteredSigners includes the local signing key.
 
-    go: context.go:107:19 -/
+    go: context.go:124:19 -/
 noncomputable def Context.NumRegisteredSigners.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -424,7 +502,7 @@ noncomputable def Context.NumRegisteredSigners.impl [GooseExts] [GoGlobalContext
 
 /-- Encode writes a fixed-width response.
 
-    go: session.go:21:28 -/
+    go: session.go:22:28 -/
 noncomputable def PartialSignature.Encode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "w"
@@ -467,7 +545,7 @@ noncomputable def PartialSignature.Encode.impl [GooseExts] [GoGlobalContext] : v
 
 /-- Decode reads exactly one response and checks its range.
 
-    go: session.go:31:28 -/
+    go: session.go:32:28 -/
 noncomputable def PartialSignature.Decode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "r"
@@ -525,10 +603,186 @@ noncomputable def PartialSignature.Decode.impl [GooseExts] [GoGlobalContext] : v
   (Var "$r0"))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- WithMessage includes the message in nonce generation. Omit it to
+/-- GenNonces reserves two nonces before the roster or message is known.
+    Supply a cryptographic reader with 32 fresh unpredictable bytes per call.
+
+    go: session.go:62:6 -/
+noncomputable def GenNonces.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "key"
+  (Lam "rand"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Nonces.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Nonces.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "rand" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Reader.ty))) (Var "rand"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "key"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "fresh" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 32 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 32 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 66 go.byte)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty) go!"Serialize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "key"))) (Val #())))
+  (Let "d" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "d"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 32 go.byte)))) (Var "fresh"))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Profile.ty go!"Reserve"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.ShakeProfile []))) (Val #())) (Val #()))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "pair" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Reservation.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Reservation.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Nonces.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Reservation.ty)))) (Var "pair"))
+  (App (Val (GoInstruction (CompositeLiteral Nonces.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"pair")) (ElementExpression (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Reservation.ty) (Var "$v0")))]))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Nonces.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Nonces.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"nonce generation failed"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Nonces.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Reservation.ty)))) (Pair (Var "pair") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "d") (Var "$r0")))))))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (Var "rand"))
+  (Let "$a1" (Let "$s" (Var "fresh")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 32 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 32)))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.io.ReadFull []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Nonces.ty)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Nonces.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Var "key")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.io.Reader.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (Var "rand")) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.io.Reader.ty))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Nonces.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"signing key and nonce reader required"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Nonces.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Nonces.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- PublicNonce returns the pair that can be sent before NewContext.
+
+    go: session.go:82:18 -/
+noncomputable def Nonces.PublicNonce.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "n"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 132 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 132 go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "n" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Nonces.ty)))) (Var "n"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Reservation.ty) go!"Public"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Reservation.ty)))) (App (Val (GoInstruction (StructFieldRef Nonces.ty go!"pair"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Nonces.ty)))) (Var "n"))))) (Val #()))
+  (Let "pair" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 132 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 132 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 132 go.byte)))) (Var "buf"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 132 go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (Var "buf")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 132 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 66))) (Val #(W64 132)))))
+  (Let "$a1" (Let "$s" (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty go!"Second"))) (Var "pair"))
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 66 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66)))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (Var "buf")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 132 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66)))))
+  (Let "$a1" (Let "$s" (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty go!"First"))) (Var "pair"))
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 66 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66)))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty))) (Pair (Var "pair") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 132 go.byte)))) (Var "$res0"))))))
+
+/-- WithPreGeneratedNonce transfers a reservation to a single session.
+    Supply this option instead of WithNonceReader.
+
+    go: session.go:92:6 -/
+noncomputable def WithPreGeneratedNonce.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "pair"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc SessionOption.ty))) (App (Val (GoInstruction (GoZeroVal SessionOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "pair" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Nonces.ty)))) (Var "pair"))
+  (Let "$r0" (Lam "o"
+  (Seq (App (Val exceptionDo)
+  (Let "o" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType sessionOptions.ty)))) (Var "o"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Nonces.ty)))) (Var "pair"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Nonces.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"pair"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sessionOptions.ty)))) (Var "o"))) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Nonces.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Nonces.ty)))) (Var "pair")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Nonces.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Nonces.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Nonces.ty)))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"pair"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sessionOptions.ty)))) (Var "o")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Nonces.ty)))) (Val UntypedNil)))))))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Nonces.ty))) (App (Val (GoInstruction (CompositeLiteral Nonces.ty))) (LiteralValue [])))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Nonces.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"pair"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sessionOptions.ty)))) (Var "o"))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore SessionOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad SessionOption.ty))) (Var "$res0")))))
+
+/-- WithMessage fixes the signing message. Only newly generated pairs
+    include it in nonce derivation. Omit it to
     exchange public nonces before the signing message is known.
 
-    go: session.go:54:6 -/
+    go: session.go:105:6 -/
 noncomputable def WithMessage.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "msg"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc SessionOption.ty))) (App (Val (GoInstruction (GoZeroVal SessionOption.ty))) (Val #())))
@@ -551,7 +805,7 @@ noncomputable def WithMessage.impl [GooseExts] [GoGlobalContext] : val :=
 /-- WithNonceReader supplies a cryptographic random stream. Each session
     requires 32 fresh unpredictable bytes, even for a repeated message.
 
-    go: session.go:60:6 -/
+    go: session.go:111:6 -/
 noncomputable def WithNonceReader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc SessionOption.ty))) (App (Val (GoInstruction (GoZeroVal SessionOption.ty))) (Val #())))
@@ -571,11 +825,11 @@ noncomputable def WithNonceReader.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore SessionOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad SessionOption.ty))) (Var "$res0")))))
 
-/-- NewSession requires WithNonceReader. Without WithMessage, the first
+/-- NewSession takes either a nonce reader or a reserved pair. Without WithMessage, the first
     Sign attempt fixes the message. The local nonce already occupies its
     roster slot when the session is returned.
 
-    go: session.go:84:19 -/
+    go: session.go:135:19 -/
 noncomputable def Context.NewSession.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "opts"
@@ -587,8 +841,6 @@ noncomputable def Context.NewSession.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "o" (App (Val (GoInstruction (GoAlloc sessionOptions.ty))) (App (Val (GoInstruction (GoZeroVal sessionOptions.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "fresh" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 32 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 32 go.byte)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty))) (App (Val (GoInstruction (StructFieldRef Context.ty go!"group"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Context.ty)))) (Var "c"))))
   (Let "g" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -596,22 +848,9 @@ noncomputable def Context.NewSession.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 66 go.byte)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PrivateKey.ty) go!"Serialize"))) (App (Val (GoInstruction (StructFieldRef Context.ty go!"key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Context.ty)))) (Var "c")))) (Val #())))
   (Let "d" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Context.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Context.ty)))) (Var "c"))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "d"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 32 go.byte)))) (Var "fresh"))
-  (Let "$a3" (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"msg"))) (Var "o"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (Val UntypedNil))))
-  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty) go!"Start"))) (Var "g")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
-  (Let "$ret0" (Fst (Fst (Var "__p")))
-  (Let "$ret1" (Snd (Fst (Var "__p")))
-  (Let "$ret2" (Snd (Var "__p"))
-  (Let "$r0" (Var "$ret0")
-  (Let "$r1" (Var "$ret1")
-  (Let "$r2" (Var "$ret2")
-  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (Let "finish" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty), (go.GoType.SliceType go.byte)] false [(go.GoType.ArrayType 66 go.byte), go.bool]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty), (go.GoType.SliceType go.byte)] false [(go.GoType.ArrayType 66 go.byte), go.bool]))))) (Val #())))
   (Let "own" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "finish" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty), (go.GoType.SliceType go.byte)] false [(go.GoType.ArrayType 66 go.byte), go.bool]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty), (go.GoType.SliceType go.byte)] false [(go.GoType.ArrayType 66 go.byte), go.bool]))))) (Val #())))
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc round.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty))) (Var "g"))
@@ -656,24 +895,62 @@ noncomputable def Context.NewSession.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Session.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Nonces.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Nonces.ty)))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"pair"))) (Var "o"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Nonces.ty)))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty))) (Var "g"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Context.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Context.ty)))) (Var "c"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "d"))
+  (Let "$a3" (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"msg"))) (Var "o"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (Val UntypedNil))))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Reservation.ty) go!"Claim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Reservation.ty)))) (App (Val (GoInstruction (StructFieldRef Nonces.ty go!"pair"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Nonces.ty)))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"pair"))) (Var "o")))))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r2")))))))
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r2"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty), (go.GoType.SliceType go.byte)] false [(go.GoType.ArrayType 66 go.byte), go.bool]))))) (Pair (Var "finish") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty))) (Pair (Var "own") (Var "$r0")))))))))))))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty))) (Pair (Var "own") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.io.Reader.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"r"))) (Var "o"))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.io.Reader.ty))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Session.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"multiple nonce sources"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "d") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"msg"))) (Var "o"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (Val UntypedNil))))))
-  (Let "$r0" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"msg"))) (Var "o")))
-  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 32 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 32)))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty) go!"Bind"))) (Var "g")) (Var "$a0")))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty))) (Pair (Var "g") (Var "$r0")))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Session.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
-  (Val #()))))))
+  (Val #()))))
+  (Let "fresh" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 32 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 32 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Context.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Context.ty)))) (Var "c"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "d"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 32 go.byte)))) (Var "fresh"))
+  (Let "$a3" (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"msg"))) (Var "o"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (Val UntypedNil))))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty) go!"Start"))) (Var "g")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty))) (Pair (Var "g") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r2"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty), (go.GoType.SliceType go.byte)] false [(go.GoType.ArrayType 66 go.byte), go.bool]))))) (Pair (Var "finish") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.roasbeef.libp521.internal.curve.PublicNonce.ty))) (Pair (Var "own") (Var "$r0"))))))))))))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"r"))) (Var "o")))
   (Let "$a1" (Let "$s" (Var "fresh")
   (App (Val (GoInstruction (Slice (go.GoType.ArrayType 32 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 32)))))
@@ -701,8 +978,20 @@ noncomputable def Context.NewSession.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
-  (Var "$r0")))))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.io.Reader.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"r"))) (Var "o"))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.io.Reader.ty))) (Val UntypedNil)))))
+  (Var "$r0"))))))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "d") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"msg"))) (Var "o"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"msg"))) (Var "o")))
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 32 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 32)))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty) go!"Bind"))) (Var "g")) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty))) (Pair (Var "g") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SigningGroup.ty))) (Pair (Var "g") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Nonces.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Nonces.ty)))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"pair"))) (Var "o"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Nonces.ty)))) (Val UntypedNil)))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.io.Reader.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (StructFieldRef sessionOptions.ty go!"r"))) (Var "o"))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.io.Reader.ty))) (Val UntypedNil)))) (Val #false)))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Session.ty)))) (Val UntypedNil))
   (Let "$r1" (Let "$a0" (Val #(go!"nonce reader required"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
@@ -734,7 +1023,7 @@ noncomputable def Context.NewSession.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- PublicNonce returns the two local commitments in wire order.
 
-    go: session.go:121:19 -/
+    go: session.go:181:19 -/
 noncomputable def Session.PublicNonce.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -771,7 +1060,7 @@ noncomputable def Session.PublicNonce.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- NumRegisteredNonces includes the local pair.
 
-    go: session.go:130:19 -/
+    go: session.go:190:19 -/
 noncomputable def Session.NumRegisteredNonces.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -788,7 +1077,7 @@ noncomputable def Session.NumRegisteredNonces.impl [GooseExts] [GoGlobalContext]
 
 /-- peer skips the local slot, which is counted before the first peer.
 
-    go: session.go:135:19 -/
+    go: session.go:195:19 -/
 noncomputable def Session.peer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "count"
@@ -817,7 +1106,7 @@ noncomputable def Session.peer.impl [GooseExts] [GoGlobalContext] : val :=
 /-- RegisterPubNonce accepts peers in SigningKeys order, skipping ourselves.
     The return value reports whether all nonces are present.
 
-    go: session.go:145:19 -/
+    go: session.go:205:19 -/
 noncomputable def Session.RegisterPubNonce.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "buf"
@@ -899,7 +1188,7 @@ noncomputable def Session.RegisterPubNonce.impl [GooseExts] [GoGlobalContext] : 
 
 /-- Sign consumes the nonce pair on the first attempt, including failures.
 
-    go: session.go:170:19 -/
+    go: session.go:230:19 -/
 noncomputable def Session.Sign.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "msg"
@@ -1009,7 +1298,7 @@ noncomputable def Session.Sign.impl [GooseExts] [GoGlobalContext] : val :=
 /-- CombineSig takes peer shares in the same order as RegisterPubNonce.
     Once all shares arrive, verify each one and the resulting signature.
 
-    go: session.go:194:19 -/
+    go: session.go:254:19 -/
 noncomputable def Session.CombineSig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "p"
@@ -1139,7 +1428,7 @@ noncomputable def Session.CombineSig.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- FinalSig returns nil until combination succeeds.
 
-    go: session.go:221:19 -/
+    go: session.go:281:19 -/
 noncomputable def Session.FinalSig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -1248,12 +1537,14 @@ attribute [instance] Context.TypeAssumptions.type_repr
 structure contextOptions [GooseExts] where
   mk ::
   keys' : GoSlice
+  tweaks' : GoSlice
 
 noncomputable instance contextOptions.zero_val [GooseExts] : ZeroVal contextOptions :=
-  ⟨contextOptions.mk zeroValDef⟩
+  ⟨contextOptions.mk zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def contextOptions.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"keys" (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty)))]
+  [(go.field_decl.FieldDecl go!"keys" (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.PublicKey.ty))),
+(go.field_decl.FieldDecl go!"tweaks" (go.GoType.SliceType (go.GoType.ArrayType 66 go.byte)))]
 
 @[irreducible] noncomputable def contextOptions.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   contextOptions.fieldsUnsealed
@@ -1270,6 +1561,8 @@ class contextOptions.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   underlying : go.UnderlyingDirectedEq contextOptions.ty contextOptions.underlying
   get_keys : ∀ (x : contextOptions), go.IsGoStepPureDetTagged under (StructFieldGet contextOptions.underlying go!"keys") #x (Val #(x.keys'))
   set_keys : ∀ (x : contextOptions) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet contextOptions.underlying go!"keys") (PairV #x #y) (Val #(({ x with keys' := y } : contextOptions)))
+  get_tweaks : ∀ (x : contextOptions), go.IsGoStepPureDetTagged under (StructFieldGet contextOptions.underlying go!"tweaks") #x (Val #(x.tweaks'))
+  set_tweaks : ∀ (x : contextOptions) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet contextOptions.underlying go!"tweaks") (PairV #x #y) (Val #(({ x with tweaks' := y } : contextOptions)))
   method_set : go.MethodSetIs contextOptions.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType contextOptions.ty) []
 
@@ -1277,6 +1570,8 @@ attribute [instance] contextOptions.TypeAssumptions.type_repr
   contextOptions.TypeAssumptions.underlying
   contextOptions.TypeAssumptions.get_keys
   contextOptions.TypeAssumptions.set_keys
+  contextOptions.TypeAssumptions.get_tweaks
+  contextOptions.TypeAssumptions.set_tweaks
   contextOptions.TypeAssumptions.method_set
   contextOptions.TypeAssumptions.ptr_method_set
 
@@ -1337,13 +1632,15 @@ structure sessionOptions [GooseExts] where
   mk ::
   msg' : Loc
   r' : _root_.Perennial.io.Reader
+  pair' : Loc
 
 noncomputable instance sessionOptions.zero_val [GooseExts] : ZeroVal sessionOptions :=
-  ⟨sessionOptions.mk zeroValDef zeroValDef⟩
+  ⟨sessionOptions.mk zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def sessionOptions.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"msg" (go.GoType.PointerType (go.GoType.ArrayType 32 go.byte))),
-(go.field_decl.FieldDecl go!"r" _root_.Perennial.io.Reader.ty)]
+(go.field_decl.FieldDecl go!"r" _root_.Perennial.io.Reader.ty),
+(go.field_decl.FieldDecl go!"pair" (go.GoType.PointerType Nonces.ty))]
 
 @[irreducible] noncomputable def sessionOptions.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   sessionOptions.fieldsUnsealed
@@ -1362,6 +1659,8 @@ class sessionOptions.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   set_msg : ∀ (x : sessionOptions) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet sessionOptions.underlying go!"msg") (PairV #x #y) (Val #(({ x with msg' := y } : sessionOptions)))
   get_r : ∀ (x : sessionOptions), go.IsGoStepPureDetTagged under (StructFieldGet sessionOptions.underlying go!"r") #x (Val #(x.r'))
   set_r : ∀ (x : sessionOptions) (y : _root_.Perennial.io.Reader), go.IsGoStepPureDetTagged under (StructFieldSet sessionOptions.underlying go!"r") (PairV #x #y) (Val #(({ x with r' := y } : sessionOptions)))
+  get_pair : ∀ (x : sessionOptions), go.IsGoStepPureDetTagged under (StructFieldGet sessionOptions.underlying go!"pair") #x (Val #(x.pair'))
+  set_pair : ∀ (x : sessionOptions) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet sessionOptions.underlying go!"pair") (PairV #x #y) (Val #(({ x with pair' := y } : sessionOptions)))
   method_set : go.MethodSetIs sessionOptions.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType sessionOptions.ty) []
 
@@ -1371,6 +1670,8 @@ attribute [instance] sessionOptions.TypeAssumptions.type_repr
   sessionOptions.TypeAssumptions.set_msg
   sessionOptions.TypeAssumptions.get_r
   sessionOptions.TypeAssumptions.set_r
+  sessionOptions.TypeAssumptions.get_pair
+  sessionOptions.TypeAssumptions.set_pair
   sessionOptions.TypeAssumptions.method_set
   sessionOptions.TypeAssumptions.ptr_method_set
 
@@ -1387,6 +1688,43 @@ class SessionOption.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 attribute [instance] SessionOption.TypeAssumptions.underlying
   SessionOption.TypeAssumptions.method_set
   SessionOption.TypeAssumptions.ptr_method_set
+
+structure Nonces [GooseExts] where
+  mk ::
+  pair' : Loc
+
+noncomputable instance Nonces.zero_val [GooseExts] : ZeroVal Nonces :=
+  ⟨Nonces.mk zeroValDef⟩
+
+@[reducible] noncomputable def Nonces.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"pair" (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Reservation.ty))]
+
+@[irreducible] noncomputable def Nonces.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  Nonces.fieldsUnsealed
+
+noncomputable instance equals_unfold_Nonces [GooseExts] [GoGlobalContext] :
+    EqualsUnfold Nonces.fields Nonces.fieldsUnsealed :=
+  ⟨by unfold Nonces.fields; rfl⟩
+
+@[reducible] noncomputable def Nonces.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType Nonces.fields)
+
+class Nonces.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying Nonces.underlying Nonces
+  underlying : go.UnderlyingDirectedEq Nonces.ty Nonces.underlying
+  get_pair : ∀ (x : Nonces), go.IsGoStepPureDetTagged under (StructFieldGet Nonces.underlying go!"pair") #x (Val #(x.pair'))
+  set_pair : ∀ (x : Nonces) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Nonces.underlying go!"pair") (PairV #x #y) (Val #(({ x with pair' := y } : Nonces)))
+  method_set : go.MethodSetIs Nonces.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Nonces.ty) [(go!"PublicNonce", (some (go.signature.Signature [] false [(go.GoType.ArrayType 132 go.byte)])))]
+  ptr_PublicNonce_unfold : MethodUnfold (go.GoType.PointerType Nonces.ty) go!"PublicNonce" Nonces.PublicNonce.impl
+
+attribute [instance] Nonces.TypeAssumptions.type_repr
+  Nonces.TypeAssumptions.underlying
+  Nonces.TypeAssumptions.get_pair
+  Nonces.TypeAssumptions.set_pair
+  Nonces.TypeAssumptions.method_set
+  Nonces.TypeAssumptions.ptr_method_set
+  Nonces.TypeAssumptions.ptr_PublicNonce_unfold
 
 structure Session [GooseExts] where
   mk ::
@@ -1521,10 +1859,14 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   PartialSignature_instance : PartialSignature.TypeAssumptions
   sessionOptions_instance : sessionOptions.TypeAssumptions
   SessionOption_instance : SessionOption.TypeAssumptions
+  Nonces_instance : Nonces.TypeAssumptions
   Session_instance : Session.TypeAssumptions
   round_instance : round.TypeAssumptions
   WithKnownSigners_unfold : FuncUnfold WithKnownSigners [] WithKnownSigners.impl
+  WithTweaks_unfold : FuncUnfold WithTweaks [] WithTweaks.impl
   NewContext_unfold : FuncUnfold NewContext [] NewContext.impl
+  GenNonces_unfold : FuncUnfold GenNonces [] GenNonces.impl
+  WithPreGeneratedNonce_unfold : FuncUnfold WithPreGeneratedNonce [] WithPreGeneratedNonce.impl
   WithMessage_unfold : FuncUnfold WithMessage [] WithMessage.impl
   WithNonceReader_unfold : FuncUnfold WithNonceReader [] WithNonceReader.impl
   import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
@@ -1541,10 +1883,14 @@ attribute [instance] Assumptions.Context_instance
   Assumptions.PartialSignature_instance
   Assumptions.sessionOptions_instance
   Assumptions.SessionOption_instance
+  Assumptions.Nonces_instance
   Assumptions.Session_instance
   Assumptions.round_instance
   Assumptions.WithKnownSigners_unfold
+  Assumptions.WithTweaks_unfold
   Assumptions.NewContext_unfold
+  Assumptions.GenNonces_unfold
+  Assumptions.WithPreGeneratedNonce_unfold
   Assumptions.WithMessage_unfold
   Assumptions.WithNonceReader_unfold
   Assumptions.import_bytes_Assumption

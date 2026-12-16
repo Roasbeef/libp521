@@ -316,6 +316,7 @@ noncomputable instance SigningGroup_typed_pointsto :
     "list" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"list" l) v.list' dq ∗
     "pk" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"pk" l) v.pk' dq ∗
     "message" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"message" l) v.message' dq ∗
+    "tweak" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"tweak" l) v.tweak' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -418,6 +419,22 @@ noncomputable instance SigningGroup_access_store_message (l : Loc) (v : github_c
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"message" l) v.message' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"message" l) message' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with message' := message' } : github_com.roasbeef.libp521.internal.curve.SigningGroup) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance SigningGroup_access_load_tweak (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.SigningGroup) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"tweak" l) v.tweak' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"tweak" l) v.tweak' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance SigningGroup_access_store_tweak (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.SigningGroup) (tweak' : github_com.roasbeef.libp521.internal.curve.scalar) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"tweak" l) v.tweak' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.SigningGroup go!"tweak" l) tweak' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tweak' := tweak' } : github_com.roasbeef.libp521.internal.curve.SigningGroup) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -554,6 +571,114 @@ noncomputable instance round_access_store_r (l : Loc) (v : github_com.roasbeef.l
 
 end def_
 end round
+
+namespace Reservation
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.roasbeef.libp521.internal.curve.Assumptions]
+
+noncomputable instance Reservation_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.roasbeef.libp521.internal.curve.Reservation where
+  typedPointstoDef l v dq := iprop(
+    "used" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"used" l) v.used' dq ∗
+    "key" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"key" l) v.key' dq ∗
+    "own" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"own" l) v.own' dq ∗
+    "k1" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"k1" l) v.k1' dq ∗
+    "k2" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"k2" l) v.k2' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance Reservation_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.roasbeef.libp521.internal.curve.Reservation github_com.roasbeef.libp521.internal.curve.Reservation.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Reservation_access_load_used (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Reservation) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"used" l) v.used' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"used" l) v.used' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Reservation_access_store_used (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Reservation) (used' : _root_.Perennial.sync.atomic.Bool') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"used" l) v.used' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"used" l) used' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with used' := used' } : github_com.roasbeef.libp521.internal.curve.Reservation) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Reservation_access_load_key (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Reservation) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"key" l) v.key' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"key" l) v.key' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Reservation_access_store_key (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Reservation) (key' : (GoArray w8 66)) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"key" l) v.key' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"key" l) key' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with key' := key' } : github_com.roasbeef.libp521.internal.curve.Reservation) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Reservation_access_load_own (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Reservation) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"own" l) v.own' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"own" l) v.own' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Reservation_access_store_own (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Reservation) (own' : github_com.roasbeef.libp521.internal.curve.PublicNonce) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"own" l) v.own' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"own" l) own' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with own' := own' } : github_com.roasbeef.libp521.internal.curve.Reservation) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Reservation_access_load_k1 (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Reservation) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"k1" l) v.k1' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"k1" l) v.k1' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Reservation_access_store_k1 (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Reservation) (k1' : github_com.roasbeef.libp521.internal.curve.scalar) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"k1" l) v.k1' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"k1" l) k1' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with k1' := k1' } : github_com.roasbeef.libp521.internal.curve.Reservation) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Reservation_access_load_k2 (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Reservation) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"k2" l) v.k2' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"k2" l) v.k2' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Reservation_access_store_k2 (l : Loc) (v : github_com.roasbeef.libp521.internal.curve.Reservation) (k2' : github_com.roasbeef.libp521.internal.curve.scalar) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"k2" l) v.k2' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.internal.curve.Reservation go!"k2" l) k2' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with k2' := k2' } : github_com.roasbeef.libp521.internal.curve.Reservation) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end Reservation
 
 end github_com.roasbeef.libp521.internal.curve
 end
