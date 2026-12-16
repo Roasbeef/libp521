@@ -187,6 +187,14 @@ The premise connects two separate builds. The all-zero packed point
 is finite, so [nonce registration](Register.lean) tracks which slots
 are occupied before comparing their contents.
 
+For a nonce published before the roster is known, follow
+[`wp_gen_nonces`](Reservation.lean) to `wp_reserve`. The flag and both
+scalars belong to a single reservation. [`nonceGuard`](NonceGuard.lean)
+lets only the first claimant take those resources. That caller clears
+the stored scalars even if the roster check fails. See the
+[inventory](../docs/wiki/verification/coverage.md#musig2-reservations-and-additive-tweaks)
+for the remaining ownership and constructor obligations.
+
 For adaptor signatures, follow [the parser](PreSignatureBytes.lean)
 through [verification](PrePublic.lean) and [checked completion](AdaptCheckedPublic.lean).
 On successful [extraction](AdaptPublic.lean), the proof also shows why

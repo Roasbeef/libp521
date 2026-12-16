@@ -28,18 +28,16 @@ replies get reused? What counts as winning?
 | Protocol | What the participant gets to do | What the result tells us |
 | --- | --- | --- |
 | [Schnorr](SchnorrEnd.lean#L109) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
-| [HD derivation](TreeExposure.lean#L161) | See a parent public key and chain code, then choose paths starting with a hardened step. | The bound on distinguishing real replies from simulated ones accounts for seed guesses, sampling bias and discrete-log recovery. |
-| [MuSig2](MuSigRawLive.lean#L501) | Take part in signing sessions, query the hash and submit an aggregate signature. | A replay argument bounds the probability of obtaining two related accepting histories. Recovering an individual honest signer's secret in the malicious-cosigner game remains open. |
-| [Adaptors](AdaptorPair.lean) | Produce a pre-signature and signature for a random adaptor point, without signing queries. | If both verify on the same message and key with a common packed nonce, the response difference recovers the adaptor scalar. |
+| [HD derivation](RelatedTree.lean) | Follow watch-only paths from related public keys and request private descendants below a hardened first step. | The distinguishing bound includes seed guesses, sampling bias and discrete-log recovery. [Normal-only exposures](NormalExposure.lean) rule out replacing the private scalar independently. |
+| [MuSig2](MuSigReservations.lean) | Observe nonce pairs, choose rosters and tweaks, request shares and probe the byte oracle. | Two accepting histories recover the common aggregate scalar. Isolating the honest signer remains open. |
+| [Adaptors](AdaptorAdaptive.lean) | Request signatures and pre-signatures before and after a challenge. | Completing a fresh challenge with its issued nonce reduces to discrete log. |
 
 See the [security proof gaps](../docs/wiki/open-questions.md#security-proof-gaps) for the scope of each result.
 
-The MuSig2 game uses untweaked groups and a roster fixed at nonce
-generation. [`early_separate` and `early_route`](MuSigRawLive.lean)
-check that the two new reservation labels cannot impersonate a
-roster-bound nonce or a challenge address. The interactive reduction
-does not yet allow the peer to select keys or tweaks after seeing
-a reserved nonce.
+The [original live game](MuSigRawLive.lean) uses an untweaked roster
+fixed at nonce generation. The [reservation game](MuSigReservations.lean)
+models a separate run in which the peer sees the nonce pair first.
+Neither game mixes both kinds of session.
 
 Each game specifies which calls to the extendable-output function (XOF) it
 models as reads from an ideal source of random bytes. For example,
@@ -302,7 +300,13 @@ executable extractor returns the scalar difference. `success_le_dlog`
 bounds the chance of producing that pair by a discrete-log experiment.
 [Try the game](../docs/wiki/verification/adaptor-security.md) to see
 why the same packed nonce matters. This experiment gives the player
-no signing oracle. Adaptive adaptor unforgeability remains open.
+no signing oracle.
+
+[AdaptorAdaptive](AdaptorAdaptive.lean) adds adaptive signing and
+pre-signing queries. `completion_bound` isolates the remaining term,
+a fresh accepted completion for which the executable extractor fails.
+[`extract_fails_iff`](AdaptorAdaptive.lean) identifies exactly the
+different-nonce case for two accepted inputs.
 
 ## Adaptive nonce and derivation games
 

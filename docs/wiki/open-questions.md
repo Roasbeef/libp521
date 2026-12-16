@@ -19,9 +19,9 @@ traces the impact on each signer and the shared challenge.
 
 ## Security proof gaps
 
-These results apply to [draft 4](specs/packed.md). The security games
-use an ideal source of random bytes with consistent answers to repeated
-requests. Each game specifies which hash calls use that source.
+These results apply to [draft 4](specs/packed.md). The [primitive boundary](verification/vcvio.md#where-does-shake256-enter)
+depends on the game. A fixed expansion function and a table of random
+answers make different assumptions.
 The [walkthrough](verification/vcvio.md#packed-points) shows how to
 run the statements in Lean.
 
@@ -37,9 +37,9 @@ run the statements in Lean.
 
 [`wire_euf_cma`](../../lean-vcv/SchnorrEnd.lean) turns a successful
 fresh-message forgery into a discrete-log solver with a quantified loss
-for a bounded number of signing and hash queries. We still need a
-runtime analysis for that solver. The reduction assumes an ideal XOF.
-It gives no bound for replacing it with concrete SHAKE256.
+for a bounded number of signing and hash queries. We now count
+[prefix reads and mask candidates](verification/vcvio.md#what-does-the-schnorr-solver-spend).
+Full runtime and an argument for concrete SHAKE256 remain open.
 
 For a fixed invalid batch, [`byte_bound`](../../lean/BatchMask.lean)
 bounds the fraction of accepted coefficient draws that can hide the
@@ -48,52 +48,46 @@ batch is fixed. It says nothing about the quality of a caller's reader.
 
 ### HD derivation
 
-[`shared_tree`](../../lean-vcv/TreeExposure.lean) covers one master
-with a uniform seed of 32 to 64 bytes. A requested path must begin with
-a hardened child. Once that private child is exposed, either kind of
-edge can follow. The bound charges for seed guesses, sampling and
-discrete-log recovery. It does not cover arbitrary related-key exposures,
-wallet metadata or a low-entropy seed.
+[`related_tree`](../../lean-vcv/RelatedTree.lean) allows watch-only
+derivation from related public keys alongside private exposures below a
+hardened first step. The master seed is uniform over a fixed length of
+32 to 64 bytes. A [public consistency check](../../lean-vcv/NormalExposure.lean)
+distinguishes an independently sampled private child on a normal path.
+The game leaves out private paths with a normal prefix, multiple masters,
+wallet metadata and weak seeds.
 
 ### MuSig2
 
-In the [forgery game](verification/vcvio.md#can-bob-sign-without-alice),
-Bob can choose the other keys and interleave signing sessions. Alice's
-release of a partial signature determines freshness. The [replay
-bound](../../lean-vcv/MuSigRawLive.lean) concerns the aggregate key.
-The [malicious-cosigner reduction](https://github.com/Roasbeef/libp521/issues/3)
-still needs to do the following.
+Bob can now [choose a roster and tweaks after seeing Alice's pair](verification/vcvio.md#what-if-alice-publishes-first).
+A release spends freshness for the final aggregate and message across
+all lists. Replay extracts that aggregate's scalar. To finish the
+[malicious-cosigner reduction](https://github.com/Roasbeef/libp521/issues/3)
+we still need to
 
-* Answer signing requests given only Alice's public key. The current
-  experiment uses her secret.
-* Account for the roster, key weights and nonce binding in the shared
-  random oracle. Those hashes still use a fixed profile.
-* Isolate Alice's scalar from the aggregate. If freshness refers to
-  the ordered list, also bound [wins involving another list with the
-  same aggregate key](../../lean-vcv/MuSigScope.lean).
-* Include a public nonce released before the roster is chosen and
-  model the permitted tweaks. The current game fixes the roster at
-  nonce generation and uses an untweaked key. We have [label separation](../../lean-vcv/MuSigRawLive.lean)
-  and the [tweaked signing equation](../../lean/PackedProofs.lean).
-  Neither result proves unforgeability in these new sessions.
+* answer signing requests given only Alice's public key,
+* include roster, weight and binding hashes in the shared oracle,
+* cover mixed reservation and roster-bound sessions, and
+* isolate Alice's scalar and settle the [ordered-list freshness question](../../lean-vcv/MuSigScope.lean).
 
 ### Adaptor signatures
 
-[`success_le_dlog`](../../lean-vcv/AdaptorPair.lean) covers a player
-who produces a valid pre-signature and signature with a common packed
-nonce for a random adaptor point. The player has no signing oracle.
-[Adaptive requests for signatures and pre-signatures](verification/adaptor-security.md)
-remain open. MuSig2 adaptor signing is unspecified.
+[`success_le_dlog`](../../lean-vcv/AdaptorAdaptive.lean) covers a
+fresh challenge and adaptive signing and pre-signing requests before
+and after it. A win requires the issued nonce. The [different-nonce
+case](verification/adaptor-security.md#what-if-the-player-can-request-signatures)
+and pre-signature unforgeability remain open. MuSig2 adaptor signing
+is unspecified.
 
 ### From the games to Go
 
 The [Goose inventory](verification/coverage.md) lists the Go bodies
-and their premises. We still need to connect the complete Go traces
-to the security experiments. Array equality, slice conversions, SHAKE256
-and caller I/O have explicit assumptions. The [reservation proofs](verification/coverage.md#musig2-reservations-and-additive-tweaks)
-do not yet cover the first successful Go claim, concurrent claims or
-all public wrappers. The proofs do not establish constant-time machine
-code, secure erasure or protection against restoring old nonce state.
+and their premises. The [reservation proofs](verification/coverage.md#musig2-reservations-and-additive-tweaks)
+cover generation, first use, competing claims and option handling.
+The reserved `NewSession` path and the `NewContext` tweak loop still
+need composition. Array equality, slice conversions, SHAKE256 and caller
+I/O remain explicit assumptions. Connecting complete Go traces to the
+games, constant-time machine code, secure erasure and protection against
+restoring old nonce state are outside these results.
 
 ## Where does the time go?
 
