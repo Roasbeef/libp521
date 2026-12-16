@@ -1,3 +1,9 @@
+import AdaptorAdaptive
+import MuSigReservations
+import NormalExposure
+import PrimitiveBoundary
+import RelatedTree
+import SchnorrCost
 import AdaptorPair
 import SchnorrEnd
 import SchnorrMemoEager
@@ -59,6 +65,38 @@ import P521WideChallenge
 open Lean Elab Command in
 run_cmd do
   for name in [
+      ``P521.Spec.HDOracle.Multi.Tree.Fits.seedFits,
+      ``P521.Spec.HDOracle.Multi.Tree.seed_guess_bound,
+      ``P521.Spec.HDOracle.Multi.seed_budget,
+      ``P521.Spec.HDOracle.Multi.watch_child,
+      ``P521.Spec.HDOracle.Multi.watch_path,
+      ``P521.Spec.HDOracle.Multi.Tree.watch_fits,
+      ``P521.Spec.HDOracle.Multi.play_watch,
+      ``P521.Spec.HDOracle.Multi.related_tree,
+      ``P521.Spec.HDOracle.Multi.normal_consistent,
+      ``P521.Spec.HDOracle.Multi.independent_normal,
+      ``P521.Spec.Security.AdaptorAdaptive.issued_valid,
+      ``P521.Spec.Security.AdaptorAdaptive.extract_matched,
+      ``P521.Spec.Security.AdaptorAdaptive.extract_fails_iff,
+      ``P521.Spec.Security.AdaptorAdaptive.Trial.solution,
+      ``P521.Spec.Security.AdaptorAdaptive.success_le_dlog,
+      ``P521.Spec.Security.AdaptorAdaptive.Trial.residual,
+      ``P521.Spec.Security.AdaptorAdaptive.completion_bound,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.generate_fixed,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.step_fixed,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.sessions_fixed,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.trial_fixed,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.trial_cost,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.challenge_gap,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.one_shot,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay.aggregate_bound,
+      ``P521.Spec.Security.PrimitiveBoundary.fresh_match,
+      ``P521.Spec.Security.PrimitiveBoundary.shake_match,
+      ``P521.Spec.Security.PrimitiveBoundary.shake_distance,
+      ``P521.Spec.SchnorrAdapter.byteGame_read_budget,
+      ``P521.Spec.SchnorrAdapter.log_budget,
+      ``P521.Spec.SchnorrAdapter.candidates_length,
+      ``P521.Spec.SchnorrAdapter.scan_bound,
       ``P521.Spec.Security.AdaptorPair.pre_equation,
       ``P521.Spec.Security.AdaptorPair.extract_correct,
       ``P521.Spec.Security.AdaptorPair.extract_wire,
