@@ -21,22 +21,26 @@ local instance : SampleableType Scalar := SampleableType.ofFintype _
 
 variable {tail : Nat} {sp : Profile} {pk : Bytes} {α β : Type}
 
+-- Both session games simulate the same table before checking their
+-- respective submissions. Keep the cache argument independent of the roster.
+namespace ReplayTable
+
 private abbrev coins := QueryImpl.ofLift unifSpec ProbComp +
   uniformSampleImpl (spec := (Unit →ₒ Scalar))
 
-private def play (p : OracleComp World α) (t : Table) : ProbComp (α × Table) :=
+def play (p : OracleComp World α) (t : Table) : ProbComp (α × Table) :=
   simulateQ coins ((simulateQ handler p).run t)
 
-private theorem play_bind (p : OracleComp World α) (k : α → OracleComp World β)
+theorem play_bind (p : OracleComp World α) (k : α → OracleComp World β)
     (t : Table) :
     play (p >>= k) t = (play p t >>= fun z => play (k z.1) z.2) := by
   simp only [play,simulateQ_bind,StateT.run_bind]
 
-private theorem play_pure (x : α) (t : Table) :
+theorem play_pure (x : α) (t : Table) :
     play (pure x) t = pure (x,t) := by
   simp [play]
 
-private theorem play_lift (p : ProbComp α) (t : Table) :
+theorem play_lift (p : ProbComp α) (t : Table) :
     play (liftComp p World) t = (fun a => (a,t)) <$> p := by
   induction p using OracleComp.inductionOn with
   | pure a => simp [play_pure]
@@ -48,19 +52,23 @@ private theorem play_lift (p : ProbComp α) (t : Table) :
     erw [step,bind_map_left]
     exact bind_congr fun x => ih x
 
-private theorem play_hit (h : Cell) (t : Table) (e : Scalar) (hit : t.1 (tag h) = some e) :
+theorem play_hit (h : Cell) (t : Table) (e : Scalar) (hit : t.1 (tag h) = some e) :
     play (liftM (World.query (.inr (tag h)))) t = pure (e,t) := by
   rcases t with ⟨cache,log⟩
   simp only [play,simulateQ_spec_query,handler,QueryImpl.add_apply_inr,
     Fork.roImpl_run_some Bytes _ cache log _ hit,simulateQ_pure]
 
-private theorem play_miss (h : Cell) (t : Table) (miss : t.1 (tag h) = none) :
+theorem play_miss (h : Cell) (t : Table) (miss : t.1 (tag h) = none) :
     play (liftM (World.query (.inr (tag h)))) t =
       (fun e => (e,(t.1.cacheQuery (tag h) e,t.2 ++ [tag h]))) <$> ($ᵗ Scalar) := by
   rcases t with ⟨cache,log⟩
   simp only [play,simulateQ_spec_query,handler,QueryImpl.add_apply_inr,
     Fork.roImpl_run_none Bytes _ cache log miss,simulateQ_map,
     Fork.wrappedChallengeQuery,coins,uniformSampleImpl_apply,bind_pure_comp]
+
+end ReplayTable
+
+open ReplayTable
 
 abbrev byteHandler (id : String) (tail : Nat) :=
   unifFwdImpl (Bytes →ₒ Raw tail) +
@@ -79,18 +87,18 @@ def verifyBytes (id : String) (tail : Nat) :
     let e ← ask id tail (c.message,c.key,c.nonce)
     return rSigma.verify (lift (some c.key)) (some c.nonce) e c.s
 
-private theorem step (id : String) (i : (Source tail).Domain)
+theorem ReplayTable.step (id : String) (i : (Source tail).Domain)
     (s : Store tail) (t : Table) (ok : Aligned id s t)
     (f : (Source tail).Range i → Store tail → Table → ProbComp β)
     (g : (Source tail).Range i → Store tail → ProbComp β)
     (next : ∀ v s' t', Aligned id s' t' → f v s' t' =ᵈ g v s') :
-    (play ((adapter id tail i).run s) t >>= fun z => f z.1.1 z.1.2 z.2) =ᵈ
+    (ReplayTable.play ((adapter id tail i).run s) t >>= fun z => f z.1.1 z.1.2 z.2) =ᵈ
       ((byteHandler id tail i).run s >>= fun z => g z.1 z.2) := by
   cases i with
   | inl i =>
-    have eq : play (liftM (World.query (.inl i))) t =
+    have eq : ReplayTable.play (liftM (World.query (.inl i))) t =
         (fun a => (a,t)) <$> (liftM (unifSpec.query i) : ProbComp _) := by
-      simp [play,handler,coins,Fork.wrappedUniformQuery]
+      simp [ReplayTable.play,handler,coins,Fork.wrappedUniformQuery]
     simp only [adapter,QueryImpl.mk_apply,StateT.run,play_bind,play_pure,eq,bind_map_left,
       bind_assoc,pure_bind,byteHandler,QueryImpl.add_apply_inl]
     exact EvalDistEq.bind_right _ fun u => next u s t ok
@@ -124,7 +132,7 @@ private theorem step (id : String) (i : (Source tail).Domain)
 
 private theorem final_read (id : String) (c : Option (Candidate sp pk))
     (s : Store tail) (t : Table) (ok : Aligned id s t) :
-    Prod.fst <$> play (check c) t =ᵈ
+    Prod.fst <$> ReplayTable.play (check c) t =ᵈ
       Prod.fst <$> (simulateQ (byteHandler id tail) (verifyBytes id tail c)).run s := by
   cases c with
   | none => simp [check,verifyBytes,play_pure]
@@ -158,8 +166,8 @@ abbrev ByteProgram (tail : Nat) (sp : Profile) (pk : Bytes) :=
 
 private theorem joint (id : String) (p : ByteProgram tail sp pk)
     (s : Store tail) (t : Table) (ok : Aligned id s t) :
-    (play ((simulateQ (adapter id tail) p).run s) t >>=
-      fun z => Prod.fst <$> play (check z.1.1) z.2) =ᵈ
+    (ReplayTable.play ((simulateQ (adapter id tail) p).run s) t >>=
+      fun z => Prod.fst <$> ReplayTable.play (check z.1.1) z.2) =ᵈ
     ((simulateQ (byteHandler id tail) p).run s >>=
       fun z => Prod.fst <$> (simulateQ (byteHandler id tail) (verifyBytes id tail z.1)).run z.2) := by
   induction p using OracleComp.inductionOn generalizing s t with
@@ -168,7 +176,7 @@ private theorem joint (id : String) (p : ByteProgram tail sp pk)
     exact final_read id x s t ok
   | query_bind i k ih =>
     simp only [simulateQ_bind,simulateQ_spec_query,StateT.run_bind,play_bind,bind_assoc]
-    exact step id i s t ok _ _ (fun v s' t' law => ih v s' t' law)
+    exact ReplayTable.step id i s t ok _ _ (fun v s' t' law => ih v s' t' law)
 
 def compile (id : String) (p : ByteProgram tail sp pk) : Program sp pk :=
   Prod.fst <$> (simulateQ (adapter id tail) p).run ∅
@@ -179,7 +187,7 @@ theorem compiled_check (id : String) (p : ByteProgram tail sp pk) :
   rw [← check_managed]
   refine (Fork.simulateQ_uniformImpl_evalDistEq _).symm.trans ?_
   rw [simulateQ_map]
-  change Prod.fst <$> play (compile id p >>= check) (∅,[]) =ᵈ _
+  change Prod.fst <$> ReplayTable.play (compile id p >>= check) (∅,[]) =ᵈ _
   rw [compile,bind_map_left,play_bind,map_bind,simulateQ_bind,StateT.run_bind,map_bind]
   exact joint id p ∅ (∅,[]) (fun _ => rfl)
 
