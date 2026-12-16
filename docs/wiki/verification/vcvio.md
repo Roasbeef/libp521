@@ -238,10 +238,11 @@ $$
 
 The histories agree on the final aggregate, message and nonce. They
 can have different rosters or tweak lists. The output is a typed point
-and scalar. The signer knows Alice's secret. Extracting the aggregate
-still leaves us with the other signers' contributions. See the
-[remaining steps](../open-questions.md#musig2) before interpreting
-this as a malicious-cosigner security claim.
+and scalar. The signer knows Alice's secret. To see how to remove
+the other signers' contributions, follow [the individual extraction
+proof](musig2-security.md). Try moving Alice to the second slot, where
+her weight is always one. The walkthrough also shows which part of
+the argument still needs Alice's secret.
 
 ## Can Bob sign without Alice?
 
@@ -279,8 +280,8 @@ the additional wins where Alice signed that message with a different
 list that produced the same aggregate key.
 
 The [live game](../../../lean-vcv/MuSigRawLive.lean) uses a known roster
-at nonce generation and no tweaks. Recovering the aggregate secret
-still leaves us with the [individual signer problem](../open-questions.md#security-proof-gaps).
+at nonce generation and no tweaks. The [new reduction](musig2-security.md)
+isolates one signer under additional restrictions.
 The [reservation game](#what-if-alice-publishes-first) allows later
 roster selection. One game covering both modes together as in the
 [mixed example](../specs/vectors.md#draft-4) remains open.

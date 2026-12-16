@@ -28,6 +28,9 @@ Follow [one field product](implementation/field.md) into [projective addition](i
 and then [check the proof obligations](verification/overview.md).
 The [VCVio walkthrough](verification/vcvio.md) shows how the three
 protocols use a random oracle and what each security game proves.
+[Follow a MuSig2 forgery](verification/musig2-security.md) from an
+aggregate key to the individual signer and see why simulating the
+honest signer is a separate step.
 [Security proof gaps](open-questions.md#security-proof-gaps) lists the
 remaining assumptions and missing reductions by protocol.
 

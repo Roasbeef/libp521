@@ -58,16 +58,23 @@ wallet metadata and weak seeds.
 
 ### MuSig2
 
-Bob can now [choose a roster and tweaks after seeing Alice's pair](verification/vcvio.md#what-if-alice-publishes-first).
-A release spends freshness for the final aggregate and message across
-all lists. Replay extracts that aggregate's scalar. To finish the
-[malicious-cosigner reduction](https://github.com/Roasbeef/libp521/issues/3)
-we still need to
+Bob can [choose keys and tweaks after seeing a nonce pair](verification/vcvio.md#what-if-alice-publishes-first).
+The aggregate replay covers this choice. To isolate Alice's scalar the
+[new proof](verification/musig2-security.md) designates a final list
+before drawing its weights. The [public discrete-log reduction](../../lean-vcv/MuSigPublicFork.lean)
+covers zero signing moves. The live extraction proof still uses Alice's
+secret. [Two simulated runs](../../lean-vcv/MuSigTwoRuns.lean) share
+one log-query budget, with an explicit probability of conflicting requests.
 
-* answer signing requests given only Alice's public key,
-* include roster, weight and binding hashes in the shared oracle,
-* cover mixed reservation and roster-bound sessions, and
-* isolate Alice's scalar and settle the [ordered-list freshness question](../../lean-vcv/MuSigScope.lean).
+For [#3](https://github.com/Roasbeef/libp521/issues/3) we still need to
+
+* generate the simulator's public pairs and signing requests from the
+  live experiment, including aborts, probes and mixed nonce modes,
+* relate the actual forks to the two-run model and bound conflicts for
+  previously queried or adaptively chosen binding addresses,
+* account for roster choice, key weights and nonce binding in the
+  shared byte oracle, and
+* settle [ordered-list versus aggregate freshness](../../lean-vcv/MuSigScope.lean).
 
 ### Adaptor signatures
 

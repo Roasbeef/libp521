@@ -425,7 +425,10 @@ In the [reservation game](../verification/vcvio.md#what-if-alice-publishes-first
 a peer can choose the roster and tweaks after publication. Only a released
 share spends freshness for the final key and message. A failed signing
 attempt still consumes that session. The replay result recovers the
-aggregate scalar. A reduction to the honest signer's key remains open.
+aggregate scalar. [Isolating one signer](../verification/musig2-security.md)
+currently requires a designated final roster and separate weight inputs.
+The public reduction covers zero signing requests. Extending it to the
+live signing game remains open.
 
 The [adaptor game](../verification/adaptor-security.md#what-if-the-player-can-request-signatures)
 allows adaptive requests. Its discrete-log bound requires the final

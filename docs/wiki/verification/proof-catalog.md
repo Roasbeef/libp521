@@ -14,6 +14,7 @@ and their [public wrappers](coverage.md#presignaturego). The
 [adaptor experiment](adaptor-security.md) bounds a pair of accepted
 responses with a common packed nonce, including adaptive requests.
 For the newer games, follow [nonce reservations](vcvio.md#what-if-alice-publishes-first),
+[MuSig2 extraction and signing simulation](musig2-security.md),
 [related HD paths](vcvio.md#which-paths-can-a-watcher-follow) and
 [Schnorr query costs](vcvio.md#what-does-the-schnorr-solver-spend).
 Start with the [coverage inventory](coverage.md) for the exact status of

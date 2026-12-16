@@ -29,7 +29,7 @@ replies get reused? What counts as winning?
 | --- | --- | --- |
 | [Schnorr](SchnorrEnd.lean#L109) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
 | [HD derivation](RelatedTree.lean) | Follow watch-only paths from related public keys and request private descendants below a hardened first step. | The distinguishing bound includes seed guesses, sampling bias and discrete-log recovery. [Normal-only exposures](NormalExposure.lean) rule out replacing the private scalar independently. |
-| [MuSig2](MuSigReservations.lean) | Observe nonce pairs, choose rosters and tweaks, request shares and probe the byte oracle. | Two accepting histories recover the common aggregate scalar. Isolating the honest signer remains open. |
+| [MuSig2](MuSigReservations.lean) | Observe nonce pairs, choose rosters and tweaks, request shares and probe the byte oracle. | Replay recovers the aggregate scalar. [Isolating one signer](MuSigIndividual.lean) requires a designated roster. The public discrete-log bound covers zero signing requests. |
 | [Adaptors](AdaptorAdaptive.lean) | Request signatures and pre-signatures before and after a challenge. | Completing a fresh challenge with its issued nonce reduces to discrete log. |
 
 See the [security proof gaps](../docs/wiki/open-questions.md#security-proof-gaps) for the scope of each result.
@@ -425,7 +425,18 @@ different-nonce case for two accepted inputs.
   challenge slot. `shared_trial` follows a stateful peer through the
   draft's signing and verification steps with a fixed stream. The
   roster and binding coefficient still use the fixed profile. A shared XOF across those domains,
-  public-key-only signing simulation and individual extraction remain open.
+  a public simulation of the live game and unrestricted individual
+  extraction remain open.
+* [MuSigDeTweak](MuSigDeTweak.lean) removes the public offset from each
+  branch. [MuSigIndividual](MuSigIndividual.lean) isolates one signer
+  for a designated roster, including the fixed second coefficient.
+  [MuSigPublicFork](MuSigPublicFork.lean) turns this into a discrete-log
+  reduction when there are no signing requests.
+* [MuSigChecked](MuSigChecked.lean) answers adaptive claim-and-sign
+  requests for a given table of pairs. [MuSigTwoRuns](MuSigTwoRuns.lean)
+  keeps one algebraic log budget across resets and charges incompatible
+  equations. [Walk through the games](../docs/wiki/verification/musig2-security.md)
+  to see what still separates this simulation from the live fork.
 * [MuSigTranscript](MuSigTranscript.lean) reconstructs the roster and
   round for a share from the ordered public bytes. `Transcript.read_iff` characterizes
   successful reads, including the final signature comparison and
