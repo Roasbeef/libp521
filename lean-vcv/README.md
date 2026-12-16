@@ -29,8 +29,17 @@ replies get reused? What counts as winning?
 | --- | --- | --- |
 | [Schnorr](SchnorrEnd.lean#L109) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
 | [HD derivation](TreeExposure.lean#L161) | See a parent public key and chain code, then choose paths starting with a hardened step. | The bound on distinguishing real replies from simulated ones accounts for seed guesses, sampling bias and discrete-log recovery. |
-| [MuSig2](MuSigRawLive.lean#L480) | Take part in signing sessions, query the hash and submit an aggregate signature. | A replay argument bounds the probability of obtaining two related accepting histories. Recovering an individual honest signer's secret in the malicious-cosigner game remains open. |
+| [MuSig2](MuSigRawLive.lean#L501) | Take part in signing sessions, query the hash and submit an aggregate signature. | A replay argument bounds the probability of obtaining two related accepting histories. Recovering an individual honest signer's secret in the malicious-cosigner game remains open. |
 | [Adaptors](AdaptorPair.lean) | Produce a pre-signature and signature for a random adaptor point, without signing queries. | If both verify on the same message and key with a common packed nonce, the response difference recovers the adaptor scalar. |
+
+See the [security proof gaps](../docs/wiki/open-questions.md#security-proof-gaps) for the scope of each result.
+
+The MuSig2 game uses untweaked groups and a roster fixed at nonce
+generation. [`early_separate` and `early_route`](MuSigRawLive.lean)
+check that the two new reservation labels cannot impersonate a
+roster-bound nonce or a challenge address. The interactive reduction
+does not yet allow the peer to select keys or tweaks after seeing
+a reserved nonce.
 
 Each game specifies which calls to the extendable-output function (XOF) it
 models as reads from an ideal source of random bytes. For example,

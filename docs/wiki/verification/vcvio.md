@@ -1,7 +1,7 @@
 ---
 title: Reading the VCVio security proofs
 type: walkthrough
-updated: 2026-12-14
+updated: 2026-12-15
 sources: [lean-vcv/Security.lean, lean-vcv/lake-manifest.json]
 ---
 
@@ -81,6 +81,47 @@ import Security
   give a discrete-log solver for [a pair of accepted responses](adaptor-security.md)
   with the same packed nonce. The player has no signing oracle.
   Adaptive pre-signature unforgeability remains open.
+
+## Can Bob sign without Alice?
+
+Bob sees Alice's public key, chooses the other keys and interleaves
+signing sessions. He can decide what to ask next after each reply.
+In the [MuSig2 forgery game](../../../lean-vcv/MuSigForgery.lean), he
+submits an ordered list of public keys, a message and a final signature.
+Here is the entire win condition.
+
+```lean
+def Target.Wins (goal : Target) (scope : Scope) (sp : Profile) (pk : Bytes)
+    (a : Strategy) (history : List Reply) : Prop :=
+  pk ∈ goal.keys ∧ ∃ g, roster sp goal.keys = some g ∧
+    verify sp g.pk goal.message goal.signature = true ∧
+    ∀ t, Released a history t goal.message → ¬scope.same g t
+```
+
+The list must include Alice and aggregate successfully. The signature
+must verify under that aggregate key. The last line asks whether Alice
+already released a share for this message and signing group.
+
+<details>
+<summary>Alice sent her nonce pair. Bob aborted. Is the message still fresh?</summary>
+
+Yes, provided she never released a share for the same group and message
+in another session. If Bob waited for her partial signature before
+aborting, that release counts even if Alice never saw a final signature.
+
+</details>
+
+What is the same group? The ordered rule compares the lists of keys.
+The aggregate rule compares the resulting packed points.
+[`ordered_split`](../../../lean-vcv/MuSigScope.lean) isolates exactly
+the additional wins where Alice signed that message with a different
+list that produced the same aggregate key.
+
+The [live game](../../../lean-vcv/MuSigRawLive.lean) uses a known roster
+at nonce generation and no tweaks. Recovering the aggregate secret
+still leaves us with the [individual signer problem](../open-questions.md#security-proof-gaps).
+The [mixed example](../specs/vectors.md#draft-4) tests the new signing
+modes. Their interactive security game remains open.
 
 ## Replaying the x-only experiments
 

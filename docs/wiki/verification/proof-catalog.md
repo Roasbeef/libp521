@@ -1,7 +1,7 @@
 ---
 title: Proof catalog
 type: verification
-updated: 2026-12-14
+updated: 2026-12-15
 sources: [lean-goose/Audit.lean, lean-vcv/Security.lean]
 ---
 
@@ -15,7 +15,8 @@ and their [public wrappers](coverage.md#presignaturego). The
 responses with a common packed nonce.
 Start with the [coverage inventory](coverage.md) for the exact status of
 each translated body and the [VCVio walkthrough](vcvio.md) for the
-security games.
+security games. See [security proof gaps](../open-questions.md#security-proof-gaps)
+for the limits of each result.
 
 ## Replay
 

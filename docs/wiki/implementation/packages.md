@@ -64,8 +64,53 @@ pubNonce := session.PublicNonce()
 ```
 
 Keep that session for one signing operation. Once you have checked the
-transaction, pass its digest to `session.Sign(msg)`. A peer can use
-either mode. Discard abandoned sessions, including any that might
+transaction, pass its digest to `session.Sign(msg)`.
+
+### Before the other keys are known
+
+You can also reserve a nonce pair with just your own key and fresh
+randomness. Send the 132 bytes returned by `pair.PublicNonce()`.
+Keep the handle private.
+
+```go
+pair, err := musig2.GenNonces(key, random)
+if err != nil {
+    return err
+}
+pubNonce := pair.PublicNonce()
+```
+
+Once you know the roster, pass any agreed plain additive tweaks to
+`NewContext` in order. Here `tweaks` is a `[][66]byte`. Each step must
+leave a finite key. Check `ctx.CombinedKey()` against the key you
+intend to sign for before attaching the pair.
+
+```go
+ctx, err := musig2.NewContext(key, false,
+    musig2.WithKnownSigners(keys),
+    musig2.WithTweaks(tweaks...),
+)
+if err != nil {
+    return err
+}
+```
+
+After checking the key, attach the pair in place of a reader.
+
+```go
+session, err := ctx.NewSession(musig2.WithPreGeneratedNonce(pair))
+if err != nil {
+    return err
+}
+```
+
+A claim with the wrong signing key consumes the reservation. Copies of
+the handle share that state. The [two-party test](../specs/vectors.md#draft-4)
+combines an early reservation with a peer who knows the message.
+
+### Finishing the round
+
+Discard abandoned sessions and reservations, including any that might
 have been consumed before a restart.
 
 Supply fresh randomness on every attempt. Repeating the stream can

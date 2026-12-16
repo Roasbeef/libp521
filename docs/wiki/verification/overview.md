@@ -1727,9 +1727,11 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 ### Coverage in draft 4
 
-The [current inventory](coverage.md) covers 142 named Go functions and
+The [current inventory](coverage.md) covers 151 named Go functions and
 methods across five packages. These include [five internal adaptor
 operations](coverage.md#adaptorgo) and [seven public wrappers](coverage.md#presignaturego).
+The [MuSig2 reservation and tweak entries](coverage.md#musig2-reservations-and-additive-tweaks)
+distinguish the checked steps from the open public API proofs.
 The inventory links each contract to its assumptions. For example,
 the Go signing proof assumes a contract for SHAKE256. The [security
 proof](vcvio.md#packed-points) models an ideal source of bytes.

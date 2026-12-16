@@ -15,7 +15,9 @@ a programming language and a proof assistant. We use it to write
 [an executable specification](Spec.lean) of the protocols. The
 [vector generator](Vectors.lean) runs that code on fixed inputs and
 writes out the bytes that our Go tests compare against. The proofs
-refer to those same Lean definitions.
+refer to those same Lean definitions. For a two-party example, follow
+[one MuSig2 session](../docs/wiki/specs/vectors.md#draft-4) from the
+nonce pairs to the final signature in Lean and Go.
 
 How does Lean check an argument? Lean treats a mathematical claim
 as a type. Proving the claim means constructing a value of that type,

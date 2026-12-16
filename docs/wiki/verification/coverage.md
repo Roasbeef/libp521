@@ -4,7 +4,7 @@ The active bodies use [packed points](../specs/packed.md).
 The [draft 1 inventory](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/coverage.md)
 describes the earlier x-only protocols.
 
-This inventory covers the 142 named functions and methods in the library,
+This inventory covers the 151 named functions and methods in the library,
 including generated arithmetic. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
 outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean),
@@ -142,12 +142,19 @@ curve initialization.
 - `power1152` has [`wp_power1152`](../../../lean-goose/ScalarMul.lean) for the squared Montgomery radix.
 - `mont` has [`wp_mont`](../../../lean-goose/ScalarMul.lean) for a reduced first operand and any nine-word multiplier.
 
+### MuSig2 reservations and additive tweaks
+
+- [`wp_applyTweak`](../../../lean-goose/Group.lean) checks one step of `SigningGroup.ApplyTweak`, including canonical decoding, infinity rejection, point addition, unchanged weights and modular accumulation. It uses field equality and 66-byte slice conversion.
+- [`combined_tweaked_signature`](../../../lean-goose/ShareWire.lean) relates the successful output to the checked shares and one correction. The existing full session trace covers the untweaked reader path.
+- [`wp_claim_spent`](../../../lean-goose/NonceGen.lean) rules out a second claim on a spent `Reservation` with exclusive flag ownership. The model's [`claim_once`](../../../lean/MuSigExtensions.lean) covers the state transition. The first Go claim and concurrent claims still need a full proof.
+- `SigningGroup.signOnce` is checked inside `wp_start_nonces`. The [reservation code](../../../internal/curve/reserve.go) and [public API](../../../schnorr/musig2/session.go) are translated. Full contracts for `Profile.Reserve`, `Reservation.Public`, `GenNonces`, `Nonces.PublicNonce`, `WithPreGeneratedNonce` and `WithTweaks` remain open.
+
 ### [musig.go](../../../internal/curve/musig.go)
 
 - `partial` has [`wp_partial`](../../../lean-goose/Partial.lean) for canonical scalar inputs.
 - `SigningGroup.checkPartial` has [`wp_checkPartial`](../../../lean-goose/CheckPartial.lean) for an index present in both rosters, canonical scalars and packed points. Parsing depends on array equality and 66-byte slice conversion.
 - `SigningGroup.session` has [`wp_session`](../../../lean-goose/SigningRound.lean) for fixed-width nonce pairs, conditional on expansion, field equality and 66-byte slice conversion.
-- `SigningGroup.Combine` has [`wp_combine`](../../../lean-goose/Combine.lean) for aligned key and canonical weight lists and fixed-width inputs. The round and verifier require expansion, array equality and slice conversion.
+- `SigningGroup.Combine` has [`wp_combine`](../../../lean-goose/Combine.lean) for aligned key and canonical weight lists and fixed-width inputs with a canonical accumulated tweak. The round and verifier require expansion, array equality and slice conversion.
 - [`wp_group`](../../../lean-goose/Group.lean) follows `Profile.Group` from duplicate detection through the original weights under array equality, expansion and slice conversion.
 - `SigningGroup.Start` has two conditional proofs. [`wp_start_rejected`](../../../lean-goose/Start.lean) covers invalid scalars, invalid indices and roster key mismatches under array equality and 66-byte slice conversion. [`wp_start_nonces`](../../../lean-goose/NonceGen.lean) covers both transcripts, compression failure and the returned nonce pair for matching signers under the expansion, equality and slice conversion premises. Its `NonceCalls` postcondition covers the first call with an in-range canonical weight, fixed-width pairs and exclusive flag ownership, plus rejection of later calls. Concurrent closure execution remains open. The [atomic exchange proofs](../../../lean-goose/NonceGuard.lean) cover the flag operation separately. They add no library bodies to the count.
 
@@ -269,7 +276,7 @@ the signing and adaptor public keys to share storage.
 - `Context.CombinedKey` has [`wp_combined_nil` and `wp_combined_key`](../../../lean-goose/ContextKeys.lean) for nil, empty and populated contexts under array equality and slice conversion.
 - `Context.PubKey` has [`wp_context_key`](../../../lean-goose/ContextKeys.lean) for a valid signer with a finite product, under array equality.
 - `Context.SigningKeys` has [`wp_signing_keys`](../../../lean-goose/ContextKeys.lean) for fixed-width keys under array equality and slice conversion.
-- [`wp_newContext`](../../../lean-goose/NewContext.lean) follows `NewContext` through option selection, copying, optional sorting, signer lookup and aggregation under the documented ownership and primitive assumptions.
+- [`wp_newContext`](../../../lean-goose/NewContext.lean) follows `NewContext` through untweaked option selection, copying, optional sorting, signer lookup and aggregation under the documented ownership and primitive assumptions.
 
 ### [session.go](../../../schnorr/musig2/session.go)
 
@@ -281,4 +288,4 @@ the signing and adaptor public keys to share storage.
 - `PartialSignature.Encode` has [`wp_partial_encode`](../../../lean-goose/PartialIO.lean) under the caller's `WriteOnce` contract.
 - `PartialSignature.Decode` has [`wp_partial_decode`](../../../lean-goose/PartialIO.lean) under Perennial's reader contract and field equality.
 - [`Session.CombineSig`](../../../lean-goose/CombineSig.lean) has proofs for nil shares, closed rounds and collection with an available slot. The last case assumes a readable weighted roster, expansion, array equality and slice conversion.
-- [`wp_newSession`](../../../lean-goose/NewSession.lean) covers `Context.NewSession` under the option, reader, expansion, equality and conversion contracts. It requires equal roster lengths and an empty initial group message.
+- [`wp_newSession`](../../../lean-goose/NewSession.lean) covers reader-based `Context.NewSession` under the option, reader, expansion, equality and conversion contracts. It requires equal roster lengths and an empty initial group message.

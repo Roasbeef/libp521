@@ -234,13 +234,67 @@ Require at least two distinct participants and reject duplicates.
 Hash the concatenated roster as one field with $D(64,\text{musig/list},\ldots)$
 to get $L$. The second weight is one. For every other participant use
 $a_i=H(\text{musig/weight},L,C(P_i))$ and reject zero. Keep the full
-$Q=\sum_i a_iP_i$ and reject infinity.
+$Q_0=\sum_i a_iP_i$ and reject infinity.
+
+### Applying aggregate key tweaks
+
+Suppose Alice and Bob want to sign under $Q_0+tG$. Both include the
+same ordered offsets in `WithTweaks(t1, t2, ...)` when calling
+`NewContext`. Multiple options append in order. Each offset is a
+canonical 66-byte big-endian scalar. Zero is valid. Reject a value at
+least $n$ instead of reducing the supplied bytes.
+
+**ApplyTweak** starts with $T_0=0$. For each offset $t_j$ compute
+
+$$
+Q_j=Q_{j-1}+t_jG,\qquad T_j=(T_{j-1}+t_j)\bmod n.
+$$
+
+Reject infinity at *any* step, even if a later offset would restore a
+finite point. Call the final values $Q,T$. With no tweaks these are
+$Q_0,0$. `CombinedKey` returns $Q$. Keep each resulting point's actual parity.
+The original keys, $L$ and the individual weights stay fixed. This is
+the plain additive mode of [BIP 327](https://bips.dev/327/#key-tweaking).
+There is no x-only tweak mode or automatic Taproot hash here.
+
+### Generating a pair with a known roster
 
 **NonceGen** uses 32 fresh random bytes, $S(d_i)$, $C(P_i)$, $L$ and
 $C(Q)$, in order. When the 32-byte message is known, append it and
 use $H$ with `musig/nonce1` and `musig/nonce2`. Otherwise omit the
-message and use `musig/pre/nonce1` and `musig/pre/nonce2`. Reject a zero
-nonce. Publish $C(U_i)\Vert C(V_i)$ for $U_i=u_iG$ and $V_i=v_iG$.
+message and use `musig/pre/nonce1` and `musig/pre/nonce2`.
+
+### Reserving before the roster is known
+
+Alice can also call `GenNonces(key, rand)` and send `pair.PublicNonce()`
+before she knows Bob's key, the tweak or the message. Draw 32 fresh,
+unpredictable bytes $f$ for every reservation. Use two separate labels.
+
+```text
+u_i = H("musig/early/nonce1", f, S(d_i), C(P_i))
+v_i = H("musig/early/nonce2", f, S(d_i), C(P_i))
+```
+
+When Alice knows the full roster and tweaks, she checks the resulting
+aggregate key and calls `ctx.NewSession(musig2.WithPreGeneratedNonce(pair))`.
+Supply exactly one reservation or a nonce reader. Conflicting sources
+fail before the claim. A claim consumes the handle before checking the
+signer's slot. A wrong-key claim therefore burns it. Copies share the
+same flag. A reserved pair can be used with `WithMessage(m)` to require
+that message at signing. Its nonce derivation has already happened.
+Without that option the first `Sign(m)` fixes the message.
+
+One signer may reserve early while another uses a known roster.
+Neither the mode nor the tweak list is transmitted in a nonce pair.
+Signers must authenticate the roster and agree on the intended key.
+Only the final aggregate key enters binding and challenge computation.
+Discard abandoned reservations. The in-memory guard does not protect
+against restoring a snapshot or repeating the random stream.
+
+### Completing the signing round
+
+In every mode reject either zero nonce scalar. Publish
+$C(U_i)\Vert C(V_i)$ for $U_i=u_iG$ and $V_i=v_iG$.
 Register one pair per signer in roster order, skipping the local signer.
 Reject duplicate pairs, checking only occupied roster slots. Two
 all-zero encodings form a valid pair. Consume the local pair on the first
@@ -256,16 +310,36 @@ $$
 Reject infinity for $U,V,R$. Use the Schnorr challenge with $Q$ as
 the public key. The weights and nonce scalars keep their original signs.
 
-**Sign, PartialSigVerify and PartialSigAgg** compute and check each
-share before summing responses modulo $n$. Verify the final Schnorr
-signature under $Q$ before returning it.
+**Sign and PartialSigVerify** use the original individual keys and
+weights. The final key $Q$ already enters both $b$ and $e$.
 
 $$
 s_i=(u_i+bv_i+ea_id_i)\bmod n,\qquad
 s_iG=U_i+bV_i+e(a_iP_i).
 $$
 
-<details><summary>Lean proof of the share equation</summary>
+**PartialSigAgg** verifies each share. Together the shares account
+for $R+eQ_0$. The combiner adds $eT$ exactly once.
+
+$$
+s=\left(\sum_i s_i+eT\right)\bmod n,\qquad
+sG=R+eQ_0+eTG=R+eQ.
+$$
+
+Verify $C(R)\Vert S(s)$ under $Q$ before returning it. The public
+offset needs no extra signature bytes. The [mixed vector](../../../testdata/packed66/tweaked.txt)
+uses keys $3G,5G$, tweaks 7 and 11, and the message 1 encoded in 32
+bytes. Alice reserves early with test seed 12. Bob uses seed 13 and
+knows the message. Both seeds are 32-byte big-endian integers for
+testing only. The correction is $18e\bmod n$.
+
+The [checked Lean model](../../../lean/MuSigExtensions.lean) and
+[scalar oracle](../../../lean/Packed.lean) independently generate the
+[vector](../../../testdata/packed66/tweaked.txt). Run `./lean/check.sh`
+and `go test -count=1 -run TestSessionVectors .` to compare both with
+[the Go sessions](../../../protocols_test.go).
+
+<details><summary>Lean proofs of the share and aggregate equations</summary>
 
 ```lean
 theorem share (u v b e a d : Nat) :
@@ -273,6 +347,15 @@ theorem share (u v b e a d : Nat) :
       (u • generator + b • (v • generator)) + e • (a • (d • generator)) := by
   rw [verify_response, public_derivation, reduce_action generator generator_annihilated,
     mul_smul, mul_smul]
+```
+
+```lean
+theorem aggregate_tweaked (xs : List Share) (e t : Nat)
+    (valid : ∀ s ∈ xs, s.response • generator = s.nonce + e • s.key) :
+    response ((xs.map Share.response).sum % n) e t • generator =
+      (xs.map Share.nonce).sum + e • ((xs.map Share.key).sum + t • generator) := by
+  rw [verify_response,sub_eq_iff_eq_add.mp (aggregate_verified xs e valid),
+    nsmul_add,add_assoc]
 ```
 
 [aggregate_verified](../../../lean/Coordinates.lean) sums the verified
@@ -320,8 +403,8 @@ theorem extract (z t : Nat) (hz : z < n) (ht : t < n) :
 Run `./lean/check.sh`, `(cd lean && lake build Proofs)` and `go test ./...`.
 The [packed oracle](../../../lean/Packed.lean) computes successful
 transcripts. The [vectors](../../../testdata/packed66/) cover the HD
-tree, Schnorr, both nonce modes and both adaptor parities. Go also
-tests invalid encodings and flipped parity. The [theorems](../../../lean/PackedProofs.lean)
+tree, Schnorr, all three nonce modes, additive tweaks and both adaptor
+parities. Go also tests invalid encodings and flipped parity. The [theorems](../../../lean/PackedProofs.lean)
 cover the codec and group equations. They do not prove the entire
 transcript, the Go implementation or unforgeability.
 
@@ -333,7 +416,14 @@ use packed keys and nonces. The [x-only proofs](https://github.com/Roasbeef/libp
 at the draft 1 revision.
 
 The HD exposure game models the disclosed parent key and chain code.
-It does not model metadata leakage from the envelope. MuSig2 still
-needs a reduction for malicious cosigners. [Matched adaptor pairs](../verification/adaptor-security.md) have a discrete-log bound.
+It does not model metadata leakage from the envelope.
+
+The MuSig2 live game assumes an untweaked roster known at nonce
+generation. The [new tag proofs](../../../lean-vcv/MuSigRawLive.lean)
+separate early requests from the existing nonce and challenge addresses.
+Adaptive selection of rosters and tweaks after publication and a reduction
+for malicious cosigners remain open. [Matched adaptor pairs](../verification/adaptor-security.md) have a discrete-log bound.
 Adaptive adaptor security and the
 external framing of signatures and pre-signatures remain open.
+See [security proof gaps](../open-questions.md#security-proof-gaps)
+for the outstanding work and issue links.
