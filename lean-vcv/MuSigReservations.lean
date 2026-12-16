@@ -466,11 +466,11 @@ def compile (id : String) (p : BytesProgram tail) : Program :=
 def wrap (p : Program) : Adversary where
   main _ := do
     match ← p with
-    | none => return ((#[],(none,none),⟨none,none,0⟩),∅)
+    | none => return ((#[],(none,none),⟨none,none,0,[]⟩),∅)
     | some c =>
       let t : Commitment := (some c.key,some c.out.nonce)
       let _ ← OracleSpec.query (spec := World) (.inr (c.out.message,t))
-      return ((c.out.message,t,⟨some c.out.ctx.keys,some c.key,c.out.response⟩),∅)
+      return ((c.out.message,t,⟨some c.out.ctx.keys,some c.key,c.out.response,c.out.ctx.tweaks⟩),∅)
 
 private def check : Option Submission → OracleComp World Bool
   | none => pure false
@@ -649,7 +649,7 @@ def historyOf (sp : Profile) (d : Forgery.Key) (a : Opponent tail σ)
     eligible sp (pack (base d.val.val)) past out = some key ∧
     (releasedHandles past).Nodup ∧
     x.forgery = (out.message,(some key,some out.nonce),
-      ⟨some out.ctx.keys,some key,out.response⟩) ∧
+      ⟨some out.ctx.keys,some key,out.response,out.ctx.tweaks⟩) ∧
     (e,(x.roCache,x.queryLog)) ∈ support
       ((Fork.roImpl Bytes Commitment Scalar x.target).run last)
 

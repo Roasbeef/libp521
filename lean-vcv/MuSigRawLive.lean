@@ -247,7 +247,7 @@ def historyOf (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Sc
     ((c.target,next),last) ∈ support ((simulateQ handler ((simulateQ (adapter sp.id tail)
       (a.output past memory)).run s)).run t) ∧
     unused scope past c ∧
-    x.forgery = (c.message,(some c.key,some c.nonce),⟨some c.keys,some c.key,c.s⟩) ∧
+    x.forgery = (c.message,(some c.key,some c.nonce),⟨some c.keys,some c.key,c.s,[]⟩) ∧
     (e,(x.roCache,x.queryLog)) ∈ support
       ((Fork.roImpl Bytes Commitment Scalar x.target).run last)
 
