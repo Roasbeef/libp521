@@ -20,7 +20,8 @@ type Context struct {
 }
 
 type contextOptions struct {
-	keys []*p521.PublicKey
+	keys   []*p521.PublicKey
+	tweaks [][66]byte
 }
 
 // ContextOption configures key aggregation.
@@ -29,6 +30,15 @@ type ContextOption func(*contextOptions)
 // WithKnownSigners supplies the complete roster, including our own key.
 func WithKnownSigners(keys []*p521.PublicKey) ContextOption {
 	return func(o *contextOptions) { o.keys = keys }
+}
+
+// WithTweaks adds public scalar offsets to the aggregate key in order.
+// Each offset must be below n. Every intermediate point must be finite.
+// Repeated options append to the sequence.
+func WithTweaks(tweaks ...[66]byte) ContextOption {
+	return func(o *contextOptions) {
+		o.tweaks = append(o.tweaks, tweaks...)
+	}
 }
 
 // NewContext copies the packed keys before applying the optional sort.
@@ -73,10 +83,17 @@ func NewContext(key *p521.PrivateKey, shouldSort bool,
 		return nil, errors.New("invalid signer roster")
 	}
 
+	for _, tweak := range o.tweaks {
+		group, ok = group.ApplyTweak(tweak)
+		if !ok {
+			return nil, errors.New("invalid aggregate key tweak")
+		}
+	}
+
 	return &Context{key: *key, keys: keys, index: index, group: group}, nil
 }
 
-// CombinedKey returns the full aggregate signing key.
+// CombinedKey returns the aggregate signing key after all tweaks.
 func (c *Context) CombinedKey() (*p521.PublicKey, error) {
 	// Zero is a valid x coordinate, so the key alone cannot tell us
 	// whether this context has a roster.

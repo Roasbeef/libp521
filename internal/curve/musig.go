@@ -11,6 +11,7 @@ type SigningGroup struct {
 	list    [64]byte
 	pk      [66]byte
 	message []byte
+	tweak   scalar
 }
 
 type PublicNonce struct{ First, Second [66]byte }
@@ -65,6 +66,26 @@ func (s Profile) Group(keys [][66]byte, msg []byte) (SigningGroup, bool) {
 		weights: weights, list: l, pk: pk,
 		message: append([]byte(nil), msg...),
 	}, true
+}
+
+// ApplyTweak updates the key used for nonce generation and the challenge.
+// Keep the original roster weights so each share still verifies against
+// its signer's public key. Combine adds the public correction once.
+func (g SigningGroup) ApplyTweak(buf [66]byte) (SigningGroup, bool) {
+	t, valid := parseScalar(buf)
+	q, ok := parsePacked(g.pk)
+	if !valid || !ok {
+		return SigningGroup{}, false
+	}
+
+	pk, finite := q.add(mulBase(t)).packed()
+	if !finite {
+		return SigningGroup{}, false
+	}
+
+	g.pk = pk
+	g.tweak = g.tweak.add(t)
+	return g, true
 }
 
 func (g SigningGroup) session(nonces []PublicNonce) (round, bool) {
@@ -146,8 +167,16 @@ func (g SigningGroup) Start(i int, secret [66]byte,
 	}
 
 	own := PublicNonce{a, c}
+	return own, g.signOnce(i, d, k1, k2, own, preprocess), true
+}
+
+// signOnce binds both nonce generation paths to one roster and slot.
+// Copies of the returned closure share the consumption flag.
+func (g SigningGroup) signOnce(i int, d, k1, k2 scalar, own PublicNonce,
+	preprocess bool) func([]PublicNonce, []byte) ([66]byte, bool) {
+
 	var used atomic.Bool
-	finish := func(nonces []PublicNonce, msg []byte) ([66]byte, bool) {
+	return func(nonces []PublicNonce, msg []byte) ([66]byte, bool) {
 		if used.Swap(true) || len(nonces) != len(g.keys) || nonces[i] != own {
 			return [66]byte{}, false
 		}
@@ -171,7 +200,6 @@ func (g SigningGroup) Start(i int, secret [66]byte,
 		return z.bytes(), true
 	}
 
-	return own, finish, true
 }
 
 func partial(k1, k2, d, weight scalar, t round) scalar {
@@ -194,6 +222,9 @@ func (g SigningGroup) Combine(nonces []PublicNonce, shares [][66]byte) ([132]byt
 		sum = sum.add(z)
 	}
 
+	// The shares account for Q. Verification under Q + tweak*G also
+	// needs e*tweak in the response, regardless of the key's parity.
+	sum = sum.add(t.e.mul(g.tweak))
 	sig := signature(t.r, sum)
 	if !g.suite.Verify(g.pk, g.message, sig) {
 		return [132]byte{}, false
