@@ -10,27 +10,25 @@ set_option exponentiation.threshold 2048
 set_option maxHeartbeats 6000000
 set_option maxRecDepth 10000
 
-def words1088 : List w64 :=
-  [W64 0x1163115a61c64ca7, W64 0x18354a564374a642, W64 0x5d4dd6d30791d9dc,
-   W64 0x4fb35b72d3402705, W64 0xcff3d142b7756e3a, W64 0x5bcc6d61a8e567bc,
-   W64 0x2d8e03d1492d0d45, W64 0x5b5a3afe8c44383d, W64 0x19a]
+def words521 : List w64 :=
+  [W64 0x449048e16ec79bf7, W64 0xc44a36477663b851, W64 0x8033feb708f65a2f,
+   W64 0xae79787c40d06994, W64 5, zero_val w64, zero_val w64, zero_val w64, zero_val w64]
 
 def words1152 : List w64 :=
   [W64 0x137cd04dcf15dd04, W64 0xf707badce5547ea3, W64 0x12a78d38794573ff,
    W64 0xd3721ef557f75e06, W64 0xdd6e23d82e49c7db, W64 0xcff3d142b7756e3e,
    W64 0x5bcc6d61a8e567bc, W64 0x2d8e03d1492d0d45, W64 0x3d]
 
-theorem words1088_spec : words1088.length = 9 ∧ Limbs.valOf words1088 = 2^1088 % n :=
+theorem words521_spec : words521.length = 9 ∧ Limbs.valOf words521 = 2^521 % n :=
   by decide +kernel
 
 theorem words1152_spec : words1152.length = 9 ∧ Limbs.valOf words1152 = 2^1152 % n :=
   by decide +kernel
 
--- The two constants put one or two factors of R into the product.
-theorem mont_shift (a : Nat) :
-    a * Limbs.valOf words1088 * montInv % n = a * 2^512 % n := by
-  rw [words1088_spec.2,Nat.mul_assoc,← Nat.mul_mod_mod,
-      show (2^1088 % n * montInv) % n = 2^512 by decide +kernel]
+-- Replacing 2^521 by its residue preserves all seven high bits.
+theorem fold_shift (lo h : Nat) :
+    (lo + h * Limbs.valOf words521) % n = (lo + h * 2^521) % n := by
+  rw [words521_spec.2, ← Nat.add_mod_mod, Nat.mul_mod_mod, Nat.add_mod_mod]
 
 private theorem mont_product (a b : Nat) :
     (a * Limbs.valOf words1152 * montInv % n) * b * montInv % n = a * b % n := by
@@ -44,13 +42,13 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
 
-theorem wp_power1088 :
+theorem wp_power521 :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
-      (App (Val (@! power1088)) (Val #()))
-    {{ RET #(array.mk 9 words1088); True }} := by
+      (App (Val (@! power521)) (Val #()))
+    {{ RET #(array.mk 9 words521); True }} := by
   wp_start
   wp_auto
-  unfold words1088
+  unfold words521
   normalizeWords
   wp_end
 

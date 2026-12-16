@@ -86,7 +86,7 @@ theorem valid_draws (draws : List (List w8))
 theorem prepared_at (xs : List BatchInput) (rs : List Equation)
     (ready : prepared xs rs xs.length) (j : Nat) (hj : j < xs.length) :
     ∃ e, rs[j]? = some e ∧ itemMissing xs[j] = false ∧
-      Batch.prepare Spec.shake (transcriptBytes xs[j].key) (transcriptBytes xs[j].msg)
+      Batch.prepare Spec.shake (transcriptBytes xs[j].packedKey) (transcriptBytes xs[j].msg)
         (transcriptBytes (xs[j].sig.take 66)) (transcriptBytes (xs[j].sig.drop 66)) =
         some (rawEquation e) ∧ (transcriptBytes (xs[j].sig.take 66)).size = 66 := by
   obtain ⟨e,row,index,item,enc⟩ := ready j hj xs[j] (List.getElem?_eq_getElem hj)
@@ -111,7 +111,7 @@ theorem successful_batch (xs : List BatchInput) (rs : List Equation)
     (∃ ts : List term, Batch.weightedCheck (fun t => decodeWords t.k') termPoint ts rows ok) ∧
     ∀ r ∈ rows, 0 < r.2 ∧ r.2 < n ∧
       ∃ x ∈ xs, itemMissing x = false ∧
-        Batch.prepare Spec.shake (transcriptBytes x.key) (transcriptBytes x.msg)
+        Batch.prepare Spec.shake (transcriptBytes x.packedKey) (transcriptBytes x.msg)
           (transcriptBytes (x.sig.take 66)) (transcriptBytes (x.sig.drop 66)) = some r.1 ∧
         (transcriptBytes (x.sig.take 66)).size = 66 := by
   have weights := valid_draws draws good

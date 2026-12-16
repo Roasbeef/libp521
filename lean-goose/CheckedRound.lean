@@ -21,18 +21,19 @@ variable [GooseExts]
 
 def unpack (k : RosterKey) := (readPoint k).getD (⟨0,1,0⟩ : Triple)
 
-noncomputable def signerAt (sp : Spec.Profile) (keys : List RosterKey) (ws : List scalar)
+noncomputable def signerAt (keys : List RosterKey) (ws : List scalar)
     (ns : List PublicNonce) (zs : List ShareBytes) (j : Nat) : Triple.RawSigner :=
   let k := keys[j]?.getD (zero_val RosterKey)
   let p := ns[j]?.getD (zero_val PublicNonce)
-  ⟨unpack k,unpack p.First',unpack p.Second',keyWeight sp (rosterHash sp keys) j k,
+  ⟨unpack k,unpack p.First',unpack p.Second',
     decodeWords (ws[j]?.getD (zero_val scalar)),shareValue (zs[j]?.getD (zero_val ShareBytes))⟩
 
 private theorem key_fold (sp : Spec.Profile) (keys : List RosterKey) (ws : List scalar)
     (ns : List PublicNonce) (zs : List ShareBytes) (i : Nat) (q : Triple)
+    (weights : weightsMatch sp (rosterHash sp keys) keys ws keys.length)
     (h : rosterSum sp (rosterHash sp keys) keys i = some q) :
-    Triple.rawSum ((List.range i).map (signerAt sp keys ws ns zs))
-      (fun s => s.key.scanDigits s.coefficient 130) = q := by
+    Triple.rawSum ((List.range i).map (signerAt keys ws ns zs))
+      (fun s => s.key.scanDigits s.weight 130) = q := by
   induction i generalizing q with
   | zero =>
     rw [rosterSum] at h
@@ -57,7 +58,8 @@ private theorem key_fold (sp : Spec.Profile) (keys : List RosterKey) (ws : List 
           have earlier := ih acc prev
           unfold Triple.rawSum at earlier
           rw [earlier]
-          simp [signerAt,key,unpack,point]
+          obtain ⟨w,hw,_,weight⟩ := weights j (List.getElem?_eq_some_iff.mp key).choose k key
+          simp [signerAt,key,unpack,point,hw,weight]
 
 private theorem nonce_columns (ns : List PublicNonce) (a c : Triple)
     (sums : sumNonces ns = some (a,c)) :
@@ -76,30 +78,25 @@ omit [GooseExts] in
 private theorem point_parsed (k : RosterKey) (q : Triple) (h : readPoint k = some q) :
     Triple.parsed (unpack k) := by
   rw [unpack,h]
-  exact ⟨_,_,(decoded_iff _ _ _).mp h⟩
+  exact ⟨_,(decoded_iff _ _).mp h⟩
 
 theorem ready_signer (sp : Spec.Profile) (keys : List RosterKey) (ws : List scalar)
-    (ns : List PublicNonce) (zs : List ShareBytes) (t : round) (parity : Nat)
-    (weights : weightsMatch sp (rosterHash sp keys) keys ws keys.length parity)
+    (ns : List PublicNonce) (zs : List ShareBytes) (t : round)
+    (weights : weightsMatch sp (rosterHash sp keys) keys ws keys.length)
     (size : zs.length = keys.length)
     (checked : CheckedPrefix keys ws ns t zs zs.length) (j : Nat) (hj : j < keys.length) :
-    (signerAt sp keys ws ns zs j).ready parity (decodeWords t.b') (decodeWords t.e')
-      t.odd'.toNat := by
+    (signerAt keys ws ns zs j).ready (decodeWords t.b') (decodeWords t.e') := by
   have pos : j < zs.length := by omega
-  obtain ⟨w,hw,_,adjust⟩ := weights j hj keys[j] (List.getElem?_eq_getElem hj)
+  obtain ⟨w,hw,canon,_⟩ := weights j hj keys[j] (List.getElem?_eq_getElem hj)
   obtain ⟨small,check⟩ := checked j pos zs[j] (List.getElem?_eq_getElem pos)
   rw [partial_equation_iff] at check
   obtain ⟨key,u,v,pk,first,second,valid⟩ := check
   simp only [signerAt,Triple.RawSigner.ready,List.getElem?_eq_getElem hj,
     List.getElem?_eq_getElem pos,hw,Option.getD_some] at pk valid ⊢
   refine ⟨point_parsed _ _ pk,point_parsed _ _ first,point_parsed _ _ second,
-    ?_,adjust,small,?_⟩
-  · unfold keyWeight
-    split
-    · decide
-    · exact Nat.mod_lt _ (by decide)
-  · simp only [unpack,pk,first,second,Option.getD_some]
-    exact valid
+    canon.2,small,?_⟩
+  simp only [unpack,pk,first,second,Option.getD_some]
+  exact valid
 
 -- This implication starts before Combine invokes the final Schnorr
 -- verifier. It uses the original Group result and every checked share.
@@ -108,16 +105,16 @@ theorem checked_round (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
     (zs : List ShareBytes) (q : Triple) (t : round)
     (agg : rosterSum sp (rosterHash sp keys) keys keys.length = some q)
     (finite : q.z ≠ 0)
-    (pk : transcriptBytes g.pk'.arr = be 66 (q.x*q.z^(p-2)%p))
-    (weights : weightsMatch sp (rosterHash sp keys) keys ws keys.length (rosterY q))
+    (pk : transcriptBytes g.pk'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩)
+    (weights : weightsMatch sp (rosterHash sp keys) keys ws keys.length)
     (count : ns.length = keys.length) (size : zs.length = keys.length)
     (live : RoundResult sp g m (sumNonces ns) t true)
     (checked : CheckedPrefix keys ws ns t zs zs.length) :
     Triple.checkedRound sp (transcriptBytes g.pk'.arr) (transcriptBytes m)
-      (transcriptBytes t.r'.arr) ((List.range keys.length).map (signerAt sp keys ws ns zs))
-      (decodeWords t.b') (decodeWords t.e') t.odd'.toNat (sharesTotal zs) := by
+      (transcriptBytes t.r'.arr) ((List.range keys.length).map (signerAt keys ws ns zs))
+      (decodeWords t.b') (decodeWords t.e') (sharesTotal zs) := by
   unfold Triple.checkedRound
-  rw [key_fold _ _ _ _ _ _ _ agg]
+  rw [key_fold _ _ _ _ _ _ _ weights agg]
   refine ⟨finite,pk,?_,?_,?_⟩
   · obtain ⟨a,c,sums,trace⟩ := round_trace sp g m ns t live
     obtain ⟨first,second⟩ := nonce_columns ns a c sums
@@ -133,7 +130,7 @@ theorem checked_round (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
     exact trace
   · intro s hs
     obtain ⟨j,hj,rfl⟩ := List.mem_map.mp hs
-    exact ready_signer sp keys ws ns zs t _ weights size checked j (List.mem_range.mp hj)
+    exact ready_signer sp keys ws ns zs t weights size checked j (List.mem_range.mp hj)
   · have total := congrArg sharesTotal (enumerate zs (zero_val ShareBytes))
     unfold sharesTotal at total
     rw [List.foldl_map,size] at total

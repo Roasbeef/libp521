@@ -15,7 +15,7 @@ set_option maxRecDepth 6000
 
 local instance : SampleableType Scalar := SampleableType.ofFintype _
 
-private theorem completed_scalar (id : String) (pk : XOnly) {tail : Nat}
+private theorem completed_scalar (id : String) (pk : PackedPoint) {tail : Nat}
     (t : Hash) (s : Shadow tail) (law : s.law id pk) :
     (fun z => reducedChallenge z.1.2.1) <$> completed id pk t s =ᵈ
       Prod.fst <$> ((Hash →ₒ Scalar).randomOracle t).run s.scalar := by
@@ -47,15 +47,15 @@ private theorem typed_verify (p : Point) (m : Bytes) (sig : TypedSig) (h : FullH
   rw [bind_pure_comp]
   rfl
 
-private theorem verify_same (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+private theorem verify_same (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     (key : SchnorrCurve.encode (d • generator) = some pk) (m : Msg) (sig : Bytes)
     (s : State tail) (h : FullHash) (law : (adapterView pk s h).pubState.law id pk)
-    (r : XOnly) (z : Scalar) (parse : unpack sig = some (some r,z)) :
+    (r : PackedPoint) (z : Scalar) (parse : unpack sig = some (some r,z)) :
     (simulateQ (mixedTarget id pk d) (memoVerify id pk m sig)).run' (adapterView pk s h) =ᵈ
-      (simulateQ HashOracle.romImpl (P521Signature.verify (normal (d • generator))
+      (simulateQ HashOracle.romImpl (P521Signature.verify (d • generator)
         m.val (some r,z))).run' h := by
-  have norm : normal (d • generator) = point pk := by rw [← lift_encode,key]; rfl
-  rw [typed_verify,norm]
+  have key_point : d • generator = point pk := by rw [← lift_encode (d • generator),key]; rfl
+  rw [typed_verify,key_point]
   have step := (completed_scalar id pk (m,some r) _ law).map
     (fun c => rSigma.verify (point pk) (some r) c z)
   change _ =ᵈ _ <$> (HashOracle.randomOracle (m.val,some r)).run h
@@ -76,28 +76,28 @@ private def finish (id : String) (p : Point) {tail : Nat} (m : Msg) (sig : Bytes
 
 private def typedEnd (id : String) (d : Scalar) {tail : Nat} (m : Msg) (sig : Bytes)
     (s : State tail) (l : SignLog) : OracleComp Ambient Bool := do
-  let p := normal (d • generator)
+  let p := d • generator
   let ((msg,result),extra) ← logged d (finish id p m sig s)
   let ok ← P521Signature.verify p msg result
   return !(l ++ extra).wasQueried msg && ok
 
-private theorem trial_eq (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+private theorem trial_eq (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     (key : SchnorrCurve.encode (d • generator) = some pk) (a : WireAdversary tail) :
     typedTrial id d tail a = (do
       let (((m,sig),s),l) ← logged d ((simulateQ (eagerImpl id pk tail) (a pk)).run (State.empty tail))
       typedEnd id d m sig s l) := by
-  have eq : (augmentedAdversary id tail a).main (normal (d • generator)) = (do
+  have eq : (augmentedAdversary id tail a).main (d • generator) = (do
       let z ← (simulateQ (eagerImpl id pk tail) (a pk)).run (State.empty tail)
-      finish id (normal (d • generator)) z.1.1 z.1.2 z.2) := by
-    simp [augmentedAdversary,encode_normal,key,finish]
+      finish id (d • generator) z.1.1 z.1.2 z.2) := by
+    simp [augmentedAdversary,key,finish]
     apply bind_congr
     intro z
-    cases maskWitness id (normal (d • generator)) z.2.auxLog z.2.rawLog <;> rfl
+    cases maskWitness id (d • generator) z.2.auxLog z.2.rawLog <;> rfl
   dsimp only [typedTrial]
   rw [eq]
   rw [← show ∀ p : OracleComp TypedWorld (Bytes × TypedSig), logged d p =
-      P521Signature.runWithSigningOracle (normal (d • generator))
-        (orient (flip (d • generator)) d) p from fun _ => rfl]
+      P521Signature.runWithSigningOracle (d • generator)
+        d p from fun _ => rfl]
   simp only [logged_bind,typedEnd,bind_assoc,pure_bind]
 
 private theorem covered_fresh {tail : Nat} {s : State tail} {l : SignLog} (m : Bytes)
@@ -110,19 +110,19 @@ private theorem covered_fresh {tail : Nat} {s : State tail} {l : SignLog} (m : B
 private theorem witness_end (id : String) (d : Scalar) {tail : Nat}
     (m : Msg) (sig : Bytes) (s : State tail) (l : SignLog) (h : FullHash)
     (cover : Covers (State.empty tail) s l)
-    (a : Scalar) (hit : maskWitness id (normal (d • generator)) s.auxLog s.rawLog = some a) :
+    (a : Scalar) (hit : maskWitness id (d • generator) s.auxLog s.rawLog = some a) :
     Pr{let b ← (simulateQ HashOracle.romImpl (typedEnd id d m sig s l)).run' h}[b = true] = 1 := by
   let fresh := freshMessage (s.seen.map Subtype.val)
   let t := (fresh,SchnorrCurve.encode generator)
   have free := covered_fresh fresh cover (freshMessage_not_mem _)
   dsimp only [fresh] at free
-  have valid : ∀ c : Scalar, rSigma.verify (normal (d • generator))
+  have valid : ∀ c : Scalar, rSigma.verify (d • generator)
       (SchnorrCurve.encode generator) c (witnessResponse a c).2 = true :=
     fun c => witnessResponse_valid _ a c (maskWitness_sound id hit)
   have eq : typedEnd id d m sig s l = (do
       let c ← query (spec := Ambient) (.inr t)
       let c' ← query (spec := Ambient) (.inr t)
-      return rSigma.verify (normal (d • generator)) (SchnorrCurve.encode generator)
+      return rSigma.verify (d • generator) (SchnorrCurve.encode generator)
         c' (witnessResponse a c).2) := by
     simp only [typedEnd,finish,hit,witnessForge,logged_bind,logged_hash,logged_pure,
       bind_map_left,bind_assoc,pure_bind,List.append_nil,free,Bool.not_false,Bool.true_and,bind_pure]
@@ -133,16 +133,16 @@ private theorem witness_end (id : String) (d : Scalar) {tail : Nat}
   rw [randomOracle.run_eq]
   cases e : h t <;> simp [e,valid,prEvent_true_eq_one]
 
-private theorem end_bound (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+private theorem end_bound (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     (key : SchnorrCurve.encode (d • generator) = some pk)
     (m : Msg) (sig : Bytes) (s : State tail) (l : SignLog) (h : FullHash)
     (cover : Covers (State.empty tail) s l)
     (law : (adapterView pk s h).pubState.law id pk) :
     Pr{let b ← (simulateQ (mixedTarget id pk d) (memoVerify id pk m sig)).run' (adapterView pk s h)}[
       (decide (m ∉ s.seen) && b) = true ∨
-        (maskWitness id (normal (d • generator)) s.auxLog s.rawLog).isSome = true] ≤
+        (maskWitness id (d • generator) s.auxLog s.rawLog).isSome = true] ≤
       Pr{let b ← (simulateQ HashOracle.romImpl (typedEnd id d m sig s l)).run' h}[b = true] := by
-  cases hit : maskWitness id (normal (d • generator)) s.auxLog s.rawLog with
+  cases hit : maskWitness id (d • generator) s.auxLog s.rawLog with
   | some a =>
     rw [witness_end id d m sig s l h cover a hit]
     simp
@@ -157,7 +157,7 @@ private theorem end_bound (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
         rcases t with ⟨_ | r,z⟩
         · simp [memoVerify,parse]
         · have finish_eq : typedEnd id d m sig s l =
-              P521Signature.verify (normal (d • generator)) m.val (some r,z) := by
+              P521Signature.verify (d • generator) m.val (some r,z) := by
             simp only [typedEnd,finish,hit,parse,Option.getD_some,logged_pure,pure_bind,
               List.append_nil,free,Bool.not_false,Bool.true_and,bind_pure]
           rw [finish_eq]
@@ -165,10 +165,10 @@ private theorem end_bound (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
             (fun b => b = true)).le
     · simp [fresh]
 
-theorem memo_le_typed (id : String) (pk : XOnly) (tail : Nat) (d : Scalar)
+theorem memo_le_typed (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
     (key : SchnorrCurve.encode (d • generator) = some pk) (a : WireAdversary tail) :
     Pr{let z ← (simulateQ (mixedTarget id pk d) (memoGame id pk tail a)).run' ⟨Shadow.empty tail,∅⟩}[
-      z.1 = true ∨ (maskWitness id (normal (d • generator)) z.2.masks z.2.probes).isSome = true] ≤
+      z.1 = true ∨ (maskWitness id (d • generator) z.2.masks z.2.probes).isSome = true] ≤
     Pr{let x ← (simulateQ HashOracle.romImpl (typedTrial id d tail a)).run' ∅}[x = true] := by
   rw [trial_eq id pk d key a]
   simp only [memoGame,StateT.run'_eq,simulateQ_bind,StateT.run_bind,simulateQ_pure,StateT.run_pure,

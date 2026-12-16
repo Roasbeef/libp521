@@ -12,10 +12,40 @@ func ValidPoint(buf [67]byte) bool {
 	return ok
 }
 
-// ValidSignature checks both integer ranges before verification.
+// Pack embeds the parity of an already validated SEC point in bit 527.
+func Pack(sec [67]byte) [66]byte {
+	buf := [66]byte(sec[1:])
+	buf[0] |= (sec[0] & 1) << 7
+	return buf
+}
+
+// Unpack restores the SEC prefix. Preserve the reserved bits so the field
+// decoder rejects any noncanonical x instead of silently masking it.
+func Unpack(buf [66]byte) (sec [67]byte) {
+	sec[0] = 2 + (buf[0] >> 7)
+	buf[0] &= 0x7f
+	copy(sec[1:], buf[:])
+	return sec
+}
+
+func parsePacked(buf [66]byte) (point, bool) {
+	return parsePoint(Unpack(buf))
+}
+
+func (p point) packed() ([66]byte, bool) {
+	sec, ok := p.compressed()
+	return Pack(sec), ok
+}
+
+// ValidPacked requires a canonical, finite point.
+func ValidPacked(buf [66]byte) bool {
+	_, ok := parsePacked(buf)
+	return ok
+}
+
+// ValidSignature checks the full nonce point and the response scalar.
 func ValidSignature(buf [132]byte) bool {
-	_, ok := decode([66]byte(buf[:66]))
-	return ok && ValidScalar([66]byte(buf[66:]))
+	return ValidPacked([66]byte(buf[:66])) && ValidScalar([66]byte(buf[66:]))
 }
 
 // PublicKey derives the compressed point for a nonzero scalar.
@@ -28,7 +58,7 @@ func PublicKey(secret [66]byte) ([67]byte, bool) {
 	return mulBase(d).compressed()
 }
 
-// Key returns the normalized aggregate x coordinate.
+// Key returns the packed aggregate point.
 func (g SigningGroup) Key() [66]byte {
 	return g.pk
 }
@@ -39,8 +69,8 @@ func (g SigningGroup) Bind(msg []byte) SigningGroup {
 	return g
 }
 
-// ReduceWide returns the canonical encoding of a 784-bit integer modulo n.
-func ReduceWide(buf [98]byte) [66]byte {
+// ReduceWide returns the canonical encoding of a 528-bit integer modulo n.
+func ReduceWide(buf [66]byte) [66]byte {
 	return reduceWide(buf).bytes()
 }
 

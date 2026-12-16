@@ -31,7 +31,7 @@ private theorem local_coins {α : Type} (p : ProbComp α) (sign : Bool) :
     rw [isQueryBoundP_query_bind_iff]
     exact ⟨by simp [typedCharge], fun u => by simpa [typedCharge] using ih u⟩
 
-private theorem raw_limit (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat)
+private theorem raw_limit (id : String) (pk : SchnorrCurve.PackedPoint) (tail : Nat)
     (x : Bytes) (sign : Bool) :
     (rawDraw id pk tail x).IsQueryBoundP (fun q => typedCharge sign q = true)
       (if sign then 0 else 1) := by
@@ -62,7 +62,7 @@ private theorem raw_limit (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat)
             exact local_coins p true
   · rw [isQueryBoundP_map_iff]
     exact local_coins _ sign
-private theorem raw_aux_free (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat)
+private theorem raw_aux_free (id : String) (pk : SchnorrCurve.PackedPoint) (tail : Nat)
     (a : Aux) (s : State tail) (sign : Bool) :
     ((readAux id pk tail a).run s).IsQueryBoundP (fun q => typedCharge sign q = true) 0 := by
   rw [readAux, StateT.run_map, isQueryBoundP_map_iff]
@@ -73,7 +73,7 @@ private theorem raw_aux_free (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat
     refine isQueryBoundP_bind_zero _ _ (local_coins _ sign) fun _ =>
       isQueryBoundP_bind_zero _ _ (local_coins _ sign) (fun _ => isQueryBoundP_pure _ _ _)
 
-private theorem runRaw_bound (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat)
+private theorem runRaw_bound (id : String) (pk : SchnorrCurve.PackedPoint) (tail : Nat)
     (ask : WireProbe tail) (s : State tail) (sign : Bool) :
     ((runRaw id pk tail ask).run s).IsQueryBoundP (fun q => typedCharge sign q = true)
       (if sign then 0 else 1) := by
@@ -85,7 +85,7 @@ private theorem runRaw_bound (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat
     exact isQueryBoundP_bind_le (m := 0) (raw_limit id pk tail ask.1 sign)
       (fun _ _ => isQueryBoundP_pure _ _ _) (by omega)
 
-private theorem runSign_bound (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat)
+private theorem runSign_bound (id : String) (pk : SchnorrCurve.PackedPoint) (tail : Nat)
     (ask : WireSign) (s : State tail) (sign : Bool) :
     ((runSign id pk tail ask).run s).IsQueryBoundP (fun q => typedCharge sign q = true)
       (if sign then 1 else 0) := by
@@ -97,7 +97,7 @@ private theorem runSign_bound (id : String) (pk : SchnorrCurve.XOnly) (tail : Na
     refine isQueryBoundP_bind_le (n := (if sign then 1 else 0)) (m := 0) ?_ (fun _ _ => isQueryBoundP_pure _ _ _) (by omega)
     cases sign <;> simp [typedSign, typedCharge]
 
-private theorem step_bound (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat)
+private theorem step_bound (id : String) (pk : SchnorrCurve.PackedPoint) (tail : Nat)
     (sign : Bool) (t : (Wire tail).Domain) (s : State tail) :
     (((impl id pk tail) t).run s).IsQueryBoundP (fun q => typedCharge sign q = true)
       (if charge sign t then 1 else 0) := by
@@ -118,7 +118,7 @@ theorem adapter_budget (id : String) (tail : Nat) (a : WireAdversary tail)
     (qS qH : ℕ)
     (hS : ∀ pk, (a pk).IsQueryBoundP (fun t => charge true t = true) qS)
     (hH : ∀ pk, (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
-    ∀ pk, FiatShamir.signHashQueryBound (M := Bytes) (Commit := Option SchnorrCurve.XOnly)
+    ∀ pk, FiatShamir.signHashQueryBound (M := Bytes) (Commit := Option SchnorrCurve.PackedPoint)
       (Chal := SchnorrCurve.Scalar) (S' := TypedSig)
       (oa := (adversary id tail a).main pk) qS qH := by
   intro pk
@@ -155,7 +155,7 @@ theorem adapter_budget (id : String) (tail : Nat) (a : WireAdversary tail)
     funext t
     rcases t with ((i | a) | b) <;> rfl
 
-private theorem fill_raw_bound (id : String) (pk : SchnorrCurve.XOnly)
+private theorem fill_raw_bound (id : String) (pk : SchnorrCurve.PackedPoint)
     (tail : Nat) (x : Bytes) (s : State tail) (sign : Bool) :
     ((fillRaw id pk tail x).run s).IsQueryBoundP (fun q => typedCharge sign q = true)
       (if sign then 0 else 1) := by
@@ -166,7 +166,7 @@ private theorem fill_raw_bound (id : String) (pk : SchnorrCurve.XOnly)
     exact isQueryBoundP_bind_le (m := 0) (raw_limit id pk tail x sign)
       (fun _ _ => isQueryBoundP_pure _ _ _) (Nat.add_zero _).le
 
-private theorem eager_sign_bound (id : String) (pk : SchnorrCurve.XOnly)
+private theorem eager_sign_bound (id : String) (pk : SchnorrCurve.PackedPoint)
     (tail : Nat) (ask : WireSign) (s : State tail) (sign : Bool) :
     ((runSignEager id pk tail ask).run s).IsQueryBoundP (fun q => typedCharge sign q = true) 1 := by
   simp only [runSignEager,StateT.run]
@@ -188,7 +188,7 @@ private def eagerCharge {tail : Nat} (sign : Bool) (t : (Wire tail).Domain) : Pr
 private instance {tail : Nat} (sign : Bool) : DecidablePred (eagerCharge (tail := tail) sign) :=
   fun t => inferInstanceAs (Decidable (charge true t = true ∨ (sign = false ∧ charge false t = true)))
 
-private theorem eager_step_bound (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat)
+private theorem eager_step_bound (id : String) (pk : SchnorrCurve.PackedPoint) (tail : Nat)
     (sign : Bool) (t : (Wire tail).Domain) (s : State tail) :
     (((eagerImpl id pk tail) t).run s).IsQueryBoundP (fun q => typedCharge sign q = true)
       (if eagerCharge sign t then 1 else 0) := by
@@ -203,7 +203,7 @@ theorem augmented_budget (id : String) (tail : Nat) (a : WireAdversary tail)
     (qS qH : ℕ)
     (hS : ∀ pk, (a pk).IsQueryBoundP (fun t => charge true t = true) qS)
     (hH : ∀ pk, (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
-    ∀ pk, FiatShamir.signHashQueryBound (M := Bytes) (Commit := Option SchnorrCurve.XOnly)
+    ∀ pk, FiatShamir.signHashQueryBound (M := Bytes) (Commit := Option SchnorrCurve.PackedPoint)
       (Chal := SchnorrCurve.Scalar) (S' := TypedSig)
       (oa := (augmentedAdversary id tail a).main pk) qS (qH + qS + 1) := by
   intro pk

@@ -18,7 +18,7 @@ set_option maxRecDepth 6000
 
 local instance : SampleableType Scalar := SampleableType.ofFintype _
 
-def runSignEager (id : String) (pk : XOnly) (tail : Nat) (ask : WireSign) :
+def runSignEager (id : String) (pk : PackedPoint) (tail : Nat) (ask : WireSign) :
     StateT (State tail) (OracleComp TypedWorld) (Option Bytes) := fun s => do
   let (mask,s') ← (readAux id pk tail ask.1).run s
   let tag : SignKey := (mask,pk.val,ask.2)
@@ -32,7 +32,7 @@ def runSignEager (id : String) (pk : XOnly) (tail : Nat) (ask : WireSign) :
     let answer := pack r
     return (answer,{s'' with signed := s''.signed.cacheQuery tag answer})
 
-def eagerImpl (id : String) (pk : XOnly) (tail : Nat) :
+def eagerImpl (id : String) (pk : PackedPoint) (tail : Nat) :
     QueryImpl (Wire tail) (StateT (State tail) (OracleComp TypedWorld)) where
   toFun
   | .inr ask => runSignEager id pk tail ask
@@ -54,22 +54,22 @@ def signCore (d : Scalar) (m : Bytes) :
   return round d k c
 
 theorem fs_sign_core (d : Scalar) (m : Bytes) :
-    P521Signature.sign (normal (d • generator)) (orient (flip (d • generator)) d) m =
+    P521Signature.sign (d • generator) d m =
       signCore d m := by
-  simp only [FiatShamir, P521.NormalizedSchnorr.sigma, signCore, round,
+  simp only [FiatShamir, P521.PackedSchnorr.sigma, signCore, round,
     liftM_bind, liftM_pure, bind_assoc, pure_bind, codec]
-  have routeHash (r : Option XOnly) :
+  have routeHash (r : Option PackedPoint) :
       (HasQuery.query (spec := HashOracle) (m,r) : OracleComp (unifSpec + HashOracle) Scalar) =
         query (spec := unifSpec + HashOracle) (.inr (m,r)) := rfl
-  simp only [routeHash, P521.NormalizedSchnorr.orient, orient]
+  simp only [routeHash]
   rfl
 
 -- The ideal adversary's final parser witnesses the correct challenge
 -- coordinate and never rejects a valid byte forgery.
-theorem eager_output_accepts (sp : Profile) (pk : XOnly) (m sig : Bytes)
+theorem eager_output_accepts (sp : Profile) (pk : PackedPoint) (m sig : Bytes)
     (accept : verify sp pk.val m sig = true) :
     let r := (unpack sig).getD (none,0)
-    ∃ enc : XOnly, r.1 = some enc ∧
+    ∃ enc : PackedPoint, r.1 = some enc ∧
       rSigma.verify (point pk) r.1 (challenge sp pk.val m enc.val) r.2 = true := by
   obtain ⟨r,z,parsed,checked⟩ := unpack_verify sp pk m sig accept
   dsimp only

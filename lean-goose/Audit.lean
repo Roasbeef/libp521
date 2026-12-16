@@ -1,3 +1,10 @@
+import PreSignatureBytes
+import PrePublic
+import AdaptPublic
+import AdaptCheckedPublic
+import PreSign
+import AdaptVerified
+import Extract
 import PointOps
 import PublicKey
 import PointMul
@@ -94,12 +101,12 @@ run_cmd do
       ``Perennial.wp_sign_incomplete, ``Perennial.wp_sign_ready,
       ``Perennial.wp_sign_relation, ``Perennial.wp_sign_from_start,
       ``Perennial.wp_new_private_nil, ``Perennial.wp_new_private,
-      ``Perennial.evenCanonical, ``Perennial.wp_profile_sign,
+      ``Perennial.packedWidth, ``Perennial.wp_profile_sign,
       ``Perennial.wp_sign_nil_key, ``Perennial.wp_sign_public, ``Perennial.signResult_trace,
       ``Perennial.wp_public_sign_trace, ``Perennial.wp_public_accepts,
       ``Perennial.private_child_trace, ``Perennial.normal_input,
       ``Perennial.public_child_trace, ``Perennial.public_parent_input,
-      ``Perennial.prepareRow_exact,
+      ``Perennial.BatchInput.packedKeyLen, ``Perennial.prepareRow_exact,
       ``Perennial.rawEquation_eq, ``Perennial.weighted_trace, ``Perennial.valid_draws,
       ``Perennial.prepared_at, ``Perennial.successful_batch,
       ``Perennial.mask_exact, ``Perennial.sample_exact, ``Perennial.samples_exact,
@@ -127,13 +134,15 @@ run_cmd do
       ``Perennial.signer_weight, ``Perennial.new_round_roster,
       ``Perennial.wp_register_pending, ``Perennial.wp_sign_pending,
       ``Perennial.split_candidate, ``Perennial.decoded_iff, ``Perennial.partial_equation_iff,
+      ``Perennial.wp_applyTweak, ``Perennial.wp_claim_spent,
+      ``Perennial.combined_tweaked_signature,
       ``Perennial.checked_share_points, ``Perennial.combined_signature,
-      ``Perennial.compressed_sec, ``Perennial.round_trace, ``Perennial.nonce_folds,
+      ``Perennial.packed_bytes, ``Perennial.round_trace, ``Perennial.nonce_folds,
       ``Perennial.ready_signer, ``Perennial.checked_round,
       ``Perennial.combine_canonical, ``Perennial.terminal_collection,
       ``Perennial.wp_final_checked,
       ``Perennial.wp_start_collection, ``Perennial.wp_submit_collection,
-      ``Perennial.compressed_parts, ``Perennial.local_check_iff, ``Perennial.finish_trace,
+      ``Perennial.NonceRoster.fresh_iff, ``Perennial.local_check_iff, ``Perennial.finish_trace,
       ``Perennial.wp_newSession,
       ``Perennial.rosterOrder,
       ``Perennial.wp_newContext,
@@ -179,7 +188,7 @@ run_cmd do
       ``Perennial.wp_AddScalars, ``Perennial.wp_global_read16, ``Perennial.read_value, ``Perennial.canonical_words,
       ``Perennial.wp_field_bytes, ``Perennial.wp_scalar_bytes, ``Perennial.bigBytes_eq,
       ``Perennial.wp_ReduceWide, ``Perennial.wp_reduceWide, ``Perennial.wp_scalar_mul,
-      ``Perennial.wp_mont, ``Perennial.wp_power1088, ``Perennial.wp_power1152, ``Perennial.wp_scalar_neg,
+      ``Perennial.wp_mont, ``Perennial.wp_power521, ``Perennial.wp_power1152, ``Perennial.wp_scalar_neg,
       ``Perennial.wp_scalar_add, ``Perennial.wp_scalar_minus, ``Perennial.wp_scalar_choose,
       ``Perennial.wp_point_neg, ``Perennial.wp_field_triple,
       ``Perennial.wp_field_sub, ``Perennial.wp_field_add, ``Perennial.Limbs.field_add,
@@ -194,6 +203,12 @@ run_cmd do
       ``Perennial.be_word, ``Perennial.wp_append64, ``Perennial.wp_global_append64,
       ``Perennial.wp_serialize_x_nil, ``Perennial.wp_serialize_x,
       ``Perennial.wp_hashScalar, ``Perennial.wp_split, ``Perennial.wp_parsePoint,
+      ``P521.Spec.packSEC_eq, ``P521.Spec.num_cons, ``P521.Spec.num_tail_bound,
+      ``Perennial.packedSEC_bytes, ``Perennial.packedSEC_compressed, ``Perennial.unpacked_values,
+      ``Perennial.wp_Pack, ``Perennial.wp_Unpack, ``Perennial.wp_packed,
+      ``Perennial.wp_parsePacked, ``Perennial.wp_ValidPacked, ``Perennial.packedSEC_len,
+      ``Perennial.wp_serialize_packed_nil, ``Perennial.wp_serialize_packed,
+      ``Perennial.wp_parsePackedKey_length, ``Perennial.wp_parsePackedKey,
       ``Perennial.wp_ValidPoint, ``Perennial.wp_ValidSignature,
       ``Perennial.wp_challenge, ``Perennial.bytes_zero,
       ``Perennial.wp_parsePrivate_length, ``Perennial.wp_parsePrivate,
@@ -212,7 +227,16 @@ run_cmd do
       ``Perennial.wp_addGenerator, ``Perennial.wp_negativeTriple, ``Perennial.wp_verify,
       ``Perennial.verifyTriple_iff, ``Perennial.public_verify_iff,
       ``Perennial.wp_key_pair_length, ``Perennial.wp_key_pair,
-      ``Perennial.wp_partial, ``Perennial.wp_evenKey, ``Perennial.wp_signature,
+      ``Perennial.wp_partial, ``Perennial.wp_signingKey,
+      ``Perennial.wp_parsePreSignature_length, ``Perennial.wp_parsePreSignature,
+      ``Perennial.wp_preSignature_bytes, ``Perennial.wp_publicInput,
+      ``Perennial.wp_publicInput_x, ``Perennial.wp_public_preSign,
+      ``Perennial.wp_public_preVerify, ``Perennial.wp_adapt_missing,
+      ``Perennial.wp_adapt_public, ``Perennial.wp_public_adaptVerified,
+      ``Perennial.wp_extract_nil_adaptor, ``Perennial.wp_extract_missing,
+      ``Perennial.wp_extract_public,
+      ``Perennial.wp_adapt, ``Perennial.wp_adaptVerified, ``Perennial.wp_Extract,
+      ``Perennial.wp_preVerify, ``Perennial.wp_preSign, ``Perennial.xor_wire, ``Perennial.wp_signature,
       ``Perennial.wp_expand, ``Perennial.wp_bind_message,
       ``Perennial.frame_bytes, ``Perennial.wp_frame,
       ``Perennial.wp_private_bytes, ``Perennial.wp_public_bytes,

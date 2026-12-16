@@ -29,7 +29,7 @@ func signer(t *testing.T, v byte) *p521.PrivateKey {
 }
 
 func TestOracle(t *testing.T) {
-	data, err := os.ReadFile("testdata/shake256.txt")
+	data, err := os.ReadFile("testdata/packed66/shake256.txt")
 	check(t, err)
 	want := func(label string, b []byte) {
 		t.Helper()
@@ -69,7 +69,7 @@ func TestOracle(t *testing.T) {
 	check(t, err)
 	p, err := pub.ECPubKey()
 	check(t, err)
-	want("normalPub", p.SerializeCompressed())
+	want("normalPub", p.SerializePacked())
 	if !bytes.Equal(pub.ChainCode(), child.ChainCode()) {
 		t.Fatal("chain code mismatch")
 	}
@@ -146,9 +146,9 @@ func TestThreeSigners(t *testing.T) {
 				continue
 			}
 
-			// A bad prefix in either commitment must leave the
+			// A reserved bit in either commitment must leave the
 			// same slot available for the peer's valid pair.
-			for _, offset := range []int{0, p521.PubKeyBytesLenCompressed} {
+			for _, offset := range []int{0, p521.PubKeyBytesLenPacked} {
 				bad := peer.PublicNonce()
 				bad[offset] = 4
 				before := s.NumRegisteredNonces()
@@ -229,6 +229,9 @@ func TestSessionVectors(t *testing.T) {
 	t.Run("bound", func(t *testing.T) {
 		checkSessionVector(t, "session", 8, 9, musig2.WithMessage([32]byte{31: 1}))
 	})
+	t.Run("tweaked", func(t *testing.T) {
+		checkSessionVector(t, "tweaked", 12, 13)
+	})
 	t.Run("preprocessed", func(t *testing.T) {
 		checkSessionVector(t, "preprocess", 10, 11)
 	})
@@ -237,7 +240,7 @@ func TestSessionVectors(t *testing.T) {
 func checkSessionVector(t *testing.T, name string, first, second byte,
 	opts ...musig2.SessionOption) {
 
-	data, err := os.ReadFile("testdata/" + name + ".txt")
+	data, err := os.ReadFile("testdata/packed66/" + name + ".txt")
 	check(t, err)
 	var got bytes.Buffer
 	record := func(name string, b []byte) {
@@ -246,17 +249,33 @@ func checkSessionVector(t *testing.T, name string, first, second byte,
 
 	a, b := signer(t, 3), signer(t, 5)
 	roster := musig2.WithKnownSigners([]*p521.PublicKey{a.PubKey(), b.PubKey()})
-	alice, err := musig2.NewContext(a, false, roster)
+	// Alice can publish her pair before either context exists. Bob
+	// already knows the final key and message when he generates his.
+	contextOpts := []musig2.ContextOption{roster}
+	optsA := append([]musig2.SessionOption{nonce(first)}, opts...)
+	optsB := append([]musig2.SessionOption{nonce(second)}, opts...)
+	if name == "tweaked" {
+		seed := [32]byte{31: first}
+		pair, err := musig2.GenNonces(a, bytes.NewReader(seed[:]))
+		check(t, err)
+		optsA = []musig2.SessionOption{musig2.WithPreGeneratedNonce(pair)}
+		optsB = append(optsB, musig2.WithMessage([32]byte{31: 1}))
+		contextOpts = append(contextOpts, musig2.WithTweaks(
+			[66]byte{65: 7}, [66]byte{65: 11},
+		))
+	}
+
+	alice, err := musig2.NewContext(a, false, contextOpts...)
 	check(t, err)
-	bob, err := musig2.NewContext(b, false, roster)
+	bob, err := musig2.NewContext(b, false, contextOpts...)
 	check(t, err)
 	key, err := alice.CombinedKey()
 	check(t, err)
 	record("aggregate", schnorr.SerializePubKey(key))
 
-	sa, err := alice.NewSession(append(opts, nonce(first))...)
+	sa, err := alice.NewSession(optsA...)
 	check(t, err)
-	sb, err := bob.NewSession(append(opts, nonce(second))...)
+	sb, err := bob.NewSession(optsB...)
 	check(t, err)
 	ra, rb := sa.PublicNonce(), sb.PublicNonce()
 	record("nonceA", ra[:])
@@ -281,6 +300,13 @@ func checkSessionVector(t *testing.T, name string, first, second byte,
 
 	_, err = sa.CombineSig(zb)
 	check(t, err)
+	_, err = sb.CombineSig(za)
+	check(t, err)
+	if !sa.FinalSig().Verify(msg[:], key) ||
+		!bytes.Equal(sa.FinalSig().Serialize(), sb.FinalSig().Serialize()) {
+
+		t.Fatal("signers disagree on the final signature")
+	}
 	record("combined", sa.FinalSig().Serialize())
 	if !bytes.Equal(data, got.Bytes()) {
 		t.Fatal("session differs from Lean transcript")
@@ -367,5 +393,378 @@ func TestPreprocessedSession(t *testing.T) {
 	}
 	if incomplete.FinalSig() != nil || copySession.FinalSig() != nil {
 		t.Fatal("cached a signature after incomplete signing")
+	}
+}
+
+// TestPackedPoints checks both lifts, including the valid all-zero wire key.
+func TestPackedPoints(t *testing.T) {
+	for _, key := range []*p521.PublicKey{nil, {}} {
+		if key.SerializePacked() != nil {
+			t.Fatal("invalid key serialized as a point")
+		}
+		if _, err := musig2.NewContext(signer(t, 3), false, musig2.WithKnownSigners(
+			[]*p521.PublicKey{signer(t, 3).PubKey(), key},
+		)); err == nil {
+			t.Fatal("invalid roster key")
+		}
+	}
+
+	zero, err := p521.ParsePacked(make([]byte, 66))
+	check(t, err)
+	for _, pub := range []*p521.PublicKey{zero, signer(t, 1).PubKey(), signer(t, 3).PubKey()} {
+		sec := pub.SerializeCompressed()
+		buf := pub.SerializePacked()
+		if len(buf) != 66 || buf[0] != sec[1]|(sec[0]&1)<<7 || !bytes.Equal(buf[1:], sec[2:]) {
+			t.Fatal("packed point differs from SEC")
+		}
+		decoded, err := schnorr.ParsePubKey(buf)
+		check(t, err)
+		if !decoded.IsEqual(pub) {
+			t.Fatal("point did not round trip")
+		}
+
+		buf[0] ^= 0x80
+		neg, err := p521.ParsePacked(buf)
+		check(t, err)
+		sec[0] ^= 1
+		if pub.IsEqual(neg) || !bytes.Equal(neg.SerializeCompressed(), sec) {
+			t.Fatal("flipping parity did not negate the point")
+		}
+
+		for bit := byte(2); bit < 128; bit <<= 1 {
+			bad := bytes.Clone(buf)
+			bad[0] |= bit
+			if _, err := p521.ParsePacked(bad); err == nil {
+				t.Fatalf("accepted reserved bit %x", bit)
+			}
+		}
+	}
+	prime := bytes.Repeat([]byte{255}, 66)
+	prime[0] = 1
+	for _, bad := range [][]byte{nil, make([]byte, 65), signer(t, 1).PubKey().SerializeCompressed(), prime} {
+		if _, err := p521.ParsePacked(bad); err == nil {
+			t.Fatal("accepted invalid packed key")
+		}
+	}
+}
+
+// TestParityBinding flips the key and nonce independently. Each altered
+// point is valid, but the original equation must no longer verify.
+func TestParityBinding(t *testing.T) {
+	msg := []byte("packed")
+	for _, v := range []byte{1, 3} {
+		key := signer(t, v)
+		pub := key.PubKey()
+		sig, err := schnorr.Sign(key, msg)
+		check(t, err)
+		encoded := pub.SerializePacked()
+		encoded[0] ^= 0x80
+		neg, err := p521.ParsePacked(encoded)
+		check(t, err)
+		raw := sig.Serialize()
+		raw[0] ^= 0x80
+		flipped, err := schnorr.ParseSignature(raw)
+		check(t, err)
+		good := schnorr.BatchItem{PubKey: pub, Signature: sig, Message: msg}
+		for _, bad := range []schnorr.BatchItem{
+			{PubKey: neg, Signature: sig, Message: msg},
+			{PubKey: pub, Signature: flipped, Message: msg},
+		} {
+			if bad.Signature.Verify(msg, bad.PubKey) {
+				t.Fatal("accepted flipped parity")
+			}
+			draw := [66]byte{65: 1}
+			ok, err := schnorr.BatchVerify([]schnorr.BatchItem{good, bad}, bytes.NewReader(draw[:]))
+			check(t, err)
+			if ok {
+				t.Fatal("batch accepted flipped parity")
+			}
+		}
+	}
+}
+
+// TestLegacyTranscript checks domain separation where the point bytes
+// themselves cannot identify a profile.
+func TestLegacyTranscript(t *testing.T) {
+	data, err := os.ReadFile("testdata/shake256.txt")
+	check(t, err)
+	records := make(map[string][]byte)
+	for line := range strings.Lines(string(data)) {
+		name, value, _ := strings.Cut(strings.TrimSpace(line), " ")
+		records[name], err = hex.DecodeString(value)
+		check(t, err)
+	}
+	pk, err := schnorr.ParsePubKey(records["public"])
+	check(t, err)
+	sig, err := schnorr.ParseSignature(records["signature"])
+	check(t, err)
+	if sig.Verify([]byte("libp521"), pk) {
+		t.Fatal("accepted v1 signature")
+	}
+}
+
+// TestZeroNoncePair distinguishes a valid pair of x=0 points from slots
+// that have not received a commitment yet.
+func TestZeroNoncePair(t *testing.T) {
+	keys := []*p521.PrivateKey{signer(t, 3), signer(t, 5), signer(t, 7)}
+	pubs := []*p521.PublicKey{keys[0].PubKey(), keys[1].PubKey(), keys[2].PubKey()}
+	for i, key := range keys {
+		ctx, err := musig2.NewContext(key, false, musig2.WithKnownSigners(pubs))
+		check(t, err)
+		s, err := ctx.NewSession(nonce(byte(90 + i)))
+		check(t, err)
+		var pair [musig2.PubNonceSize]byte
+		done, err := s.RegisterPubNonce(pair)
+		check(t, err)
+		if done || s.NumRegisteredNonces() != 2 {
+			t.Fatal("unexpected registration count")
+		}
+		if _, err := s.RegisterPubNonce(pair); err == nil || s.NumRegisteredNonces() != 2 {
+			t.Fatal("accepted duplicate zero pair")
+		}
+		if _, err := s.RegisterPubNonce(s.PublicNonce()); err == nil {
+			t.Fatal("accepted duplicate local pair")
+		}
+		pair[0] = 0x80
+		done, err = s.RegisterPubNonce(pair)
+		check(t, err)
+		if !done {
+			t.Fatal("missing final nonce pair")
+		}
+	}
+}
+
+// TestProfileSeparation checks that changing either draw width or point
+// encoding changes the signature challenge, wallet and aggregate key.
+// Use the original odd public point for v4 and also check each earlier
+// signature with the exact public bytes that accompanied it.
+func TestProfileSeparation(t *testing.T) {
+	for _, profile := range []struct {
+		name  string
+		path  string
+		xOnly bool
+	}{
+		{"v1", "testdata/shake256.txt", true},
+		{"v2", "testdata/draw66/shake256.txt", true},
+		{"v3", "testdata/packed/shake256.txt", false},
+	} {
+		t.Run(profile.name, func(t *testing.T) {
+			checkEarlierProfile(t, profile.path, profile.xOnly)
+		})
+	}
+}
+
+func checkEarlierProfile(t *testing.T, path string, xOnly bool) {
+	t.Helper()
+
+	data, err := os.ReadFile(path)
+	check(t, err)
+
+	legacy := make(map[string][]byte)
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		name, value, ok := strings.Cut(line, " ")
+		if !ok {
+			t.Fatal("malformed earlier vector")
+		}
+		legacy[name], err = hex.DecodeString(value)
+		check(t, err)
+	}
+
+	key := signer(t, 3)
+	pub := key.PubKey()
+	encoded := pub.SerializePacked()
+	if xOnly {
+		// The two x-only profiles discard the parity of 3G.
+		encoded[0] &= 1
+	}
+	if !bytes.Equal(encoded, legacy["public"]) {
+		t.Fatal("unexpected public key encoding")
+	}
+	original, err := schnorr.ParsePubKey(legacy["public"])
+	check(t, err)
+	sig, err := schnorr.ParseSignature(legacy["signature"])
+	check(t, err)
+	if sig.Verify([]byte("libp521"), original) || sig.Verify([]byte("libp521"), pub) {
+		t.Fatal("earlier signature verified under v4")
+	}
+
+	var seed [64]byte
+	for i := range seed {
+		seed[i] = byte(i)
+	}
+	root, err := bip32.NewMaster(seed[:])
+	check(t, err)
+	priv, err := root.ECPrivKey()
+	check(t, err)
+	old := legacy["master"]
+	if len(old) != 130 || bytes.Equal(priv.Serialize(), old[:66]) ||
+		bytes.Equal(root.ChainCode(), old[66:]) {
+
+		t.Fatal("expected a distinct v4 root and chain code")
+	}
+
+	keys := []*p521.PublicKey{pub, signer(t, 5).PubKey()}
+	ctx, err := musig2.NewContext(key, false, musig2.WithKnownSigners(keys))
+	check(t, err)
+	aggregate, err := ctx.CombinedKey()
+	check(t, err)
+	if len(legacy["aggregate"]) != 66 ||
+		bytes.Equal(schnorr.SerializePubKey(aggregate), legacy["aggregate"]) {
+
+		t.Fatal("expected a distinct v4 aggregate")
+	}
+}
+
+// TestReservedNonces checks both one-use boundaries, at context attachment
+// and when the signer is asked for a response.
+func TestReservedNonces(t *testing.T) {
+	a, b := signer(t, 3), signer(t, 5)
+	reserve := func(v byte) *musig2.Nonces {
+		t.Helper()
+		seed := [32]byte{31: v}
+		pair, err := musig2.GenNonces(a, bytes.NewReader(seed[:]))
+		check(t, err)
+		return pair
+	}
+
+	pair := reserve(1)
+	public := pair.PublicNonce()
+	alias := *pair
+	roster := musig2.WithKnownSigners([]*p521.PublicKey{b.PubKey(), a.PubKey()})
+	alice, err := musig2.NewContext(a, true, roster)
+	check(t, err)
+	bob, err := musig2.NewContext(b, true, roster)
+	check(t, err)
+	tweaked, err := musig2.NewContext(a, true, roster,
+		musig2.WithTweaks([66]byte{65: 2}))
+	check(t, err)
+
+	if _, err := musig2.GenNonces(a, bytes.NewReader([]byte{1})); err == nil {
+		t.Fatal("accepted short randomness")
+	}
+	for _, bad := range [][]musig2.SessionOption{
+		{musig2.WithPreGeneratedNonce(nil)},
+		{musig2.WithPreGeneratedNonce(&musig2.Nonces{})},
+		{musig2.WithPreGeneratedNonce(reserve(2)), nonce(3)},
+		{musig2.WithPreGeneratedNonce(reserve(4)), musig2.WithPreGeneratedNonce(reserve(5))},
+	} {
+		if _, err := alice.NewSession(bad...); err == nil {
+			t.Fatal("accepted an invalid nonce source")
+		}
+	}
+
+	wrong := musig2.WithPreGeneratedNonce(reserve(6))
+	if _, err := bob.NewSession(wrong); err == nil {
+		t.Fatal("accepted a pair for another key")
+	}
+	if _, err := alice.NewSession(wrong); err == nil {
+		t.Fatal("reused a pair after a failed claim")
+	}
+
+	var msg [32]byte
+	s, err := alice.NewSession(musig2.WithPreGeneratedNonce(pair), musig2.WithMessage(msg))
+	check(t, err)
+	if public != s.PublicNonce() {
+		t.Fatal("reservation changed during attachment")
+	}
+	if _, err := tweaked.NewSession(musig2.WithPreGeneratedNonce(&alias)); err == nil {
+		t.Fatal("attached a copy to another aggregate key")
+	}
+
+	peer, err := bob.NewSession(nonce(7))
+	check(t, err)
+	_, err = s.RegisterPubNonce(peer.PublicNonce())
+	check(t, err)
+	if _, err := s.Sign([32]byte{31: 1}); err == nil {
+		t.Fatal("signed the wrong message")
+	}
+	if _, err := s.Sign(msg); err == nil {
+		t.Fatal("retried after a message mismatch")
+	}
+
+	// A reservation can also bind the message when the context is ready.
+	fixed, err := alice.NewSession(
+		musig2.WithMessage(msg), musig2.WithPreGeneratedNonce(reserve(9)),
+	)
+	check(t, err)
+	otherPeer, err := bob.NewSession(nonce(10))
+	check(t, err)
+	_, err = fixed.RegisterPubNonce(otherPeer.PublicNonce())
+	check(t, err)
+	_, err = otherPeer.RegisterPubNonce(fixed.PublicNonce())
+	check(t, err)
+	_, err = fixed.Sign(msg)
+	check(t, err)
+	share, err := otherPeer.Sign(msg)
+	check(t, err)
+	_, err = fixed.CombineSig(share)
+	check(t, err)
+	key, err := alice.CombinedKey()
+	check(t, err)
+	if !fixed.FinalSig().Verify(msg[:], key) {
+		t.Fatal("reserved pair failed with an agreed message")
+	}
+
+	// Use the same test seed to isolate domain separation.
+	regular, err := alice.NewSession(nonce(1))
+	check(t, err)
+	bound, err := alice.NewSession(nonce(1), musig2.WithMessage(msg))
+	check(t, err)
+	if public == regular.PublicNonce() || public == bound.PublicNonce() {
+		t.Fatal("early nonce collided with a roster-bound pair")
+	}
+
+	// Competing contexts may share the handle, never the resulting session.
+	shared := reserve(8)
+	other := *shared
+	result := make(chan error, 2)
+	for _, handle := range []*musig2.Nonces{shared, &other} {
+		go func(h *musig2.Nonces) {
+			_, err := alice.NewSession(musig2.WithPreGeneratedNonce(h))
+			result <- err
+		}(handle)
+	}
+	if (<-result == nil) == (<-result == nil) {
+		t.Fatal("expected exactly one successful nonce claim")
+	}
+}
+
+// TestTweakAgreement checks repeated options, zero, and peer disagreement.
+func TestTweakAgreement(t *testing.T) {
+	a, b := signer(t, 3), signer(t, 5)
+	roster := musig2.WithKnownSigners([]*p521.PublicKey{a.PubKey(), b.PubKey()})
+	alice, err := musig2.NewContext(a, false, roster,
+		musig2.WithTweaks([66]byte{65: 7}),
+		musig2.WithTweaks([66]byte{}, [66]byte{65: 11}))
+	check(t, err)
+	single, err := musig2.NewContext(a, false, roster, musig2.WithTweaks([66]byte{65: 18}))
+	check(t, err)
+	q, err := alice.CombinedKey()
+	check(t, err)
+	want, err := single.CombinedKey()
+	check(t, err)
+	if !q.IsEqual(want) {
+		t.Fatal("repeated tweaks disagree with their sum")
+	}
+	if _, err := musig2.NewContext(a, false, roster, musig2.WithTweaks([66]byte{0: 2})); err == nil {
+		t.Fatal("accepted a noncanonical tweak")
+	}
+
+	bob, err := musig2.NewContext(b, false, roster)
+	check(t, err)
+	sa, err := alice.NewSession(nonce(21))
+	check(t, err)
+	sb, err := bob.NewSession(nonce(22))
+	check(t, err)
+	_, err = sa.RegisterPubNonce(sb.PublicNonce())
+	check(t, err)
+	_, err = sb.RegisterPubNonce(sa.PublicNonce())
+	check(t, err)
+	_, err = sa.Sign([32]byte{})
+	check(t, err)
+	z, err := sb.Sign([32]byte{})
+	check(t, err)
+	if _, err := sa.CombineSig(z); err == nil || sa.FinalSig() != nil {
+		t.Fatal("combined shares for different aggregate keys")
 	}
 }

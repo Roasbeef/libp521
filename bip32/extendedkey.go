@@ -20,17 +20,17 @@ type ExtendedKey struct {
 	chain [64]byte
 }
 
-// split squeezes 162 bytes in one call. The first 98 bytes give us
-// 784 bits to reduce modulo the 521-bit group order. The last 64 bytes
+// split squeezes 130 bytes in one call. The first 66 bytes give us
+// 528 bits to reduce modulo the 521-bit group order. The last 64 bytes
 // become the chain code without any reduction.
 //
 // Expand length-prefixes each input and commits to the output length.
 // Two shorter calls would produce a different tree.
 func split(s curve.Profile, tag string, fields ...[]byte) ([66]byte, [64]byte) {
-	stream := s.Expand(98+64, tag, fields...)
-	scalar := curve.ReduceWide([98]byte(stream[:98]))
+	stream := s.Expand(66+64, tag, fields...)
+	scalar := curve.ReduceWide([66]byte(stream[:66]))
 
-	return scalar, [64]byte(stream[98:])
+	return scalar, [64]byte(stream[66:])
 }
 
 // privateKey encodes a reduced scalar. Both the root and a private child
@@ -91,7 +91,7 @@ func (k *ExtendedKey) Derive(i uint32) (*ExtendedKey, error) {
 		return nil, errors.New("invalid parent key")
 	}
 
-	// Both normal paths hash the same compressed point. Only hardened
+	// Both normal paths hash the same packed point. Only hardened
 	// derivation uses the secret, without its storage padding byte.
 	var tag string
 	var data []byte
@@ -109,7 +109,8 @@ func (k *ExtendedKey) Derive(i uint32) (*ExtendedKey, error) {
 		}
 
 		tag = "hd/normal"
-		data = pub[:]
+		packed := curve.Pack(pub)
+		data = packed[:]
 	}
 
 	index := binary.BigEndian.AppendUint32(nil, i)

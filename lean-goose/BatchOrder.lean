@@ -83,7 +83,7 @@ theorem samples_exact (draws : List (List w8))
 variable [GooseExts]
 
 def wireItem (x : BatchInput) : Batch.WireItem :=
-  (transcriptBytes x.key,transcriptBytes x.msg,transcriptBytes x.sig)
+  (transcriptBytes x.packedKey,transcriptBytes x.msg,transcriptBytes x.sig)
 
 -- Preserve indices across the zip, including repeated signatures.
 theorem ordered_batch (xs : List BatchInput)
@@ -118,7 +118,7 @@ theorem ordered_batch (xs : List BatchInput)
       apply Array.toList_inj.mp
       simp only [transcriptBytes,Array.toList_append,List.toList_toArray,
         ← List.map_append,List.take_append_drop]
-    · simp [wireItem,transcriptBytes,xs[i].keyLen]
+    · simp [wireItem,transcriptBytes,xs[i].packedKeyLen]
     · simp [transcriptBytes,xs[i].sigLen]
     · simpa only [rows,List.getElem_map,List.getElem_zip,rawWeighted,wireItem] using row
   · have eq := congrArg (List.map fun w : Coefficient => wideValue w.arr)

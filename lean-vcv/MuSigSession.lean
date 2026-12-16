@@ -23,24 +23,24 @@ def recorded (t : Transcript) (sp : Profile) : Prop :=
     sessionTrace sp g i sk fresh bound t.message pair localBytes t.pairs t.shares t.signature
 
 /-- Decode only the selected key and nonce pair. The two offsets match
-    the compressed encodings in the nonce registration message. -/
+    the packed encodings in the nonce registration message. -/
 def points (t : Transcript) : Option J × Option J × Option J :=
   (t.keys[t.slot]?.bind unpack,
-   t.pairs[t.slot]?.bind fun raw => unpack (raw.extract 0 67),
-   t.pairs[t.slot]?.bind fun raw => unpack (raw.extract 67 134))
+   t.pairs[t.slot]?.bind fun raw => unpack (raw.extract 0 66),
+   t.pairs[t.slot]?.bind fun raw => unpack (raw.extract 66 132))
 
 private theorem pair_decode (s : RawSigner) (hu : parsed s.first) (hv : parsed s.second) :
-    unpack ((pairBytes s).extract 0 67) = some (materialize s.first) ∧
-    unpack ((pairBytes s).extract 67 134) = some (materialize s.second) := by
+    unpack ((pairBytes s).extract 0 66) = some (materialize s.first) ∧
+    unpack ((pairBytes s).extract 66 132) = some (materialize s.second) := by
   let u := pack (materialize s.first)
   let v := pack (materialize s.second)
-  have a : u.size = 67 := by simp [u,pack,be]
-  have b : v.size = 67 := by simp [v,pack,be]
-  have left : (u ++ v).extract 0 67 = u := by
+  have a : u.size = 66 := by simp [u,pack,be]
+  have b : v.size = 66 := by simp [v,pack,be]
+  have left : (u ++ v).extract 0 66 = u := by
     rw [← a,Array.extract_append_left]
     simp
-  have right : (u ++ v).extract 67 134 = v := by
-    rw [show 134 = u.size + v.size by omega,← a,Array.extract_append_right]
+  have right : (u ++ v).extract 66 132 = v := by
+    rw [show 132 = u.size + v.size by omega,← a,Array.extract_append_right]
     simp
   unfold pairBytes
   rw [left,right]
@@ -54,8 +54,8 @@ theorem replay {t : Transcript} {sp : Profile} (ok : t.recorded sp) :
       row.accepts p u v := by
   obtain ⟨idx,g,i,sk,fresh,bound,pair,localBytes,keys,trace⟩ := ok
   obtain ⟨made,_,_,_,combined,_⟩ := session_exact _ _ _ _ _ _ _ _ _ _ _ _ trace
-  obtain ⟨_,_,unique,_,xs,rx,b,e,odd,total,_,_,_,inputs,checked,_⟩ := trace
-  have width : g.pk.size = 66 := by rw [checked.2.1]; simp [be]
+  obtain ⟨_,_,unique,_,xs,rx,b,e,total,_,_,_,inputs,checked,_⟩ := trace
+  have width : g.pk.size = 66 := by rw [checked.2.1]; simp [pack,be]
   obtain ⟨_,r,prep,all,_⟩ := (combine_exact _ _ _ _ _ _ width).mp combined
   have count := inputs.1
   have pos : t.slot < xs.length := by rwa [← count,← keys]
@@ -63,7 +63,7 @@ theorem replay {t : Transcript} {sp : Profile} (ok : t.recorded sp) :
   have valid := ready xs[t.slot] (List.getElem_mem pos)
   obtain ⟨_,ps,_,_,_⟩ := recover_inputs _ _ _ _ _ inputs
   rw [ps] at unique prep
-  obtain ⟨r',prep',pairs,_⟩ := prepare_round sp g t.message rx xs b e odd count.symm unique
+  obtain ⟨r',prep',pairs,_⟩ := prepare_round sp g t.message rx xs b e count.symm unique
     (fun s hs => ⟨(ready s hs).2.1,(ready s hs).2.2.1⟩) checked.2.2.1
   have same := Option.some.inj (prep'.symm.trans prep)
   subst r'
@@ -72,8 +72,7 @@ theorem replay {t : Transcript} {sp : Profile} (ok : t.recorded sp) :
   have passed := all (z,t.slot) (List.mem_zipIdx_iff_getElem?.mpr stored)
   let s := xs[t.slot]
   have key : g.keys[t.slot]?.bind unpack = some (materialize s.key) := by
-    obtain ⟨tag,body,rfl,width,parsed⟩ := decoded
-    exact Option.bind_eq_some_iff.mpr ⟨_,slot,unpack_decoded _ _ _ width parsed⟩
+    exact Option.bind_eq_some_iff.mpr ⟨_,slot,unpack_decoded _ _ decoded.1 decoded.2⟩
   refine ⟨⟨g,r,t.slot,z⟩,Batch.value s.key,Batch.value s.first,Batch.value s.second,
     ?_,?_,key,?_,passed⟩
   · simp only [read,keys,made,Option.bind_eq_bind,Option.bind_some,combined,

@@ -5,12 +5,13 @@ import (
 	"io"
 	"slices"
 
+	"github.com/roasbeef/libp521"
 	"github.com/roasbeef/libp521/internal/curve"
 	"github.com/roasbeef/libp521/schnorr"
 )
 
-// PubNonceSize accounts for two compressed points.
-const PubNonceSize = 134
+// PubNonceSize accounts for two packed points.
+const PubNonceSize = 132
 
 // PartialSignature carries one canonical response scalar.
 type PartialSignature struct {
@@ -42,14 +43,64 @@ func (p *PartialSignature) Decode(r io.Reader) error {
 }
 
 type sessionOptions struct {
-	msg *[32]byte
-	r   io.Reader
+	msg  *[32]byte
+	r    io.Reader
+	pair *Nonces
 }
 
 // SessionOption configures a single nonce pair.
 type SessionOption func(*sessionOptions)
 
-// WithMessage includes the message in nonce generation. Omit it to
+// Nonces is an opaque reservation for a single session. Copies share the
+// reservation. Discard it after an abort. Never regenerate it from a seed.
+type Nonces struct {
+	pair *curve.Reservation
+}
+
+// GenNonces reserves two nonces before the roster or message is known.
+// Supply a cryptographic reader with 32 fresh unpredictable bytes per call.
+func GenNonces(key *p521.PrivateKey, rand io.Reader) (*Nonces, error) {
+	if key == nil || rand == nil {
+		return nil, errors.New("signing key and nonce reader required")
+	}
+
+	var fresh [32]byte
+	if _, err := io.ReadFull(rand, fresh[:]); err != nil {
+		return nil, err
+	}
+
+	d := [66]byte(key.Serialize())
+	pair, ok := curve.ShakeProfile().Reserve(d, fresh)
+	if !ok {
+		return nil, errors.New("nonce generation failed")
+	}
+
+	return &Nonces{pair: pair}, nil
+}
+
+// PublicNonce returns the pair that can be sent before NewContext.
+func (n *Nonces) PublicNonce() [PubNonceSize]byte {
+	pair := n.pair.Public()
+	var buf [PubNonceSize]byte
+	copy(buf[:66], pair.First[:])
+	copy(buf[66:], pair.Second[:])
+	return buf
+}
+
+// WithPreGeneratedNonce transfers a reservation to a single session.
+// Supply this option instead of WithNonceReader.
+func WithPreGeneratedNonce(pair *Nonces) SessionOption {
+	return func(o *sessionOptions) {
+		if pair == nil || o.pair != nil {
+			o.pair = &Nonces{}
+			return
+		}
+		o.pair = pair
+	}
+}
+
+// WithMessage fixes the signing message. Only newly generated pairs
+// include it in nonce derivation. Omit it to
 // exchange public nonces before the signing message is known.
 func WithMessage(msg [32]byte) SessionOption {
 	return func(o *sessionOptions) { o.msg = &msg }
@@ -78,7 +129,7 @@ type round struct {
 	final     *schnorr.Signature
 }
 
-// NewSession requires WithNonceReader. Without WithMessage, the first
+// NewSession takes either a nonce reader or a reserved pair. Without WithMessage, the first
 // Sign attempt fixes the message. The local nonce already occupies its
 // roster slot when the session is returned.
 func (c *Context) NewSession(opts ...SessionOption) (*Session, error) {
@@ -86,13 +137,8 @@ func (c *Context) NewSession(opts ...SessionOption) (*Session, error) {
 	for _, opt := range opts {
 		opt(&o)
 	}
-	if o.r == nil {
+	if o.pair == nil && o.r == nil {
 		return nil, errors.New("nonce reader required")
-	}
-
-	var fresh [32]byte
-	if _, err := io.ReadFull(o.r, fresh[:]); err != nil {
-		return nil, err
 	}
 
 	g := c.group
@@ -101,7 +147,21 @@ func (c *Context) NewSession(opts ...SessionOption) (*Session, error) {
 	}
 
 	d := [66]byte(c.key.Serialize())
-	own, finish, ok := g.Start(c.index, d, fresh, o.msg == nil)
+	var own curve.PublicNonce
+	var finish func([]curve.PublicNonce, []byte) ([66]byte, bool)
+	var ok bool
+	if o.pair != nil {
+		if o.r != nil {
+			return nil, errors.New("multiple nonce sources")
+		}
+		own, finish, ok = o.pair.pair.Claim(g, c.index, d, o.msg == nil)
+	} else {
+		var fresh [32]byte
+		if _, err := io.ReadFull(o.r, fresh[:]); err != nil {
+			return nil, err
+		}
+		own, finish, ok = g.Start(c.index, d, fresh, o.msg == nil)
+	}
 	if !ok {
 		return nil, errors.New("nonce generation failed")
 	}
@@ -121,8 +181,8 @@ func (c *Context) NewSession(opts ...SessionOption) (*Session, error) {
 func (s *Session) PublicNonce() [PubNonceSize]byte {
 	n := s.nonces[s.index]
 	var buf [PubNonceSize]byte
-	copy(buf[:67], n.First[:])
-	copy(buf[67:], n.Second[:])
+	copy(buf[:66], n.First[:])
+	copy(buf[66:], n.Second[:])
 	return buf
 }
 
@@ -148,16 +208,20 @@ func (s *Session) RegisterPubNonce(buf [PubNonceSize]byte) (bool, error) {
 	}
 
 	n := curve.PublicNonce{
-		First:  [67]byte(buf[:67]),
-		Second: [67]byte(buf[67:]),
+		First:  [66]byte(buf[:66]),
+		Second: [66]byte(buf[66:]),
 	}
-	if !curve.ValidPoint(n.First) || !curve.ValidPoint(n.Second) ||
-		slices.Contains(s.nonces, n) {
+
+	// An all-zero pair encodes two finite points. Only the slots before
+	// the next peer and our own slot have received a pair.
+	next := s.peer(s.numNonces)
+	if !curve.ValidPacked(n.First) || !curve.ValidPacked(n.Second) ||
+		s.nonces[s.index] == n || slices.Contains(s.nonces[:next], n) {
 
 		return false, errors.New("invalid or duplicate nonce pair")
 	}
 
-	s.nonces[s.peer(s.numNonces)] = n
+	s.nonces[next] = n
 	s.numNonces++
 	return s.numNonces == len(s.nonces), nil
 }

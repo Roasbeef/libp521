@@ -6,23 +6,23 @@ import "sync/atomic"
 // Bind supplies the message used for signing and verification.
 type SigningGroup struct {
 	suite   Profile
-	keys    [][67]byte
+	keys    [][66]byte
 	weights []scalar
 	list    [64]byte
 	pk      [66]byte
 	message []byte
+	tweak   scalar
 }
 
-type PublicNonce struct{ First, Second [67]byte }
+type PublicNonce struct{ First, Second [66]byte }
 type round struct {
 	b, e scalar
 	r    [66]byte
-	odd  uint64
 }
 
-// Group requires distinct compressed keys. The second coefficient is one.
-// Folding the key parity into each weight gives an even aggregate key.
-func (s Profile) Group(keys [][67]byte, msg []byte) (SigningGroup, bool) {
+// Group requires distinct packed keys. The second coefficient is one.
+// The aggregate keeps its actual sign, so the weights never need adjustment.
+func (s Profile) Group(keys [][66]byte, msg []byte) (SigningGroup, bool) {
 	if len(keys) < 2 {
 		return SigningGroup{}, false
 	}
@@ -41,7 +41,7 @@ func (s Profile) Group(keys [][67]byte, msg []byte) (SigningGroup, bool) {
 	weights := make([]scalar, len(keys))
 	sum := infinity()
 	for i, key := range keys {
-		p, ok := parsePoint(key)
+		p, ok := parsePacked(key)
 		if !ok {
 			return SigningGroup{}, false
 		}
@@ -56,20 +56,36 @@ func (s Profile) Group(keys [][67]byte, msg []byte) (SigningGroup, bool) {
 		sum = sum.add(p.mul(a))
 	}
 
-	if sum.isInfinity() {
+	pk, finite := sum.packed()
+	if !finite {
 		return SigningGroup{}, false
 	}
 
-	x, y := sum.affine()
-	for i, a := range weights {
-		weights[i] = a.choose(a.neg(), y[0]&1)
-	}
-
 	return SigningGroup{
-		suite: s, keys: append([][67]byte(nil), keys...),
-		weights: weights, list: l, pk: x.bytes(),
+		suite: s, keys: append([][66]byte(nil), keys...),
+		weights: weights, list: l, pk: pk,
 		message: append([]byte(nil), msg...),
 	}, true
+}
+
+// ApplyTweak updates the key used for nonce generation and the challenge.
+// Keep the original roster weights so each share still verifies against
+// its signer's public key. Combine adds the public correction once.
+func (g SigningGroup) ApplyTweak(buf [66]byte) (SigningGroup, bool) {
+	t, valid := parseScalar(buf)
+	q, ok := parsePacked(g.pk)
+	if !valid || !ok {
+		return SigningGroup{}, false
+	}
+
+	pk, finite := q.add(mulBase(t)).packed()
+	if !finite {
+		return SigningGroup{}, false
+	}
+
+	g.pk = pk
+	g.tweak = g.tweak.add(t)
+	return g, true
 }
 
 func (g SigningGroup) session(nonces []PublicNonce) (round, bool) {
@@ -79,41 +95,40 @@ func (g SigningGroup) session(nonces []PublicNonce) (round, bool) {
 
 	a, c := infinity(), infinity()
 	for _, n := range nonces {
-		u, ok := parsePoint(n.First)
-		v, valid := parsePoint(n.Second)
+		u, ok := parsePacked(n.First)
+		v, valid := parsePacked(n.Second)
 		if !ok || !valid {
 			return round{}, false
 		}
 		a, c = a.add(u), c.add(v)
 	}
 
-	aa, ok := a.compressed()
-	cc, valid := c.compressed()
+	aa, ok := a.packed()
+	cc, valid := c.packed()
 	if !ok || !valid {
 		return round{}, false
 	}
 
 	b := g.suite.hashScalar("musig/binding", aa[:], cc[:], g.pk[:], g.message)
 	sum := a.add(c.mul(b))
-	if sum.isInfinity() {
+	r, finite := sum.packed()
+	if !finite {
 		return round{}, false
 	}
 
-	x, y := sum.affine()
-	r := x.bytes()
-	return round{b, g.suite.challenge(r, g.pk, g.message), r, y[0] & 1}, true
+	return round{b, g.suite.challenge(r, g.pk, g.message), r}, true
 }
 
 func (g SigningGroup) checkPartial(i int, n PublicNonce, z scalar, t round) bool {
-	p, ok := parsePoint(g.keys[i])
-	a, first := parsePoint(n.First)
-	c, second := parsePoint(n.Second)
+	p, ok := parsePacked(g.keys[i])
+	a, first := parsePacked(n.First)
+	c, second := parsePacked(n.Second)
 	if !ok || !first || !second {
 		return false
 	}
 
 	r := a.add(c.mul(t.b))
-	r = r.choose(r.neg(), t.odd)
+
 	return mulBase(z).equal(r.add(p.mul(t.e.mul(g.weights[i]))))
 }
 
@@ -128,7 +143,7 @@ func (g SigningGroup) Start(i int, secret [66]byte,
 		return PublicNonce{}, nil, false
 	}
 
-	pk, valid := mulBase(d).compressed()
+	pk, valid := mulBase(d).packed()
 	if !valid || pk != g.keys[i] {
 		return PublicNonce{}, nil, false
 	}
@@ -145,15 +160,23 @@ func (g SigningGroup) Start(i int, secret [66]byte,
 
 	k1 := g.suite.hashScalar(tag+"1", fields...)
 	k2 := g.suite.hashScalar(tag+"2", fields...)
-	a, first := mulBase(k1).compressed()
-	c, second := mulBase(k2).compressed()
+	a, first := mulBase(k1).packed()
+	c, second := mulBase(k2).packed()
 	if !first || !second {
 		return PublicNonce{}, nil, false
 	}
 
 	own := PublicNonce{a, c}
+	return own, g.signOnce(i, d, k1, k2, own, preprocess), true
+}
+
+// signOnce binds both nonce generation paths to one roster and slot.
+// Copies of the returned closure share the consumption flag.
+func (g SigningGroup) signOnce(i int, d, k1, k2 scalar, own PublicNonce,
+	preprocess bool) func([]PublicNonce, []byte) ([66]byte, bool) {
+
 	var used atomic.Bool
-	finish := func(nonces []PublicNonce, msg []byte) ([66]byte, bool) {
+	return func(nonces []PublicNonce, msg []byte) ([66]byte, bool) {
 		if used.Swap(true) || len(nonces) != len(g.keys) || nonces[i] != own {
 			return [66]byte{}, false
 		}
@@ -177,12 +200,11 @@ func (g SigningGroup) Start(i int, secret [66]byte,
 		return z.bytes(), true
 	}
 
-	return own, finish, true
 }
 
 func partial(k1, k2, d, weight scalar, t round) scalar {
 	k := k1.add(t.b.mul(k2))
-	return k.choose(k.neg(), t.odd).add(t.e.mul(weight).mul(d))
+	return k.add(t.e.mul(weight).mul(d))
 }
 
 func (g SigningGroup) Combine(nonces []PublicNonce, shares [][66]byte) ([132]byte, bool) {
@@ -200,6 +222,9 @@ func (g SigningGroup) Combine(nonces []PublicNonce, shares [][66]byte) ([132]byt
 		sum = sum.add(z)
 	}
 
+	// The shares account for Q. Verification under Q + tweak*G also
+	// needs e*tweak in the response, regardless of the key's parity.
+	sum = sum.add(t.e.mul(g.tweak))
 	sig := signature(t.r, sum)
 	if !g.suite.Verify(g.pk, g.message, sig) {
 		return [132]byte{}, false

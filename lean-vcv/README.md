@@ -1,7 +1,16 @@
 # Ideal-oracle proofs for libp521
 
-Start with the [VCVio walkthrough](../docs/wiki/verification/vcvio.md)
-for worked examples of the three protocol experiments.
+[Draft 4](../docs/wiki/specs/packed.md) uses 66 bytes for both a packed
+point and a scalar draw. A packed point includes the parity of its y
+coordinate. A scalar draw uses all 528 bits as an integer, which we
+reduce modulo the group order $n$.
+
+The [VCVio walkthrough](../docs/wiki/verification/vcvio.md#packed-points)
+shows how the parity bit changes the commitment bound. To compare the
+experiments, see [draft 1](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a/lean-vcv)
+for the original x-only games, [draft 2](https://github.com/Roasbeef/libp521/tree/1a7dd77c9eadc101af1a216560a207bde8a3181a/lean-vcv)
+for 66-byte draws with x-only commitments, and [draft 3](https://github.com/Roasbeef/libp521/tree/0bc5e768eda96d2da4974345478c156b64f9ab45/lean-vcv)
+for packed points with 98-byte draws.
 
 The [Lean correctness proof](../lean/) explains why a signature from
 an honest signer verifies. Now suppose you can ask that signer to
@@ -20,10 +29,19 @@ replies get reused? What counts as winning?
 | --- | --- | --- |
 | [Schnorr](SchnorrEnd.lean#L109) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
 | [HD derivation](TreeExposure.lean#L161) | See a parent public key and chain code, then choose paths starting with a hardened step. | The bound on distinguishing real replies from simulated ones accounts for seed guesses, sampling bias and discrete-log recovery. |
-| [MuSig2](MuSigRawLive.lean#L258) | Take part in signing sessions, query the hash and submit an aggregate signature. | A replay argument bounds the probability of obtaining two related accepting histories. Recovering an individual honest signer's secret in the malicious-cosigner game remains open. |
+| [MuSig2](MuSigRawLive.lean#L501) | Take part in signing sessions, query the hash and submit an aggregate signature. | A replay argument bounds the probability of obtaining two related accepting histories. Recovering an individual honest signer's secret in the malicious-cosigner game remains open. |
+| [Adaptors](AdaptorPair.lean) | Produce a pre-signature and signature for a random adaptor point, without signing queries. | If both verify on the same message and key with a common packed nonce, the response difference recovers the adaptor scalar. |
 
-These experiments use the original 98-byte scalar draws. Each game
-specifies which calls to the extendable-output function (XOF) it
+See the [security proof gaps](../docs/wiki/open-questions.md#security-proof-gaps) for the scope of each result.
+
+The MuSig2 game uses untweaked groups and a roster fixed at nonce
+generation. [`early_separate` and `early_route`](MuSigRawLive.lean)
+check that the two new reservation labels cannot impersonate a
+roster-bound nonce or a challenge address. The interactive reduction
+does not yet allow the peer to select keys or tweaks after seeing
+a reserved nonce.
+
+Each game specifies which calls to the extendable-output function (XOF) it
 models as reads from an ideal source of random bytes. For example,
 [MuSig2](MuSigRawLive.lean#L3) can share one table for nonce generation,
 probes and challenges. It still uses a fixed function to hash the
@@ -54,7 +72,7 @@ to bound how much they can differ.
 
 ## Try two reads at the same address
 
-Suppose the signer reads 98 bytes from the XOF. A public query then
+Suppose the signer reads 66 bytes from the XOF. A public query then
 asks for 32 bytes at the very same input. Should the experiment sample
 another 32 bytes?
 
@@ -63,7 +81,7 @@ The variable `a` is the exact byte string sent to the XOF.
 
 ```lean
     let prog : OracleComp (PrefixWorld tail) (Bytes × Bytes) := do
-      let privateAnswer ← askPrefix true a 98
+      let privateAnswer ← askPrefix true a 66
       let publicAnswer ← askPrefix false a width
       return (privateAnswer, publicAnswer)
     let out := (simulateQ rawBare prog).run st
@@ -85,16 +103,16 @@ aside. The last two lines of the statement are
 
 ```lean
     Pr{let z ← out}[
-      z.1.1.extract 0 (min 98 width) = z.1.2.extract 0 (min 98 width)] = 1 := by
+      z.1.1.extract 0 (min 66 width) = z.1.2.extract 0 (min 66 width)] = 1 := by
 ```
 
 Call the replies $u$ and $v$. We can write that claim more compactly.
 
 $$
-\Pr[u[0:k]=v[0:k]]=1,\qquad k=\min(98,\mathrm{width}).
+\Pr[u[0:k]=v[0:k]]=1,\qquad k=\min(66,\mathrm{width}).
 $$
 
-The 32 bytes must match. At width 100, the first 98 must match.
+The 32 bytes must match. At width 68, the first 66 must match.
 The last two bytes were never in the signer's reply. This is a
 statement about the distribution of all runs. We don't estimate that
 probability by running the program many times.
@@ -103,6 +121,13 @@ One subtlety matters for our drafts. Asking for a longer prefix of
 the same XOF output keeps the address fixed. Changing the requested
 length **inside the [protocol framing](../lean/SecurityTranscript.lean)**
 changes the input bytes and therefore the address.
+
+In `libp521/v4` the mask, nonce and challenge requests all specify 66
+bytes. How can we tell them apart? Each request includes a framed label.
+[`encodeCell_inj`](SchnorrRoute.lean#L128) separates `schnorr/aux` from
+`schnorr/challenge`, and [`cell_disjoint`](SchnorrLogCoverage.lean#L31)
+separates both from `schnorr/nonce`. A raw probe can still repeat any
+one of those inputs byte for byte.
 
 ## Why does this matter for a forgery?
 
@@ -114,11 +139,11 @@ same address, the replies from separate tables could disagree.
 
 The [overlap proof](SchnorrLogCoverage.lean) accounts for that event.
 For a nonzero signing key, the logged probes and masks then suffice to
-recover a candidate scalar that matches the normalized public key.
+recover a candidate scalar that matches the packed public key.
 The proof can count that outcome alongside a successful forgery.
 
-Another step replaces a fresh 98-byte draw reduced modulo $n$ with a
-uniform scalar. When $n$ doesn't divide $256^{98}$, some scalars have
+Another step replaces a fresh 66-byte draw reduced modulo $n$ with a
+uniform scalar. When $n$ doesn't divide $256^{66}$, some scalars have
 one more preimage than others. For a small example, reduce a uniform
 three-bit number modulo 3. The eight inputs give us
 
@@ -130,7 +155,7 @@ three-bit number modulo 3. The eight inputs give us
 
 A test that asks “did I get 2?” succeeds with probability $1/4$
 instead of $1/3$. The gap is $1/12$. For the P-521 draw, the
-[one-draw proof](P521WideChallenge.lean#L29) computes the largest
+[one-draw proof](P521WideChallenge.lean#L49) computes the largest
 such gap over all tests. Replaying a cached answer adds no new draw.
 
 What would a successful forger give us? Given a point $P=dG$, the
@@ -157,7 +182,7 @@ This workspace uses [Lean 4.36.0](lean-toolchain) and a
 and Goose workspaces keep their own toolchain.
 
 Now specialize the prefix theorem to an empty input and an empty
-table. Setting `tail := 2` allows blocks of 100 bytes.
+table. Setting `tail := 2` allows blocks of 68 bytes.
 
 ```sh
 (cd lean-vcv && lake env lean --stdin <<'EOF'
@@ -165,13 +190,13 @@ import SchnorrPrefixNonce
 open P521.Spec.SchnorrRoute
 
 #check same_address_prefix (tail := 2) #[] 32 ∅
-#check same_address_prefix (tail := 2) #[] 100 ∅
+#check same_address_prefix (tail := 2) #[] 68 ∅
 #print axioms same_address_prefix
 EOF
 )
 ```
 
-Look for `min 98 32` and `min 98 100` in the two statements printed
+Look for `min 66 32` and `min 66 68` in the two statements printed
 by `#check`. Both end in `= 1`. The last command lists the axioms
 used by the proof. [Security.lean](Security.lean) checks that the
 results it lists depend only on `propext`, `Classical.choice` and
@@ -179,59 +204,58 @@ results it lists depend only on `propext`, `Classical.choice` and
 
 ## Guide to the proofs
 
-For a worked example, follow [one signature](../docs/wiki/verification/vcvio.md#follow-one-schnorr-signing-request),
-[a hardened child](../docs/wiki/verification/vcvio.md#follow-a-hardened-hd-exposure)
-or [a MuSig2 session](../docs/wiki/verification/vcvio.md#follow-a-musig2-session).
-The detailed results below cover [Schnorr](#schnorr-with-a-sign-normalized-nonce),
+Start with [the packed commitment bound](../docs/wiki/verification/vcvio.md#packed-points).
+The longer walkthroughs on that page describe the original x-only games.
+The detailed results below cover [Schnorr](#schnorr-with-a-packed-commitment),
 [MuSig2](#musig2-sessions-and-aggregate-forgery),
 [HD paths](#hardened-children-and-descendant-paths) and the
 [byte-level reduction](#from-the-byte-level-schnorr-game-to-discrete-log).
 
 [FreshDraw](FreshDraw.lean) and [MasterExposure](MasterExposure.lean)
-use the [exact zero count](HardenedWide.lean) for a uniform 98-byte
+use the [exact zero count](HardenedWide.lean) for a uniform 66-byte
 prefix. A zero signing nonce or master secret triggers rejection.
 An HD child tweak can be zero. The MuSig2 product law requires
 cache misses at both nonce addresses.
 
-## Schnorr with a sign-normalized nonce
+## Schnorr with a packed commitment
 
-[NormalizedSchnorr.lean](NormalizedSchnorr.lean) changes the commitment
-in the textbook Schnorr protocol. For `R = r • g`, the codec supplies a
-commitment `x` and a sign such that lifting `x` gives either `R` or `-R`.
-The signer negates `r` in the second case. The challenge oracle is keyed
-by the message and **encoded** commitment, not by the original point.
+The [codec](P521Schnorr.lean) maps a finite commitment to its x
+coordinate and y parity. The typed game has a separate identity symbol.
+The [Schnorr proof](NormalizedSchnorr.lean) uses this left inverse to
+recover the original point from its encoding.
 
-* `complete` checks the normalized response. `sound` reuses Schnorr
-  extraction at the lifted point for two distinct accepting challenges.
-* `hvzk` maps the ordinary simulator's transcript to the encoded one.
-  When the point flips, **both** the challenge and the response flip.
-  For fixed signer randomness, negation permutes the uniform challenges.
-* `predictability` bounds any encoded commitment probability by `2/N`
-  because its preimages are among the two signs of its lift. No
-  injectivity of an x-coordinate on the whole group is assumed.
+* `complete` verifies the original response. `sound` extracts from
+  two accepting transcripts with a common commitment and distinct challenges.
+* `hvzk` maps the ordinary simulator's commitment through the same codec.
+  The challenge and response stay unchanged.
+* `predictability` bounds the probability of guessing the encoded commitment
+  by `1/N` for a uniform draw from a field of size `N`. Encoding preserves
+  the distinction between a point and its negative.
 * `euf_cma` applies VCVio's Fiat–Shamir reduction. Given a finite scalar
   field of size `N`, a group on which scalar multiplication by the
   generator is bijective, and at most `qS` sign and `qH` hash queries,
-  set `e = max(0, Adv - qS (qS + qH) 2/N)`. The reduction solves the
+  set `e = max(0, Adv - qS (qS + qH) / N)`. The reduction solves the
   discrete-log relation with probability at least
   `e max(0, e/(qH+1) - 1/N)`. This is a reduction, not a hardness proof.
 
 [P521Schnorr.lean](P521Schnorr.lean) instantiates the reduction with
-the verified P-521 group, its generator, x-only encoding, and normalized
-public key. It translates recovery of the normalized scalar to ordinary
+the verified P-521 group, its generator and full public keys.
+It translates recovery of the original scalar to ordinary
 discrete-log recovery. [SchnorrCurve](../lean/SchnorrCurve.lean) relates
 the byte verifier to the group equation, shows that an accepted signature
 parses into valid points and a canonical scalar, and equates the checked
-signature from a wide draw to the normalized response (or rejection on
+signature from a wide draw to the packed signer’s response (or rejection on
 zero). Identity is a reserved typed value, not a wire key or nonce.
 The typed security theorem still samples keys, nonces and challenges over
 the full field, including zero. [SchnorrEnd](SchnorrEnd.lean) accounts
 for the difference between these draws and the wire game.
 
-[P521WideChallenge.lean](P521WideChallenge.lean) gives the exact
-one-draw total variation distance: for M = 256^98 and r = M mod n it is
-r(n-r)/(nM). This is for a fresh 98-byte answer, not an independent
-replacement of repeated answers.
+For $M = 256^{66}$ and $r = M \bmod n$, the [total variation
+distance](P521WideChallenge.lean#L49) from a uniform scalar is
+$r(n-r)/(nM)$. [`draw_comparison`](P521WideChallenge.lean#L39) places
+the gap between $2^{-263}$ and $2^{-262}$ for each fresh 66-byte draw.
+For the 98-byte draw in draft 3, the gap lies between $2^{-266}$ and
+$2^{-265}$. Repeated reads of the same address reuse the first draw.
 
 ## Exact profile and local game changes
 
@@ -239,11 +263,11 @@ replacement of repeated answers.
   separates labels, requested output lengths and lists of inputs for a
   fixed profile ID when lengths fit unsigned 64-bit fields. This is
   about the inputs to `expand`, not collision freedom of its outputs.
-* [WideScalar](../lean/WideScalar.lean): the 98-byte encoding and the
-  integers below `M = 256^98` are in bijection. `wide_hits` counts the
+* [WideScalar](../lean/WideScalar.lean): the 66-byte encoding and the
+  integers below `M = 256^66` are in bijection. `wide_hits` counts the
   full periods plus the remainder for any Boolean event after reduction
   modulo the actual order `n`. `wide_bias` bounds the probability gap
-  from uniform by `(M % n)/M < 2^-264` per fresh uniform draw. It does
+  from uniform by `(M % n)/M < 2^-262` per fresh uniform draw. It does
   not treat a repeated query as independent.
 * [SchnorrOracle](SchnorrOracle.lean): for a valid signing input, with a
   fixed mask/challenge profile and a nonce-only table, `run_fresh`
@@ -259,7 +283,7 @@ replacement of repeated answers.
   seeds hitting either address in a prior list of length `q` by `q`,
   for fixed other fields. This is not multi-party unforgeability or
   a proof of nonce-state management.
-* [HDOracle](../lean/HDOracle.lean) proves the 98/64-byte split by a
+* [HDOracle](../lean/HDOracle.lean) proves the 66/64-byte split by a
   bijection even after conditioning on a tweak event. It separates
   public normal derivation from the hardened hidden-input condition.
   [HDSecurity](HDSecurity.lean) bounds the coupled master experiment's
@@ -268,6 +292,17 @@ replacement of repeated answers.
   baseline probes. Reading this as a random-oracle game requires an
   ideal table and independent replacement with the same stream law.
   It is not an adaptive HD-tree or related-key exposure proof.
+
+## A pre-signature and signature with a common nonce
+
+[AdaptorPair](AdaptorPair.lean) lets a player choose a key, message,
+nonce and two responses after receiving a random adaptor point.
+`extract_wire` proves that when both Lean verifiers accept, the
+executable extractor returns the scalar difference. `success_le_dlog`
+bounds the chance of producing that pair by a discrete-log experiment.
+[Try the game](../docs/wiki/verification/adaptor-security.md) to see
+why the same packed nonce matters. This experiment gives the player
+no signing oracle. Adaptive adaptor unforgeability remains open.
 
 ## Adaptive nonce and derivation games
 
@@ -278,10 +313,11 @@ replacement of repeated answers.
   by the public mask, public key, and message for a fixed signing key;
   identical masks still replay even if the auxiliary inputs differ.
   [SchnorrHidden](SchnorrHidden.lean) shows that a logged overlapping probe
-  yields a discrete-log witness for the normalized P-521 public key using
+  yields a discrete-log witness for the packed P-521 public key using
   only the public auxiliary inputs and raw probes. The local probability
   statement takes log coverage as a premise. The complete byte game
   proves it in [SchnorrLogCoverage](SchnorrLogCoverage.lean).
+
 ### MuSig2 sessions and aggregate forgery
 
 * [MuSigInteractive](MuSigInteractive.lean) extends the nonce hop to
@@ -312,7 +348,7 @@ replacement of repeated answers.
   rejected draft attempt and the resulting spent slot. These trace
   implications hold separately for each expansion profile.
 * [MuSigSupport](MuSigSupport.lean) proves the converse for profiles
-  that return 98 bytes on every request for that width. From an
+  that return 66 bytes on every request for that width. From an
   empty state, a public history is possible exactly when it has a
   consistent replay.
   [MuSigReach](MuSigReach.lean) uses the SHAKE256 length theorem to
@@ -333,8 +369,8 @@ replacement of repeated answers.
   consecutively. The public checks use the supplied roster. To infer
   its construction from ordered keys, `Pending.roster` requires the caller to use
   `roster` for its start commands.
-* [MuSigShare](MuSigShare.lean) derives the signed row equation from
-  `checkShare`. Two rows with a common binding and distinct signed
+* [MuSigShare](MuSigShare.lean) derives the share equation from
+  `checkShare`. Two rows with a common binding and distinct effective
   coefficients, or three independent rows, suffice for extraction
   when the signer key and public nonce pair match. `success_le_dlog`
   bounds the three-row event for a public-key-only adversary. It
@@ -374,7 +410,7 @@ replacement of repeated answers.
   keys and player choices with a common query budget. The signer
   still uses its secret.
 * [MuSigRaw](MuSigRaw.lean) routes a framed challenge using both
-  x-only coordinates. [MuSigRawFork](MuSigRawFork.lean) couples the
+  packed points. [MuSigRawFork](MuSigRawFork.lean) couples the
   byte table to the managed scalar table, including the final read.
   [MuSigRawLive](MuSigRawLive.lean) proves `raw_live_bound` for
   a bounded peer with private memory and `raw_averaged_bound` over
@@ -396,6 +432,7 @@ replacement of repeated answers.
   determinant to `TranscriptFork.success_le_dlog`. The adversary gets
   the public point and no signing oracle. These results don't show how
   to produce the three transcripts or prove MuSig2 unforgeability.
+
 ## Hardened children and descendant paths
 
 * [HardenedAdaptiveSecurity](HardenedAdaptiveSecurity.lean) lets an
@@ -404,12 +441,12 @@ replacement of repeated answers.
   again. In the balanced-prefix experiment the advantage is at most
   discrete-log recovery from the simulated transcript.
   [HardenedExtraction](../lean/HardenedExtraction.lean) bounds the
-  separate full-prefix distribution gap by less than 2^-264 and proves
+  separate full-prefix distribution gap by less than 2^-262 and proves
   exact parent-key recovery if a *normal* child's scalar is exposed with
   the parent xpub. [HardenedWide](HardenedWide.lean) combines the two
-  bounds for a fresh 98-byte prefix and an independent 64-byte chain
-  code. `hardened_162` charges the simulator's recovery probability plus
-  `(256^98 % n) / 256^98`, strictly below `2^-264` for the statistical
+  bounds for a fresh 66-byte prefix and an independent 64-byte chain
+  code. `hardened_130` charges the simulator's recovery probability plus
+  `(256^66 % n) / 256^66`, strictly below `2^-262` for the statistical
   term. A previously queried address retains its answer. The caller
   supplies the rest of the table and stream tail. [HardenedMulti](HardenedMulti.lean)
   extends this to a budget of `k` distinct hardened siblings under
@@ -417,11 +454,11 @@ replacement of repeated answers.
   across the full transcript. For a uniform nonzero parent and fixed
   chain code, [`hardened_dlog`](HardenedDLog.lean) bounds this last
   probability by the success of a VCVio P-521 discrete-log solver.
-  Decoding the compressed parent fixes the sign of the scalar. The
+  Decoding the packed parent fixes the sign of the scalar. The
   solver returns zero on the identity, so including zero in the
   discrete-log experiment costs no extra factor. The result covers
   one parent.
-* [MasterExposure](MasterExposure.lean) takes a fresh 98-byte master
+* [MasterExposure](MasterExposure.lean) takes a fresh 66-byte master
   prefix independent of a fixed 64-byte chain code. `master_wire_gap`
   covers randomized tests of the serialized constructor result under
   a trace for each prefix, allowing the profile to vary. Goose fixes
@@ -488,7 +525,7 @@ uses those masks as public data for the overlap scanner.
 the final verifier. For a nonzero scalar, `byte_forgery_or_witness`
 bounds the shared-table forgery probability by one event in the split
 game. Either the forgery succeeds or the public logs yield a scalar
-for `normal (d • generator)`. The verifier key `pk` is a separate input.
+for `d • generator`. The verifier key `pk` is a separate input.
 A run satisfying both counts once.
 
 [SchnorrPhysical](SchnorrPhysical.lean) projects the reweighted raw

@@ -15,7 +15,7 @@ noncomputable section
 set_option maxHeartbeats 1800000
 set_option maxRecDepth 6000
 
-private theorem lift_step_budget (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+private theorem lift_step_budget (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     (q : (Wire tail).Domain) (s : State tail) :
     (simulateQ (compilePrefix id pk tail) ((handleLogged id tail d pk q).run s)).IsQueryBoundP
       (fun t => chargeRaw (tail := tail) (reweightCell id pk) t = true)
@@ -26,7 +26,7 @@ private theorem lift_step_budget (id : String) (pk : XOnly) (d : Scalar) {tail :
   · simp [handleLogged,signLogged,StateT.run,askCell,askPrivate,compilePrefix,charge,chargeRaw,
       reweightCell,routeHashOnly,route_encode]
 
-private theorem lift_run_budget (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+private theorem lift_run_budget (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     {α : Type} (p : OracleComp (Wire tail) α) (s : State tail) (qS qH : ℕ)
     (hS : p.IsQueryBoundP (fun t => charge true t = true) qS)
     (hH : p.IsQueryBoundP (fun t => charge false t = true) qH) :
@@ -43,7 +43,7 @@ private theorem lift_run_budget (id : String) (pk : XOnly) (d : Scalar) {tail : 
     have hh := hH.1
     rcases q with ((i | x) | t) <;> simp [charge] at hs hh ⊢ <;> omega
 
-theorem byteGame_lift_budget (id : String) (pk : XOnly) (tail : Nat) (d : Scalar)
+theorem byteGame_lift_budget (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
     (a : WireAdversary tail) (qS qH : ℕ)
     (hS : (a pk).IsQueryBoundP (fun t => charge true t = true) qS)
     (hH : (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
@@ -60,7 +60,7 @@ theorem byteGame_lift_budget (id : String) (pk : XOnly) (tail : Nat) (d : Scalar
   · simp [askCell,compilePrefix,chargeRaw]
   · simp
 
-theorem byteGame_lift_tv (id : String) (pk : XOnly) (tail : Nat) (d : Scalar)
+theorem byteGame_lift_tv (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
     (a : WireAdversary tail) (qS qH : ℕ)
     (hS : (a pk).IsQueryBoundP (fun t => charge true t = true) qS)
     (hH : (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
@@ -73,18 +73,18 @@ theorem byteGame_lift_tv (id : String) (pk : XOnly) (tail : Nat) (d : Scalar)
 
 /-- Reduce the shared byte experiment to the memoized signer. Charging
 the union once avoids paying for the reweighting twice. -/
-theorem byteGame_le_memo (id : String) (pk : XOnly) (tail : Nat) (d : Scalar)
+theorem byteGame_le_memo (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
     (hd : d ≠ 0) (key : SchnorrCurve.encode (d • generator) = some pk)
     (a : WireAdversary tail) (qS qH : ℕ)
     (hS : (a pk).IsQueryBoundP (fun t => charge true t = true) qS)
     (hH : (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
     Pr{let z ← (simulateQ rawBare (byteGame id pk tail d a)).run ∅}[z.1.1 = true] ≤
       Pr{let z ← (simulateQ (mixedTarget id pk d) (memoGame id pk tail a)).run' ⟨Shadow.empty tail,∅⟩}[z.1 = true ∨
-          (maskWitness id (normal (d • generator)) z.2.masks z.2.probes).isSome = true] +
+          (maskWitness id (d • generator) z.2.masks z.2.probes).isSome = true] +
       ↑(qH + 2*qS + 1) * drawEpsilon := by
   let p := byteGame id pk tail d a
   let win (z : Bool × DynamicLog) := z.1 = true ∨
-    (maskWitness id (normal (d • generator)) z.2.masks z.2.probes).isSome = true
+    (maskWitness id (d • generator) z.2.masks z.2.probes).isSome = true
   let : MeasurableSpace ((Bool × DynamicLog) × SplitCache tail) := ⊤
   have exactRun := (byteGame_reweighted_memo id pk tail d hd key a).prEvent_eq win
   rw [StateT.run'_eq,prEvent_map] at exactRun

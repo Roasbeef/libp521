@@ -23,18 +23,18 @@ structure Shadow (tail : Nat) where
   bytes : RawCache tail
   scalar : HCache
 
-def address (id : String) (pk : XOnly) (h : Hash) : Bytes :=
+def address (id : String) (pk : PackedPoint) (h : Hash) : Bytes :=
   encodeCell id pk (.inr h)
 
-def Shadow.law {tail : Nat} (id : String) (pk : XOnly) (s : Shadow tail) : Prop :=
+def Shadow.law {tail : Nat} (id : String) (pk : PackedPoint) (s : Shadow tail) : Prop :=
   ∀ h, s.scalar h = (s.bytes (address id pk h)).map (fun x => reducedChallenge x.1)
 
 def Shadow.empty (tail : Nat) : Shadow tail := ⟨∅,∅⟩
 
-theorem Shadow.empty_law (id : String) (pk : XOnly) (tail : Nat) :
+theorem Shadow.empty_law (id : String) (pk : PackedPoint) (tail : Nat) :
     (Shadow.empty tail).law id pk := fun _ => rfl
 
-theorem address_inj (id : String) (pk : XOnly) : Function.Injective (address id pk) :=
+theorem address_inj (id : String) (pk : PackedPoint) : Function.Injective (address id pk) :=
   fun _ _ h => Sum.inr.inj (encodeCell_inj id pk h)
 
 def liftWithTail (tail : Nat) (c : Scalar) : ProbComp (Raw tail) := do
@@ -54,7 +54,7 @@ theorem liftRaw_factored (tail : Nat) :
   unfold liftRaw uniformLift liftWithTail
   simp only [bind_assoc,bind_pure_comp]
 
-def completed {tail : Nat} (id : String) (pk : XOnly) (h : Hash) (s : Shadow tail) :
+def completed {tail : Nat} (id : String) (pk : PackedPoint) (h : Hash) (s : Shadow tail) :
     ProbComp ((Scalar × Raw tail) × Shadow tail) := do
   let (c,h') ← ((Hash →ₒ Scalar).randomOracle h).run s.scalar
   match s.bytes (address id pk h) with
@@ -66,7 +66,7 @@ def completed {tail : Nat} (id : String) (pk : XOnly) (h : Hash) (s : Shadow tai
 def shadowView {tail : Nat} (z : (Scalar × Raw tail) × Shadow tail) :
     Raw tail × RawCache tail := (z.1.2,z.2.bytes)
 
-theorem completed_view {tail : Nat} (id : String) (pk : XOnly) (h : Hash) (s : Shadow tail)
+theorem completed_view {tail : Nat} (id : String) (pk : PackedPoint) (h : Hash) (s : Shadow tail)
     (law : s.law id pk) :
     shadowView <$> completed id pk h s =
       ((liftRawImpl tail (fun _ : Bytes => true)).withCaching (address id pk h)).run s.bytes := by
@@ -84,7 +84,7 @@ theorem completed_view {tail : Nat} (id : String) (pk : XOnly) (h : Hash) (s : S
     rw [hit, QueryImpl.withCaching_run_some _ ha]
     simp only [pure_bind,map_pure,shadowView]
 
-theorem completed_preserve {tail : Nat} (id : String) (pk : XOnly) (h : Hash) (s : Shadow tail)
+theorem completed_preserve {tail : Nat} (id : String) (pk : PackedPoint) (h : Hash) (s : Shadow tail)
     (law : s.law id pk) (z : (Scalar × Raw tail) × Shadow tail)
     (hz : z ∈ support (completed id pk h s)) :
     z.2.law id pk ∧ reducedChallenge z.1.2.1 = z.1.1 := by
@@ -115,16 +115,16 @@ theorem completed_preserve {tail : Nat} (id : String) (pk : XOnly) (h : Hash) (s
         (fun collision => same (address_inj id pk collision))]
       exact law other
 
-def routeHashOnly (id : String) (pk : XOnly) (x : Bytes) : Option Hash :=
+def routeHashOnly (id : String) (pk : PackedPoint) (x : Bytes) : Option Hash :=
   match route id pk x with
   | some (.inr h) => some h
   | _ => none
 
-theorem routeHashOnly_encode (id : String) (pk : XOnly) (h : Hash) :
+theorem routeHashOnly_encode (id : String) (pk : PackedPoint) (h : Hash) :
     routeHashOnly id pk (address id pk h) = some h := by
   simp [routeHashOnly,address,route_encode]
 
-theorem routeHashOnly_sound {id : String} {pk : XOnly} {x : Bytes} {h : Hash}
+theorem routeHashOnly_sound {id : String} {pk : PackedPoint} {x : Bytes} {h : Hash}
     (eq : routeHashOnly id pk x = some h) : address id pk h = x := by
   unfold routeHashOnly at eq
   split at eq
@@ -132,17 +132,17 @@ theorem routeHashOnly_sound {id : String} {pk : XOnly} {x : Bytes} {h : Hash}
     exact route_sound (by assumption)
   · contradiction
 
-def liftedRouter {tail : Nat} (id : String) (pk : XOnly) :
+def liftedRouter {tail : Nat} (id : String) (pk : PackedPoint) :
     QueryImpl (Bytes →ₒ Raw tail) (StateT (Shadow tail) ProbComp) :=
   ⟨fun x s => match routeHashOnly id pk x with
     | none => (fun z => (z.1,⟨z.2,s.scalar⟩)) <$> ((Bytes →ₒ Raw tail).randomOracle x).run s.bytes
     | some h => (fun z => (z.1.2,z.2)) <$> completed id pk h s⟩
 
-def physicalRouter {tail : Nat} (id : String) (pk : XOnly) :
+def physicalRouter {tail : Nat} (id : String) (pk : PackedPoint) :
     QueryImpl (Bytes →ₒ Raw tail) (StateT (RawCache tail) ProbComp) :=
   (liftRawImpl tail fun x => (routeHashOnly id pk x).isSome).withCaching
 
-private theorem physicalRouter_on {tail : Nat} (id : String) (pk : XOnly)
+private theorem physicalRouter_on {tail : Nat} (id : String) (pk : PackedPoint)
     (x : Bytes) (s : RawCache tail) (c : Bool)
     (eq : (routeHashOnly id pk x).isSome = c) :
     ((physicalRouter id pk x).run s : ProbComp (Raw tail × RawCache tail)) =
@@ -165,7 +165,7 @@ private theorem physicalRouter_off {tail : Nat} (x : Bytes) (s : RawCache tail) 
   | some y =>
     rw [QueryImpl.withCaching_run_some _ h,randomOracle.run_eq,h]
 
-theorem router_step {tail : Nat} (id : String) (pk : XOnly) (x : Bytes) (s : Shadow tail)
+theorem router_step {tail : Nat} (id : String) (pk : PackedPoint) (x : Bytes) (s : Shadow tail)
     (law : s.law id pk) :
     (fun z => (z.1,z.2.bytes)) <$> (liftedRouter id pk x).run s =
       (physicalRouter id pk x).run s.bytes := by
@@ -180,7 +180,7 @@ theorem router_step {tail : Nat} (id : String) (pk : XOnly) (x : Bytes) (s : Sha
     rw [physicalRouter_on id pk x s.bytes false (by simp [hr]),physicalRouter_off]
     simp only [liftedRouter,QueryImpl.mk_apply,StateT.run,hr,Functor.map_map,Prod.mk.eta,id_map']
 
-theorem router_preserves {tail : Nat} (id : String) (pk : XOnly) :
+theorem router_preserves {tail : Nat} (id : String) (pk : PackedPoint) :
     QueryImpl.PreservesInv (liftedRouter (tail := tail) id pk) (Shadow.law id pk) := by
   intro x s law z hz
   cases hr : routeHashOnly id pk x with
@@ -214,7 +214,7 @@ theorem router_preserves {tail : Nat} (id : String) (pk : XOnly) :
       rw [hc,QueryCache.cacheQuery_of_ne _ _ away]
       exact law h
 
-theorem router_run {tail : Nat} (id : String) (pk : XOnly) {α : Type}
+theorem router_run {tail : Nat} (id : String) (pk : PackedPoint) {α : Type}
     (program : OracleComp (Bytes →ₒ Raw tail) α) (s : Shadow tail)
     (law : s.law id pk) :
     (fun z => (z.1,z.2.bytes)) <$> (simulateQ (liftedRouter id pk) program).run s =ᵈ
@@ -232,13 +232,13 @@ theorem router_run {tail : Nat} (id : String) (pk : XOnly) {α : Type}
 /-- The signer asks for the scalar first, then the eager adapter asks
 for that same byte completion before releasing the signature. The
 second scalar lookup is a cache hit, not an independent challenge. -/
-def eagerLookup {tail : Nat} (id : String) (pk : XOnly) (h : Hash) (s : Shadow tail) :
+def eagerLookup {tail : Nat} (id : String) (pk : PackedPoint) (h : Hash) (s : Shadow tail) :
     ProbComp ((Scalar × Raw tail) × Shadow tail) := do
   let (c,h') ← ((Hash →ₒ Scalar).randomOracle h).run s.scalar
   let (x,s') ← (liftedRouter id pk (address id pk h)).run ⟨s.bytes,h'⟩
   return ((c,x),s')
 
-private theorem completed_hit {tail : Nat} (id : String) (pk : XOnly) (h : Hash)
+private theorem completed_hit {tail : Nat} (id : String) (pk : PackedPoint) (h : Hash)
     (s : Shadow tail) (c : Scalar) (hit : s.scalar h = some c) :
     completed id pk h s =
       match s.bytes (address id pk h) with
@@ -249,7 +249,7 @@ private theorem completed_hit {tail : Nat} (id : String) (pk : XOnly) (h : Hash)
   rw [randomOracle.run_eq,hit,pure_bind]
   cases s.bytes (address id pk h) <;> simp [bind_pure_comp]
 
-theorem eagerLookup_eq {tail : Nat} (id : String) (pk : XOnly) (h : Hash) (s : Shadow tail) :
+theorem eagerLookup_eq {tail : Nat} (id : String) (pk : PackedPoint) (h : Hash) (s : Shadow tail) :
     eagerLookup id pk h s = completed id pk h s := by
   unfold eagerLookup
   trans (do

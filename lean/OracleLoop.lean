@@ -212,14 +212,23 @@ theorem compressed_agreement (d : Nat) (small : d < n) (nonzero : d ≠ 0) :
   obtain rfl : i = 0 := by omega
   simp
 
+theorem packSEC_compressed (d : Nat) (hd : 0 < d) (hn : d < n) :
+    packSEC (compressed d) = pack (base d) := by
+  apply packSEC_eq
+  obtain ⟨_,x,y,h,point,_⟩ := Triple.publicKey_correct d hn hd.ne'
+  rw [base_correct d (lt_trans hn (by decide)) x y h point]
+  exact modulus_eq ▸ x.val_lt
+
 theorem normal_agreement (sp : Profile) (d : Nat) (cc pk t chain : Bytes) (i : Nat)
     (small : d < n) (nz : d ≠ 0) (normal : i < 2^31)
     (parent : Triple.compressedBytes (Triple.accumulate d 105) = some pk)
-    (wire : t = be 66 (split sp "hd/normal" [cc,pk,be 4 i]).1)
-    (tail : chain = (split sp "hd/normal" [cc,pk,be 4 i]).2) :
+    (wire : t = be 66 (split sp "hd/normal" [cc,packSEC pk,be 4 i]).1)
+    (tail : chain = (split sp "hd/normal" [cc,packSEC pk,be 4 i]).2) :
     child sp (d,cc) i = ((d+num t)%n,chain) := by
   have result := normal_child sp d cc pk t chain i small nz normal parent wire tail
-  exact result.2.2.2.1 (Option.some.inj (parent.symm.trans (compressed_agreement d small nz)))
+  apply result.2.2.2.1
+  rw [Option.some.inj (parent.symm.trans (compressed_agreement d small nz)),
+    packSEC_compressed d (Nat.pos_of_ne_zero nz) small]
 
 theorem base_infinity (k : Nat) (small : k < 2^521) (zero : k • generator = 0) :
     base k = ⟨0,0,0⟩ := by
@@ -238,32 +247,30 @@ theorem base_infinity (k : Nat) (small : k < 2^521) (zero : k • generator = 0)
   rw [expand,inv]
   simp
 
-theorem oracle_even (d : Nat) (small : d < n) (nz : d ≠ 0) :
-    Triple.evenEncoding d (signed d (base d).y) (be 66 (base d).x) := by
+theorem oracle_packed (d : Nat) (small : d < n) (nz : d ≠ 0) :
+    Triple.packedEncoding d (pack (base d)) := by
   obtain ⟨_,x,y,h,point,eq⟩ := Triple.publicKey_correct d small nz
   simp only [Prod.mk.injEq] at eq
   rw [base_correct d (lt_trans small (by decide)) x y h point]
-  simp only [Triple.evenEncoding,eq.1,eq.2,and_self]
+  simp only [Triple.packedEncoding,eq.1,eq.2]
 
 -- The vector generator has no failure result. Restrict the theorem
 -- to the signing path that has a valid secret and a nonzero nonce.
 theorem oracle_signature (sp : Profile) (d : Nat) (m aux : Bytes)
     (small : d < n) (nz : d ≠ 0) :
-    let pk := be 66 (base d).x
-    let a := signed d (base d).y
+    let pk := pack (base d)
     let mask := derive sp 66 "schnorr/aux" [aux]
-    let masked := (be 66 a).zipWith (· ^^^ ·) mask
+    let masked := (be 66 d).zipWith (· ^^^ ·) mask
     let k := hash sp "schnorr/nonce" [masked,pk,m]
     k ≠ 0 → ∃ r s : Bytes, r.size = 66 ∧ s.size = 66 ∧
       schnorr sp d m aux = r ++ s ∧ Triple.accepts sp pk m r s := by
-  intro pk a mask masked k nonzero
-  let r := be 66 (base k).x
+  intro pk mask masked k nonzero
+  let r := pack (base k)
   let e := hash sp "schnorr/challenge" [r,pk,m]
-  let b := signed k (base k).y
   have bound : k < n := Nat.mod_lt _ prime_n.pos
-  refine ⟨r,be 66 (response b e a),by simp [r,be],by simp [be],rfl,?_⟩
-  exact Triple.response_accepted sp pk m r d a k b small nz bound nonzero
-    (oracle_even d small nz) (oracle_even k bound nonzero)
+  refine ⟨r,be 66 (response k e d),by simp [r,pack,be],by simp [be],rfl,?_⟩
+  exact Triple.response_accepted sp pk m r d k small nz bound nonzero
+    (oracle_packed d small nz) (oracle_packed k bound nonzero)
 
 end P521.Spec
 
@@ -271,7 +278,7 @@ open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.affine_correct, ``P521.Spec.mixed_correct,
       ``P521.Spec.times_correct, ``P521.Spec.plus_correct, ``P521.Spec.inverse_eq, ``P521.Spec.base_correct, ``P521.Spec.base_infinity,
-      ``P521.Spec.normal_agreement, ``P521.Spec.oracle_signature] do
+      ``P521.Spec.packSEC_compressed, ``P521.Spec.normal_agreement, ``P521.Spec.oracle_signature] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

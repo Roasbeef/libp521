@@ -1,6 +1,10 @@
 # Go proof inventory
 
-This inventory counts named functions and methods in the library,
+The active bodies use [packed points](../specs/packed.md).
+The [draft 1 inventory](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/coverage.md)
+describes the earlier x-only protocols.
+
+This inventory covers the 151 named functions and methods in the library,
 including generated arithmetic. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
 outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean),
@@ -76,19 +80,18 @@ shared definitions. The body count stays the same.
 
 ### [adaptor.go](../../../internal/curve/adaptor.go)
 
-Goose translates the three profile methods. The generated curve file
-declares names for `preSignature`, `Adapt` and `Extract` without their
-bodies. None of the six has a proof yet. The
-[adaptor draft](../specs/adaptor.md) and its
-[algebraic theorems](../../../lean/AdaptorGroup.lean) are the intended
-targets.
+The five internal proofs follow the [packed adaptor protocol](../specs/packed.md#adaptor-signatures).
+They give byte and projective postconditions. The connection to the
+[abstract group equations](../../../lean/AdaptorGroup.lean) remains
+separate. These proofs use the same array comparison and slice conversion
+premises as Schnorr. The profile methods also assume expansion and
+curve initialization.
 
-- `preSignature` has no proof.
-- `Profile.PreSign` has no proof.
-- `Profile.PreVerify` has no proof.
-- `Adapt` has no proof.
-- `Profile.AdaptVerified` has no proof.
-- `Extract` has no proof.
+- [`wp_preSign`](../../../lean-goose/PreSign.lean) follows the dedicated nonce transcript, completion of the response and the self-check.
+- [`wp_preVerify`](../../../lean-goose/PreVerify.lean) checks the three full points, rejects infinity for $R-T$ and compares the two sides of the equation.
+- [`wp_adapt`](../../../lean-goose/Adapt.lean) preserves the packed nonce and adds the nonzero scalar modulo $n$.
+- [`wp_adaptVerified`](../../../lean-goose/AdaptVerified.lean) checks the adaptor point, rejects $R=T$ and verifies the completed signature.
+- [`wp_Extract`](../../../lean-goose/Extract.lean) checks both responses and the common nonce before testing the recovered scalar against the supplied point.
 
 ### [base.go](../../../internal/curve/base.go)
 
@@ -110,13 +113,14 @@ targets.
 - `AddScalars` has [`wp_AddScalars`](../../../lean-goose/ParseScalar.lean) conditional on array equality.
 - `PublicKey` has [`wp_PublicKey`](../../../lean-goose/PublicKey.lean) conditional on field and scalar array equality after curve initialization.
 - `SigningGroup.Bind` has [`wp_bind_message`](../../../lean-goose/BindMessage.lean) for a readable message slice.
-- `ValidPoint` and `ValidSignature` have [`wp_ValidPoint` and `wp_ValidSignature`](../../../lean-goose/ParsePoint.lean) conditional on array equality and slice conversion.
+- `Pack`, `Unpack`, `point.packed`, `parsePacked` and `ValidPacked` have [packing and decoding proofs](../../../lean-goose/PackedPoint.lean). `unpacked_values` isolates the high bit and preserves the other 527 bits.
+- `ValidPoint` and `ValidSignature` have [`wp_ValidPoint`](../../../lean-goose/ParsePoint.lean) and [`wp_ValidSignature`](../../../lean-goose/PackedPoint.lean) conditional on array equality and slice conversion.
 - `AddGenerator` has [`wp_addGenerator`](../../../lean-goose/AddGenerator.lean) conditional on array equality and slice conversion.
 - `ReduceWide` has [`wp_ReduceWide`](../../../lean-goose/Wide.lean).
 
 ### [expand.go](../../../internal/curve/expand.go)
 
-- `reduceWide` has [`wp_reduceWide`](../../../lean-goose/Wide.lean).
+- `reduceWide` has [`wp_reduceWide`](../../../lean-goose/Wide.lean) for every 66-byte draw. The seven high bits contribute a multiple of $2^{521}-n$.
 - `frame` has [`wp_frame`](../../../lean-goose/Frame.lean) for a destination with owned capacity and a separately readable field.
 - `Profile.Expand` has [`wp_expand`](../../../lean-goose/Expand.lean) for a nonnegative output size, conditional on the expansion callback contract.
 - `Profile.hashScalar` has [`wp_hashScalar`](../../../lean-goose/HashScalar.lean) conditional on the expansion callback and slice conversion.
@@ -134,18 +138,25 @@ targets.
 
 ### [mont.go](../../../internal/curve/mont.go)
 
-- `power1088` has [`wp_power1088`](../../../lean-goose/ScalarMul.lean) for the wide reduction constant.
+- `power521` has [`wp_power521`](../../../lean-goose/ScalarMul.lean) for the gap $2^{521}-n$.
 - `power1152` has [`wp_power1152`](../../../lean-goose/ScalarMul.lean) for the squared Montgomery radix.
 - `mont` has [`wp_mont`](../../../lean-goose/ScalarMul.lean) for a reduced first operand and any nine-word multiplier.
 
+### MuSig2 reservations and additive tweaks
+
+- [`wp_applyTweak`](../../../lean-goose/Group.lean) checks one step of `SigningGroup.ApplyTweak`, including canonical decoding, infinity rejection, point addition, unchanged weights and modular accumulation. It uses field equality and 66-byte slice conversion.
+- [`combined_tweaked_signature`](../../../lean-goose/ShareWire.lean) relates the successful output to the checked shares and one correction. The existing full session trace covers the untweaked reader path.
+- [`wp_claim_spent`](../../../lean-goose/NonceGen.lean) rules out a second claim on a spent `Reservation` with exclusive flag ownership. The model's [`claim_once`](../../../lean/MuSigExtensions.lean) covers the state transition. The first Go claim and concurrent claims still need a full proof.
+- `SigningGroup.signOnce` is checked inside `wp_start_nonces`. The [reservation code](../../../internal/curve/reserve.go) and [public API](../../../schnorr/musig2/session.go) are translated. Full contracts for `Profile.Reserve`, `Reservation.Public`, `GenNonces`, `Nonces.PublicNonce`, `WithPreGeneratedNonce` and `WithTweaks` remain open.
+
 ### [musig.go](../../../internal/curve/musig.go)
 
-- `partial` has [`wp_partial`](../../../lean-goose/Partial.lean) for canonical scalar inputs and a parity bit.
-- `SigningGroup.checkPartial` has [`wp_checkPartial`](../../../lean-goose/CheckPartial.lean) for an index present in both rosters, canonical scalars and a parity bit. Parsing depends on array equality and 66-byte slice conversion.
-- `SigningGroup.session` has [`wp_session`](../../../lean-goose/SigningRound.lean) for fixed-width nonce pairs, conditional on expansion, field equality and 66-byte and 98-byte slice conversion.
-- `SigningGroup.Combine` has [`wp_combine`](../../../lean-goose/Combine.lean) for aligned key and canonical weight lists and fixed-width inputs. The round and verifier require expansion, array equality and slice conversion.
-- [`wp_group`](../../../lean-goose/Group.lean) follows `Profile.Group` from duplicate detection through the signed weights under array equality, expansion and slice conversion.
-- `SigningGroup.Start` has two conditional proofs. [`wp_start_rejected`](../../../lean-goose/Start.lean) covers invalid scalars, invalid indices and roster key mismatches under array equality. [`wp_start_nonces`](../../../lean-goose/NonceGen.lean) covers both transcripts, compression failure and the returned nonce pair for matching signers under the expansion, equality and slice conversion premises. Its `NonceCalls` postcondition covers the first call with an in-range canonical weight, fixed-width pairs and exclusive flag ownership, plus rejection of later calls. Concurrent closure execution remains open. The [atomic exchange proofs](../../../lean-goose/NonceGuard.lean) cover the flag operation separately. They add no library bodies to the count.
+- `partial` has [`wp_partial`](../../../lean-goose/Partial.lean) for canonical scalar inputs.
+- `SigningGroup.checkPartial` has [`wp_checkPartial`](../../../lean-goose/CheckPartial.lean) for an index present in both rosters, canonical scalars and packed points. Parsing depends on array equality and 66-byte slice conversion.
+- `SigningGroup.session` has [`wp_session`](../../../lean-goose/SigningRound.lean) for fixed-width nonce pairs, conditional on expansion, field equality and 66-byte slice conversion.
+- `SigningGroup.Combine` has [`wp_combine`](../../../lean-goose/Combine.lean) for aligned key and canonical weight lists and fixed-width inputs with a canonical accumulated tweak. The round and verifier require expansion, array equality and slice conversion.
+- [`wp_group`](../../../lean-goose/Group.lean) follows `Profile.Group` from duplicate detection through the original weights under array equality, expansion and slice conversion.
+- `SigningGroup.Start` has two conditional proofs. [`wp_start_rejected`](../../../lean-goose/Start.lean) covers invalid scalars, invalid indices and roster key mismatches under array equality and 66-byte slice conversion. [`wp_start_nonces`](../../../lean-goose/NonceGen.lean) covers both transcripts, compression failure and the returned nonce pair for matching signers under the expansion, equality and slice conversion premises. Its `NonceCalls` postcondition covers the first call with an in-range canonical weight, fixed-width pairs and exclusive flag ownership, plus rejection of later calls. Concurrent closure execution remains open. The [atomic exchange proofs](../../../lean-goose/NonceGuard.lean) cover the flag operation separately. They add no library bodies to the count.
 
 ### [point.go](../../../internal/curve/point.go)
 
@@ -194,8 +205,8 @@ targets.
 
 ### [schnorr.go](../../../internal/curve/schnorr.go)
 
-- `evenKey` has [`wp_evenKey`](../../../lean-goose/EvenKey.lean) for canonical scalars after curve initialization.
-- `signature` has [`wp_signature`](../../../lean-goose/Signature.lean) for a 66-byte coordinate and nine response words.
+- `signingKey` has [`wp_signingKey`](../../../lean-goose/EvenKey.lean) for nine limbs after curve initialization, with slice conversion and field equality.
+- `signature` has [`wp_signature`](../../../lean-goose/Signature.lean) for a 66-byte packed nonce and nine response words.
 - `Profile.challenge` has [`wp_challenge`](../../../lean-goose/Challenge.lean) conditional on expansion and slice conversion.
 - `Profile.Verify` has [`wp_verify`](../../../lean-goose/Verify.lean) conditional on array equality, slice conversion and expansion. The same file lifts `point.neg` to projective triples with `wp_negativeTriple`.
 - `Profile.Sign` has [`wp_profile_sign`](../../../lean-goose/Sign.lean) under expansion, array equality and slice conversion.
@@ -216,6 +227,7 @@ targets.
 
 ### [keys.go](../../../keys.go)
 
+- `ParsePacked` has [`wp_parsePackedKey`](../../../lean-goose/ParseKeys.lean) with a separate length error proof. `PublicKey.SerializePacked` has [`wp_serialize_packed`](../../../lean-goose/XOnly.lean) and a nil receiver proof.
 - `PrivateKey.Serialize` has [`wp_private_bytes`](../../../lean-goose/KeyBytes.lean).
 - `PublicKey.SerializeCompressed` has [`wp_public_bytes`](../../../lean-goose/KeyBytes.lean).
 - `PrivateKey.PubKey` has [`wp_pubKey`](../../../lean-goose/KeyMethods.lean) conditional on Go equality for field and scalar arrays, with separate proofs for nil receivers.
@@ -232,23 +244,24 @@ targets.
 
 ### [presignature.go](../../../schnorr/presignature.go)
 
-Goose translates the three profile methods. The generated curve file
-declares names for `preSignature`, `Adapt` and `Extract` without their
-bodies. None of the six has a proof yet.
+The seven public contracts use the [internal proofs](#adaptorgo).
+The serializers distinguish an absent key from a valid point whose
+packed bytes are all zero. The verification and checked completion contracts allow
+the signing and adaptor public keys to share storage.
 
-- `ParsePreSignature` has no proof.
-- `PreSignature.Serialize` has no proof.
-- `PreSign` has no proof.
-- `PreSignature.Verify` has no proof.
-- `PreSignature.Adapt` has no proof.
-- `PreSignature.AdaptVerified` has no proof.
-- `PreSignature.Extract` has no proof.
+- [`wp_parsePreSignature_length` and `wp_parsePreSignature`](../../../lean-goose/PreSignatureBytes.lean) reject the wrong length, invalid packed nonces and responses at least $n$. The parser leaves the equation to the verifier.
+- [`wp_preSignature_bytes`](../../../lean-goose/PreSignatureBytes.lean) returns a copy of all 132 bytes.
+- [`wp_public_preSign`](../../../lean-goose/PrePublic.lean) checks for missing inputs, applies options satisfying `setsAux` in order and returns the internal result or the corresponding error.
+- [`wp_public_preVerify`](../../../lean-goose/PrePublic.lean) returns false for a nil receiver or missing key. Otherwise it checks the packed equation with the supplied message.
+- [`wp_adapt_public` and `wp_adapt_missing`](../../../lean-goose/AdaptPublic.lean) cover completion and nil inputs. Completion alone does not verify the signature.
+- [`wp_public_adaptVerified`](../../../lean-goose/AdaptCheckedPublic.lean) checks both keys, the secret and the pre-signature before returning a verified signature or an error.
+- [`wp_extract_public`](../../../lean-goose/AdaptPublic.lean) proves that a successful internal extraction produces a scalar accepted by the private key parser. `wp_extract_nil_adaptor` and `wp_extract_missing` cover missing inputs.
 
 ### [signature.go](../../../schnorr/signature.go)
 
 - `Signature.Serialize` has [`wp_signature_bytes`](../../../lean-goose/SignatureBytes.lean).
 - `Signature.IsEqual` has [`wp_signature_equal`](../../../lean-goose/KeyMethods.lean) conditional on Go equality for `[132]byte`, with separate proofs for nil receivers and arguments.
-- `SerializePubKey` has [`wp_serialize_x_nil` and `wp_serialize_x`](../../../lean-goose/XOnly.lean) for nil and readable keys.
+- `SerializePubKey` has [`wp_serialize_x_nil` and `wp_serialize_x`](../../../lean-goose/XOnly.lean) for nil and readable keys with the slice conversion premise on the latter.
 - `ParsePubKey` and `ParseSignature` have [`wp_parseX` and `wp_parseSignature`](../../../lean-goose/ParseKeys.lean) conditional on array equality and slice conversion. The separate length error proofs need neither.
 - `Signature.Verify` has [`wp_public_verify`](../../../lean-goose/VerifyPublic.lean) conditional on expansion, slice conversion and array equality, with separate proofs for nil signatures and keys.
 - `CustomNonce` has [`wp_customNonce`](../../../lean-goose/CustomNonce.lean) for the returned option and its repeated application.
@@ -263,7 +276,7 @@ bodies. None of the six has a proof yet.
 - `Context.CombinedKey` has [`wp_combined_nil` and `wp_combined_key`](../../../lean-goose/ContextKeys.lean) for nil, empty and populated contexts under array equality and slice conversion.
 - `Context.PubKey` has [`wp_context_key`](../../../lean-goose/ContextKeys.lean) for a valid signer with a finite product, under array equality.
 - `Context.SigningKeys` has [`wp_signing_keys`](../../../lean-goose/ContextKeys.lean) for fixed-width keys under array equality and slice conversion.
-- [`wp_newContext`](../../../lean-goose/NewContext.lean) follows `NewContext` through option selection, copying, optional sorting, signer lookup and aggregation under the documented ownership and primitive assumptions.
+- [`wp_newContext`](../../../lean-goose/NewContext.lean) follows `NewContext` through untweaked option selection, copying, optional sorting, signer lookup and aggregation under the documented ownership and primitive assumptions.
 
 ### [session.go](../../../schnorr/musig2/session.go)
 
@@ -275,4 +288,4 @@ bodies. None of the six has a proof yet.
 - `PartialSignature.Encode` has [`wp_partial_encode`](../../../lean-goose/PartialIO.lean) under the caller's `WriteOnce` contract.
 - `PartialSignature.Decode` has [`wp_partial_decode`](../../../lean-goose/PartialIO.lean) under Perennial's reader contract and field equality.
 - [`Session.CombineSig`](../../../lean-goose/CombineSig.lean) has proofs for nil shares, closed rounds and collection with an available slot. The last case assumes a readable weighted roster, expansion, array equality and slice conversion.
-- [`wp_newSession`](../../../lean-goose/NewSession.lean) covers `Context.NewSession` under the option, reader, expansion, equality and conversion contracts. It requires equal roster lengths and an empty initial group message.
+- [`wp_newSession`](../../../lean-goose/NewSession.lean) covers reader-based `Context.NewSession` under the option, reader, expansion, equality and conversion contracts. It requires equal roster lengths and an empty initial group message.

@@ -1,4 +1,6 @@
-import Verify
+import AddGenerator
+import Challenge
+import PackedPoint
 import Partial
 
 namespace Perennial
@@ -22,8 +24,9 @@ def prepareRow (sp : Spec.Profile) (pk msg sig : List w8) : Option BatchRow :=
   let x := wideValue pk
   let r := wideValue (sig.take 66)
   let z := wideValue (sig.drop 66)
-  if z < n ∧ CanLift x 0 ∧ CanLift r 0 then
-    some ⟨liftTriple x 0,liftTriple r 0,z,Spec.hash sp "schnorr/challenge"
+  if z < n ∧ CanLift (x % 2^527) (x / 2^527) ∧ CanLift (r % 2^527) (r / 2^527) then
+    some ⟨liftTriple (x % 2^527) (x / 2^527),liftTriple (r % 2^527) (r / 2^527),
+      z,Spec.hash sp "schnorr/challenge"
       [transcriptBytes (sig.take 66),transcriptBytes pk,transcriptBytes msg]⟩
   else none
 
@@ -42,8 +45,7 @@ theorem wp_prepareEquation (pr : github_com.roasbeef.libp521.internal.curve.Prof
     (pk sig : List w8) (hp : pk.length = 66) (len : sig.length = 132)
     (msg : GoSlice) (m : List w8)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98)
+    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ curveReady (GF := GF) ∗ msg ↦* m }}
       (App (App (App (Val (pr @!! github_com.roasbeef.libp521.internal.curve.Profile.ty @!! go!"PrepareEquation"))
@@ -83,8 +85,8 @@ theorem wp_prepareEquation (pr : github_com.roasbeef.libp521.internal.curve.Prof
   rename_i goodZ
   obtain ⟨rfl,zlen,zval⟩ := response
   wp_auto
-  wp_apply wp_lift pk hp (W8 0) as %key %ok %lifted
-  simp only [Lifted,show (W8 0).toNat = 0 by rfl] at lifted
+  wp_apply wp_parsePacked pk hp convert66 as %key %ok %lifted
+  simp only [Lifted] at lifted
   split at lifted
   case isFalse invalid =>
     obtain ⟨rfl,_⟩ := lifted
@@ -101,8 +103,8 @@ theorem wp_prepareEquation (pr : github_com.roasbeef.libp521.internal.curve.Prof
   rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) sig_ptr) (W64 66 - W64 0)
       (W64 132 - W64 0) = slice.slice src w8 (W64 0) (W64 66) by rfl]
   wp_apply convert66 _ _ (DFrac.own 1) ln $$ left as left
-  wp_apply wp_lift _ ln (W8 0) as %nonce %ok %lifted
-  simp only [Lifted,show (W8 0).toNat = 0 by rfl] at lifted
+  wp_apply wp_parsePacked _ ln convert66 as %nonce %ok %lifted
+  simp only [Lifted] at lifted
   split at lifted
   case isFalse invalid =>
     obtain ⟨rfl,_⟩ := lifted
@@ -118,7 +120,7 @@ theorem wp_prepareEquation (pr : github_com.roasbeef.libp521.internal.curve.Prof
   wp_auto
   wp_method_call
   wp_auto
-  wp_apply wp_challenge pr sp _ pk ln hp msg m hid primitive convert98
+  wp_apply wp_challenge pr sp _ pk ln hp msg m hid primitive convert66
     $$ [$message] as %e ⟨message,%he⟩
   iapply HΦ
   iframe

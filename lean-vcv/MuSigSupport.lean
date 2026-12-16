@@ -15,8 +15,8 @@ set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
 set_option exponentiation.threshold 2048
 
-/-- Only 98-byte nonce reads are sampled in this experiment. -/
-def FullWidth (sp : Profile) := ∀ q, (sp.expand q 98).size = 98
+/-- Only 66-byte nonce reads are sampled in this experiment. -/
+def FullWidth (sp : Profile) := ∀ q, (sp.expand q 66).size = 66
 
 private theorem cached_width (sp : Profile) (wide : FullWidth sp) (f : Cache) :
     FullWidth (cached sp f) := by
@@ -26,7 +26,7 @@ private theorem cached_width (sp : Profile) (wide : FullWidth sp) (f : Cache) :
 /-- The actual lazy cache may contain fewer entries than the replay.
     Every answer already observed must agree byte for byte. -/
 def Agrees (target : Profile) (c : Cache) : Prop :=
-  ∀ q x, c q = some x → target.expand q 98 = be 98 x.val
+  ∀ q x, c q = some x → target.expand q 66 = be 66 x.val
 
 theorem agrees_empty (target : Profile) : Agrees target ∅ := by
   intro q x h
@@ -41,9 +41,9 @@ private theorem read_support (target : Profile) (wide : FullWidth target)
   | some x =>
     exact ⟨x,c,by simp,atQ,same,fun _ _ h => h⟩
   | none =>
-    let buf := (⟨target.expand q 98,wide q⟩ : {bs : Bytes // bs.size = 98})
+    let buf := (⟨target.expand q 66,wide q⟩ : {bs : Bytes // bs.size = 66})
     let x := wideIndex buf
-    have bytes : target.expand q 98 = be 98 x.val :=
+    have bytes : target.expand q 66 = be 66 x.val :=
       congrArg Subtype.val (wideBytes_index buf).symm
     refine ⟨x,c.cacheQuery q x,?_,QueryCache.cacheQuery_self _ _ _,?_,?_⟩
     · exact (mem_support_bind_iff _ _ _).mpr ⟨x,by simp,by simp⟩
@@ -92,7 +92,7 @@ theorem step_support (sp : Profile) (wide : FullWidth sp) (f : Cache) (clean : C
   cases cmd with
   | probe mode j fields =>
     obtain ⟨x,t,mem,hit,ht,_⟩ :=
-      read_support _ (cached_width sp wide f) _ same (query sp.id 98 (label mode j) fields)
+      read_support _ (cached_width sp wide f) _ same (query sp.id 66 (label mode j) fields)
     refine ⟨t,ht,(mem_support_bind_iff _ _ _).mpr ⟨_,mem,?_⟩⟩
     simp only [support_pure,Set.mem_singleton_iff,replayStep,derive_eq,
       show (cached sp f).id = sp.id from rfl,ht _ _ hit]

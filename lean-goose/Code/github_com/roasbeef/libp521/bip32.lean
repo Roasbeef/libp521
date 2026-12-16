@@ -41,8 +41,8 @@ noncomputable def privateKey [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def NewMaster [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/bip32.NewMaster"
 
-/-- split squeezes 162 bytes in one call. The first 98 bytes give us
-    784 bits to reduce modulo the 521-bit group order. The last 64 bytes
+/-- split squeezes 130 bytes in one call. The first 66 bytes give us
+    528 bits to reduce modulo the 521-bit group order. The last 64 bytes
     become the chain code without any reduction.
 
     Expand length-prefixes each input and commits to the output length.
@@ -59,20 +59,20 @@ noncomputable def split.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "fields" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "fields"))
   (Let "tag" (App (Val (GoInstruction (GoAlloc go.string))) (Var "tag"))
   (Let "s" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Profile.ty))) (Var "s"))
-  (Let "$r0" (Let "$a0" (Val #(W64 162))
+  (Let "$r0" (Let "$a0" (Val #(W64 130))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "tag"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "fields"))
   (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Profile.ty) go!"Expand"))) (Var "s")) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "stream" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 98 go.byte)))) (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "stream"))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 98))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 66 go.byte)))) (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "stream"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66))))))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.ReduceWide []))) (Val #())) (Var "$a0")))
   (Let "scalar" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "scalar"))
   (Let "$r1" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 64 go.byte)))) (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "stream"))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 98))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s"))))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 66))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -495,10 +495,16 @@ noncomputable def ExtendedKey.Derive.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(go!"hd/normal"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$s" (Var "pub")
-  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 67 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 67)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (Var "pub"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Pack []))) (Val #())) (Var "$a0")))
+  (Let "packed" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (Var "packed")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 66 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66)))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "data") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "packed") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "tag") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
@@ -537,7 +543,7 @@ noncomputable def ExtendedKey.Derive.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- ChainCode returns an independent copy of the 64-byte chain code.
 
-    go: extendedkey.go:140:23 -/
+    go: extendedkey.go:141:23 -/
 noncomputable def ExtendedKey.ChainCode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam BAnon
@@ -570,7 +576,7 @@ noncomputable def ExtendedKey.ChainCode.impl [GooseExts] [GoGlobalContext] : val
 
 /-- ECPrivKey extracts the private scalar when available.
 
-    go: extendedkey.go:150:23 -/
+    go: extendedkey.go:151:23 -/
 noncomputable def ExtendedKey.ECPrivKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam BAnon
@@ -612,7 +618,7 @@ noncomputable def ExtendedKey.ECPrivKey.impl [GooseExts] [GoGlobalContext] : val
 
 /-- ECPubKey returns the full public point, including its parity.
 
-    go: extendedkey.go:159:23 -/
+    go: extendedkey.go:160:23 -/
 noncomputable def ExtendedKey.ECPubKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam BAnon

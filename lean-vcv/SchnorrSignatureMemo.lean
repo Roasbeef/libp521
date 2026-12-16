@@ -25,7 +25,7 @@ structure MemoSource (tail : Nat) where
   pubState : Shadow tail
   privateNonce : NonceCache
 
-def MemoSource.law {tail : Nat} (id : String) (pk : XOnly) (s : MemoSource tail) : Prop :=
+def MemoSource.law {tail : Nat} (id : String) (pk : PackedPoint) (s : MemoSource tail) : Prop :=
   s.pubState.law id pk ∧ ∀ tag k, s.privateNonce tag = some k →
     (s.pubState.scalar (challengeKey tag k)).isSome = true
 
@@ -35,7 +35,7 @@ def MemoSource.answers {tail : Nat} (d : Scalar) (s : MemoSource tail) : AnswerC
     let c ← s.pubState.scalar (challengeKey tag k)
     return pack (round d k c)⟩
 
-def sourceStep {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) (tag : Label)
+def sourceStep {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) (tag : Label)
     (s : MemoSource tail) : ProbComp (Option Bytes × MemoSource tail) := do
   let (k,cached) ← ((Label →ₒ Scalar).randomOracle tag).run s.privateNonce
   let z ← completed id pk (challengeKey tag k) s.pubState
@@ -48,7 +48,7 @@ structure MemoTarget (tail : Nat) where
 def view {tail : Nat} (d : Scalar) (s : MemoSource tail) : MemoTarget tail :=
   ⟨s.pubState,s.answers d⟩
 
-def memoStep {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) (tag : Label)
+def memoStep {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) (tag : Label)
     (s : MemoTarget tail) : ProbComp (Option Bytes × MemoTarget tail) :=
   match s.memo tag with
   | some sig => pure (sig,s)
@@ -58,7 +58,7 @@ def memoStep {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) (tag : Label)
     let sig := pack (round d k z.1.1)
     return (sig,⟨z.2,s.memo.cacheQuery tag sig⟩)
 
-private theorem completed_scalar_cache {tail : Nat} (id : String) (pk : XOnly)
+private theorem completed_scalar_cache {tail : Nat} (id : String) (pk : PackedPoint)
     (h : Hash) (s : Shadow tail) (y : (Scalar × Raw tail) × Shadow tail)
     (hy : y ∈ support (completed id pk h s)) :
     y.2.scalar h = some y.1.1 ∧
@@ -83,7 +83,7 @@ private theorem completed_scalar_cache {tail : Nat} (id : String) (pk : XOnly)
     rw [eq_of_mem_support_pure _ hy]
     exact ⟨a,fun _ _ => rfl⟩
 
-private theorem completed_stable {tail : Nat} (id : String) (pk : XOnly)
+private theorem completed_stable {tail : Nat} (id : String) (pk : PackedPoint)
     (h : Hash) (s : Shadow tail) (y : (Scalar × Raw tail) × Shadow tail)
     (hy : y ∈ support (completed id pk h s)) (t : Hash) (c : Scalar)
     (hit : s.scalar t = some c) :
@@ -104,7 +104,7 @@ private theorem completed_stable {tail : Nat} (id : String) (pk : XOnly)
       exact hit
   · rw [(completed_scalar_cache id pk h s y hy).2 _ same,hit]
 
-private theorem update_answers {tail : Nat} (id : String) (pk : XOnly) (d : Scalar)
+private theorem update_answers {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     (tag : Label) (s : MemoSource tail) (law : s.law id pk) (k : Scalar)
     (z : (Scalar × Raw tail) × Shadow tail) (hz : z ∈ support (completed id pk (challengeKey tag k) s.pubState)) :
     (MemoSource.answers d ⟨z.2,s.privateNonce.cacheQuery tag k⟩) =
@@ -136,7 +136,7 @@ private theorem update_answers {tail : Nat} (id : String) (pk : XOnly) (d : Scal
       have same := completed_stable id pk _ s.pubState z hz (challengeKey t l) c hc
       simp [MemoSource.answers,ht,hc,same]
 
-private theorem completed_cached {tail : Nat} (id : String) (pk : XOnly)
+private theorem completed_cached {tail : Nat} (id : String) (pk : PackedPoint)
     (h : Hash) (s : Shadow tail) (law : s.law id pk) (c : Scalar) (hit : s.scalar h = some c) :
     ∃ x : Raw tail, completed id pk h s = pure ((c,x),s) := by
   have hv := law h
@@ -149,7 +149,7 @@ private theorem completed_cached {tail : Nat} (id : String) (pk : XOnly)
     rw [randomOracle.run_eq,hit,pure_bind]
     simp [hx]
 
-theorem memo_step_exact {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) (tag : Label)
+theorem memo_step_exact {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) (tag : Label)
     (s : MemoSource tail) (law : s.law id pk) :
     (fun z => (z.1,view d z.2)) <$> sourceStep id pk d tag s =ᵈ memoStep id pk d tag (view d s) := by
   unfold sourceStep memoStep
@@ -172,7 +172,7 @@ theorem memo_step_exact {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) (ta
     rw [view, update_answers id pk d tag s law k z hz]
     rfl
 
-private theorem memo_step_preserves {tail : Nat} (id : String) (pk : XOnly) (d : Scalar)
+private theorem memo_step_preserves {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     (tag : Label) (s : MemoSource tail) (law : s.law id pk)
     (z : Option Bytes × MemoSource tail) (hz : z ∈ support (sourceStep id pk d tag s)) :
     z.2.law id pk := by
@@ -204,7 +204,7 @@ private theorem memo_step_preserves {tail : Nat} (id : String) (pk : XOnly) (d :
       rfl
 
 -- A computation may call the signer adaptively with the exact public tag.
-theorem memo_run_exact {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) {α : Type}
+theorem memo_run_exact {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) {α : Type}
     (p : OracleComp (Label →ₒ Option Bytes) α) (s : MemoSource tail) (law : s.law id pk) :
     (fun z => (z.1,view d z.2)) <$> (simulateQ
       (⟨sourceStep id pk d⟩ : QueryImpl (Label →ₒ Option Bytes) (StateT (MemoSource tail) ProbComp))
@@ -227,7 +227,7 @@ theorem memo_run_exact {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) {α 
 
 abbrev Mixed (tail : Nat) := (unifSpec + (Bytes →ₒ Raw tail)) + (Label →ₒ Option Bytes)
 
-def mixedSource {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) :
+def mixedSource {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) :
     QueryImpl (Mixed tail) (StateT (MemoSource tail) ProbComp) where
   toFun
   | .inl (.inl n) => fun s => (fun c => (c,s)) <$> ($[0..n] : ProbComp (Fin (n+1)))
@@ -235,7 +235,7 @@ def mixedSource {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) :
       (liftedRouter id pk x).run s.pubState
   | .inr tag => sourceStep id pk d tag
 
-def mixedTarget {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) :
+def mixedTarget {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) :
     QueryImpl (Mixed tail) (StateT (MemoTarget tail) ProbComp) where
   toFun
   | .inl (.inl n) => fun s => (fun c => (c,s)) <$> ($[0..n] : ProbComp (Fin (n+1)))
@@ -243,7 +243,7 @@ def mixedTarget {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) :
       (liftedRouter id pk x).run s.pubState
   | .inr tag => memoStep id pk d tag
 
-private theorem router_keeps_scalar {tail : Nat} (id : String) (pk : XOnly) (x : Bytes)
+private theorem router_keeps_scalar {tail : Nat} (id : String) (pk : PackedPoint) (x : Bytes)
     (s : Shadow tail) (z : Raw tail × Shadow tail)
     (hz : z ∈ support ((liftedRouter id pk x).run s))
     (t : Hash) (c : Scalar) (hc : s.scalar t = some c) :
@@ -258,7 +258,7 @@ private theorem router_keeps_scalar {tail : Nat} (id : String) (pk : XOnly) (x :
     obtain ⟨w,hw,rfl⟩ := mem_support_map_peel _ _ hz
     exact completed_stable id pk h s w hw t c hc
 
-private theorem raw_view_stable {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) (x : Bytes)
+private theorem raw_view_stable {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) (x : Bytes)
     (s : MemoSource tail) (law : s.law id pk) (z : Raw tail × Shadow tail)
     (hz : z ∈ support ((liftedRouter id pk x).run s.pubState)) :
     (view d {s with pubState := z.2}).memo = (view d s).memo := by
@@ -272,7 +272,7 @@ private theorem raw_view_stable {tail : Nat} (id : String) (pk : XOnly) (d : Sca
     have same := router_keeps_scalar id pk x s.pubState z hz _ _ hc
     simp [MemoSource.answers,hk,hc,same]
 
-private theorem mixed_step {tail : Nat} (id : String) (pk : XOnly) (d : Scalar)
+private theorem mixed_step {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     (q : (Mixed tail).Domain) (s : MemoSource tail) (law : s.law id pk) :
     (fun z => (z.1,view d z.2)) <$> ((mixedSource id pk d) q).run s =ᵈ
       ((mixedTarget id pk d) q).run (view d s) := by
@@ -294,7 +294,7 @@ private theorem mixed_step {tail : Nat} (id : String) (pk : XOnly) (d : Scalar)
     simp only [Function.comp_def,he]
   · exact memo_step_exact id pk d tag s law
 
-private theorem mixed_preserves {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) :
+private theorem mixed_preserves {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) :
     QueryImpl.PreservesInv (mixedSource (tail := tail) id pk d) (MemoSource.law id pk) := by
   intro q s law z hz
   rcases q with ((n | x) | tag)
@@ -309,7 +309,7 @@ private theorem mixed_preserves {tail : Nat} (id : String) (pk : XOnly) (d : Sca
     exact Option.isSome_iff_exists.mpr ⟨c,router_keeps_scalar id pk x s.pubState u hu _ _ hc⟩
   · exact memo_step_preserves id pk d tag s law z hz
 
-theorem mixed_run_exact {tail : Nat} (id : String) (pk : XOnly) (d : Scalar) {α : Type}
+theorem mixed_run_exact {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) {α : Type}
     (program : OracleComp (Mixed tail) α) (s : MemoSource tail) (law : s.law id pk) :
     (fun z => (z.1,view d z.2)) <$> (simulateQ (mixedSource id pk d) program).run s =ᵈ
       (simulateQ (mixedTarget id pk d) program).run (view d s) := by

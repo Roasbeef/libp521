@@ -1,3 +1,4 @@
+import PackedPoint
 import AddGenerator
 import PointMul
 import Challenge
@@ -19,14 +20,14 @@ def negativeTriple (q : Triple) : Triple := ⟨q.x,(p-q.y)%p,q.z⟩
 def nonceMatches (q : Triple) (r : List w8) : Bool :=
   let x := q.x*q.z^(p-2)%p
   let y := q.y*q.z^(p-2)%p
-  decide (q.z ≠ 0 ∧ y%2 = 0 ∧ be 66 x = transcriptBytes r)
+  decide (q.z ≠ 0 ∧ pack ⟨x,y,1⟩ = transcriptBytes r)
 
 -- This model uses the complete projective formulas of the Go code.
 def verifyTriple (sp : Spec.Profile) (pk m sig : List w8) : Bool :=
   let r := sig.take 66
   let s := wideValue (sig.drop 66)
-  if CanLift (wideValue pk) 0 ∧ wideValue r < p ∧ s < n then
-    let key := liftTriple (wideValue pk) 0
+  if CanLift (wideValue pk % 2^527) (wideValue pk / 2^527) ∧ s < n then
+    let key := liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)
     let e := Spec.hash sp "schnorr/challenge"
       [transcriptBytes r,transcriptBytes pk,transcriptBytes m]
     nonceMatches ((Triple.accumulate s 105).sum (negativeTriple (key.scanDigits e 130))) r
@@ -45,13 +46,13 @@ theorem verifyTriple_iff (sp : Spec.Profile) (pk m sig : List w8) :
   rw [both]
   simp only [nonceMatches,decide_eq_true_eq, _root_.and_assoc]
   unfold CanLift liftTriple negativeTriple rootValue rhsValue Triple.accepts wideValue transcriptBytes
-  simp only [Nat.zero_le, _root_.true_and, _root_.and_assoc]
+  rfl
 
 -- This is the return expression of wp_public_verify. A zero tag
--- denotes an uninitialized key. Other tags drop out of the transcript.
+-- denotes an uninitialized key. Other tags supply the parity bit.
 theorem public_verify_iff (tag : w8) (pk m sig : List w8) :
-    (if tag = W8 0 then false else verifyTriple Spec.shake pk m sig) = true ↔
-      tag ≠ W8 0 ∧ Triple.accepts Spec.shake (transcriptBytes pk) (transcriptBytes m)
+    (if tag = W8 0 then false else verifyTriple Spec.shake (packedSEC (tag :: pk)) m sig) = true ↔
+      tag ≠ W8 0 ∧ Triple.accepts Spec.shake (transcriptBytes (packedSEC (tag :: pk))) (transcriptBytes m)
         (transcriptBytes (sig.take 66)) (transcriptBytes (sig.drop 66)) := by
   split <;> simp_all [verifyTriple_iff]
 
@@ -79,8 +80,7 @@ theorem wp_verify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp 
     (pk sig : List w8) (hp : pk.length = 66) (len : sig.length = 132)
     (msg : GoSlice) (m : List w8)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98)
+    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
     {{ curveReady (GF := GF) ∗ msg ↦* m }}
@@ -93,8 +93,8 @@ theorem wp_verify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp 
     icases ready with ⟨pkg,_⟩
     iexact pkg
   wp_auto
-  wp_apply wp_lift pk hp (W8 0) as %key %ok %lifted
-  simp only [Lifted,show (W8 0).toNat = 0 by rfl] at lifted
+  wp_apply wp_parsePacked pk hp convert66 as %key %ok %lifted
+  simp only [Lifted] at lifted
   split at lifted
   case isFalse invalid =>
     obtain ⟨rfl,_⟩ := lifted
@@ -117,20 +117,6 @@ theorem wp_verify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp 
     show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) sig_ptr) (W64 66 - W64 0)
       (W64 132 - W64 0) = slice.slice src w8 (W64 0) (W64 66) by rfl]
   wp_apply convert66 _ _ (DFrac.own 1) ln $$ left as left
-  wp_apply wp_decode _ ln as %r %ok %parsed
-
-  unfold Parsed at parsed
-  split at parsed
-  case isFalse badX =>
-    obtain ⟨rfl,_⟩ := parsed
-    wp_auto
-    simp only [verifyTriple]
-    rw [ite_eq_right (fun h => badX h.2.1)]
-    iapply HΦ
-    iframe
-  rename_i goodX
-  obtain ⟨rfl,_⟩ := parsed
-  wp_auto
   rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 66)) sig_ptr) (W64 132 - W64 66)
       (W64 132 - W64 66) = slice.slice src w8 (W64 66) (W64 132) by rfl]
   wp_apply convert66 _ _ (DFrac.own 1) rn $$ right as right
@@ -141,7 +127,7 @@ theorem wp_verify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp 
     obtain ⟨rfl,_⟩ := response
     wp_auto
     simp only [verifyTriple]
-    rw [ite_eq_right (fun h => badZ h.2.2)]
+    rw [ite_eq_right (fun h => badZ h.2)]
     iapply HΦ
     iframe
   rename_i goodZ
@@ -149,12 +135,12 @@ theorem wp_verify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp 
   wp_auto
 
   simp only [verifyTriple]
-  rw [ite_eq_left ⟨valid,goodX,goodZ⟩]
+  rw [ite_eq_left ⟨valid,goodZ⟩]
   wp_method_call
   wp_auto
   -- The two multiplication routines use different window sizes. Both
   -- consume canonical scalars after the challenge reduction.
-  wp_apply wp_challenge pr sp _ pk ln hp msg m hid primitive convert98
+  wp_apply wp_challenge pr sp _ pk ln hp msg m hid primitive convert66
     $$ [$message] as %e ⟨message,%he⟩
   have small : decodeWords e < 2^521 := by
     rw [he.2]
@@ -169,73 +155,42 @@ theorem wp_verify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp 
   wp_apply wp_point_add t v _ _ ht hv as %q %hq
   wp_method_call
   wp_auto
-  wp_apply wp_isInfinity q
   let challengeValue := Spec.hash sp "schnorr/challenge"
     [transcriptBytes (sig.take 66),transcriptBytes pk,transcriptBytes m]
   let model := (Triple.accumulate (wideValue (sig.drop 66)) 105).sum
-    (negativeTriple ((liftTriple (wideValue pk) 0).scanDigits challengeValue 130))
+    (negativeTriple ((liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)).scanDigits challengeValue 130))
   rw [show (Triple.accumulate (wideValue (sig.drop 66)) 105).sum
-    (negativeTriple ((liftTriple (wideValue pk) 0).scanDigits challengeValue 130)) = model by rfl]
+    (negativeTriple ((liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)).scanDigits challengeValue 130)) = model by rfl]
   rw [zval, he.2] at hq
   change PointEncodes q model at hq
-  obtain ⟨hx,hy,hz⟩ := hq
-  have zero : Encodes (zero_val field) 0 := ⟨rfl,by change 0 < p; decide,rfl⟩
-  wp_if_destruct
-  · have infinity := (hz.equal zero).mp Hif
-    simp only [nonceMatches,infinity,ne_eq,not_true_eq_false,_root_.false_and,decide_false]
-    iapply HΦ
-    iframe
-  have finite := mt (hz.equal zero).mpr Hif
-  wp_method_call
-  wp_auto
-  obtain ⟨⟨xs⟩,⟨ys⟩,⟨zs⟩⟩ := q
-  wp_apply wp_point_affine xs ys zs hx.len hy.len hz.len hx.small hy.small hz.small
-    as %xv %yv %values
-  obtain ⟨xl,yl,xval,yval⟩ := values
-  obtain ⟨xw⟩ := xv
-  obtain ⟨yw⟩ := yv
-  wp_apply readWord y_ptr _ yw (by decide) $$ y as y
-  have ex : Limbs.valOf xs = model.x := hx.eq
-  have ey : Limbs.valOf ys = model.y := hy.eq
-  have ez : Limbs.valOf zs = model.z := hz.eq
-  rw [ex,ez] at xval
-  rw [ey,ez] at yval
-  -- The low bit of the least significant limb determines affine parity.
-  have low := lowBit _ _ (Encodes.mod _ _ ⟨yl,yval⟩)
-  wp_if_destruct
-  · rw [Hif] at low
-    have even : model.y * model.z^(p-2)%p%2 = 0 := low.symm
-    wp_method_call
+  wp_apply wp_packed q model hq convert66 as %got %finite %enc
+  unfold Packed at enc
+  split at enc
+  · rename_i inf
+    rw [enc.1]
     wp_auto
-    haveI := go.tagged_steps _ _ _ _ (go.is_strictly_comparable
-      (t := go.ArrayType 66 go.byte) (V := GoArray w8 66)
-      (array.mk 66 (bigBytes xw)) (array.mk 66 (sig.take 66)))
-    wp_apply wp_field_bytes xw xl
-    have eq : array.mk 66 (bigBytes xw) = array.mk 66 (sig.take 66) ↔
-        be 66 (model.x * model.z^(p-2)%p) = transcriptBytes (sig.take 66) := by
-      rw [← xval, ← bigBytes_eq xw xl]
-      constructor
-      · intro h
-        exact congrArg (fun v : GoArray w8 66 => transcriptBytes v.arr) h
-      · intro h
-        have h' := congrArg (fun a : Array UInt8 => a.toList.map UInt8.toBitVec) h
-        simp [transcriptBytes,Function.comp_def] at h'
-        rw [h']
-    simp only [nonceMatches,and_iff_right finite,even,_root_.true_and,eq]
+    simp only [nonceMatches,inf,ne_eq,not_true_eq_false,_root_.false_and,decide_false]
     iapply HΦ
     iframe
-  · have odd : model.y * model.z^(p-2)%p%2 ≠ 0 := by
-      rw [← low]
-      simp only [W8,uint.Z,BitVec.toNat_and,show (W64 1).toNat = 2^1-1 by decide,
-        Nat.and_two_pow_sub_one_eq_mod,BitVec.toNat_ofInt]
-      have nz : (yw[0]?.getD (W64 0) &&& W64 1).toNat ≠ 0 :=
-        fun h => Hif (BitVec.eq_of_toNat_eq h)
-      simp only [BitVec.toNat_and,show (W64 1).toNat = 2^1-1 by decide,
-        Nat.and_two_pow_sub_one_eq_mod] at nz
-      omega
-    simp only [nonceMatches,odd,_root_.false_and,_root_.and_false,decide_false]
-    iapply HΦ
-    iframe
+  rename_i nz
+  rw [enc.1]
+  haveI := go.tagged_steps _ _ _ _ (go.is_strictly_comparable
+    (t := go.ArrayType 66 go.byte) (V := GoArray w8 66)
+    got (array.mk 66 (sig.take 66)))
+  wp_auto
+  have eq : got = array.mk 66 (sig.take 66) ↔
+      transcriptBytes got.arr = transcriptBytes (sig.take 66) := by
+    constructor
+    · intro h; rw [h]
+    · intro h
+      have h' := congrArg (fun a : Array UInt8 => a.toList.map UInt8.toBitVec) h
+      simp [transcriptBytes,Function.comp_def] at h'
+      cases got
+      simp at h'
+      rw [h']
+  simp only [nonceMatches,and_iff_right nz,eq,transcriptBytes,enc.2]
+  iapply HΦ
+  iframe
 
 end
 end Perennial

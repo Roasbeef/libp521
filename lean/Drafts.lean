@@ -27,7 +27,7 @@ def times (k : Nat) (a : J) : J := Id.run do
 
 def plus (points : List J) := affine (points.foldl mixed ⟨1,1,0⟩)
 
-def pack (q : J) : Bytes := #[2+(q.y%2).toUInt8] ++ be 66 q.x
+def sec (q : J) : Bytes := #[2+(q.y%2).toUInt8] ++ be 66 q.x
 
 def liftX (raw : Bytes) (parity : Nat) : Option J := do
   let x := num raw
@@ -38,7 +38,12 @@ def liftX (raw : Bytes) (parity : Nat) : Option J := do
   guard (y*y%p = u ∧ y%2 = parity)
   return ⟨x,y,1⟩
 
-def unpack (raw : Bytes) : Option J := do
+-- Leave all six reserved bits in x so the field bound rejects them.
+def unpack (bs : Bytes) : Option J :=
+  if bs.size = 66 then liftX (be 66 (num bs % 2^527)) (num bs / 2^527)
+  else none
+
+def unpackSEC (raw : Bytes) : Option J := do
   guard (raw.size = 67)
   let tag := raw[0]!.toNat
   guard (tag = 2 ∨ tag = 3)
@@ -62,11 +67,11 @@ def privateChild (s : Profile) (node : Nat × Bytes) (i : Nat) :
 def publicChild (s : Profile) (node : Bytes × Bytes) (i : Nat) :
     Option (Bytes × Bytes) := do
   guard (i < 2^31)
-  let q ← unpack node.1
-  let (t,c) := split s "hd/normal" [node.2,node.1,be 4 i]
+  let q ← unpackSEC node.1
+  let (t,c) := split s "hd/normal" [node.2,pack q,be 4 i]
   let r := plus [q,base t]
   guard (r.z ≠ 0)
-  return (pack r,c)
+  return (sec r,c)
 
 def walk {α : Type} (step : α → Nat → Option α) (root : α) :
     List Nat → Except Nat α
@@ -78,32 +83,31 @@ def walk {α : Type} (step : α → Nat → Option α) (root : α) :
 def fingerprint (s : Profile) (key : Bytes) :=
   (derive s 32 "hd/id" [key]).extract 0 4
 
-def readNode (raw : Bytes) : Option (Nat × Bytes × Nat × Bytes × Bytes) := do
-  guard (raw.size = 147 ∧ raw.extract 0 6 = text "P521" ++ #[1,1])
+def readNode (raw : Bytes) : Option (UInt8 × Nat × Bytes × Nat × Bytes × Bytes) := do
+  guard (raw.size = 146 ∧ raw.extract 0 6 = text "P521" ++ #[4,1])
   let kind := raw[6]!
   let depth := raw[7]!.toNat
   let parent := raw.extract 8 12
   let i := num (raw.extract 12 16)
   guard (depth ≠ 0 ∨ (parent = be 4 0 ∧ i = 0))
-  let key := raw.extract 80 147
+  let key := raw.extract 80 146
   if kind = 0 then
-    guard (key[0]! = 0 ∧ 0 < num key ∧ num key < n)
+    guard (0 < num key ∧ num key < n)
   else
     guard (kind = 1)
     let _ ← unpack key
-  return (depth,parent,i,raw.extract 16 80,key)
+  return (kind,depth,parent,i,raw.extract 16 80,key)
 
-def writeNode (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) :
+def writeNode (kind : UInt8) (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) :
     Option Bytes := do
-  guard (depth < 256 ∧ parent.size = 4 ∧ i < 2^32 ∧ chain.size = 64 ∧ key.size = 67)
-  let kind : UInt8 := if key[0]! = 0 then 0 else 1
-  let raw := text "P521" ++ #[1,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
+  guard (depth < 256 ∧ parent.size = 4 ∧ i < 2^32 ∧ chain.size = 64 ∧ key.size = 66)
+  let raw := text "P521" ++ #[4,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
   let _ ← readNode raw
   return raw
 
 def publicX (sk : Bytes) : Option Bytes := do
   guard (sk.size = 66 ∧ 0 < num sk ∧ num sk < n)
-  return be 66 (base (num sk)).x
+  return pack (base (num sk))
 
 structure Equation where
   key : J
@@ -113,9 +117,9 @@ structure Equation where
 
 def equation (profile : Profile) (pk m sig : Bytes) : Option Equation := do
   guard (sig.size = 132)
-  let key ← liftX pk 0
+  let key ← unpack pk
   let rx := sig.extract 0 66
-  let nonce ← liftX rx 0
+  let nonce ← unpack rx
   let s := num (sig.extract 66 132)
   guard (s < n)
   return ⟨key,nonce,s,hash profile "schnorr/challenge" [rx,pk,m]⟩
@@ -125,14 +129,13 @@ def verify (s : Profile) (pk m sig : Bytes) : Bool :=
   | none => false
   | some t =>
     let q := plus [base t.response,times (n-t.e) t.key]
-    q.z != 0 && q.y % 2 == 0 && q.x == t.nonce.x
+    q.z != 0 && q.y % 2 == t.nonce.y % 2 && q.x == t.nonce.x
 
 def signChecked (s : Profile) (sk m aux : Bytes) : Option Bytes := do
   let pk ← publicX sk
   guard (aux.size = 32)
   let d := num sk
-  let a := signed d (base d).y
-  let masked := (be 66 a).zipWith (· ^^^ ·) (derive s 66 "schnorr/aux" [aux])
+  let masked := (be 66 d).zipWith (· ^^^ ·) (derive s 66 "schnorr/aux" [aux])
   guard (hash s "schnorr/nonce" [masked,pk,m] ≠ 0)
   let sig := schnorr s d m aux
   guard (verify s pk m sig)
@@ -177,7 +180,7 @@ def roster (s : Profile) (keys : List Bytes) : Option Roster := do
   guard (!weights.contains 0)
   let q := plus (List.zipWith times weights points)
   guard (q.z ≠ 0)
-  return ⟨keys,weights.map (signed · q.y),l,be 66 q.x⟩
+  return ⟨keys,weights,l,pack q⟩
 
 structure Secrets where
   first : Nat
@@ -191,7 +194,7 @@ def start (s : Profile) (g : Roster) (i d : Nat) (m : Option Bytes) (fresh : Byt
     Option Secrets := do
   guard (0 < d ∧ d < n ∧ fresh.size = 32)
   let key ← g.keys[i]?
-  guard (compressed d = key)
+  guard (pack (base d) = key)
   let fields := [fresh,be 66 d,key,g.digest,g.pk]
   let nonce := fun j => match m with
     | some msg => hash s ("musig/nonce" ++ j) (fields ++ [msg])
@@ -199,7 +202,7 @@ def start (s : Profile) (g : Roster) (i d : Nat) (m : Option Bytes) (fresh : Byt
   let a := nonce "1"
   let b := nonce "2"
   guard (a ≠ 0 ∧ b ≠ 0)
-  return ⟨a,b,compressed a ++ compressed b,m,g,i⟩
+  return ⟨a,b,pack (base a) ++ pack (base b),m,g,i⟩
 
 structure Round where
   pairs : List (J × J)
@@ -211,15 +214,15 @@ def prepare (s : Profile) (g : Roster) (m : Bytes) (raw : List Bytes) :
     Option Round := do
   guard (raw.length = g.keys.length ∧ raw.eraseDups = raw)
   let pairs ← raw.mapM fun pair => do
-    guard (pair.size = 134)
-    return (← unpack (pair.extract 0 67), ← unpack (pair.extract 67 134))
+    guard (pair.size = 132)
+    return (← unpack (pair.extract 0 66), ← unpack (pair.extract 66 132))
   let u := plus (pairs.map Prod.fst)
   let v := plus (pairs.map Prod.snd)
   guard (u.z ≠ 0 ∧ v.z ≠ 0)
   let b := hash s "musig/binding" [pack u,pack v,g.pk,m]
   let t := plus [u,times b v]
   guard (t.z ≠ 0)
-  let e := hash s "schnorr/challenge" [be 66 t.x,g.pk,m]
+  let e := hash s "schnorr/challenge" [pack t,g.pk,m]
   return ⟨pairs,b,t,e⟩
 
 def checkShare (g : Roster) (r : Round) (i : Nat) (raw : Bytes) : Option Nat := do
@@ -228,8 +231,7 @@ def checkShare (g : Roster) (r : Round) (i : Nat) (raw : Bytes) : Option Nat := 
   let (u,v) ← r.pairs[i]?
   let key ← unpack (← g.keys[i]?)
   let a ← g.weights[i]?
-  let h := signed 1 r.nonce.y
-  let diff := plus [times h u,times (h*r.binding) v,times (r.challenge*a) key,base ((n-sᵢ)%n)]
+  let diff := plus [u,times r.binding v,times (r.challenge*a) key,base ((n-sᵢ)%n)]
   guard (diff.z = 0)
   return sᵢ
 
@@ -239,11 +241,11 @@ def share (s : Profile) (state : Secrets) (d : Nat) (m : Bytes)
   let g := state.group
   guard (state.message = none ∨ state.message = some m)
   guard (raw[i]? = some state.pair)
-  guard (0 < d ∧ d < n ∧ g.keys[i]? = some (compressed d))
+  guard (0 < d ∧ d < n ∧ g.keys[i]? = some (pack (base d)))
   let r ← prepare s g m raw
   let k := (state.first + r.binding*state.second)%n
   let a ← g.weights[i]?
-  let sᵢ := be 66 (response (signed k r.nonce.y) r.challenge (a*d))
+  let sᵢ := be 66 (response k r.challenge (a*d))
   let _ ← checkShare g r i sᵢ
   return sᵢ
 
@@ -252,7 +254,7 @@ def combine (s : Profile) (g : Roster) (m : Bytes) (pairs shares : List Bytes) :
   guard (shares.length = g.keys.length)
   let r ← prepare s g m pairs
   let responses ← shares.zipIdx.mapM fun (sᵢ,i) => checkShare g r i sᵢ
-  let sig := be 66 r.nonce.x ++ be 66 (responses.sum%n)
+  let sig := pack r.nonce ++ be 66 (responses.sum%n)
   guard (verify s g.pk m sig)
   return sig
 
@@ -260,9 +262,9 @@ def combine (s : Profile) (g : Roster) (m : Bytes) (pairs shares : List Bytes) :
 def register (state : Secrets) (peers : List Bytes) (pair : Bytes) :
     Option (List Bytes) := do
   guard (peers.length + 1 < state.group.keys.length)
-  guard (pair.size = 134 ∧ pair ≠ state.pair ∧ pair ∉ peers)
-  let _ ← unpack (pair.extract 0 67)
-  let _ ← unpack (pair.extract 67 134)
+  guard (pair.size = 132 ∧ pair ≠ state.pair ∧ pair ∉ peers)
+  let _ ← unpack (pair.extract 0 66)
+  let _ ← unpack (pair.extract 66 132)
   return peers ++ [pair]
 
 def assemble (count i : Nat) (own : Bytes) (peers : List Bytes) :

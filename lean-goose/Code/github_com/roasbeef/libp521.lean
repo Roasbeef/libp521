@@ -39,6 +39,9 @@ attribute [irreducible] PublicKey.ty
 @[reducible] noncomputable def PubKeyBytesLenCompressed [GooseExts] [GoGlobalContext] : val :=
   #(67 : Int)
 
+@[reducible] noncomputable def PubKeyBytesLenPacked [GooseExts] [GoGlobalContext] : val :=
+  #(66 : Int)
+
 noncomputable def ParsePrivateKey [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521.ParsePrivateKey"
 
@@ -51,9 +54,12 @@ noncomputable def PrivKeyFromBytes [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def ParsePubKey [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521.ParsePubKey"
 
+noncomputable def ParsePacked [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521.ParsePacked"
+
 /-- ParsePrivateKey rejects zero and out-of-range scalars without reducing them.
 
-    go: keys.go:28:6 -/
+    go: keys.go:29:6 -/
 noncomputable def ParsePrivateKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PrivateKey.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType PrivateKey.ty)))) (Val #())))
@@ -114,7 +120,7 @@ noncomputable def ParsePrivateKey.impl [GooseExts] [GoGlobalContext] : val :=
     Clear the seven unused bits to draw uniformly from the 521-bit interval.
     An invalid draw returns an error so a broken reader cannot loop forever.
 
-    go: keys.go:44:6 -/
+    go: keys.go:45:6 -/
 noncomputable def NewPrivateKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PrivateKey.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType PrivateKey.ty)))) (Val #())))
@@ -188,7 +194,7 @@ noncomputable def NewPrivateKey.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- PrivKeyFromBytes returns a key pair or two nil pointers for invalid input.
 
-    go: keys.go:59:6 -/
+    go: keys.go:60:6 -/
 noncomputable def PrivKeyFromBytes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PrivateKey.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType PrivateKey.ty)))) (Val #())))
@@ -237,7 +243,7 @@ noncomputable def PrivKeyFromBytes.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- PubKey derives the public point, returning nil for an invalid private key.
 
-    go: keys.go:69:22 -/
+    go: keys.go:70:22 -/
 noncomputable def PrivateKey.PubKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam BAnon
@@ -289,7 +295,7 @@ noncomputable def PrivateKey.PubKey.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Serialize returns an independent copy of the private scalar.
 
-    go: keys.go:83:21 -/
+    go: keys.go:84:21 -/
 noncomputable def PrivateKey.Serialize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam BAnon
@@ -307,7 +313,7 @@ noncomputable def PrivateKey.Serialize.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- ParsePubKey decodes a compressed, finite P-521 point.
 
-    go: keys.go:88:6 -/
+    go: keys.go:89:6 -/
 noncomputable def ParsePubKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PublicKey.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType PublicKey.ty)))) (Val #())))
@@ -366,7 +372,7 @@ noncomputable def ParsePubKey.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- SerializeCompressed returns an independent copy of the compressed point.
 
-    go: keys.go:102:20 -/
+    go: keys.go:103:20 -/
 noncomputable def PublicKey.SerializeCompressed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam BAnon
@@ -382,9 +388,93 @@ noncomputable def PublicKey.SerializeCompressed.impl [GooseExts] [GoGlobalContex
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
+/-- ParsePacked decodes a full point with y parity in the high bit of x.
+    The remaining six spare bits must be zero.
+
+    go: keys.go:109:6 -/
+noncomputable def ParsePacked.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PublicKey.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType PublicKey.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Unpack []))) (Val #())) (Var "$a0")))
+  (Let "sec" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 67 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 67 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$s" (Var "sec")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 67 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 67)))))
+  (App (App (Val (GoInstruction (FuncResolve ParsePubKey []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType PublicKey.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 67 go.byte)))) (Pair (Var "sec") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val PubKeyBytesLenPacked))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PublicKey.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"invalid packed key length"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType PublicKey.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PublicKey.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
+
+/-- SerializePacked returns the protocol encoding, or nil for an invalid key.
+    The all-zero encoding is a finite point, so it cannot signal an error.
+
+    go: keys.go:119:21 -/
+noncomputable def PublicKey.SerializePacked.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "k"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "k" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PublicKey.ty)))) (Var "k"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (App (Val (GoInstruction (StructFieldRef PublicKey.ty go!"key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PublicKey.ty)))) (Var "k"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Pack []))) (Val #())) (Var "$a0")))
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (Var "buf")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 66 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "buf") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType PublicKey.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PublicKey.ty)))) (Var "k")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PublicKey.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 67 go.byte)))) (Pair (App (Val (GoInstruction (StructFieldRef PublicKey.ty go!"key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PublicKey.ty)))) (Var "k"))) (Val #(W64 0))))) (Val #(W8 0))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
 /-- IsEqual compares both the x coordinate and the parity.
 
-    go: keys.go:107:21 -/
+    go: keys.go:128:21 -/
 noncomputable def PublicKey.IsEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam "other"
@@ -486,11 +576,12 @@ class PublicKey.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   get_key : ∀ (x : PublicKey), go.IsGoStepPureDetTagged under (StructFieldGet PublicKey.underlying go!"key") #x (Val #(x.key'))
   set_key : ∀ (x : PublicKey) (y : (GoArray w8 67)), go.IsGoStepPureDetTagged under (StructFieldSet PublicKey.underlying go!"key") (PairV #x #y) (Val #(({ x with key' := y } : PublicKey)))
   method_set : go.MethodSetIs PublicKey.ty [(go!"SerializeCompressed", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType PublicKey.ty) [(go!"IsEqual", (some (go.signature.Signature [(go.GoType.PointerType PublicKey.ty)] false [go.bool]))), (go!"SerializeCompressed", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType PublicKey.ty) [(go!"IsEqual", (some (go.signature.Signature [(go.GoType.PointerType PublicKey.ty)] false [go.bool]))), (go!"SerializeCompressed", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"SerializePacked", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)])))]
   SerializeCompressed_unfold : MethodUnfold PublicKey.ty go!"SerializeCompressed" PublicKey.SerializeCompressed.impl
   ptr_IsEqual_unfold : MethodUnfold (go.GoType.PointerType PublicKey.ty) go!"IsEqual" PublicKey.IsEqual.impl
   ptr_SerializeCompressed_unfold : MethodUnfold (go.GoType.PointerType PublicKey.ty) go!"SerializeCompressed" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve PublicKey.ty go!"SerializeCompressed"))) (App (Val (GoInstruction (GoLoad PublicKey.ty))) (Var "$r"))))
+  ptr_SerializePacked_unfold : MethodUnfold (go.GoType.PointerType PublicKey.ty) go!"SerializePacked" PublicKey.SerializePacked.impl
 
 attribute [instance] PublicKey.TypeAssumptions.type_repr
   PublicKey.TypeAssumptions.underlying
@@ -501,6 +592,7 @@ attribute [instance] PublicKey.TypeAssumptions.type_repr
   PublicKey.TypeAssumptions.SerializeCompressed_unfold
   PublicKey.TypeAssumptions.ptr_IsEqual_unfold
   PublicKey.TypeAssumptions.ptr_SerializeCompressed_unfold
+  PublicKey.TypeAssumptions.ptr_SerializePacked_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   PrivateKey_instance : PrivateKey.TypeAssumptions
@@ -509,6 +601,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewPrivateKey_unfold : FuncUnfold NewPrivateKey [] NewPrivateKey.impl
   PrivKeyFromBytes_unfold : FuncUnfold PrivKeyFromBytes [] PrivKeyFromBytes.impl
   ParsePubKey_unfold : FuncUnfold ParsePubKey [] ParsePubKey.impl
+  ParsePacked_unfold : FuncUnfold ParsePacked [] ParsePacked.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_curve_Assumption : _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Assumptions
@@ -519,6 +612,7 @@ attribute [instance] Assumptions.PrivateKey_instance
   Assumptions.NewPrivateKey_unfold
   Assumptions.PrivKeyFromBytes_unfold
   Assumptions.ParsePubKey_unfold
+  Assumptions.ParsePacked_unfold
   Assumptions.import_errors_Assumption
   Assumptions.import_io_Assumption
   Assumptions.import_curve_Assumption

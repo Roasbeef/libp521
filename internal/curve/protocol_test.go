@@ -18,13 +18,13 @@ func TestTranscript(t *testing.T) {
 			t.Fatal("ambiguous transcript")
 		}
 	}
-	var buf [98]byte
+	var buf [66]byte
 	n := order().bytes()
-	copy(buf[32:], n[:])
+	copy(buf[:], n[:])
 	if reduceWide(buf) != (scalar{}) {
 		t.Fatal("order reduction")
 	}
-	buf[97]++
+	buf[65]++
 	if reduceWide(buf) != (scalar{1}) {
 		t.Fatal("order plus one")
 	}
@@ -33,7 +33,7 @@ func TestTranscript(t *testing.T) {
 func TestSchnorr(t *testing.T) {
 	s := ShakeProfile()
 	for _, d := range []scalar{{1}, {3}, {1, 8: 257}} {
-		_, pk := evenKey(d)
+		pk := signingKey(d)
 		msg := []byte("test")
 		sig, ok := s.Sign(d.bytes(), msg, [32]byte{1})
 		if !ok || !s.Verify(pk, msg, sig) || s.Verify(pk, nil, sig) {
@@ -60,11 +60,11 @@ func TestSchnorr(t *testing.T) {
 func TestMuSig(t *testing.T) {
 	s := ShakeProfile()
 	for _, count := range []int{2, 3} {
-		keys := make([][67]byte, count)
+		keys := make([][66]byte, count)
 		for i := range keys {
-			keys[i], _ = basePoint().mul(scalar{uint64(i + 1)}).compressed()
+			keys[i], _ = basePoint().mul(scalar{uint64(i + 1)}).packed()
 		}
-		if _, ok := s.Group([][67]byte{keys[0], keys[0]}, nil); ok {
+		if _, ok := s.Group([][66]byte{keys[0], keys[0]}, nil); ok {
 			t.Fatal("duplicate keys")
 		}
 		g, ok := s.Group(keys, []byte("test"))
@@ -117,7 +117,7 @@ func TestNonceMessagePresence(t *testing.T) {
 	secret := scalar{3}.bytes()
 	a, _ := PublicKey(secret)
 	b, _ := PublicKey(scalar{5}.bytes())
-	g, ok := ShakeProfile().Group([][67]byte{a, b}, nil)
+	g, ok := ShakeProfile().Group([][66]byte{Pack(a), Pack(b)}, nil)
 	if !ok {
 		t.Fatal("roster")
 	}
@@ -130,5 +130,26 @@ func TestNonceMessagePresence(t *testing.T) {
 	early, _, ok := g.Start(0, secret, fresh, true)
 	if !ok || early.First == empty.First || early.Second == empty.Second {
 		t.Fatal("missing message must have a separate nonce domain")
+	}
+}
+
+// TestAggregateParity computes the first weight independently of Group.
+// Its sign must stay unchanged even when the aggregate point is odd.
+func TestAggregateParity(t *testing.T) {
+	s := ShakeProfile()
+	seen := [2]bool{}
+	for i := uint64(2); i <= 32 && !(seen[0] && seen[1]); i++ {
+		a, b := signingKey(scalar{1}), signingKey(scalar{i})
+		l := s.Expand(64, "musig/list", append(a[:], b[:]...))
+		w := s.hashScalar("musig/weight", l, a[:])
+		want := signingKey(w.add(scalar{i}))
+		g, ok := s.Group([][66]byte{a, b}, nil)
+		if !ok || g.Key() != want || g.weights[0] != w || g.weights[1] != (scalar{1}) {
+			t.Fatal("aggregate key or weight changed sign")
+		}
+		seen[want[0]>>7] = true
+	}
+	if !seen[0] || !seen[1] {
+		t.Fatal("missing aggregate parity")
 	}
 }

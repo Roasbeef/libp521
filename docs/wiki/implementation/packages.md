@@ -1,8 +1,9 @@
 # Following a key through the packages
 
 The root [p521 package](../../../keys.go) accepts a 66-byte secret
-in the interval [1,n). A compressed public key uses 67 bytes. The extra
-byte tells us which of the two possible y coordinates to recover.
+in the interval [1,n). Use ParsePacked and SerializePacked for 66-byte
+[protocol keys](../specs/packed.md). ParsePubKey and SerializeCompressed
+in the root package retain the 67-byte SEC encoding.
 [internal/curve](../../../internal/curve) owns the fixed-limb arithmetic,
 point encodings and transcript calculations shared by the three protocols.
 The exported packages handle key ownership, wire formats and call order.
@@ -10,28 +11,28 @@ The exported packages handle key ownership, wire formats and call order.
 ## From seed to signature
 
 1. [bip32.NewMaster](../../../bip32/extendedkey.go) takes a 32 to 64 byte
-   seed. The same file specifies the 98-byte reduction input, 64-byte
+   seed. The same file specifies the 66-byte reduction input, 64-byte
    chain code and tags for all three HD operations. Derive hardened children before calling Neuter. For a normal
    index, either path produces the same compressed point and chain code.
 2. Use ECPrivKey for signing and ECPubKey for verification. Keep the
-   parity byte through derivation and MuSig2 key aggregation.
+   parity bit through derivation and MuSig2 key aggregation.
 3. [schnorr.Sign](../../../schnorr/signature.go) accepts arbitrary message
    bytes. CustomNonce supplies 32 auxiliary bytes. The default is all
-   zeros. SerializePubKey drops the parity byte, and ParsePubKey recovers
-   the even lift. A signature contains two 66-byte integers.
+   zeros. SerializePubKey and ParsePubKey preserve the full point.
+   A signature carries a 66-byte packed nonce and a 66-byte scalar.
 
 For several signatures, [BatchVerify](batch.md) takes the same typed
 keys and signatures and a caller-supplied source of randomness.
 
 For a payment point, [schnorr.PreSign](../../../schnorr/presignature.go)
-takes the adaptor point as a compressed `p521.PublicKey` and returns a
-133-byte `PreSignature`. Check a received one with its Verify method
+takes the adaptor point as a `p521.PublicKey` and returns a
+132-byte `PreSignature`. Check a received one with its Verify method
 before relying on it. Adapt takes the adaptor secret as a
 `p521.PrivateKey` and returns an ordinary `Signature`. AdaptVerified
 also takes the message, public key and adaptor point, and returns the
 signature only if the secret matches the point and Verify accepts it. Extract takes
 that signature and the adaptor point and returns the secret. The
-[adaptor draft](../specs/adaptor.md) gives the equations.
+[adaptor draft](../specs/packed.md#adaptor-signatures) gives the equations.
 
 ## Signing together
 
@@ -63,14 +64,59 @@ pubNonce := session.PublicNonce()
 ```
 
 Keep that session for one signing operation. Once you have checked the
-transaction, pass its digest to `session.Sign(msg)`. A peer can use
-either mode. Discard abandoned sessions, including any that might
+transaction, pass its digest to `session.Sign(msg)`.
+
+### Before the other keys are known
+
+You can also reserve a nonce pair with just your own key and fresh
+randomness. Send the 132 bytes returned by `pair.PublicNonce()`.
+Keep the handle private.
+
+```go
+pair, err := musig2.GenNonces(key, random)
+if err != nil {
+    return err
+}
+pubNonce := pair.PublicNonce()
+```
+
+Once you know the roster, pass any agreed plain additive tweaks to
+`NewContext` in order. Here `tweaks` is a `[][66]byte`. Each step must
+leave a finite key. Check `ctx.CombinedKey()` against the key you
+intend to sign for before attaching the pair.
+
+```go
+ctx, err := musig2.NewContext(key, false,
+    musig2.WithKnownSigners(keys),
+    musig2.WithTweaks(tweaks...),
+)
+if err != nil {
+    return err
+}
+```
+
+After checking the key, attach the pair in place of a reader.
+
+```go
+session, err := ctx.NewSession(musig2.WithPreGeneratedNonce(pair))
+if err != nil {
+    return err
+}
+```
+
+A claim with the wrong signing key consumes the reservation. Copies of
+the handle share that state. The [two-party test](../specs/vectors.md#draft-4)
+combines an early reservation with a peer who knows the message.
+
+### Finishing the round
+
+Discard abandoned sessions and reservations, including any that might
 have been consumed before a restart.
 
 Supply fresh randomness on every attempt. Repeating the stream can
 recreate a nonce pair even across separate processes.
 
-Exchange PublicNonce values. Call RegisterPubNonce in roster order,
+Exchange 132-byte PublicNonce values. Call RegisterPubNonce in roster order,
 skipping the local signer. Sign the same msg once. Even a failed call
 consumes the attempt. Exchange the 66-byte responses using Encode and
 Decode, then call CombineSig in the same peer order. It checks all
@@ -78,7 +124,7 @@ shares when the last arrives. FinalSig stays nil until verification
 succeeds. Serialize access to each session.
 
 The [three-party test](../../../protocols_test.go) walks through both
-rounds. The [MuSig2 draft](../specs/musig2.md) gives the equations for
+rounds. The [MuSig2 draft](../specs/packed.md#musig2) gives the equations for
 the [session implementation](../../../schnorr/musig2/session.go).
 
 [Overview](../overview.md) · [Proof coverage](../verification/overview.md)

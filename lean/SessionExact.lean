@@ -19,14 +19,14 @@ theorem session_exact (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Bytes)
       attempt sp (some t) (num sk) m pairs = (none,some localBytes)) ∧
     pairs[i]? = some pair ∧ shares[i]? = some localBytes ∧
     combine sp g m pairs shares = some signature ∧ verify sp g.pk m signature = true := by
-  obtain ⟨size,distinct,unique,digest,xs,rx,b,e,odd,total,s,a,c,
+  obtain ⟨size,distinct,unique,digest,xs,rx,b,e,total,s,a,c,
     inputs,checked,weights,idx,init,msg,slot,finish,wire⟩ := trace
   have same : roundGroup sp g.keys xs g.pk = g := by
     rw [roundGroup,← weights,keyDigest,← digest]
   have startOk := start_exact _ _ _ _ _ _ _ _ _ init
   rw [← same] at init
   obtain ⟨made,localResult,stored,combined⟩ :=
-    local_slot_result sp g.pk m rx xs g.keys pairs shares b e odd total size distinct
+    local_slot_result sp g.pk m rx xs g.keys pairs shares b e total size distinct
       unique inputs checked i s idx sk fresh bound a c pair msg slot (some localBytes) finish
       (init := init)
   rw [same] at made localResult
@@ -34,14 +34,14 @@ theorem session_exact (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Bytes)
   rw [made,Option.bind_some,← wire] at combined
   refine ⟨made,⟨_,startOk,rfl,localResult⟩,slot,stored.symm,combined,?_⟩
   have pk := checked.2.1
-  have width : g.pk.size = 66 := by rw [pk]; simp [be]
+  have width : g.pk.size = 66 := by rw [pk]; simp [pack,be]
   have nonce : rx.size = 66 := by
     obtain ⟨_,_,_,_,_,_,coord,_⟩ := checked.2.2.1
     rw [coord]
-    simp [be]
+    simp [pack,be]
   rw [wire]
   exact (verify_iff sp g.pk m rx _ width nonce (by simp [be])).mpr
-    (checked_round_accepted sp g.pk m rx xs b e odd total checked)
+    (checked_round_accepted sp g.pk m rx xs b e total checked)
 
 end P521.Spec.Triple
 

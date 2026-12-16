@@ -6,7 +6,7 @@ open P521 Limbs
 set_option exponentiation.threshold 2048
 
 -- Starting at byte offset k, read successive words toward the front
--- of the buffer. The decoder and both wide reduction loops use this order.
+-- of the buffer. The decoder and the reduction loop use this order.
 def readLimbs (bs : List w8) (k : Nat) : Nat → List w64
   | 0 => []
   | i+1 => readLimbs bs k i ++ [leToU64 ((bs.drop (k-8*i)).take 8).reverse]

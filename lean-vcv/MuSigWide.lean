@@ -4,7 +4,7 @@ import VCVio.OracleComp.Coercions.SubSpec.Measure
 
 /-!
 The live signer, player and verifier see only scalar answers here.
-Draw 98 bytes on each new challenge address and reduce modulo n.
+Draw 66 bytes on each new challenge address and reduce modulo n.
 Switch to uniform scalar answers before replay, charging the whole
 first execution once. The transcript still uses the real signer.
 -/
@@ -118,7 +118,7 @@ def setup (keys : ProbComp Forgery.Key) {q qOut : Nat}
     (choose : Bytes → ProbComp (Bounded sp q qOut)) :
     ProbComp (Forgery.Key × Bounded sp q qOut) := do
   let d ← keys
-  let a ← choose (compressed d.val.val)
+  let a ← choose (pack (base d.val.val))
   return (d,a)
 
 /-- Average over keys and player choices before applying the

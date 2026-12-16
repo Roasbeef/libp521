@@ -18,8 +18,8 @@ private theorem unique_loop (xs acc : List Bytes) (ok : acc.Nodup) :
     grind
 
 def readable (p : Bytes) :=
-  p.size = 134 ∧ (unpack (p.extract 0 67)).isSome = true ∧
-    (unpack (p.extract 67 134)).isSome = true
+  p.size = 132 ∧ (unpack (p.extract 0 66)).isSome = true ∧
+    (unpack (p.extract 66 132)).isSome = true
 
 private theorem mapped {α β : Type} (f : α → Option β) (xs : List α)
     (ys : List β) (ok : xs.mapM f = some ys) : ∀ x ∈ xs, (f x).isSome = true := by
@@ -65,8 +65,8 @@ private theorem prepared (sp : Profile) (g : Roster) (m : Bytes)
     exact unique_loop pairs [] (by simp)
   intro p mem
   have valid := mapped _ _ points parsed p mem
-  by_cases w : p.size = 134
-  · cases a : unpack (p.extract 0 67) <;> cases b : unpack (p.extract 67 134) <;>
+  by_cases w : p.size = 132
+  · cases a : unpack (p.extract 0 66) <;> cases b : unpack (p.extract 66 132) <;>
       simp [readable,w,a,b,guard] at valid ⊢
   simp [w,guard] at valid
 
@@ -114,9 +114,9 @@ theorem register_rejected (t : Secrets) (peers : List Bytes) (p : Bytes) :
     register t peers p = none ↔ t.group.keys.length ≤ peers.length + 1 ∨
       p = t.pair ∨ p ∈ peers ∨ ¬ readable p := by
   by_cases room : peers.length + 1 < t.group.keys.length
-  · by_cases fresh : p.size = 134 ∧ p ≠ t.pair ∧ p ∉ peers
+  · by_cases fresh : p.size = 132 ∧ p ≠ t.pair ∧ p ∉ peers
     · obtain ⟨w,other,unused⟩ := fresh
-      cases a : unpack (p.extract 0 67) <;> cases b : unpack (p.extract 67 134) <;>
+      cases a : unpack (p.extract 0 66) <;> cases b : unpack (p.extract 66 132) <;>
         simp [register,readable,guard,room,w,other,unused,a,b,Nat.not_le_of_lt room]
     simp [register,readable,guard,room,fresh]
     grind

@@ -32,10 +32,10 @@ private theorem unmask_right (secret : Nat) (m : Mask) :
       rw [UInt8.xor_comm a b, UInt8.xor_assoc, UInt8.xor_self, UInt8.xor_zero]
     exact xorTwice _ _
 
-def privateAddr (id : String) (pk : XOnly) (secret : Nat) (t : Label) : Bytes :=
-  Security.query id 98 "schnorr/nonce" [maskSecret secret t.1.val,pk.val,t.2.val]
+def privateAddr (id : String) (pk : PackedPoint) (secret : Nat) (t : Label) : Bytes :=
+  Security.query id 66 "schnorr/nonce" [maskSecret secret t.1.val,pk.val,t.2.val]
 
-theorem privateAddr_inj (id : String) (pk : XOnly) (secret : Nat) :
+theorem privateAddr_inj (id : String) (pk : PackedPoint) (secret : Nat) :
     Function.Injective (privateAddr id pk secret) := by
   intro a b same
   have fit (t : Label) : ∀ x ∈ [maskSecret secret t.1.val,pk.val,t.2.val], x.size < 2^64 := by
@@ -45,24 +45,24 @@ theorem privateAddr_inj (id : String) (pk : XOnly) (secret : Nat) :
     · rw [pk.property.1]; decide
     · exact t.2.property
   have fields := (query_inj (by decide : (text "schnorr/nonce").size < 2^64)
-    (by decide : (text "schnorr/nonce").size < 2^64) (by decide : 98 < 2^64)
-    (by decide : 98 < 2^64) (fit a) (fit b) same).2.2
+    (by decide : (text "schnorr/nonce").size < 2^64) (by decide : 66 < 2^64)
+    (by decide : 66 < 2^64) (fit a) (fit b) same).2.2
   simp only [List.cons.injEq, and_true, eq_self, true_and] at fields
   have mask := congrArg (fun x : Bytes => x.zipWith (· ^^^ ·) (be 66 secret)) fields.1
   rw [unmask_right,unmask_right] at mask
   exact Prod.ext (Subtype.ext mask) (Subtype.ext fields.2)
 
-theorem privateAddr_actual (id : String) (pk : XOnly) (d : Scalar)
+theorem privateAddr_actual (id : String) (pk : PackedPoint) (d : Scalar)
     (hd : d ≠ 0) (key : SchnorrCurve.encode (d • generator) = some pk)
     (s : WireSign) (m : Mask) :
-    nonceAddr id d s m.val = privateAddr id pk (signed d.val (base d.val).y) (m,s.2) := by
+    nonceAddr id d s m.val = privateAddr id pk d.val (m,s.2) := by
   have ds := Triple.num_be 66 d.val (d.val_lt.trans (by decide : n < 256^66))
   have pkBytes := (encode_bytes (d • generator)).trans (generator_raw d hd)
   rw [key,Option.map_some,Option.some.injEq] at pkBytes
   unfold nonceAddr privateAddr Security.Nonce.Request.address
-  change Security.query id 98 "schnorr/nonce"
-    [maskSecret (signed (num (be 66 d.val)) (base (num (be 66 d.val))).y) m.val,
-      be 66 (base (num (be 66 d.val))).x,s.2.val] = _
+  change Security.query id 66 "schnorr/nonce"
+    [maskSecret (num (be 66 d.val)) m.val,
+      Spec.pack (base (num (be 66 d.val))),s.2.val] = _
   rw [ds,pkBytes]
 
 def flatten {tail : Nat} (s : Tables Bytes (Raw tail)) :
@@ -106,19 +106,19 @@ theorem split_flatten {tail : Nat} {α : Type} (p : OracleComp (PrefixWorld tail
       simp only [pure_bind,map_pure,Prod.map,id_eq,flatten_record,hc]
       exact EvalDistEq.rfl
 
-def typedRoleAddr (id : String) (pk : XOnly) (secret : Nat) :
+def typedRoleAddr (id : String) (pk : PackedPoint) (secret : Nat) :
     Bytes ⊕ Label → Bool × Bytes
   | .inl x => (false,x)
   | .inr tag => (true,privateAddr id pk secret tag)
 
-theorem typedRoleAddr_inj (id : String) (pk : XOnly) (secret : Nat) :
+theorem typedRoleAddr_inj (id : String) (pk : PackedPoint) (secret : Nat) :
     Function.Injective (typedRoleAddr id pk secret) := by
   intro a b same
   cases a <;> cases b <;> simp [typedRoleAddr] at same ⊢
   all_goals first | exact same | exact privateAddr_inj _ _ _ same
 
 theorem relabel_roles_run {tail : Nat} {α : Type}
-    (id : String) (pk : XOnly) (secret : Nat)
+    (id : String) (pk : PackedPoint) (secret : Nat)
     (p : OracleComp (unifSpec + ((Bytes ⊕ Label) →ₒ Raw tail)) α) :
     (simulateQ (Roles Bytes (Raw tail)).romImpl (p.mapLens
       (RandomOracleRouting.relabelLens (typedRoleAddr id pk secret) (fun _ => Equiv.refl _)))).run' ∅ =ᵈ

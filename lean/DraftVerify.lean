@@ -8,6 +8,19 @@ set_option exponentiation.threshold 2048
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
 
+theorem affine_injective : Function.Injective affinePoint := by
+  intro p q h
+  cases p <;> cases q <;> simp only [affinePoint,J.mk.injEq] at h
+  · rfl
+  · exact False.elim (zero_ne_one h.2.2)
+  · exact False.elim (one_ne_zero h.2.2)
+  · obtain ⟨hx,hy,_⟩ := h
+    have ex := ZMod.val_injective _ hx
+    have ey := ZMod.val_injective _ hy
+    cases ex
+    cases ey
+    rfl
+
 theorem base_affine (k : Nat) (small : k < n) :
     base k = affinePoint (k • generator) := by
   have lt : k < 2^521 := lt_trans small (by decide)
@@ -15,7 +28,7 @@ theorem base_affine (k : Nat) (small : k < n) :
   | zero => exact base_infinity k lt eq
   | some x y h => exact base_correct k lt x y h eq
 
-private theorem difference (s e : Nat) (q : curve.Point) (hs : s < n) (he : e < n) :
+theorem difference (s e : Nat) (q : curve.Point) (hs : s < n) (he : e < n) :
     plus [base s,times (n-e) (affinePoint q)] =
       affinePoint (s • generator - e • q) := by
   have neg : (n-e) • q = -(e • q) := by
@@ -26,7 +39,7 @@ private theorem difference (s e : Nat) (q : curve.Point) (hs : s < n) (he : e < 
   simpa only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,add_zero]
     using plus_correct [s • generator,-(e • q)]
 
-private theorem split_sig (r s : Bytes) (hr : r.size = 66) (hs : s.size = 66) :
+theorem split_sig (r s : Bytes) (hr : r.size = 66) (hs : s.size = 66) :
     (r ++ s).size = 132 ∧ (r ++ s).extract 0 66 = r ∧ (r ++ s).extract 66 132 = s := by
   refine ⟨by simp [hr,hs],?_,?_⟩
   · rw [← hr,Array.extract_append_left]
@@ -34,9 +47,9 @@ private theorem split_sig (r s : Bytes) (hr : r.size = 66) (hs : s.size = 66) :
   · rw [show 132 = r.size+s.size by omega,← hr,Array.extract_append_right]
     simp
 
-private theorem equation_some (sp : Profile) (pk m r s : Bytes)
+theorem equation_some (sp : Profile) (pk m r s : Bytes)
     (hr : r.size = 66) (hs : s.size = 66) (key nonce : J)
-    (a : liftX pk 0 = some key) (b : liftX r 0 = some nonce) (small : num s < n) :
+    (a : unpack pk = some key) (b : unpack r = some nonce) (small : num s < n) :
     equation sp pk m (r ++ s) =
       some ⟨key,nonce,num s,hash sp "schnorr/challenge" [r,pk,m]⟩ := by
   obtain ⟨size,left,right⟩ := split_sig r s hr hs
@@ -46,13 +59,13 @@ private theorem equation_some (sp : Profile) (pk m r s : Bytes)
 private theorem equation_inputs (sp : Profile) (pk m r s : Bytes)
     (hr : r.size = 66) (hs : s.size = 66) (t : Equation)
     (ok : equation sp pk m (r ++ s) = some t) :
-    (∃ key, liftX pk 0 = some key) ∧ (∃ nonce, liftX r 0 = some nonce) ∧ num s < n := by
+    (∃ key, unpack pk = some key) ∧ (∃ nonce, unpack r = some nonce) ∧ num s < n := by
   obtain ⟨size,left,right⟩ := split_sig r s hr hs
   simp only [equation,size,left,right,guard_true,pure_bind] at ok
-  cases a : liftX pk 0 with
+  cases a : unpack pk with
   | none => rw [a] at ok; contradiction
   | some key =>
-    cases b : liftX r 0 with
+    cases b : unpack r with
     | none => rw [a,b] at ok; contradiction
     | some nonce =>
       refine ⟨⟨_,rfl⟩,⟨_,rfl⟩,?_⟩
@@ -60,71 +73,61 @@ private theorem equation_inputs (sp : Profile) (pk m r s : Bytes)
       simp only [a,b,guard,bad,ite_false] at ok
       contradiction
 
--- After both lifts, the last test checks the affine result of sG-eP.
--- A finite result with the right parity has a unique x encoding.
+theorem packed_lift (bs : Bytes) (width : bs.size = 66)
+    (point : ∃ q, Batch.packedPoint bs q) : ∃ a, unpack bs = some a := by
+  obtain ⟨_,x,y,h,_,hx,hy⟩ := point
+  rw [← Batch.packed_bytes width hx hy]
+  exact ⟨_,unpack_pack x y h⟩
+
+theorem packed_of_unpack (bs : Bytes) (a : J) (ok : unpack bs = some a) :
+    ∃ q, Batch.packedPoint bs q := by
+  obtain ⟨wire,x,y,h,rfl⟩ := unpack_sound _ _ ok
+  rw [← wire]
+  exact ⟨.some x y h,x,y,h,rfl,(Triple.packed_parts x y).1,(Triple.packed_parts x y).2.symm⟩
+
+-- The draft compares the x coordinate and parity of sG-eP. Together
+-- they identify the decoded nonce, including its original sign.
 private theorem prepared_iff (sp : Profile) (pk m r s : Bytes)
     (hr : r.size = 66) (hs : s.size = 66) (key nonce : J)
-    (a : liftX pk 0 = some key) (b : liftX r 0 = some nonce) (small : num s < n) :
+    (a : unpack pk = some key) (b : unpack r = some nonce) (small : num s < n) :
     verify sp pk m (r ++ s) = true ↔ Triple.accepts sp pk m r s := by
   have prep := equation_some sp pk m r s hr hs key nonce a b small
-  obtain ⟨_,x,y,h,hx,hy,rfl⟩ := liftX_sound pk 0 key a
-  obtain ⟨_,u,v,j,hu,_,rfl⟩ := liftX_sound r 0 nonce b
+  obtain ⟨keyBytes,x,y,h,rfl⟩ := unpack_sound _ _ a
+  obtain ⟨nonceBytes,u,v,j,rfl⟩ := unpack_sound _ _ b
   let q : curve.Point := .some x y h
+  let t : curve.Point := .some u v j
   let e := hash sp "schnorr/challenge" [r,pk,m]
   let z := num s • generator - e • q
-  have diff := difference (num s) e q small (Nat.mod_lt _ prime_n.pos)
-  have exactKey : ∀ (w : K) (g : curve.Nonsingular (num pk) w), w.val%2 = 0 →
-      (Point.some _ _ g : curve.Point) = q := by
-    intro w g parity
-    have canon : num pk = ((num pk : Nat) : K).val := by rw [hx,ZMod.natCast_zmod_val]
-    exact Batch.even_unique (bs := pk) ⟨_,w,g,rfl,canon,parity⟩ ⟨x,y,h,rfl,hx,hy⟩
-  have final : verify sp pk m (r ++ s) = true ↔
-      match z with
-      | .zero => False
-      | .some c d _ => d.val%2 = 0 ∧ be 66 c.val = r := by
-    rw [verify,prep]
-    let t := plus [base (num s),times (n-e) (affinePoint q)]
-    change (t.z != 0 && t.y%2 == 0 && t.x == u.val) = true ↔ _
-    unfold t
-    rw [diff]
-    change ((affinePoint z).z != 0 && (affinePoint z).y%2 == 0 &&
-      (affinePoint z).x == u.val) = true ↔ _
-    cases z with
-    | zero => simp [affinePoint]
-    | some c d h =>
-      simp only [affinePoint,Bool.and_eq_true,beq_iff_eq]
-      have enc : be 66 c.val = r ↔ c.val = u.val := by
-        have lt : c.val < p := modulus_eq ▸ c.val_lt
-        constructor
-        · intro eq
-          rw [← hu,← eq,Triple.num_be _ _ (lt_trans lt (by decide))]
-        · intro eq
-          rw [eq,← hu,← hr,Triple.be_num]
-      simp [enc]
-  have iff := Triple.accepts_correct sp pk m r s
-  dsimp only at iff
-  rw [final,iff]
-  constructor
-  · intro pass
-    have fits (k : K) : k.val < p := modulus_eq ▸ k.val_lt
-    have g : curve.Nonsingular (num pk) y := by rwa [hx,ZMod.natCast_zmod_val]
-    refine ⟨by rw [hx]; exact fits x,by rw [hu]; exact fits u,small,y,g,hy,?_⟩
-    rw [exactKey _ _ hy]
-    exact pass
-  · rintro ⟨_,_,_,w,g,even,pass⟩
-    rw [exactKey w g even] at pass
-    exact pass
-
-private theorem even_lift (bs : Bytes) (width : bs.size = 66)
-    (point : ∃ q, Batch.evenPoint bs q) : ∃ a, liftX bs 0 = some a := by
-  obtain ⟨_,x,y,h,_,input,even⟩ := point
-  have lift := liftX_recovers bs x y h width input
-  rw [even] at lift
-  exact ⟨_,lift⟩
+  have k : Batch.packedPoint pk q := by
+    rw [← keyBytes]
+    exact ⟨x,y,h,rfl,(Triple.packed_parts x y).1,(Triple.packed_parts x y).2.symm⟩
+  have nenc : Batch.packedPoint r t := by
+    rw [← nonceBytes]
+    exact ⟨u,v,j,rfl,(Triple.packed_parts u v).1,(Triple.packed_parts u v).2.symm⟩
+  rw [Batch.row_iff sp pk m r s hr ⟨q,t,num s,e,1⟩ k nenc rfl small rfl,
+    Batch.valid,← sub_eq_iff_eq_add,verify,prep]
+  let diff := plus [base (num s),times (n-e) (affinePoint q)]
+  change (diff.z != 0 && diff.y%2 == v.val%2 && diff.x == u.val) = true ↔ z = t
+  have eq : diff = affinePoint z := difference _ _ _ small (Nat.mod_lt _ prime_n.pos)
+  rw [eq]
+  cases z with
+  | zero => simp [affinePoint,t]
+  | some c d g =>
+    simp only [affinePoint,Bool.and_eq_true,beq_iff_eq]
+    constructor
+    · rintro ⟨⟨_,parity⟩,same⟩
+      apply Batch.packed_unique _ nenc
+      rw [← nonceBytes]
+      exact ⟨c,d,g,rfl,(Triple.packed_parts u v).1.trans same.symm,
+        parity.trans (Triple.packed_parts u v).2.symm⟩
+    · intro same
+      unfold t at same
+      cases same
+      simp
 
 -- Failed preparation cannot reject a signature accepted by the
 -- projective verification predicate. Acceptance supplies witnesses for both
--- even lifts as well as the scalar bound.
+-- packed points as well as the scalar bound.
 theorem verify_iff (sp : Profile) (pk m r s : Bytes)
     (width : pk.size = 66) (hr : r.size = 66) (hs : s.size = 66) :
     verify sp pk m (r ++ s) = true ↔ Triple.accepts sp pk m r s := by
@@ -137,8 +140,8 @@ theorem verify_iff (sp : Profile) (pk m r s : Bytes)
       exact (prepared_iff sp pk m r s hr hs key nonce a b small).mp pass
   · intro pass
     obtain ⟨small,key,nonce⟩ := Batch.acceptance_requires_points _ _ _ _ _ pass
-    obtain ⟨k,a⟩ := even_lift _ width key
-    obtain ⟨q,b⟩ := even_lift _ hr nonce
+    obtain ⟨k,a⟩ := packed_lift _ width key
+    obtain ⟨q,b⟩ := packed_lift _ hr nonce
     exact (prepared_iff sp pk m r s hr hs k q a b small).mpr pass
 
 -- Compare the checked draft directly with the byte result of the
@@ -154,9 +157,8 @@ theorem checked_exact (sp : Profile) (sk m aux : Bytes)
     rfl
   have valid : 0 < num sk := Nat.pos_of_ne_zero good.2
   simp only [width,valid,good.1,size,true_and,guard_true,pure_bind,ite_eq_left good.2]
-  let pk := be 66 (base (num sk)).x
-  let a := signed (num sk) (base (num sk)).y
-  let k := Triple.signNonce sp a pk m aux
+  let pk := pack (base (num sk))
+  let k := Triple.signNonce sp (num sk) pk m aux
   change (do
     guard (k ≠ 0)
     guard (verify sp pk m (schnorr sp (num sk) m aux))
@@ -166,7 +168,7 @@ theorem checked_exact (sp : Profile) (sk m aux : Bytes)
   · simp only [guard,ne_eq,zero,not_true_eq_false,ite_false,ite_true]
     rfl
   obtain ⟨r,s,hr,hs,wire,pass⟩ := oracle_signature sp (num sk) m aux good.1 good.2 zero
-  have test := (verify_iff sp pk m r s (by simp [pk,be]) hr hs).mpr pass
+  have test := (verify_iff sp pk m r s (by simp [pk,pack,be]) hr hs).mpr pass
   rw [wire,test,ite_eq_right zero]
   simp only [zero,ne_eq,not_false_eq_true,guard_true,pure_bind]
   rfl

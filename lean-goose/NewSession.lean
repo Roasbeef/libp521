@@ -58,20 +58,20 @@ def optionMessage (o : sessionOptions) (m : List w8) : IProp GF :=
   if o.msg' = Loc.null then iprop(⌜m = []⌝)
   else iprop(o.msg' ↦{DFrac.discard} array.mk 32 m)
 
-def matchedSigner (c : Context) (ks : List (GoArray w8 67)) (pk : GoArray w8 67) :=
+def matchedSigner (c : Context) (ks : List (GoArray w8 66)) (pk : GoArray w8 66) :=
   let d := wideValue c.key'.key'.arr
   d < n ∧ d ≠ 0 ∧ 0 ≤ sint.Z c.index' ∧ ks[(sint.Z c.index').toNat]? = some pk ∧
-    Compressed (Triple.accumulate d 105) pk true
+    Packed (Triple.accumulate d 105) pk true
 
 variable [DecidableEq PublicNonce]
 
-def newRound (c : Context) (ks : List (GoArray w8 67)) (dq : DFrac) (o : sessionOptions)
+def newRound (c : Context) (ks : List (GoArray w8 66)) (dq : DFrac) (o : sessionOptions)
     (m fresh : List w8) (sp : Spec.Profile) (l : Loc) (err : GoInterface) : IProp GF :=
   let fail := parseFailure l err (go!"nonce generation failed")
   let early := decide (o.msg' = Loc.null)
   let d := c.key'.key'.arr
   iprop((⌜¬∃ pk, matchedSigner c ks pk⌝ ∗ fail) ∨
-    ∃ (pk : GoArray w8 67) (bound : GoSlice) (own : PublicNonce) (finish : GoFunc) (ok : Bool),
+    ∃ (pk : GoArray w8 66) (bound : GoSlice) (own : PublicNonce) (finish : GoFunc) (ok : Bool),
       let g := {c.group' with message' := bound}
       let fields := [fresh,d,pk.arr,g.list'.arr,g.pk'.arr]
       let k := fun j => if early then Spec.hash sp ("musig/pre/nonce" ++ j) (fields.map transcriptBytes)
@@ -87,16 +87,16 @@ def newRound (c : Context) (ks : List (GoArray w8 67)) (dq : DFrac) (o : session
         else fail))
 
 variable [go.IsStrictlyComparable field.ty field] [go.IsStrictlyComparable scalar.ty scalar]
-variable [go.IsStrictlyComparable (go.ArrayType 67 go.byte) (GoArray w8 67)]
+variable [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
 variable [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
 
 theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc)
     (values : List (sessionOptions → sessionOptions)) (count : fs.length = values.length)
-    (o : sessionOptions) (selected : selectedSession values = o) (m : List w8)
-    (ks : List (GoArray w8 67)) (dq : DFrac) (size : c.keys'.len = c.group'.keys'.len)
+    (o : sessionOptions) (selected : selectedSession values = o) (readerOnly : o.pair' = Loc.null) (m : List w8)
+    (ks : List (GoArray w8 66)) (dq : DFrac) (size : c.keys'.len = c.group'.keys'.len)
     (sp : Spec.Profile) (hid : transcriptBytes c.group'.suite'.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) c.group'.suite'.expand' sp.expand (W64 98))
-    (convert66 : SliceArraySpec (GF := GF) 66) (convert98 : SliceArraySpec (GF := GF) 98)
+    (primitive : ExpansionSpec (GF := GF) c.group'.suite'.expand' sp.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66)
     (Pre : List w8 → Nat → Prop) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (start : List w8)
     (eof : GoInterface) (unexpected : GoInterfaceOk)
@@ -176,6 +176,7 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
   rw [done,List.take_length]
   rw [selected]
   iStructNamed o
+  rw [readerOnly]
   cases hr : o.r' with
   | nil =>
     wp_auto
@@ -191,47 +192,6 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
   | ok src =>
     icases reader with #read
     wp_auto
-    rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 32 - W64 0 = W64 32 by rfl]
-    let zeros := List.replicate 32 (W8 0)
-    rw [show zero_val (GoArray w8 32) = array.mk 32 zeros by rfl]
-    ihave data := slice_array fresh_ptr 32 (array.mk 32 zeros) (by simp [zeros]) $$ fresh
-    wp_apply io.wp_ReadFull src Pre S E start _ zeros eof (interface.ok unexpected) $$
-      [$read $eof $unexpected $state $data] as %n %err ⟨%ys,%len,buf,state,#result⟩
-    · ipureintro
-      exact allowed
-    rw [show zeros.length = 32 by rfl]
-    cases err
-    · rename_i failure
-      wp_auto
-      iapply HΦ
-      simp only [reduceCtorEq,ite_false]
-      iframe ctx roster options empty
-      iexists ys, interface.ok failure
-      simp only [reduceCtorEq,ite_false]
-      iframe result
-      iframe
-      ipureintro; simp
-
-    -- ReadFull can return nil only after filling the entire buffer.
-    -- Every transcript below therefore receives all 32 bytes.
-    ihave %full : (⌜ys.length = 32⌝ : IProp GF) $$ []
-    · iunfold io.readFullRes at result
-      icases result with (%success | ⟨%e,%bad,_⟩)
-      · ipureintro; exact success.1
-      exfalso
-      by_cases last : e = eof ∧ ys ≠ []
-      · have clash := bad.2.2.1 last
-        contradiction
-      exact bad.2.1 (bad.2.2.2 last).symm
-    wp_auto
-    rw [ownSlice_unseal]
-    iunfold ownSliceDef at buf
-    icases buf with (%bad | ⟨bytes,-⟩)
-    · have h := congrArg (fun x : GoSlice => x.len) bad.1
-      exact False.elim ((by decide : W64 32 ≠ W64 0) h)
-    rw [show sint.Z (W64 32) = 32 by rfl,show zeros.drop ys.length = [] by simp [zeros,full],
-        List.append_nil]
-    rw [← ownSlice_unseal]
     ihave %nn := typedPointsto_not_null _ _ _ $$ ctx
     iStructNamed ctx
     icases duplicateEmptyMessage _ $$ empty with ⟨saved,empty⟩
@@ -278,6 +238,52 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
     ihave %bs := ownSlice_len _ _ _ $$ secret
     have kl : c.key'.key'.arr.length = 66 := by word
     wp_apply convert66 b _ (DFrac.own 1) kl $$ secret as -
+    rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 32 - W64 0 = W64 32 by rfl]
+    let zeros := List.replicate 32 (W8 0)
+    rw [show zero_val (GoArray w8 32) = array.mk 32 zeros by rfl]
+    ihave data := slice_array fresh_ptr 32 (array.mk 32 zeros) (by simp [zeros]) $$ fresh
+    wp_apply io.wp_ReadFull src Pre S E start _ zeros eof (interface.ok unexpected) $$
+      [$read $eof $unexpected $state $data] as %n %err ⟨%ys,%len,buf,state,#result⟩
+    · ipureintro
+      exact allowed
+    rw [show zeros.length = 32 by rfl]
+    cases err
+    · rename_i failure
+      wp_auto
+      iapply HΦ
+      simp only [reduceCtorEq,ite_false]
+      iframe roster options saved
+      isplitl [key keys index group]
+      · iapply typedPointsto_combine _ _ _ nn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      iexists ys, interface.ok failure
+      simp only [reduceCtorEq,ite_false]
+      iframe result
+      iframe
+      ipureintro; simp
+
+    -- ReadFull can return nil only after filling the entire buffer.
+    -- Every transcript below therefore receives all 32 bytes.
+    ihave %full : (⌜ys.length = 32⌝ : IProp GF) $$ []
+    · iunfold io.readFullRes at result
+      icases result with (%success | ⟨%e,%bad,_⟩)
+      · ipureintro; exact success.1
+      exfalso
+      by_cases last : e = eof ∧ ys ≠ []
+      · have clash := bad.2.2.1 last
+        contradiction
+      exact bad.2.1 (bad.2.2.2 last).symm
+    wp_auto
+    rw [ownSlice_unseal]
+    iunfold ownSliceDef at buf
+    icases buf with (%bad | ⟨bytes,-⟩)
+    · have h := congrArg (fun x : GoSlice => x.len) bad.1
+      exact False.elim ((by decide : W64 32 ≠ W64 0) h)
+    rw [show sint.Z (W64 32) = 32 by rfl,show zeros.drop ys.length = [] by simp [zeros,full],
+        List.append_nil]
+    rw [← ownSlice_unseal]
+    wp_auto
     wp_method_call
     wp_auto
     -- The omitted message selects the preprocessing domain. A bound
@@ -288,9 +294,9 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
     case neg =>
       have bad : wideValue c.key'.key'.arr < Spec.n → wideValue c.key'.key'.arr ≠ 0 →
           0 ≤ sint.Z c.index' → ∀ pk, ks[(sint.Z c.index').toNat]? = some pk →
-          ¬Compressed (Triple.accumulate (wideValue c.key'.key'.arr) 105) pk true :=
+          ¬Packed (Triple.accumulate (wideValue c.key'.key'.arr) 105) pk true :=
         fun h z lo pk slot eq => valid ⟨pk,h,z,lo,slot,eq⟩
-      wp_apply wp_start_rejected groupVal c.index' _ _ early kl ks dq bad
+      wp_apply wp_start_rejected groupVal c.index' _ _ early kl ks dq bad convert66
         $$ [$curve $roster] as roster
       wp_apply errors.New.wp_proof _ as %e ⟨ptr,reason⟩
       iapply HΦ
@@ -314,7 +320,7 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
     obtain ⟨pk,matched⟩ := valid
     obtain ⟨small,nz,lo,slot,eq⟩ := matched
     wp_apply wp_start_nonces groupVal c.index' _ _ early kl ks dq m small nz lo pk slot eq
-      sp hid primitive convert66 convert98 $$ [$curve $atomic $roster $boundMsg]
+      sp hid primitive convert66 $$ [$curve $atomic $roster $boundMsg]
       as %own %finish %ok ⟨roster,boundMsg,%out,callback⟩
     cases ok
     · wp_auto

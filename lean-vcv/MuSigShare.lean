@@ -1,4 +1,5 @@
 import SchnorrCurve
+import DraftShare
 import VCVio.CryptoFoundations.HardnessAssumptions.DiffieHellman
 
 /-!
@@ -17,8 +18,7 @@ set_option exponentiation.threshold 2048
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
 
-/-- The roster weight includes the sign of the aggregate key. Each
-    round may choose a different roster, slot and aggregate nonce. -/
+/-- Each round may choose a different roster, slot and aggregate nonce. -/
 structure ShareRow where
   group : Roster
   round : Round
@@ -32,49 +32,14 @@ def accepts (t : ShareRow) (p u v : Point) : Prop :=
   t.round.pairs[t.slot]? = some (affinePoint u, affinePoint v) ∧
   checkShare t.group t.round t.slot t.raw = some (num t.raw)
 
-def sign (t : ShareRow) : Scalar := signed 1 t.round.nonce.y
-
 def binding (t : ShareRow) : Scalar := t.round.binding
 
 def coefficient (t : ShareRow) : Scalar :=
-  t.sign * ↑(t.round.challenge * (t.group.weights[t.slot]?).getD 0)
+  ↑(t.round.challenge * (t.group.weights[t.slot]?).getD 0)
 
-def value (t : ShareRow) : Scalar := t.sign * ↑(num t.raw)
+def value (t : ShareRow) : Scalar := num t.raw
 
-private theorem negative_cast (z : Nat) (hz : z < n) :
-    (((n-z)%n : Nat) : Scalar) = -(z : Scalar) := by
-  rw [ZMod.natCast_mod, Nat.cast_sub hz.le, ZMod.natCast_self, zero_sub]
-
-private theorem sign_sq (t : ShareRow) : t.sign * t.sign = 1 := by
-  unfold sign signed
-  split
-  · simp
-  rw [negative_cast 1 (by decide)]
-  simp
-
-private theorem difference (t : ShareRow) (p u v : Point) (w : Nat)
-    (small : num t.raw < n) :
-    let h := signed 1 t.round.nonce.y
-    let diff := plus [times h (affinePoint u), times (h*t.round.binding) (affinePoint v),
-      times (t.round.challenge*w) (affinePoint p), base ((n-num t.raw)%n)]
-    diff.z = 0 → (num t.raw : Scalar) • generator =
-      t.sign • (u + t.binding • v) + (↑(t.round.challenge*w) : Scalar) • p := by
-  intro h diff
-  have eq := plus_correct [h • u, (h*t.round.binding) • v,
-    (t.round.challenge*w) • p, ((n-num t.raw)%n) • generator]
-  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero] at eq
-  have zero (q : Point) : (affinePoint q).z = 0 ↔ q = 0 := by
-    cases q <;> simp [affinePoint, WeierstrassCurve.Affine.Point.zero_def]
-  unfold diff sign binding
-  rw [times_correct, times_correct, times_correct, base_affine _ (Nat.mod_lt _ prime_n.pos),
-    eq, zero, ← add_assoc, ← add_assoc, ← nat_action ((n-num t.raw)%n),
-    negative_cast _ small, neg_smul, ← sub_eq_add_neg, sub_eq_zero,
-    nat_action (t.round.challenge*w), nat_action t.round.binding, nat_action h,
-    mul_smul h t.round.binding v, ← nsmul_add]
-  exact Eq.symm
-
-/-- Undoing the nonce sign changes both the response and the weighted
-    challenge. The public pair then has coefficients one and binding. -/
+/-- Each checked response uses the original nonce pair and roster weight. -/
 theorem equation {t : ShareRow} {p u v : Point} (ok : t.accepts p u v) :
     t.value • generator = u + t.binding • v + t.coefficient • p := by
   obtain ⟨key, pair, check⟩ := ok
@@ -86,11 +51,9 @@ theorem equation {t : ShareRow} {p u v : Point} (ok : t.accepts p u v) :
   · rename_i small
     split at passed
     · rename_i diff
-      have eq := difference t p u v w small.2 diff
-      unfold value coefficient
-      rw [weight, Option.getD_some, mul_smul, eq,
-        smul_add t.sign (t.sign • (u + t.binding • v)), ← mul_smul, sign_sq, one_smul,
-        mul_smul]
+      unfold value coefficient binding
+      rw [weight, Option.getD_some, nat_action, nat_action, nat_action]
+      exact (difference_zero p u v _ _ _ _ small.2).mp diff
     contradiction
   contradiction
 
@@ -102,7 +65,7 @@ private theorem subtract {a b : ShareRow} {p u v : Point}
   abel
 
 /-- Two rows suffice if the binding is unchanged. Distinct challenges
-    alone would ignore changes in the nonce sign and roster weight. -/
+    alone would ignore changes in the roster weight. -/
 theorem same_binding {a b : ShareRow} {p u v : Point}
     (ha : a.accepts p u v) (hb : b.accepts p u v) (same : b.binding = a.binding)
     (ne : b.coefficient ≠ a.coefficient) :

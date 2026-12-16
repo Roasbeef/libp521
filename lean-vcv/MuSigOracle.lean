@@ -20,12 +20,12 @@ open OracleComp OracleSpec
 abbrev nonceSpec := Bytes →ₒ Draw
 abbrev Cache := nonceSpec.QueryCache
 
--- The only queries made by start have width 98. Keep the supplied
+-- The only queries made by start have width 66. Keep the supplied
 -- profile as the interpretation of any unsupported or uncached call.
 def cached (sp : Profile) (c : Cache) : Profile :=
   ⟨sp.id, fun q w =>
     match w, c q with
-    | 98, some x => be 98 x.val
+    | 66, some x => be 66 x.val
     | _, _ => sp.expand q w⟩
 
 def run (sp : Profile) (s : Session) (c : Cache) : ProbComp (Option Secrets × Cache) := do

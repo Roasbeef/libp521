@@ -19,10 +19,10 @@ abbrev FullHash := HashOracle.QueryCache
 def restrictHash (h : FullHash) : HCache :=
   ⟨fun x => h (x.1.val,x.2)⟩
 
-def restrictSign (pk : XOnly) (s : SignCache) : AnswerCache :=
+def restrictSign (pk : PackedPoint) (s : SignCache) : AnswerCache :=
   ⟨fun tag => s (tag.1.val,pk.val,tag.2)⟩
 
-private theorem restrictSign_put (pk : XOnly) (s : SignCache) (t : Label) (a : Option Bytes) :
+private theorem restrictSign_put (pk : PackedPoint) (s : SignCache) (t : Label) (a : Option Bytes) :
     restrictSign pk (s.cacheQuery (t.1.val,pk.val,t.2) a) =
       (restrictSign pk s).cacheQuery t a := by
   apply QueryCache.ext
@@ -41,7 +41,7 @@ private theorem restrictHash_put (h : FullHash) (t : Hash) (c : Scalar) :
   by_cases eq : u = t
   · subst u; simp [restrictHash]
   · have ne : (u.1.val,u.2) ≠ (t.1.val,t.2) :=
-      fun h => eq (Prod.ext (Subtype.ext (congrArg Prod.fst h)) (congrArg (fun z : Bytes × Option XOnly => z.2) h))
+      fun h => eq (Prod.ext (Subtype.ext (congrArg Prod.fst h)) (congrArg (fun z : Bytes × Option PackedPoint => z.2) h))
     simp [restrictHash,eq,ne]
 
 theorem restrictHash_run (h : FullHash) (t : Hash) :
@@ -68,7 +68,7 @@ theorem eager_coins (d : Scalar) {α : Type} (p : ProbComp α) (h : FullHash) :
     erw [bind_map_left]
     exact bind_congr fun x => ih x
 
-theorem eager_hash (d : Scalar) (m : Bytes) (r : Option XOnly) (h : FullHash) :
+theorem eager_hash (d : Scalar) (m : Bytes) (r : Option PackedPoint) (h : FullHash) :
     (simulateQ (eagerOracle d) (typedHash m r)).run h =
       (HashOracle.randomOracle (m,r)).run h := by
   simp [typedHash,eagerOracle,OracleSpec.romImpl]
@@ -82,7 +82,7 @@ theorem eager_sign (d : Scalar) (m : Bytes) (h : FullHash) :
     signCore,simulateQ_bind,StateT.run_bind,simulateQ_romImpl_liftM_run,
     bind_map_left,simulateQ_pure,StateT.run_pure,OracleSpec.romImpl]
   rfl
-private theorem eager_draw_challenge (id : String) (pk : XOnly) (d : Scalar) (tail : Nat)
+private theorem eager_draw_challenge (id : String) (pk : PackedPoint) (d : Scalar) (tail : Nat)
     (t : Hash) (h : FullHash) :
     (simulateQ (eagerOracle d) (rawDraw id pk tail (address id pk t))).run h = (do
       let (c,h') ← (HashOracle.randomOracle (t.1.val,t.2)).run h
@@ -92,7 +92,7 @@ private theorem eager_draw_challenge (id : String) (pk : XOnly) (d : Scalar) (ta
   simp only [simulateQ_bind,StateT.run_bind,eager_hash,eager_coins,bind_map_left,
     simulateQ_pure,StateT.run_pure,liftWithTail,bind_assoc,pure_bind]
 
-private theorem eager_draw_other (id : String) (pk : XOnly) (d : Scalar) (tail : Nat)
+private theorem eager_draw_other (id : String) (pk : PackedPoint) (d : Scalar) (tail : Nat)
     (x : Bytes) (off : routeHashOnly id pk x = none) (h : FullHash) :
     (simulateQ (eagerOracle d) (rawDraw id pk tail x)).run h =
       (fun r => (r,h)) <$> ($ᵗ Raw tail : ProbComp (Raw tail)) := by
@@ -106,16 +106,16 @@ private theorem eager_draw_other (id : String) (pk : XOnly) (d : Scalar) (tail :
   simp only [simulateQ_bind,StateT.run_bind,eager_coins,bind_map_left,simulateQ_map,
     StateT.run_map,Functor.map_map,map_bind,bind_pure_comp]
 
-def adapterView {tail : Nat} (pk : XOnly) (s : State tail) (h : FullHash) : MemoTarget tail :=
+def adapterView {tail : Nat} (pk : PackedPoint) (s : State tail) (h : FullHash) : MemoTarget tail :=
   ⟨⟨s.raw,restrictHash h⟩,restrictSign pk s.signed⟩
 
 def logsOnly {tail : Nat} (s : State tail) : State tail :=
   {s with raw := ∅,signed := ∅}
 
-def observe {tail : Nat} {α : Type} (pk : XOnly) (z : (α × State tail) × FullHash) :
+def observe {tail : Nat} {α : Type} (pk : PackedPoint) (z : (α × State tail) × FullHash) :
     (α × State tail) × MemoTarget tail := ((z.1.1,logsOnly z.1.2),adapterView pk z.1.2 z.2)
 
-private theorem fill_run (id : String) (pk : XOnly) (tail : Nat) (x : Bytes) (s : State tail) :
+private theorem fill_run (id : String) (pk : PackedPoint) (tail : Nat) (x : Bytes) (s : State tail) :
     (fillRaw id pk tail x).run s =
       match s.raw x with
       | some y => pure (y,s)
@@ -123,7 +123,7 @@ private theorem fill_run (id : String) (pk : XOnly) (tail : Nat) (x : Bytes) (s 
         let r ← rawDraw id pk tail x
         return (r,{s with raw := s.raw.cacheQuery x r})) := rfl
 
-private theorem eager_fill (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+private theorem eager_fill (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     (x : Bytes) (s : State tail) (h : FullHash)
     (law : (adapterView pk s h).pubState.law id pk) :
     observe pk <$>
@@ -162,7 +162,7 @@ private theorem eager_fill (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
       simp only [simulateQ_bind,StateT.run_bind,eager_draw_challenge,bind_map_left,bind_assoc,
         pure_bind,simulateQ_pure,StateT.run_pure,map_bind,map_pure]
 
-private theorem eager_complete (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+private theorem eager_complete (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     (t : Hash) (s : State tail) (h : FullHash) :
     (do
       let (c,h') ← (HashOracle.randomOracle (t.1.val,t.2)).run h
@@ -182,14 +182,14 @@ private theorem eager_complete (id : String) (pk : XOnly) (d : Scalar) {tail : N
     cases e : h (t.1.val,t.2) <;>
       simp only [bind_assoc,pure_bind,randomOracle.run_eq,e,QueryCache.cacheQuery_self]
 
-private def eagerMiss (id : String) (pk : XOnly) {tail : Nat} (t : Label)
+private def eagerMiss (id : String) (pk : PackedPoint) {tail : Nat} (t : Label)
     (s : State tail) : OracleComp TypedWorld (Option Bytes × State tail) := do
   let r ← typedSign t.2.val
   let (_,s') ← (fillRaw id pk tail (address id pk (t.2,r.1))).run s
   let sig := pack r
   return (sig,{s' with signed := s'.signed.cacheQuery (t.1.val,pk.val,t.2) sig})
 
-private theorem eager_miss (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+private theorem eager_miss (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     (t : Label) (s : State tail) (h : FullHash)
     (miss : s.signed (t.1.val,pk.val,t.2) = none) :
     observe pk <$>
@@ -209,14 +209,14 @@ private theorem eager_miss (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
   simp only [logsOnly,adapterView,restrictSign_put,bind_pure_comp] at e ⊢
   exact e
 
-private def answer (id : String) (pk : XOnly) {tail : Nat} (ask : WireSign)
+private def answer (id : String) (pk : PackedPoint) {tail : Nat} (ask : WireSign)
     (m : Mask) (s : State tail) : OracleComp TypedWorld (Option Bytes × State tail) :=
   let next := recordSign s ask m.val
   match s.signed (m.val,pk.val,ask.2) with
   | some sig => pure (sig,next)
   | none => eagerMiss id pk (m,ask.2) next
 
-private theorem answer_step (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+private theorem answer_step (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     (ask : WireSign) (m : Mask) (s : State tail) (h : FullHash) :
     observe pk <$> (simulateQ (eagerOracle d) (answer id pk ask m s)).run h =
       (fun z => ((z.1,recordSign (logsOnly s) ask m.val),z.2)) <$>
@@ -229,7 +229,7 @@ private theorem answer_step (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
     rfl
   | none => exact eager_miss id pk d (m,ask.2) (recordSign s ask m.val) h hc
 
-private theorem runSign_eager_eq (id : String) (pk : XOnly) {tail : Nat} (ask : WireSign)
+private theorem runSign_eager_eq (id : String) (pk : PackedPoint) {tail : Nat} (ask : WireSign)
     (s : State tail) :
     (runSignEager id pk tail ask).run s = (do
       let (u,s') ← (fillRaw id pk tail (encodeCell id pk (.inl ask.1))).run s
@@ -244,7 +244,7 @@ private theorem runSign_eager_eq (id : String) (pk : XOnly) {tail : Nat} (ask : 
   simp only [boundedMask]
   cases z.2.signed (rawPrefix z.1 66,pk.val,ask.2) <;> rfl
 
-private theorem eager_step (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+private theorem eager_step (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     (q : (Wire tail).Domain) (s : State tail) (h : FullHash)
     (law : (adapterView pk s h).pubState.law id pk) :
     observe pk <$> (simulateQ (eagerOracle d) ((eagerImpl id pk tail q).run s)).run h =
@@ -290,7 +290,7 @@ private theorem eager_step (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
     simp only [bind_map_left] at out
     exact out
 
-theorem target_preserves (id : String) (pk : XOnly) (d : Scalar) {tail : Nat} :
+theorem target_preserves (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat} :
     QueryImpl.PreservesInv (mixedTarget (tail := tail) id pk d)
       (fun s => s.pubState.law id pk) := by
   intro q s law z hz
@@ -315,7 +315,7 @@ theorem target_preserves (id : String) (pk : XOnly) (d : Scalar) {tail : Nat} :
       rw [eq_of_mem_support_pure _ hz]
       exact (completed_preserve id pk _ _ law w hw).1
 
-theorem memo_eager_run (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+theorem memo_eager_run (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     {α : Type} (p : OracleComp (Wire tail) α) (s : State tail) (h : FullHash)
     (law : (adapterView pk s h).pubState.law id pk) :
     observe pk <$> (simulateQ (eagerOracle d) ((simulateQ (eagerImpl id pk tail) p).run s)).run h =

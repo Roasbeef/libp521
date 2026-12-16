@@ -6,10 +6,12 @@ namespace Perennial
 open github_com.roasbeef.libp521.internal.curve (PublicNonce)
 open github_com.roasbeef.libp521.schnorr.musig2 (Context)
 
+set_option exponentiation.threshold 2048
+
 variable [GooseExts]
 
 def pairWidth (p : PublicNonce) :=
-  p.First'.arr.length = 67 ∧ p.Second'.arr.length = 67
+  p.First'.arr.length = 66 ∧ p.Second'.arr.length = 66
 
 -- The local signer occupies its slot before any peer arrives. Counts
 -- include that signer. A peer stored at count i stays in that slot.
@@ -34,13 +36,13 @@ theorem initial_roster (index total : w64) (own : PublicNonce)
     NonceRoster index (W64 1) total own
       ((List.replicate (sint.nat total) (zero_val PublicNonce)).set (sint.nat index) own) ∧
       finish ≠ func.nil := by
-  have bytes (q : P521.Spec.Triple) (bs : GoArray w8 67) (h : Compressed q bs true) :
-      bs.arr.length = 67 := by
-    unfold Compressed at h
+  have bytes (q : P521.Spec.Triple) (bs : GoArray w8 66) (h : Packed q bs true) :
+      bs.arr.length = 66 := by
+    unfold Packed at h
     split at h
     · simp at h
     have len := congrArg Array.size h.2
-    simpa [P521.Spec.be] using len
+    simpa [P521.Spec.pack,P521.Spec.be] using len
   unfold NonceOutput at out
   dsimp only at out
   split at out
@@ -63,12 +65,55 @@ theorem initial_roster (index total : w64) (own : PublicNonce)
     exfalso
     word
 
+-- This characterizes the duplicate check for every pair, including zero.
+-- No value in an unregistered peer slot can affect the result.
+theorem NonceRoster.fresh_iff {index count total : w64} {own : PublicNonce}
+    {ns : List PublicNonce} (h : NonceRoster index count total own ns)
+    (room : count ≠ total) (pair : PublicNonce) :
+    freshNonce index count own ns pair ↔ pair ≠ own ∧
+      ∀ i : w64, 1 ≤ sint.Z i → sint.Z i < sint.Z count →
+        ns[sint.nat (peerSlot index i)]? ≠ some pair := by
+  have bounds := h.bounds
+  have slot := h.slot
+  have next := peer_bounds index count total bounds.1 (by word)
+  constructor
+  · intro fresh
+    refine ⟨Ne.symm fresh.1,?_⟩
+    intro i lo hi seen
+    apply fresh.2
+    have pos := peer_bounds index i total lo (by omega)
+    have order := peer_distinct index i count lo hi
+    have earlier : sint.nat (peerSlot index i) < sint.nat (peerSlot index count) := by word
+    exact List.mem_of_getElem? ((List.getElem?_take_of_lt earlier).trans seen)
+  rintro ⟨localNe,peers⟩
+  refine ⟨Ne.symm localNe,?_⟩
+  intro seen
+  obtain ⟨j,inside,atJ⟩ := List.getElem_of_mem seen
+  have lt : j < sint.nat (peerSlot index count) := by
+    rw [List.length_take] at inside
+    omega
+  have stored : ns[j]? = some pair := by
+    rw [← List.getElem?_take_of_lt lt,List.getElem?_eq_getElem inside,atJ]
+  by_cases here : j = sint.nat index
+  · rw [here,h.localPair] at stored
+    exact localNe (Option.some.inj stored.symm)
+  let i := if j < sint.nat index then W64 j + W64 1 else W64 j
+  have range : 1 ≤ sint.Z i ∧ sint.Z i < sint.Z count := by
+    unfold i
+    unfold peerSlot at lt
+    split at lt <;> split <;> word
+  apply peers i range.1 range.2
+  have eq : sint.nat (peerSlot index i) = j := by
+    unfold peerSlot i
+    split <;> split <;> word
+  rw [eq,stored]
+
 -- These are exactly the successful store and count update in
 -- wp_register. Rejection leaves both the slice and count unchanged.
 theorem NonceRoster.register {index count total : w64} {own : PublicNonce}
     {ns : List PublicNonce} (h : NonceRoster index count total own ns)
     (room : count ≠ total) (pair : PublicNonce) (width : pairWidth pair)
-    (fresh : pair ∉ ns) :
+    (fresh : freshNonce index count own ns pair) :
     NonceRoster index (count + W64 1) total own
       (ns.set (sint.nat (peerSlot index count)) pair) := by
   have bounds := h.bounds
@@ -101,11 +146,10 @@ theorem NonceRoster.register {index count total : w64} {own : PublicNonce}
   by_cases eq : i = count
   · subst i
     refine ⟨pair,by simp [inside],?_,?_⟩
-    · intro same
-      exact fresh (same.symm ▸ List.mem_of_getElem? h.localPair)
+    · exact ((h.fresh_iff room pair).mp fresh).1
     intro j hj hj'
     rw [List.getElem?_set_ne (earlier j hj hj')]
-    exact fun seen => fresh (List.mem_of_getElem? seen)
+    exact ((h.fresh_iff room pair).mp fresh).2 j hj hj'
   have before : sint.Z i < sint.Z count := by word
   obtain ⟨p,atSlot,different,distinct⟩ := h.accepted i lo before
   rw [List.getElem?_set_ne (earlier i lo before)]
@@ -148,18 +192,18 @@ theorem NonceRoster.full {index total : w64} {own : PublicNonce} {ns : List Publ
 -- wp_register constructs the pair directly from the two wire halves.
 theorem NonceRoster.register_wire {index count total : w64} {own : PublicNonce}
     {ns : List PublicNonce} (h : NonceRoster index count total own ns)
-    (room : count ≠ total) (a b : w8) (xs ys : List w8)
+    (room : count ≠ total) (xs ys : List w8)
     (hx : xs.length = 66) (hy : ys.length = 66) :
-    let pair := PublicNonce.mk (array.mk 67 (a :: xs)) (array.mk 67 (b :: ys))
-    pair ∉ ns → NonceRoster index (count + W64 1) total own
+    let pair := PublicNonce.mk (array.mk 66 xs) (array.mk 66 ys)
+    freshNonce index count own ns pair → NonceRoster index (count + W64 1) total own
       (ns.set (sint.Z (peerSlot index count)).toNat pair) := by
   intro pair fresh
   exact h.register room pair ⟨by simp [pair,hx],by simp [pair,hy]⟩ fresh
 
 -- The matched signer and the allocated slice length come from
 -- newRound and ownSlice_len. No extra index assumption is needed.
-theorem roster_from_session (c : Context) (ks : List (GoArray w8 67))
-    (pk : GoArray w8 67) (matched : matchedSigner c ks pk)
+theorem roster_from_session (c : Context) (ks : List (GoArray w8 66))
+    (pk : GoArray w8 66) (matched : matchedSigner c ks pk)
     (k1 k2 : Nat) (finish : GoFunc) (own : PublicNonce)
     (out : NonceOutput k1 k2 own finish true) (ns : GoSlice)
     (len : ks.length = sint.nat ns.len) :
@@ -177,7 +221,7 @@ theorem NonceRoster.sign_inputs {index count total : w64} {own : PublicNonce}
     {ns : List PublicNonce} (h : NonceRoster index count total own ns)
     (shares : List (GoArray w8 66)) (size : shares.length = ns.length) :
     (0 ≤ sint.Z index ∧ sint.Z index < shares.length) ∧
-    (∀ p ∈ ns, p.First'.arr.length = 67 ∧ p.Second'.arr.length = 67) ∧
+    (∀ p ∈ ns, p.First'.arr.length = 66 ∧ p.Second'.arr.length = 66) ∧
     ns[sint.nat index]? = some own := by
   have len := h.len
   have slot := h.slot

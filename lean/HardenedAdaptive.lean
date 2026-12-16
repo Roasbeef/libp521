@@ -34,7 +34,7 @@ def adaptiveBaseline (s : Profile) (a : (Bytes × Bytes) → PickProbe)
 
 def adaptiveHard (s : Profile) (a : (Bytes × Bytes) → PickProbe)
     (d : Nat) (cc : Bytes) (z q : Nat) (c : Block 64) (tail : Bytes) : Bool :=
-  let (r,pre) := choose s (a (compressed d,cc))
+  let (r,pre) := choose s (a (packedParent d,cc))
   if query s "hd/hardened" [cc,be 66 d,be 4 r.index] ∈ pre then
     (run s (r.after (privateChild s (d,cc) r.index))).1
   else hardGame s (fun _ => r.after) d cc r.index z q c tail
@@ -53,21 +53,21 @@ set_option exponentiation.threshold 2048
 
 theorem adaptive_extract (s : Profile) (a : (Bytes × Bytes) → PickProbe)
     (d : Nat) (cc : Bytes) (z q : Nat) (c : Block 64) (tail : Bytes)
-    (hd : d < n) (nz : 0 < d) (hz : z < n) (hq : q < 256^98/n) :
-    let baseline := adaptiveBaseline s a (compressed d,cc) z c
+    (hd : d < n) (nz : 0 < d) (hz : z < n) (hq : q < 256^66/n) :
+    let baseline := adaptiveBaseline s a (packedParent d,cc) z c
     adaptiveHard s a d cc z q c tail ≠ baseline.1 →
-      (extractLog (compressed d) baseline.2).isSome := by
-  rcases h : choose s (a (compressed d,cc)) with ⟨r,pre⟩
+      (extractLog (packedParent d) baseline.2).isSome := by
+  rcases h : choose s (a (packedParent d,cc)) with ⟨r,pre⟩
   simp only [adaptiveHard,adaptiveBaseline,h]
   let target := query s "hd/hardened" [cc,be 66 d,be 4 r.index]
   change (if target ∈ pre then (run s (r.after (privateChild s (d,cc) r.index))).1
     else hardGame s (fun _ => r.after) d cc r.index z q c tail) ≠
     (run s (r.after (expose z c.val))).1 →
-    (extractLog (compressed d) (pre ++ (run s (r.after (expose z c.val))).2)).isSome
+    (extractLog (packedParent d) (pre ++ (run s (r.after (expose z c.val))).2)).isSome
   intro diff
   by_cases hc : target ∈ pre
   · refine extractLog_complete _ _ target (List.mem_append_left _ hc) ?_
-    change IsLog (compressed d)
+    change IsLog (packedParent d)
       (queryScalar (query s "hd/hardened" [cc,be 66 d,be 4 r.index]))
     rw [hardened_queryScalar s d cc r.index hd]
     exact ⟨nz,hd,rfl⟩

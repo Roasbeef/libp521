@@ -54,7 +54,7 @@ translate() {
 }
 translate goose Code
 translate proofgen GeneratedProof
-for name in Field Shake Spec PointModel BucketModel SignTrace HDTrace PublicTrace RowModel WeightModel ShareModel RoundModel FinishModel Drafts BatchDraws BatchOutcome RoundInputs StartModel SessionModel; do
+for name in Field Shake Spec ScalarBytes PackedBytes PointModel BucketModel SignTrace HDTrace PublicTrace RowModel WeightModel ShareModel RoundModel FinishModel Drafts BatchDraws BatchOutcome RoundInputs StartModel SessionModel; do
     lean -DwarningAsError=true --root="$root/lean" -o "$out/$name.olean" "$root/lean/$name.lean"
 done
 compile() {
@@ -73,12 +73,13 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         PointOps Element PointAdd ScalarOps PointChoose Lookup BuildRows PointMul \
         Montgomery ScalarMul Encode Decode DecodeValue Wide DecodeLoop ParseScalar PointEqual Lift \
         SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes \
-        KeyInit KeyMethods NodeKind PrivateNode Frame Expand BindMessage Partial EvenKey Signature \
-        XOnly HashScalar Split ParsePoint Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master \
+        KeyInit KeyMethods NodeKind PrivateNode Frame Expand BindMessage Partial Signature \
+        HashScalar Split ParsePoint PackedPoint EvenKey XOnly Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master \
         CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume NonceGuard Start CheckPartial SigningRound \
-        Combine NonceGen SignFromStart ContextKeys PartialIO NewPrivateKey Sign SignPublic SignWire SchnorrResult Prepare RowWire \
+        Combine NonceGen SignFromStart ContextKeys PartialIO NewPrivateKey Sign PreVerify PreSign Adapt AdaptVerified Extract SignPublic SignWire SchnorrResult Prepare RowWire \
         ChildIndex Derive HDWire MasterWire PublicWire ChildCalls CombineSig MultiScalar Scan WeightedRows PublicBatch WeightWire Group NewSession SearchCode Search Register NewContext Roster ShareRoster SignRoster CollectRoster \
-        ContextRoster OpenRound PendingRegister PendingSign PendingNonce ShareWire RoundWire CheckedRound CachedSignature FinishWire Collection BatchOrder BatchReturn OriginalRound Admission StartWire SessionWire SessionCalls AbortedRound Audit; do
+        ContextRoster OpenRound PendingRegister PendingSign PendingNonce ShareWire RoundWire CheckedRound CachedSignature FinishWire Collection BatchOrder BatchReturn OriginalRound Admission StartWire SessionWire SessionCalls AbortedRound \
+        PreSignatureBytes PrePublic AdaptPublic AdaptCheckedPublic Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

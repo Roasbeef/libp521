@@ -15,7 +15,7 @@ set_option maxRecDepth 7000
 abbrev StatePair (tail : Nat) := State tail × Tables Bytes (Raw tail)
 
 def InNonceDomain (id : String) (a : Bytes) : Prop :=
-  ∃ xs, a = Security.query id 98 "schnorr/nonce" xs
+  ∃ xs, a = Security.query id 66 "schnorr/nonce" xs
 
 def Covered {tail : Nat} (id : String) (d : Scalar) (s : StatePair tail) : Prop :=
   (s.2.overlap = true ↔ s.2.intersection) ∧
@@ -28,32 +28,32 @@ private theorem addr_domain (id : String) (d : Scalar) (ask : WireSign) (mask : 
     InNonceDomain id (nonceAddr id d ask mask) :=
   ⟨(request d ask).fields (maskProfile id mask), rfl⟩
 
-theorem cell_disjoint (id : String) (key : XOnly) (c : Cell) :
+theorem cell_disjoint (id : String) (key : PackedPoint) (c : Cell) :
     ¬ InNonceDomain id (encodeCell id key c) := by
   rintro ⟨ls, h⟩
   rcases c with a | ⟨m,r⟩
   · have neq := (domain_inj (by decide : (text "schnorr/aux").size < 2^64)
       (by decide : (text "schnorr/nonce").size < 2^64)
-      (by decide : 66 < 2^64) (by decide : 98 < 2^64) h).1
+      (by decide : 66 < 2^64) (by decide : 66 < 2^64) h).1
     contradiction
   · cases r with
     | none =>
       have neq := (domain_inj (by decide : (text "schnorr/ideal-zero").size < 2^64)
         (by decide : (text "schnorr/nonce").size < 2^64)
-        (by decide : 98 < 2^64) (by decide : 98 < 2^64) h).1
+        (by decide : 66 < 2^64) (by decide : 66 < 2^64) h).1
       contradiction
     | some b =>
       have neq := (domain_inj (by decide : (text "schnorr/challenge").size < 2^64)
         (by decide : (text "schnorr/nonce").size < 2^64)
-        (by decide : 98 < 2^64) (by decide : 98 < 2^64) h).1
+        (by decide : 66 < 2^64) (by decide : 66 < 2^64) h).1
       contradiction
 
-def compiled {tail : Nat} {α : Type} (id : String) (pk : XOnly)
+def compiled {tail : Nat} {α : Type} (id : String) (pk : PackedPoint)
     (p : OracleComp (Frontend tail) α) (c : Tables Bytes (Raw tail)) :
     ProbComp (α × Tables Bytes (Raw tail)) :=
   (simulateQ (rawHandler false) (simulateQ (compilePrefix id pk tail) p)).run c
 
-def trackedImpl (id : String) (pk : XOnly) (tail : Nat) (d : Scalar) :
+def trackedImpl (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar) :
     QueryImpl (Wire tail) (StateT (StatePair tail) ProbComp) where
   toFun q := fun s => do
     let ((ans,st),cells) ← compiled id pk ((handleLogged id tail d pk q).run s.1) s.2
@@ -72,7 +72,7 @@ private theorem recordPub {tail : Nat} {id : String} {d : Scalar}
     exact .tail _ (h.2.2 q hq dom)
 
 private theorem recordCell {tail : Nat} {id : String} {d : Scalar}
-    (st : State tail) (c : Tables Bytes (Raw tail)) (pk : XOnly) (k : Cell) (r : Raw tail)
+    (st : State tail) (c : Tables Bytes (Raw tail)) (pk : PackedPoint) (k : Cell) (r : Raw tail)
     (h : Covered id d (st,c)) :
     Covered id d (st, c.record (false,encodeCell id pk k) r) := by
   refine ⟨c.record_tracked _ _ h.1, h.2.1, ?_⟩
@@ -95,12 +95,12 @@ private theorem recordPriv {tail : Nat} {id : String} {d : Scalar}
     obtain ⟨a,m,w,mh,addr⟩ := h.2.1 q hq
     exact ⟨a,m,w,by simp [recordSign,mh],addr⟩
 
-private theorem compiled_pure {tail : Nat} {α : Type} (id : String) (pk : XOnly)
+private theorem compiled_pure {tail : Nat} {α : Type} (id : String) (pk : PackedPoint)
     (x : α) (c : Tables Bytes (Raw tail)) :
     compiled id pk (pure x : OracleComp (Frontend tail) α) c = pure (x,c) := by
   simp [compiled]
 
-private theorem compiled_bind {tail : Nat} {α β : Type} (id : String) (pk : XOnly)
+private theorem compiled_bind {tail : Nat} {α β : Type} (id : String) (pk : PackedPoint)
     (x : OracleComp (Frontend tail) α) (f : α → OracleComp (Frontend tail) β)
     (c : Tables Bytes (Raw tail)) :
     compiled id pk (x >>= f) c =
@@ -119,30 +119,30 @@ private theorem rawStep_record {tail : Nat} (a : Bool × Bytes) (c : Tables Byte
   subst z
   rfl
 
-private theorem compiled_private {tail : Nat} (id : String) (pk : XOnly)
+private theorem compiled_private {tail : Nat} (id : String) (pk : PackedPoint)
     (a : Bytes) (c : Tables Bytes (Raw tail)) :
     compiled id pk (askPrivate (tail := tail) a) c = rawStep (true,a) c := by
   simp [compiled, askPrivate, compilePrefix, rawHandler, rawStep]
 
-private theorem compiled_public {tail : Nat} (id : String) (pk : XOnly)
+private theorem compiled_public {tail : Nat} (id : String) (pk : PackedPoint)
     (a : Bytes) (c : Tables Bytes (Raw tail)) :
     compiled id pk (HasQuery.query (spec := Frontend tail) (.inl (.inr (.inr a)))) c =
       rawStep (false,a) c := by
   simp [compiled, compilePrefix, rawHandler, rawStep]
 
-private theorem compiled_cell {tail : Nat} (id : String) (pk : XOnly)
+private theorem compiled_cell {tail : Nat} (id : String) (pk : PackedPoint)
     (k : Cell) (c : Tables Bytes (Raw tail)) :
     compiled id pk (askCell (tail := tail) k) c =
       (fun z => (z.1.1,z.2)) <$> rawStep (false,encodeCell id pk k) c := by
   simp [compiled, askCell, compilePrefix, rawHandler, rawStep, StateT.run_map]
 
-private theorem compiled_coin {tail : Nat} (id : String) (pk : XOnly)
+private theorem compiled_coin {tail : Nat} (id : String) (pk : PackedPoint)
     (i : Nat) (c : Tables Bytes (Raw tail)) :
     compiled id pk (HasQuery.query (spec := Frontend tail) (.inl (.inl i))) c =
       (fun z => (z,c)) <$> HasQuery.query (spec := unifSpec) i := by
   simp [compiled, compilePrefix, rawHandler, coins, bind_pure_comp]
 
-theorem tracked_preserves {tail : Nat} (id : String) (d : Scalar) (pk : XOnly) :
+theorem tracked_preserves {tail : Nat} (id : String) (d : Scalar) (pk : PackedPoint) :
     QueryImpl.PreservesInv (trackedImpl id pk tail d) (Covered id d) := by
   rintro ((i | ⟨raw,w⟩) | ask) ⟨s,c⟩ h z hz
   · have step :
@@ -187,7 +187,7 @@ theorem tracked_preserves {tail : Nat} (id : String) (d : Scalar) (pk : XOnly) :
     exact recordCell _ _ _ _ _ (recordPriv _ _ _ _ (by simp [maskDraw,be]) _
       (recordCell _ _ _ _ _ h))
 
-theorem tracked_run {tail : Nat} {α : Type} (id : String) (d : Scalar) (pk : XOnly)
+theorem tracked_run {tail : Nat} {α : Type} (id : String) (d : Scalar) (pk : PackedPoint)
     (p : OracleComp (Wire tail) α) (s : StatePair tail) :
     compiled id pk ((simulateQ (handleLogged id tail d pk) p).run s.1) s.2 =
       (fun z : α × StatePair tail => ((z.1,z.2.1),z.2.2)) <$>
@@ -217,19 +217,19 @@ theorem covered_empty {tail : Nat} (id : String) (d : Scalar) :
 
 theorem covered_witness {tail : Nat} (id : String) (d : Scalar) (hd : d ≠ 0)
     (s : StatePair tail) (h : Covered id d s) (bad : Overlap s.2) :
-    (maskWitness id (normal (d • generator)) s.1.auxLog s.1.rawLog).isSome = true := by
+    (maskWitness id (d • generator) s.1.auxLog s.1.rawLog).isSome = true := by
   obtain ⟨a,hp,hq⟩ := h.1.mp bad
   obtain ⟨ask,mask,width,logged,rfl⟩ := h.2.1 a hp
   exact maskWitness_complete id d hd _ _ ask.1 mask ask.2.val width logged
     (h.2.2 _ hq (addr_domain id d ask mask))
 
 theorem compiled_overlap_witness {tail : Nat} {α : Type}
-    (id : String) (d : Scalar) (hd : d ≠ 0) (pk : XOnly)
+    (id : String) (d : Scalar) (hd : d ≠ 0) (pk : PackedPoint)
     (p : OracleComp (Wire tail) α) (z : (α × State tail) × Tables Bytes (Raw tail))
     (hz : z ∈ support (compiled id pk
       ((simulateQ (handleLogged id tail d pk) p).run (State.empty tail)) Tables.empty))
     (hit : Overlap z.2) :
-    (maskWitness id (normal (d • generator)) z.1.2.auxLog z.1.2.rawLog).isSome = true := by
+    (maskWitness id (d • generator) z.1.2.auxLog z.1.2.rawLog).isSome = true := by
   rw [tracked_run id d pk p (State.empty tail, Tables.empty), support_map] at hz
   obtain ⟨r,hr,rfl⟩ := hz
   have inv := OracleComp.simulateQ_run_preservesInv
@@ -239,7 +239,7 @@ theorem compiled_overlap_witness {tail : Nat} {α : Type}
 
 -- The verifier either rejects without reading the oracle or queries
 -- one public challenge cell. Neither case adds a nonce-domain probe.
-private theorem verify_covered {tail : Nat} (id : String) (d : Scalar) (pk : XOnly)
+private theorem verify_covered {tail : Nat} (id : String) (d : Scalar) (pk : PackedPoint)
     (m : Msg) (sig : Bytes) (s : State tail) (c : Tables Bytes (Raw tail))
     (inv : Covered id d (s,c)) (z : Bool × Tables Bytes (Raw tail))
     (hz : z ∈ support (compiled id pk (verifyBody pk m sig) c)) :
@@ -257,12 +257,12 @@ private theorem verify_covered {tail : Nat} (id : String) (d : Scalar) (pk : XOn
     subst z
     exact inv
 
-theorem byte_overlap_witness (id : String) (d : Scalar) (hd : d ≠ 0) (pk : XOnly)
+theorem byte_overlap_witness (id : String) (d : Scalar) (hd : d ≠ 0) (pk : PackedPoint)
     (tail : Nat) (a : WireAdversary tail)
     (z : (Bool × DynamicLog) × Tables Bytes (Raw tail))
     (hz : z ∈ support ((simulateQ (rawHandler false) (byteGame id pk tail d a)).run Tables.empty))
     (hit : Overlap z.2) :
-    (maskWitness id (normal (d • generator)) z.1.2.masks z.1.2.probes).isSome = true := by
+    (maskWitness id (d • generator) z.1.2.masks z.1.2.probes).isSome = true := by
   change z ∈ support (compiled id pk (frontendGame id pk tail d a) Tables.empty) at hz
   simp only [frontendGame, compiled_bind, compiled_pure, mem_support_bind_iff,
     support_pure, Set.mem_singleton_iff] at hz
@@ -278,12 +278,12 @@ theorem byte_overlap_witness (id : String) (d : Scalar) (hd : d ≠ 0) (pk : XOn
 
 -- Charge the union as a single event, even when the forged signature
 -- verifies and the adversary also queried a private nonce address.
-theorem byte_forgery_or_witness (id : String) (d : Scalar) (hd : d ≠ 0) (pk : XOnly)
+theorem byte_forgery_or_witness (id : String) (d : Scalar) (hd : d ≠ 0) (pk : PackedPoint)
     (tail : Nat) (a : WireAdversary tail) :
     Pr{let z ← (simulateQ rawBare (byteGame id pk tail d a)).run ∅}[z.1.1 = true] ≤
       Pr{let z ← (simulateQ (rawHandler false) (byteGame id pk tail d a)).run Tables.empty}[
         z.1.1 = true ∨
-        (maskWitness id (normal (d • generator)) z.1.2.masks z.1.2.probes).isSome = true] := by
+        (maskWitness id (d • generator) z.1.2.masks z.1.2.probes).isSome = true] := by
   let program := byteGame id pk tail d a
   have h := (raw_shared_run program Tables.empty).prEvent_eq (fun z => z.1.1 = true)
   simp only [Tables.empty, Tables.shared, QueryCache.empty_apply, Option.or_none, prEvent_norm,

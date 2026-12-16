@@ -17,8 +17,7 @@ variable [GooseExts]
 -- session result. Both scalars are hash outputs reduced modulo n.
 theorem round_canonical {sp : Spec.Profile} {g : SigningGroup} {m : List w8}
     {sums : Option (Triple × Triple)} {t : round} (h : RoundResult sp g m sums t true) :
-    CanonicalScalar t.b' ∧ CanonicalScalar t.e' ∧ (t.odd' = 0 ∨ t.odd' = 1) ∧
-    t.r'.arr.length = 66 := by
+    CanonicalScalar t.b' ∧ CanonicalScalar t.e' ∧ t.r'.arr.length = 66 := by
   cases sums with
   | none => exact False.elim (Bool.noConfusion h.1)
   | some pair =>
@@ -29,16 +28,14 @@ theorem round_canonical {sp : Spec.Profile} {g : SigningGroup} {m : List w8}
     obtain ⟨aa,cc,_,_,h⟩ := h
     split at h
     · simp at h
-    obtain ⟨_,bl,bv,rx,odd,el,ev⟩ := h
-    refine ⟨⟨bl,?_⟩,⟨el,?_⟩,?_,?_⟩
+    obtain ⟨_,bl,bv,rx,el,ev⟩ := h
+    refine ⟨⟨bl,?_⟩,⟨el,?_⟩,?_⟩
     · rw [bv]
       exact Nat.mod_lt _ (by decide)
     · rw [ev]
       exact Nat.mod_lt _ (by decide)
-    · have bit : t.odd'.toNat = 0 ∨ t.odd'.toNat = 1 := by omega
-      exact bit.imp (fun e => BitVec.eq_of_toNat_eq e) (fun e => BitVec.eq_of_toNat_eq e)
     · have size := congrArg Array.size rx
-      simpa [transcriptBytes,be] using size
+      simpa [transcriptBytes,pack,be] using size
 
 abbrev ShareBytes := GoArray w8 66
 
@@ -47,16 +44,16 @@ def shareValue (x : ShareBytes) := wideValue x.arr
 def sharesTotal (xs : List ShareBytes) : Nat :=
   xs.foldl (fun acc x => (acc + shareValue x) % n) 0
 
-def checkedShare (keys : List (GoArray w8 67)) (ws : List scalar)
+def checkedShare (keys : List (GoArray w8 66)) (ws : List scalar)
     (ns : List PublicNonce) (t : round) (j : Nat) (x : ShareBytes) : Prop :=
   shareValue x < n ∧
-    partialEquation (readPoint (keys[j]?.getD (zero_val (GoArray w8 67))))
+    partialEquation (readPoint (keys[j]?.getD (zero_val (GoArray w8 66))))
       (readPoint (ns[j]?.getD (zero_val PublicNonce)).First')
       (readPoint (ns[j]?.getD (zero_val PublicNonce)).Second')
       (shareValue x) (decodeWords t.b') (decodeWords t.e')
-      (decodeWords (ws[j]?.getD (zero_val scalar))) t.odd' = true
+      (decodeWords (ws[j]?.getD (zero_val scalar))) = true
 
-def CheckedPrefix (keys : List (GoArray w8 67)) (ws : List scalar)
+def CheckedPrefix (keys : List (GoArray w8 66)) (ws : List scalar)
     (ns : List PublicNonce) (t : round) (shares : List ShareBytes) (count : Nat) :=
   ∀ j, j < count → ∀ x, shares[j]? = some x → checkedShare keys ws ns t j x
 
@@ -64,13 +61,13 @@ def CheckedPrefix (keys : List (GoArray w8 67)) (ws : List scalar)
 -- verifier on the serialized signature before Go returns it.
 open Classical in
 def CombineResult (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
-    (keys : List (GoArray w8 67)) (ws : List scalar) (ns : List PublicNonce)
+    (keys : List (GoArray w8 66)) (ws : List scalar) (ns : List PublicNonce)
     (shares : List ShareBytes) (out : GoArray w8 132) (ok : Bool) : Prop :=
   ∃ t valid, RoundResult sp g m (if ns.length = keys.length then sumNonces ns else none) t valid ∧
     let fail := ok = false ∧ out = zero_val (GoArray w8 132)
     if valid = true ∧ shares.length = keys.length ∧ CheckedPrefix keys ws ns t shares shares.length
     then ∃ sig : GoArray w8 132, transcriptBytes sig.arr =
-      transcriptBytes t.r'.arr ++ be 66 (sharesTotal shares) ∧
+      transcriptBytes t.r'.arr ++ be 66 (response (sharesTotal shares) (decodeWords t.e') (decodeWords g.tweak')) ∧
       if verifyTriple sp g.pk'.arr m sig.arr then ok = true ∧ out = sig else fail
     else fail
 
@@ -79,43 +76,40 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
 variable [go.IsStrictlyComparable field.ty field]
 
--- Split the three fixed-size arrays at their SEC prefixes so the
--- partial checker can use the same parser as the session loop.
+-- The partial checker reads the same packed points as the session loop.
 theorem wp_check_entry (g : SigningGroup) (i : w64) (z : scalar) (t : round)
-    (key : GoArray w8 67) (nonce : PublicNonce) (w : scalar)
-    (kl : key.arr.length = 67) (nw : nonce.First'.arr.length = 67 ∧ nonce.Second'.arr.length = 67)
-    (keys : List (GoArray w8 67)) (ws : List scalar) (dq : DFrac)
+    (key : GoArray w8 66) (nonce : PublicNonce) (w : scalar)
+    (kl : key.arr.length = 66) (nw : nonce.First'.arr.length = 66 ∧ nonce.Second'.arr.length = 66)
+    (keys : List (GoArray w8 66)) (ws : List scalar) (dq : DFrac)
     (lo : 0 ≤ sint.Z i) (keySlot : keys[(sint.Z i).toNat]? = some key)
     (weightSlot : ws[(sint.Z i).toNat]? = some w)
     (hz : CanonicalScalar z) (hw : CanonicalScalar w)
     (hb : CanonicalScalar t.b') (he : CanonicalScalar t.e')
-    (bit : t.odd' = 0 ∨ t.odd' = 1) (convert66 : SliceArraySpec (GF := GF) 66) :
+    (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ curveReady (GF := GF) ∗ g.keys' ↦*{dq} keys ∗ g.weights' ↦*{dq} ws }}
       (App (App (App (App (Val (g @!! SigningGroup.ty @!! go!"checkPartial")) (Val #i))
         (Val #nonce)) (Val #z)) (Val #t))
     {{ RET #(partialEquation (readPoint key) (readPoint nonce.First') (readPoint nonce.Second')
-        (decodeWords z) (decodeWords t.b') (decodeWords t.e') (decodeWords w) t.odd');
+        (decodeWords z) (decodeWords t.b') (decodeWords t.e') (decodeWords w));
       g.keys' ↦*{dq} keys ∗ g.weights' ↦*{dq} ws }} := by
-  obtain ⟨_ | ⟨kt,kx⟩⟩ := key
-  · contradiction
-  obtain ⟨⟨_ | ⟨atg,ax⟩⟩,⟨_ | ⟨ct,cx⟩⟩⟩ := nonce
-  all_goals simp at nw
-  exact wp_checkPartial g i z t kt atg ct kx ax cx (by simpa using kl) nw.1 nw.2 keys ws dq w
-    lo keySlot weightSlot hz hw hb he bit convert66
+  obtain ⟨kx⟩ := key
+  obtain ⟨⟨ax⟩,⟨cx⟩⟩ := nonce
+  exact wp_checkPartial g i z t kx ax cx kl nw.1 nw.2 keys ws dq w
+    lo keySlot weightSlot hz hw hb he convert66
 
 -- The session can retain a read share of the roster while owning
 -- all submitted responses and nonce pairs.
 theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
-    (keys : List (GoArray w8 67)) (ws : List scalar) (ns : List PublicNonce)
+    (keys : List (GoArray w8 66)) (ws : List scalar) (ns : List PublicNonce)
     (shares : List ShareBytes) (dq : DFrac)
-    (width : ∀ pair ∈ ns, pair.First'.arr.length = 67 ∧ pair.Second'.arr.length = 67)
-    (kw : ∀ k ∈ keys, k.arr.length = 67) (sw : ∀ x ∈ shares, x.arr.length = 66)
+    (width : ∀ pair ∈ ns, pair.First'.arr.length = 66 ∧ pair.Second'.arr.length = 66)
+    (kw : ∀ k ∈ keys, k.arr.length = 66) (sw : ∀ x ∈ shares, x.arr.length = 66)
     (weights : ∀ w ∈ ws, CanonicalScalar w) (count : ws.length = keys.length)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 98))
-    (convert66 : SliceArraySpec (GF := GF) 66) (convert98 : SliceArraySpec (GF := GF) 98)
+    (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
-    (rosterDQ : DFrac := dq) :
+    (tweakOk : CanonicalScalar g.tweak') (rosterDQ : DFrac := dq) :
     {{ curveReady (GF := GF) ∗ g.keys' ↦*{rosterDQ} keys ∗ g.weights' ↦*{rosterDQ} ws ∗
       pairs ↦*{dq} ns ∗ buf ↦*{dq} shares ∗ g.message' ↦* m }}
       (App (App (Val (g @!! SigningGroup.ty @!! go!"Combine")) (Val #pairs)) (Val #buf))
@@ -131,7 +125,7 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
   wp_auto
   wp_method_call
   wp_auto
-  wp_apply wp_session g pairs ns m dq width sp hid primitive convert66 convert98
+  wp_apply wp_session g pairs ns m dq width sp hid primitive convert66
     $$ [$nonceData $msg] as %t %valid ⟨nonceData,msg,%session⟩
   ihave %ks := ownSlice_len _ _ _ $$ roster
   ihave %ps := ownSlice_len _ _ _ $$ nonceData
@@ -151,7 +145,7 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
     intro h
     rw [ite_eq_right h] at session
     exact Bool.noConfusion session.1
-  obtain ⟨hb,he,bit,rl⟩ := round_canonical session
+  obtain ⟨hb,he,rl⟩ := round_canonical session
   wp_auto
   ihave %gn := typedPointsto_not_null _ _ _ $$ g
   iStructNamed g
@@ -163,7 +157,7 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
     refine ⟨t,true,session,?_⟩
     simp [mt eqs.mpr Hif]
   have slen := eqs.mp Hif
-  ihave group : (g_ptr ↦ g : IProp GF) $$ [suite keys weights list pk message]
+  ihave group : (g_ptr ↦ g : IProp GF) $$ [suite keys weights list pk message tweak]
   · iapply typedPointsto_combine _ _ _ gn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
@@ -229,11 +223,11 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
     have hz : CanonicalScalar z := ⟨zl,by rw [zv]; exact small⟩
     wp_apply wp_check_entry g j z t key nonce w (kw key (List.getElem_mem klt))
       (width nonce (List.getElem_mem ilt)) keys ws rosterDQ bounds.1 slotK slotW hz
-      (weights w (List.getElem_mem wlt)) hb he bit convert66
+      (weights w (List.getElem_mem wlt)) hb he convert66
       $$ [$ready $roster $coeffs] as ⟨roster,coeffs⟩
     cases accepted : partialEquation (readPoint key) (readPoint nonce.First')
         (readPoint nonce.Second') (decodeWords z) (decodeWords t.b')
-        (decodeWords t.e') (decodeWords w) t.odd'
+        (decodeWords t.e') (decodeWords w)
     · wp_auto
       wp_for_post
       iapply HΦ
@@ -288,17 +282,39 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
   have done : sint.nat j = shares.length := by word
   rw [done,List.take_length] at total
   rw [done] at checked
-  wp_apply wp_signature t.r'.arr acc.arr rl canonical.1 as %sig %hsig
   iStructNamed group
+  iStructNamed t
+  wp_method_call
+  wp_auto
+  wp_apply wp_scalar_mul t.e'.arr g.tweak'.arr he.1 tweakOk.1 he.2 tweakOk.2 as %v %hv
+  have av : Limbs.valOf acc.arr < n := canonical.2
+  have vl : Limbs.valOf v.arr < n := by
+    change decodeWords v < n
+    rw [hv.2]
+    exact Nat.mod_lt _ (by decide)
+  wp_method_call
+  wp_auto
+  wp_apply wp_scalar_add acc.arr v.arr canonical.1 hv.1 (by omega) as %hz
+  wp_apply wp_signature t.r'.arr (Limbs.scalarAdd acc.arr v.arr) rl hz.1 as %sig %hsig
   ihave %siglen := array_len _ _ _ _ $$ sig
   ihave %pklen := array_len _ _ _ _ $$ pk
   change (66 : Int) = ↑g.pk'.arr.length at pklen
   wp_method_call
   wp_auto
   wp_apply wp_verify g.suite' sp g.pk'.arr sig.arr (by omega) (by omega)
-    g.message' m hid primitive convert98 convert66 $$ [$ready $msg] as msg
-  have wire : transcriptBytes sig.arr = transcriptBytes t.r'.arr ++ be 66 (sharesTotal shares) := by
+    g.message' m hid primitive convert66 $$ [$ready $msg] as msg
+  have wire : transcriptBytes sig.arr = transcriptBytes t.r'.arr ++ be 66
+      (response (sharesTotal shares) (decodeWords t.e') (decodeWords g.tweak')) := by
     rw [← total]
+    have value : decodeWords (array.mk 9 (Limbs.scalarAdd acc.arr v.arr)) =
+        response (decodeWords acc) (decodeWords t.e') (decodeWords g.tweak') := by
+      change Limbs.valOf (Limbs.scalarAdd acc.arr v.arr) = _
+      rw [hz.2]
+      change (decodeWords acc + decodeWords v) % n = _
+      unfold response
+      rw [hv.2,Nat.add_mod_mod]
+      rfl
+    rw [value] at hsig
     exact hsig
   cases verified : verifyTriple sp g.pk'.arr m sig.arr <;> wp_auto
   all_goals

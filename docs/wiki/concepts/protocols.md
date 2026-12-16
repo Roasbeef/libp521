@@ -1,5 +1,7 @@
 # BIP-style proposals for P-521
 
+> Start with the [packed profile](../specs/packed.md) for the current Go defaults. The individual drafts below describe version 1.
+
 These local drafts follow the [BIP process guide](https://bips.dev/3/)
 for their technical sections. None has an assigned BIP number or
 proposes a consensus activation. Each records the rationale for its
@@ -7,7 +9,9 @@ choices and questions for review.
 
 The [expansion draft](../specs/expansion.md) defines a common interface
 and the first profile. A 512-bit digest can't cover the full range of
-P-521 scalars. We request 98 bytes and reduce modulo n. The choice
+P-521 scalars. The original profile reduced 98 bytes modulo $n$.
+[Draft 4](../specs/packed.md#why-66-bytes) takes advantage of how
+close $n$ is to $2^{521}$ and reduces all 528 bits of a 66-byte draw. The choice
 between SHAKE256, HKDF-SHA512 and other primitives remains open.
 
 1. [X-only Schnorr](../specs/schnorr.md) defines the verifier shared by both signing schemes.

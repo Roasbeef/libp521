@@ -37,7 +37,7 @@ private theorem read_fixed (sp : Profile) (pk m rx : Bytes) :
 
 private theorem prepare_challenge {sp : Profile} {g : Roster} {m : Bytes}
     {pairs : List Bytes} {r : Round} (made : prepare sp g m pairs = some r) :
-    r.challenge = (challenge sp g.pk m (be 66 r.nonce.x)).val := by
+    r.challenge = (challenge sp g.pk m (pack r.nonce)).val := by
   unfold prepare at made
   obtain ⟨_,_,made⟩ := Option.bind_eq_some_iff.mp made
   obtain ⟨_,_,made⟩ := Option.bind_eq_some_iff.mp made
@@ -50,7 +50,7 @@ theorem finish_fixed (sp : Profile) (d : Nat) (t : Secrets) (m : Bytes) (pairs :
     simulateQ (fixed sp) (finish sp d t m pairs) = pure (share sp t d m pairs) := by
   by_cases msg : t.message = none ∨ t.message = some m
   · by_cases pair : pairs[t.position]? = some t.pair
-    · by_cases key : 0 < d ∧ d < n ∧ t.group.keys[t.position]? = some (compressed d)
+    · by_cases key : 0 < d ∧ d < n ∧ t.group.keys[t.position]? = some (pack (base d))
       · simp only [finish,share,msg,pair,key,and_self,ite_true,guard,Option.bind_eq_bind]
         cases h : prepare sp t.group m pairs with
         | none => simp [simulateQ_pure]

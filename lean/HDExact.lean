@@ -14,7 +14,7 @@ theorem privateTrace_exact (sp : Profile) (bs cc : Bytes) (i : Nat)
     let result := child sp (num bs,cc) i
     out = if result.1 = 0 then none else some (be 66 result.1,result.2) := by
   obtain ⟨label,input,path,t,chain,wire,tail,h⟩ := trace
-  have valid := split_tweak sp label [cc,input,be 4 i] t wire
+  have valid := split_tweak sp label [cc,if 2^31 ≤ i then input else packSEC input,be 4 i] t wire
   rw [ite_eq_left (And.intro small valid.2)] at h
   obtain ⟨d,rfl,output⟩ := h
   have eq : child sp (num bs,cc) i = ((num bs+num t)%n,chain) := by
@@ -23,9 +23,11 @@ theorem privateTrace_exact (sp : Profile) (bs cc : Bytes) (i : Nat)
     · rename_i hard
       obtain ⟨rfl,eq⟩ := path
       subst input
+      simp only [ite_eq_left hard] at wire tail
       exact (hardened_child sp bs cc t chain i width hard wire tail).2.1.symm
     · rename_i low
       obtain ⟨rfl,finite,bytes⟩ := path
+      simp only [ite_eq_right low] at wire tail
       apply normal_agreement sp (num bs) cc input t chain i small nz
         (Nat.lt_of_not_ge low) _ wire tail
       rw [compressedBytes,ite_eq_right finite,bytes]

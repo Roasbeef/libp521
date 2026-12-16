@@ -26,15 +26,16 @@ variable [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
 -- including an invalid last share or a failed signature parse.
 theorem wp_collect_roster (l r ptr : Loc) (st : round) (z : ShareBytes)
     (room : st.numShares' ≠ st.shares'.len)
-    (m : List w8) (keys : List (GoArray w8 67)) (ws : List scalar) (ns : List PublicNonce)
+    (m : List w8) (keys : List (GoArray w8 66)) (ws : List scalar) (ns : List PublicNonce)
     (xs received : List ShareBytes) (own : ShareBytes) (pair : PublicNonce)
     (nonces : NonceRoster st.index' st.shares'.len st.shares'.len pair ns)
     (roster : ShareRoster st.index' st.numShares' st.shares'.len own received xs)
-    (kw : ∀ k ∈ keys, k.arr.length = 67)
+    (kw : ∀ k ∈ keys, k.arr.length = 66)
     (weights : ∀ w ∈ ws, CanonicalScalar w) (count : ws.length = keys.length)
+    (tweakOk : CanonicalScalar st.group'.tweak')
     (sp : Spec.Profile) (hid : transcriptBytes st.group'.suite'.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 98))
-    (convert66 : SliceArraySpec (GF := GF) 66) (convert98 : SliceArraySpec (GF := GF) 98)
+    (primitive : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66)
     (convert132 : SliceArraySpec (GF := GF) 132) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
       curveReady ∗ l ↦ Session.mk r ∗ r ↦ st ∗ ptr ↦ PartialSignature.mk z ∗
@@ -58,7 +59,7 @@ theorem wp_collect_roster (l r ptr : Loc) (st : round) (z : ShareBytes)
     iframe
   have next := roster.collected room z (by omega)
   wp_apply wp_combineSig l r ptr st z next.1 m keys ws ns xs DFrac.discard
-    nonces.width kw roster.width weights count sp hid primitive convert66 convert98 convert132
+    nonces.width kw roster.width weights count tweakOk sp hid primitive convert66 convert132
     $$ [$ready $session $state $share $keys $weights $pairs $items $msg]
     as %done %err ⟨session,share,_,_,pairs,items,msg,result⟩
   iapply HΦ

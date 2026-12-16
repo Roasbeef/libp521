@@ -15,8 +15,8 @@ theorem wp_challenge (pr : Profile) (sp : Spec.Profile)
     (r pk : List w8) (hr : r.length = 66) (hp : pk.length = 66)
     (msg : GoSlice) (m : List w8)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98) :
+    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
       msg ↦* m }}
       (App (App (App (Val (pr @!! Profile.ty @!! go!"challenge"))
@@ -44,7 +44,7 @@ theorem wp_challenge (pr : Profile) (sp : Spec.Profile)
   wp_auto
   wp_apply wp_hashScalar pr sp (go!"schnorr/challenge") "schnorr/challenge"
     _ [rs,ps,msg] [r,pk,m] (DFrac.own 1) (DFrac.own 1) rfl hid (by decide)
-    primitive convert98 $$ [headers rb pb message] as %out ⟨-,inputs,%result⟩
+    primitive convert66 $$ [headers rb pb message] as %out ⟨-,inputs,%result⟩
   · iframe
     simp only [List.zip_cons_cons,List.zip_nil_left]
     iframe

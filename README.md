@@ -5,11 +5,12 @@ libp521 is an experimental Go implementation of the NIST P-521 curve
 prototype built on it. It uses
 fixed-size limbs for field, scalar and point arithmetic. The root
 module has no external Go dependencies or `math/big` dependency.
-[Lean 4](lean/Proofs.lean) specifies the arithmetic and protocols.
-[Goose and Perennial](docs/wiki/verification/overview.md) connect
-translated Go bodies to those models under the stated premises.
-[VCVio](docs/wiki/verification/vcvio.md) checks security arguments in
-ideal-oracle games.
+The [packed draft](docs/wiki/specs/packed.md) puts the parity of y
+in the high bit of the first byte. A full verification key and signature
+still take 198 bytes together. Draft 4 combines [66-byte scalar draws](https://github.com/Roasbeef/libp521/pull/12)
+with [packed points](https://github.com/Roasbeef/libp521/pull/13).
+The [profile table](docs/wiki/specs/packed.md#profile-history) shows
+which transcripts and examples go together.
 
 **Experimental. Do not use real keys.** The P-521 drafts define new
 transcripts and encodings. Their keys and signatures are incompatible
@@ -21,12 +22,17 @@ verified.
 
 | Protocol | Implemented draft changes | Open design or proof question |
 |---|---|---|
-| [HD derivation](docs/wiki/specs/hd.md), from BIP 32 | Expand 162 bytes and split them into a 98-byte wide tweak input and a 64-byte chain code. Preserve the parent point's parity for normal public derivation. Support private and public child paths, neutering and a provisional binary envelope specification. | Choose the final expansion primitive and text encoding. Prove the remaining Go refinement and broader related-key security. |
-| [Schnorr](docs/wiki/specs/schnorr.md), from BIP 340 | Use 66-byte x-only keys and 132-byte `(r,s)` signatures. Keep even-y normalization, masked-secret nonce generation, wide challenge reduction and randomized batch verification. | Decide whether x-only keys suit P2MR and close the concrete primitive and Go proof gaps. |
-| [MuSig2](docs/wiki/specs/musig2.md), from BIP 327 | Aggregate an ordered roster with P-521 weights. Generate two wide nonces per session. Let signers publish nonces before learning the message, then bind the message at signing. Consume a nonce after any signing attempt. | Prove unforgeability against malicious cosigners, settle the freshness rule and decide whether aggregate keys should retain parity. |
-| [Adaptor signatures](docs/wiki/specs/adaptor.md) | Use a 133-byte pre-signature with a compressed nonce and complete it to an ordinary 132-byte Schnorr signature. | Prove the new Go functions through Goose and settle the adaptor security model. |
+| [HD derivation](docs/wiki/specs/packed.md#hd-derivation), from BIP 32 | Expand 130 bytes and split them into a 66-byte tweak input and a 64-byte chain code. Preserve the parent point's parity for normal public derivation. Support private and public child paths, neutering and a provisional binary envelope specification. | Choose the final expansion primitive and text encoding. Prove the remaining Go refinement and broader related-key security. |
+| [Schnorr](docs/wiki/specs/packed.md#schnorr-and-batch-verification), from BIP 340 | Use 66-byte packed keys and 132-byte `(R,s)` signatures. Keep masked-secret nonce generation, wide challenge reduction and randomized batch verification. | Review the new point encoding and close the concrete primitive and Go proof gaps. |
+| [MuSig2](docs/wiki/specs/packed.md#musig2), from BIP 327 | Keep both signs, support ordered additive key tweaks and exchange 132-byte public nonce pairs. A signer can [reserve a pair](docs/wiki/specs/packed.md#reserving-before-the-roster-is-known) before learning the other keys or the message. | Prove unforgeability against malicious cosigners, settle the freshness rule and review packed roster ordering. |
+| [Adaptor signatures](docs/wiki/specs/packed.md#adaptor-signatures) | Use a 132-byte pre-signature with a packed nonce and complete it to an ordinary 132-byte Schnorr signature. | Prove security against adaptive requests for signatures and pre-signatures. |
 
-The [expansion profile](docs/wiki/specs/expansion.md) currently uses
+A packed point and a scalar draw both take 66 bytes. The point stores
+parity and requires six reserved bits to be zero. The [scalar reducer](internal/curve/expand.go)
+uses all 528 bits. Its [one-draw distance from uniform](docs/wiki/specs/packed.md#why-66-bytes)
+is below $2^{-262}$. Serialized scalars must still be canonical.
+
+The [expansion profile](docs/wiki/specs/packed.md#domain-separation) currently uses
 domain-separated SHAKE256 and wide reduction. The drafts leave
 HKDF-SHA512 with expansion as an open alternative. Changing the
 profile changes keys and signatures. All three proposals are local,
@@ -43,16 +49,26 @@ the signing flow.
 
 ## Proof status
 
+The active proofs use the [packed profile](docs/wiki/specs/packed.md).
+Start with [one parity bit](lean/PackedBytes.lean), follow it through
+[Goose](lean-goose/PackedPoint.lean), then see how it changes the
+[security experiments](docs/wiki/verification/vcvio.md#packed-points).
+See [security proof gaps](docs/wiki/open-questions.md#security-proof-gaps)
+for the exact limits of each game. [Both Lean generators](docs/wiki/specs/vectors.md#draft-4)
+reproduce the [Go fixtures](testdata/packed66/).
+The [original x-only proofs](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a) remain replayable at that revision.
+
 | Area | Established | Remaining boundary |
 |---|---|---|
-| Curve and Go bodies | Lean proves P-521 arithmetic, point operations and protocol models. Goose translates 133 of 136 named library functions and methods. The [inventory](docs/wiki/verification/coverage.md) records 66 audited body proofs under their stated input and semantics assumptions, with 57 conditional results. | The 13 new adaptor functions have no Goose proofs yet. Array equality, slice conversion, SHAKE256 callback and caller I/O premises remain for other bodies. A complete end-to-end Go refinement is not yet proved. |
-| [Schnorr](lean-vcv/SchnorrEnd.lean) | A bounded, adaptive byte-level EUF-CMA experiment reduces a fresh-message forgery to P-521 discrete log in the ideal-XOF model. It accounts for nonce masking, x-only normalization and wide-draw bias. | Concrete SHAKE256 security and a runtime bound for the reduction. |
+| Curve and Go bodies | Lean proves field, scalar and group identities. [Goose proofs](docs/wiki/verification/coverage.md) cover packing, parsing and the signing, batch, derivation and session paths. | Go array equality, slice conversion, SHAKE256 and caller I/O retain explicit premises. Compiler behavior and timing are outside the model. |
+| [Schnorr](lean-vcv/SchnorrEnd.lean) | A bounded, adaptive byte-level EUF-CMA experiment reduces a fresh-message forgery to P-521 discrete log in the ideal-XOF model. It accounts for nonce masking, injective commitments and wide-draw bias. | Concrete SHAKE256 security and a runtime bound for the reduction. |
 | [HD](lean-vcv/TreeExposure.lean) | Adaptive paths below hardened children of one master have a bound for seed guesses, wide-draw bias and P-521 discrete-log recovery. | General related-key exposure across arbitrary trees and remaining implementation premises. |
-| [MuSig2](lean-vcv/MuSigRawLive.lean) | The peer can read from the [same byte table](docs/wiki/verification/vcvio.md#what-if-bob-guesses-a-nonce-input) as nonce generation, signing and verification. Lean bounds aggregate extraction for bounded XOF reads, including the average over setups, and [separates the freshness rules](lean-vcv/MuSigScope.lean). | [Malicious cosigners](https://github.com/Roasbeef/libp521/issues/3). Simulate the signer without its secret, unify the remaining XOF domains, bound roster collisions and isolate the honest signer's scalar. |
+| [MuSig2](lean-vcv/MuSigRawLive.lean) | For untweaked sessions with a known roster, the peer can read from the [same byte table](docs/wiki/verification/vcvio.md#what-if-bob-guesses-a-nonce-input) as nonce generation, signing and verification. Lean bounds aggregate extraction for bounded XOF reads, including the average over setups, and [separates the freshness rules](lean-vcv/MuSigScope.lean). | [Malicious cosigners](https://github.com/Roasbeef/libp521/issues/3). Model early claims and tweaks, simulate the signer without its secret, unify the remaining XOF domains, bound roster collisions and isolate the honest signer's scalar. |
+| [Adaptors](lean/AdaptorGroup.lean) | [VCVio](lean-vcv/AdaptorPair.lean) reduces producing a verified pair with a common packed nonce to discrete log, without a signing oracle. [Goose](docs/wiki/verification/coverage.md#adaptorgo) checks the five internal operations and [seven public wrappers](docs/wiki/verification/coverage.md#presignaturego). | Connect the Go byte and projective results to the verifier equations and prove adaptive adaptor unforgeability. |
 
 The [interactive VCVio walkthrough](docs/wiki/verification/vcvio.md)
 intersperses equations, Lean theorems and runnable exercises.
-The [proof catalog](docs/wiki/verification/proof-catalog.md) follows
+The [proof inventory](docs/wiki/verification/coverage.md) follows
 individual Go bodies through the models and audit. The [wiki](docs/wiki/overview.md)
 connects implementation notes to the three drafts.
 
@@ -95,9 +111,14 @@ took 19.9% less. The result for a single verification was inconclusive.
 These [six paired runs](docs/wiki/implementation/benchmarks.md#scalar-arithmetic-modulo-the-group-order)
 measure a different operation from multiplying a point by a scalar.
 
+With packed points on both sides, [the 66-byte draw comparison](docs/wiki/implementation/benchmarks.md#packed-points-with-66-byte-draws)
+measured 67% less time for scalar reduction and 36% less for HD master
+derivation. The host was busy. Signing, verification and child derivation
+results were inconclusive.
+
 ## Reproduce the checks
 
-From the repository root, with Go 1.24 or newer for the library,
+From a Git checkout containing the [draft 1 revision](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a), with Go 1.24 or newer for the library,
 run the following. The separate [benchmark module](bench/go.mod)
 uses Go 1.26.10 or newer and pins btcec/v2.
 
@@ -108,12 +129,12 @@ go vet ./...
 go test -race -tags stdlib ./...
 ./lean/check.sh
 (cd lean && lake build Proofs)
+# The security games use the same packed profile.
 (cd lean-vcv && lake build Security)
-./lean-goose/check.sh ../perennial-goose
 ```
 
 The `stdlib` test tag enables differential checks against
-`elliptic.P521()`. The [Goose replay instructions](docs/wiki/verification/overview.md#replay)
+`elliptic.P521()`. The [Goose replay instructions](lean-goose/README.md#replay-the-proofs)
 list its pinned Perennial checkout and external Go semantics premises.
 The root module's dependency check is `go list -deps ./...` followed
 by a search for `math/big`.

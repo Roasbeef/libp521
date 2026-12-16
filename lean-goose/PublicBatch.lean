@@ -43,6 +43,15 @@ structure BatchInput [GooseExts] where
   keyLen : key.length = 66
   sigLen : sig.length = 132
 
+-- PublicKey stores SEC bytes. The verifier and each batch row use
+-- the packed encoding of that same point.
+abbrev BatchInput.packedKey (x : BatchInput) : List w8 :=
+  packedSEC (x.tag :: x.key)
+
+omit [GooseSemantics] [GooseInterp] go_gctx in
+theorem BatchInput.packedKeyLen (x : BatchInput) : x.packedKey.length = 66 :=
+  packedSEC_len x.tag x.key x.keyLen
+
 def itemData (x : BatchInput) : IProp GF :=
   iprop((if x.item.PubKey' = Loc.null then True else
       x.item.PubKey' ↦ PublicKey.mk (array.mk 67 (x.tag :: x.key))) ∗
@@ -54,19 +63,18 @@ def itemMissing (x : BatchInput) : Bool :=
   decide (x.item.PubKey' = Loc.null ∨ x.tag = W8 0 ∨ x.item.Signature' = Loc.null)
 
 def itemRow (x : BatchInput) :=
-  if itemMissing x then none else prepareRow Spec.shake x.key x.msg x.sig
+  if itemMissing x then none else prepareRow Spec.shake x.packedKey x.msg x.sig
 
 variable [go.IsStrictlyComparable field.ty field]
 variable [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
 
 theorem wp_batch_one (items : GoSlice) (rand : GoInterface) (x : BatchInput)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98)
+      Spec.shake.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ schnorrReady (GF := GF) ∗ items ↦* [x.item] ∗ itemData x }}
       (App (App (Val (@! BatchVerify)) (Val #items)) (Val #rand))
-    {{ RET (PairV #(if itemMissing x then false else verifyTriple Spec.shake x.key x.msg x.sig)
+    {{ RET (PairV #(if itemMissing x then false else verifyTriple Spec.shake x.packedKey x.msg x.sig)
          #interface.nil); items ↦* [x.item] ∗ itemData x }} := by
   wp_start as ⟨#ready,input,data⟩
   ihave %dims := ownSlice_len _ _ _ $$ input
@@ -95,7 +103,7 @@ theorem wp_batch_one (items : GoSlice) (rand : GoInterface) (x : BatchInput)
   rw [ite_eq_right nilKey]
   by_cases nilSig : x.item.Signature' = Loc.null
   · rw [nilSig]
-    wp_apply wp_verify_nil_signature _ _ _ $$ [$key] as key
+    wp_apply wp_verify_nil_signature _ _ _ convert66 $$ [$key] as key
     simp only [itemMissing,nilSig,_root_.or_true,decide_true,ite_true]
     iapply HΦ
     iunfold itemData
@@ -103,7 +111,7 @@ theorem wp_batch_one (items : GoSlice) (rand : GoInterface) (x : BatchInput)
     iframe
   rw [ite_eq_right nilSig]
   wp_apply wp_public_verify _ _ x.tag x.key x.sig x.keyLen x.sigLen _ x.msg
-    primitive convert98 convert66 $$ [$ready $key $sig $msg] as ⟨key,sig,msg⟩
+    primitive convert66 $$ [$ready $key $sig $msg] as ⟨key,sig,msg⟩
   simp only [itemMissing,nilKey,nilSig,_root_.false_or,_root_.or_false,decide_eq_true_eq]
   iapply HΦ
   iunfold itemData
@@ -155,8 +163,7 @@ variable [go.IsStrictlyComparable scalar.ty scalar]
 theorem wp_batch_many (items : GoSlice) (xs : List BatchInput)
     (lo : 2 ≤ xs.length) (hi : xs.length < 2^62)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98)
+      Spec.shake.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66)
     (rand : GoInterface) (Pre : List w8 → Nat → Prop) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (start : List w8)
@@ -234,8 +241,8 @@ theorem wp_batch_many (items : GoSlice) (xs : List BatchInput)
     iunfold itemData at entry
     icases entry with ⟨key,sig,msg⟩
     rw [ite_eq_right noKey]
-    wp_apply wp_serialize_x _ _ (DFrac.own 1) $$ [$pkg $key] as %sl ⟨key,encoded⟩
-    simp only [List.getElem?_cons_zero,Option.some.injEq,List.tail_cons]
+    wp_apply wp_serialize_x _ _ (DFrac.own 1) convert66 $$ [$pkg $key] as %sl ⟨key,encoded⟩
+    simp only [List.getElem?_cons_zero,Option.some.injEq]
     by_cases tag : x.tag = W8 0
     · rw [ite_eq_left tag]
       icases encoded with %nilX
@@ -282,12 +289,12 @@ theorem wp_batch_many (items : GoSlice) (xs : List BatchInput)
     wp_auto
     ihave %ns := typedPointsto_not_null _ _ _ $$ sig
     iStructNamed sig
-    wp_apply convert66 sl _ (DFrac.own 1) x.keyLen $$ bytes as bytes
+    wp_apply convert66 sl _ (DFrac.own 1) x.packedKeyLen $$ bytes as bytes
     wp_method_call
     wp_auto
     wp_apply wp_prepareEquation (internal.curve.Profile.mk (go!"SHAKE256")
-      (functions crypto.sha3.SumSHAKE256 [])) Spec.shake x.key x.sig x.keyLen x.sigLen
-      x.item.Message' x.msg rfl primitive convert98 convert66 $$ [$curve $msg] as %e %ok ⟨msg,%he⟩
+      (functions crypto.sha3.SumSHAKE256 [])) Spec.shake x.packedKey x.sig x.packedKeyLen x.sigLen
+      x.item.Message' x.msg rfl primitive convert66 $$ [$curve $msg] as %e %ok ⟨msg,%he⟩
     ispecialize restore $$ %x [key data msg]
     · iunfold itemData
       rw [ite_eq_right noKey,ite_eq_right noSig]
@@ -296,7 +303,7 @@ theorem wp_batch_many (items : GoSlice) (xs : List BatchInput)
       simp only [TypedPointsto.typedPointstoDef]
       iframe
     rw [show xs.set (sint.nat j) x = xs from List.set_getElem_self within]
-    have model : itemRow x = prepareRow Spec.shake x.key x.msg x.sig := by
+    have model : itemRow x = prepareRow Spec.shake x.packedKey x.msg x.sig := by
       simp only [itemRow,itemMissing,noKey,noSig,tag,_root_.or_self,decide_false,Bool.false_eq_true,ite_false]
     split at he
     case h_1 =>

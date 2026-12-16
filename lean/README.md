@@ -1,8 +1,13 @@
 # P-521 in Lean
 
+The active model uses [packed points](../docs/wiki/specs/packed.md).
+[Spec.lean](Spec.lean) defines the transcripts. [Drafts.lean](Drafts.lean)
+also describes rejection. [Packed.lean](Packed.lean) gives a second way to
+calculate the successful examples.
+
 How do we know that deriving a public child gives us the same key as
 deriving the private child and then taking its public key? We can run both
-paths on a [test vector](../testdata/hd.txt). In Lean, we can also state
+paths on a [test vector](../testdata/packed66/hd.txt). In Lean, we can also state
 what has to hold for *every* valid parent and tweak.
 
 [Lean 4](https://lean-lang.org/doc/reference/latest/Introduction/) is
@@ -10,7 +15,9 @@ a programming language and a proof assistant. We use it to write
 [an executable specification](Spec.lean) of the protocols. The
 [vector generator](Vectors.lean) runs that code on fixed inputs and
 writes out the bytes that our Go tests compare against. The proofs
-refer to those same Lean definitions.
+refer to those same Lean definitions. For a two-party example, follow
+[one MuSig2 session](../docs/wiki/specs/vectors.md#draft-4) from the
+nonce pairs to the final signature in Lean and Go.
 
 How does Lean check an argument? Lean treats a mathematical claim
 as a type. Proving the claim means constructing a value of that type,
@@ -27,18 +34,18 @@ The server needs the next receive address. The wallet has the private
 key and can derive the corresponding child independently. What makes
 the two calculations agree?
 
-For a normal child, both sides use the same parent public key, chain
+For a normal child, both sides use the same packed parent public key, chain
 code and index to derive a scalar called the *tweak*. Here’s the
 [split in the executable specification](Spec.lean#L103).
 
 ```lean
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
-  let buf := derive s 162 label parts
-  (num (buf.extract 0 98) % n, buf.extract 98 162)
+  let buf := derive s 130 label parts
+  (num (buf.extract 0 66) % n, buf.extract 66 130)
 ```
 
 Read `def` as a function definition. Its result type, `Nat × Bytes`,
-is a pair. The first 98 bytes give us a number we reduce modulo the
+is a pair. The first 66 bytes give us a number we reduce modulo the
 group order $n$. The remaining 64 become the child chain code.
 A hardened child uses the parent secret in the input, so the server
 can't take that step.
@@ -97,15 +104,15 @@ follow the rest of the argument, read these three results in order.
 1. [`child_agreement`](HDPoint.lean#L89) recovers the parent point
    using its parity and compares the serialized child points. The
    missing encoding occurs exactly when the child scalar is zero.
-2. [`privateChild` and `publicChild`](Drafts.lean#L55) show the actual
+2. [`privateChild` and `publicChild`](Drafts.lean#L60) show the actual
    checks in the executable model. The public path also rejects
    hardened indices.
-3. [`normal_walk_exact`](DraftHD.lean#L79) proves that for a valid
+3. [`normal_walk_exact`](DraftHD.lean#L85) proves that for a valid
    private parent and a path of normal indices, converting to public
    form before or after the walk gives the same result. This includes
    the chain code on success and the first failing index on error.
 
-The [HD draft](../docs/wiki/specs/hd.md) puts the algorithms and their
+The [HD draft](../docs/wiki/specs/packed.md#hd-derivation) puts the algorithms and their
 Lean statements side by side.
 
 ## What else can I check?
@@ -114,8 +121,8 @@ Lean statements side by side.
 | --- | --- |
 | How do nine 64-bit words multiply modulo $2^{521}-1$? | Follow `mac_eq`, `row_eq` and `field_product` in [Field.lean](Field.lean). [Proofs.lean](Proofs.lean) proves field primality and inversion. |
 | Why can we reduce scalars modulo $n$? | [Order.lean](Order.lean) certifies the generator calculation. [PrimeN.lean](PrimeN.lean) proves primality and [Group.lean](Group.lean) proves the exact order. [Cofactor.lean](Cofactor.lean) covers arbitrary curve points. |
-| Why does a Schnorr response verify? | Compare `schnorr_response` in [Group.lean](Group.lean) with the [encoded response](Response.lean) and the [Schnorr draft](../docs/wiki/specs/schnorr.md). |
-| What does checking each MuSig2 share buy us? | Read [ShareCheck.lean](ShareCheck.lean) and [AggregateCheck.lean](AggregateCheck.lean) alongside the [MuSig2 draft](../docs/wiki/specs/musig2.md). |
+| Why does a Schnorr response verify? | Compare `schnorr_response` in [Group.lean](Group.lean) with the [encoded response](Response.lean) and the [Schnorr draft](../docs/wiki/specs/packed.md#schnorr-and-batch-verification). |
+| What does checking each MuSig2 share buy us? | Read [ShareCheck.lean](ShareCheck.lean) and [AggregateCheck.lean](AggregateCheck.lean) alongside the [MuSig2 draft](../docs/wiki/specs/packed.md#musig2). |
 
 ## Try it locally
 
@@ -127,8 +134,11 @@ installed, run
 (cd lean && lake build Proofs)
 ```
 
+Use a Git checkout containing [draft 1](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a). The example checker
+reads the historical source with `git archive` to check the old drafts.
+
 The [first command](check.sh) runs the executable specification, checks
-excerpts in the drafts, regenerates the [vectors](../docs/wiki/specs/vectors.md)
+excerpts in the drafts, regenerates the [vectors](../testdata/packed66/)
 and compares them and the generator certificate byte for byte with the
 checked-in files. The second uses Lake, Lean’s build tool, to check the
 [proof targets](lakefile.toml) with the pinned mathlib dependency.

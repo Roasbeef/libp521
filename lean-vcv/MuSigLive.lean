@@ -65,21 +65,21 @@ def read (sp : Profile) (pk m rx : Bytes) : OracleComp World Scalar :=
   | _, _ => pure (challenge sp pk m rx)
 
 /-- Only the final challenge changes. The draft still computes the
-    aggregate commitments, binding coefficient and nonce sign. -/
+    aggregate commitments, binding coefficient and packed nonce. -/
 def finish (sp : Profile) (d : Nat) (t : Secrets) (m : Bytes) (pairs : List Bytes) :
     OracleComp World (Option Bytes) := do
   let i := t.position
   let g := t.group
   if (t.message = none ∨ t.message = some m) ∧ pairs[i]? = some t.pair ∧
-      (0 < d ∧ d < n ∧ g.keys[i]? = some (compressed d)) then
+      (0 < d ∧ d < n ∧ g.keys[i]? = some (pack (base d))) then
     match prepare sp g m pairs with
     | none => return none
     | some r =>
-      let e ← read sp g.pk m (be 66 r.nonce.x)
+      let e ← read sp g.pk m (pack r.nonce)
       let k := (t.first + r.binding*t.second)%n
       return (do
         let a ← g.weights[i]?
-        let z := be 66 (response (signed k r.nonce.y) e.val (a*d))
+        let z := be 66 (response k e.val (a*d))
         let _ ← checkShare g {r with challenge := e.val} i z
         return z : Option Bytes)
   else return none
@@ -106,10 +106,10 @@ def interact (nonce : NonceAlgorithm) (sp : Profile) (d : Nat) (a : Player sp) :
     interact nonce sp d a steps ((cmd,r) :: log) next
 
 def program (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
-    (a : Player sp) (steps : Nat) : Program sp (compressed d.val.val) := do
+    (a : Player sp) (steps : Nat) : Program sp (pack (base d.val.val)) := do
   let log ← interact nonce sp d.val.val a steps [] ⟨∅,[],[]⟩
   let out ← a.output log
-  return parse sp (compressed d.val.val) scope log out
+  return parse sp (pack (base d.val.val)) scope log out
 
 private theorem read_cost (sp : Profile) (pk m rx : Bytes) :
     nmaHashQueryBound Bytes (read sp pk m rx) 1 := by
@@ -219,7 +219,7 @@ abbrev handler := Fork.unifForward Bytes Commitment Scalar + Fork.roImpl Bytes C
     Bare support of a program would allow inconsistent repeated reads. -/
 def recorded (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
     (a : Player sp) (steps : Nat) (x : Trace) : Prop :=
-  ∃ past, ∃ c : Candidate sp (compressed d.val.val), ∃ st next e,
+  ∃ past, ∃ c : Candidate sp (pack (base d.val.val)), ∃ st next e,
     (past,st) ∈ support ((simulateQ handler (interact nonce sp d.val.val a steps []
       ⟨∅,[],[]⟩)).run (∅,[])) ∧
     (c.target,next) ∈ support ((simulateQ handler (a.output past)).run st) ∧
@@ -239,7 +239,7 @@ private theorem recorded_of_verified (nonce : NonceAlgorithm) (sp : Profile) (d 
     bind_assoc,pure_bind] at hz
   obtain ⟨⟨past,st⟩,hp,rest⟩ := mem_support_bind_peel _ _ hz
   obtain ⟨⟨out,next⟩,ho,rest⟩ := mem_support_bind_peel _ _ rest
-  cases parsed : parse sp (compressed d.val.val) scope past out with
+  cases parsed : parse sp (pack (base d.val.val)) scope past out with
   | none =>
     simp only [parsed,simulateQ_pure,StateT.run_pure] at rest
     obtain rfl := eq_of_mem_support_pure _ rest

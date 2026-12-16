@@ -3,12 +3,12 @@ package curve
 import "testing"
 
 // adaptorCase pre-signs "test" with secret 3 under T = tG.
-func adaptorCase(t *testing.T, secret scalar) ([66]byte, [67]byte, [133]byte) {
+func adaptorCase(t *testing.T, secret scalar) ([66]byte, [66]byte, [132]byte) {
 	t.Helper()
 
 	s := ShakeProfile()
-	_, pk := evenKey(scalar{3})
-	tp, ok := mulBase(secret).compressed()
+	pk := signingKey(scalar{3})
+	tp, ok := mulBase(secret).packed()
 	if !ok {
 		t.Fatal("adaptor point")
 	}
@@ -22,14 +22,14 @@ func adaptorCase(t *testing.T, secret scalar) ([66]byte, [67]byte, [133]byte) {
 }
 
 // TestAdaptorParity finds both nonce parities and checks completion and
-// extraction in each, since the sign of t differs between them.
+// extraction in each, using the same sign of t for both.
 func TestAdaptorParity(t *testing.T) {
 	s := ShakeProfile()
 	seen := [2]bool{}
 	for v := uint64(2); v < 40 && !(seen[0] && seen[1]); v++ {
 		secret := scalar{v}
 		pk, tp, pre := adaptorCase(t, secret)
-		seen[pre[0]-2] = true
+		seen[pre[0]>>7] = true
 
 		sig, ok := Adapt(pre, secret.bytes())
 		if !ok || !s.Verify(pk, []byte("test"), sig) {
@@ -40,9 +40,9 @@ func TestAdaptorParity(t *testing.T) {
 			t.Fatalf("extraction with parity %d", pre[0])
 		}
 
-		// Adding t without the parity sign must fail exactly when R is odd.
-		plain := signature([66]byte(pre[1:67]), z(pre).add(secret))
-		if s.Verify(pk, []byte("test"), plain) != (pre[0] == 2) {
+		// Adding t directly must work for either parity.
+		plain := signature([66]byte(pre[:66]), z(pre).add(secret))
+		if sig != plain || !s.Verify(pk, []byte("test"), plain) {
 			t.Fatalf("parity sign with prefix %d", pre[0])
 		}
 	}
@@ -51,15 +51,15 @@ func TestAdaptorParity(t *testing.T) {
 	}
 }
 
-func z(pre [133]byte) scalar {
-	v, _ := parseScalar([66]byte(pre[67:]))
+func z(pre [132]byte) scalar {
+	v, _ := parseScalar([66]byte(pre[66:]))
 	return v
 }
 
 // TestPreSignRejects covers the secret and adaptor point checks.
 func TestPreSignRejects(t *testing.T) {
 	s := ShakeProfile()
-	tp, _ := mulBase(scalar{7}).compressed()
+	tp, _ := mulBase(scalar{7}).packed()
 	for _, bad := range [][66]byte{{}, order().bytes(), prime().bytes()} {
 		if _, ok := s.PreSign(bad, nil, [32]byte{}, tp); ok {
 			t.Fatal("bad secret")
@@ -69,13 +69,11 @@ func TestPreSignRejects(t *testing.T) {
 	prefix := tp
 	prefix[0] = 4
 	offCurve := tp
-	for ValidPoint(offCurve) {
-		offCurve[66]++
+	for ValidPacked(offCurve) {
+		offCurve[65]++
 	}
-	wide := [67]byte{2}
-	pb := prime().bytes()
-	copy(wide[1:], pb[:])
-	for _, bad := range [][67]byte{{}, prefix, offCurve, wide} {
+	wide := prime().bytes()
+	for _, bad := range [][66]byte{{0x7e}, prefix, offCurve, wide} {
 		if _, ok := s.PreSign(scalar{3}.bytes(), nil, [32]byte{}, bad); ok {
 			t.Fatal("bad adaptor point")
 		}
@@ -94,15 +92,15 @@ func TestAdaptorNonce(t *testing.T) {
 	}
 
 	// Each pre-signature's nonce is R - T. Compare them as points.
-	nonce := func(pre [133]byte, v uint64) point {
-		r, _ := parsePoint([67]byte(pre[:67]))
+	nonce := func(pre [132]byte, v uint64) point {
+		r, _ := parsePacked([66]byte(pre[:66]))
 		return r.add(mulBase(scalar{v}).neg())
 	}
 	a, b := nonce(five, 5), nonce(seven, 7)
 	if a.equal(b) || a.equal(b.neg()) {
 		t.Fatal("adaptor point not bound to the nonce")
 	}
-	signed, _ := lift([66]byte(sig[:66]), 0)
+	signed, _ := parsePacked([66]byte(sig[:66]))
 	if signed.equal(a) || signed.equal(a.neg()) {
 		t.Fatal("pre-signature shares the signing nonce")
 	}
@@ -113,12 +111,12 @@ func TestPreVerifyRejects(t *testing.T) {
 	s := ShakeProfile()
 	pk, tp, pre := adaptorCase(t, scalar{7})
 	msg := []byte("test")
-	other, _ := mulBase(scalar{8}).compressed()
+	other, _ := mulBase(scalar{8}).packed()
 	if s.PreVerify(pk, nil, tp, pre) || s.PreVerify(pk, msg, other, pre) {
 		t.Fatal("wrong message or adaptor point")
 	}
 
-	_, pk5 := evenKey(scalar{5})
+	pk5 := signingKey(scalar{5})
 	if s.PreVerify(pk5, msg, tp, pre) || s.PreVerify(prime().bytes(), msg, tp, pre) {
 		t.Fatal("wrong or invalid key")
 	}
@@ -129,7 +127,7 @@ func TestPreVerifyRejects(t *testing.T) {
 		t.Fatal("invalid adaptor encoding")
 	}
 
-	for _, i := range []int{0, 1, 33, 66, 67, 100, 132} {
+	for _, i := range []int{0, 1, 33, 66, 67, 100, 131} {
 		changed := pre
 		changed[i] ^= 1
 		if s.PreVerify(pk, msg, tp, changed) {
@@ -141,19 +139,22 @@ func TestPreVerifyRejects(t *testing.T) {
 	// as zero and the equation fails anyway, so the test does not isolate it.
 	wide := pre
 	n := order().bytes()
-	copy(wide[67:], n[:])
+	copy(wide[66:], n[:])
 	if s.PreVerify(pk, msg, tp, wide) {
 		t.Fatal("response not below the order")
 	}
 
 	// With R = T the equation reduces to s'G = eP, which the key holder
 	// can satisfy. The check on R - T must still reject it.
-	d, _ := evenKey(scalar{3})
-	same := [133]byte{}
-	copy(same[:67], tp[:])
-	e := s.challenge([66]byte(tp[1:]), pk, msg)
+	d := scalar{3}
+	same := [132]byte{}
+	copy(same[:66], tp[:])
+	e := s.challenge(tp, pk, msg)
 	ed := e.mul(d).bytes()
-	copy(same[67:], ed[:])
+	copy(same[66:], ed[:])
+	if _, ok := s.AdaptVerified(pk, msg, tp, same, scalar{7}.bytes()); ok {
+		t.Fatal("completed R = T")
+	}
 	if s.PreVerify(pk, msg, tp, same) {
 		t.Fatal("accepted R = T")
 	}
@@ -172,8 +173,8 @@ func TestAdaptRejects(t *testing.T) {
 	prefix[0] += 2
 	wide := pre
 	n := order().bytes()
-	copy(wide[67:], n[:])
-	for _, bad := range [][133]byte{prefix, wide} {
+	copy(wide[66:], n[:])
+	for _, bad := range [][132]byte{prefix, wide} {
 		if _, ok := Adapt(bad, scalar{7}.bytes()); ok {
 			t.Fatal("bad pre-signature")
 		}
@@ -189,7 +190,7 @@ func TestExtractRejects(t *testing.T) {
 		t.Fatal("adapt")
 	}
 
-	other, _ := mulBase(scalar{8}).compressed()
+	other, _ := mulBase(scalar{8}).packed()
 	if _, ok := Extract(pre, sig, other); ok {
 		t.Fatal("wrong adaptor point")
 	}
@@ -201,18 +202,18 @@ func TestExtractRejects(t *testing.T) {
 	}
 
 	// The same response as the pre-signature gives a zero difference.
-	zero := signature([66]byte(pre[1:67]), z(pre))
+	zero := signature([66]byte(pre[:66]), z(pre))
 	if _, ok := Extract(pre, zero, tp); ok {
 		t.Fatal("zero difference")
 	}
 
-	// Keep the low bit of the prefix so only the prefix check can reject.
+	// Set a reserved bit without changing parity.
 	prefix := pre
 	prefix[0] += 2
 	wide := pre
 	n := order().bytes()
-	copy(wide[67:], n[:])
-	for _, bad := range [][133]byte{prefix, wide} {
+	copy(wide[66:], n[:])
+	for _, bad := range [][132]byte{prefix, wide} {
 		if _, ok := Extract(bad, sig, tp); ok {
 			t.Fatal("bad pre-signature")
 		}
@@ -230,14 +231,13 @@ func TestExtractRejects(t *testing.T) {
 	// Without the range checks, S(n) would parse as zero. Choose the other
 	// response so that a zero would extract the true secret.
 	secret := scalar{7}
-	signedT := secret.choose(secret.neg(), uint64(pre[0]&1))
-	if _, ok := Extract(wide, signature([66]byte(pre[1:67]), signedT), tp); ok {
+	if _, ok := Extract(wide, signature([66]byte(pre[:66]), secret), tp); ok {
 		t.Fatal("pre-signature response not below the order")
 	}
 	minus := pre
-	mb := signedT.neg().bytes()
-	copy(minus[67:], mb[:])
-	if _, ok := Extract(minus, signature([66]byte(pre[1:67]), order()), tp); ok {
+	mb := secret.neg().bytes()
+	copy(minus[66:], mb[:])
+	if _, ok := Extract(minus, signature([66]byte(pre[:66]), order()), tp); ok {
 		t.Fatal("signature response not below the order")
 	}
 }
@@ -250,7 +250,7 @@ func TestAdaptVerified(t *testing.T) {
 	for v := uint64(2); v < 40 && !(seen[0] && seen[1]); v++ {
 		secret := scalar{v}
 		pk, tp, pre := adaptorCase(t, secret)
-		seen[pre[0]-2] = true
+		seen[pre[0]>>7] = true
 
 		want, _ := Adapt(pre, secret.bytes())
 		got, ok := s.AdaptVerified(pk, msg, tp, pre, secret.bytes())
@@ -263,15 +263,15 @@ func TestAdaptVerified(t *testing.T) {
 	}
 
 	pk, tp, pre := adaptorCase(t, scalar{7})
-	_, pk5 := evenKey(scalar{5})
-	other, _ := mulBase(scalar{8}).compressed()
+	pk5 := signingKey(scalar{5})
+	other, _ := mulBase(scalar{8}).packed()
 	changed := pre
 	changed[100] ^= 1
 	for name, c := range map[string]struct {
 		pk  [66]byte
 		msg []byte
-		tp  [67]byte
-		pre [133]byte
+		tp  [66]byte
+		pre [132]byte
 		t   scalar
 	}{
 		"wrong secret":  {pk, msg, tp, pre, scalar{8}},

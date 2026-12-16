@@ -32,7 +32,7 @@ def collecting (l r : Loc) (st : round) (m : List w8) (keys : List RosterKey)
 theorem wp_start_collection (l r : Loc) (state : round) (msg : List w8) (len : msg.length = 32)
     (ns : List github_com.roasbeef.libp521.internal.curve.PublicNonce)
     (sp : P521.Spec.Profile) (early : Bool) (original : List w8)
-    (key : GoArray w8 67) (own : curve.PublicNonce) (keys : List (GoArray w8 67))
+    (key : GoArray w8 66) (own : curve.PublicNonce) (keys : List (GoArray w8 66))
     (d k1 k2 : Nat) (ws : List curve.scalar) (w : curve.scalar)
     (weight : ws[sint.nat state.index']? = some w) (canonical : CanonicalScalar w)
     (full : state.numNonces' = state.nonces'.len) :
@@ -96,13 +96,14 @@ variable [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
 omit [DecidableEq PublicNonce] in
 theorem wp_submit_collection (l r ptr : Loc) (st : round) (z : ShareBytes)
     (room : st.numShares' ≠ st.shares'.len)
-    (m : List w8) (keys : List (GoArray w8 67)) (ws : List scalar) (ns : List PublicNonce)
+    (m : List w8) (keys : List (GoArray w8 66)) (ws : List scalar) (ns : List PublicNonce)
     (xs received : List ShareBytes) (own : ShareBytes) (pair : PublicNonce)
-    (kw : ∀ k ∈ keys, k.arr.length = 67)
+    (kw : ∀ k ∈ keys, k.arr.length = 66)
     (weights : ∀ w ∈ ws, CanonicalScalar w) (count : ws.length = keys.length)
+    (tweakOk : CanonicalScalar st.group'.tweak')
     (sp : Spec.Profile) (hid : transcriptBytes st.group'.suite'.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 98))
-    (convert66 : SliceArraySpec (GF := GF) 66) (convert98 : SliceArraySpec (GF := GF) 98)
+    (primitive : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66)
     (convert132 : SliceArraySpec (GF := GF) 132) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
       curveReady ∗ ptr ↦ PartialSignature.mk z ∗
@@ -125,7 +126,7 @@ theorem wp_submit_collection (l r ptr : Loc) (st : round) (z : ShareBytes)
   icases round with ⟨session,state,#keys,#weights,pairs,items,msg,%facts⟩
   obtain ⟨nonces,roster,size,used,empty⟩ := facts
   wp_apply wp_collect_roster l r ptr st z room m keys ws ns xs received own pair
-    nonces roster kw weights count sp hid primitive convert66 convert98 convert132
+    nonces roster kw weights count tweakOk sp hid primitive convert66 convert132
     $$ [$ready $session $state $share $keys $weights $pairs $items $msg]
     as %done %err ⟨session,share,_,_,pairs,items,msg,%next,result⟩
   iapply HΦ

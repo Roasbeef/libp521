@@ -52,7 +52,7 @@ $$
 
 ## What Goose generates
 
-Start at [`mac.impl` in the generated curve package](Code/github_com/roasbeef/libp521/internal/curve.lean#L1961).
+Start at [`mac.impl` in the generated curve package](Code/github_com/roasbeef/libp521/internal/curve.lean#L2345).
 The first few lines introduce the four arguments. Look for `GoLoad`
 to see the reads of `a` and `b`, then `FuncResolve` for the call to
 `bits.Mul64`. The following `Fst` and `Snd` select the two return values.
@@ -123,6 +123,19 @@ the proof gives back the two input arrays unchanged and the product at
 `z`. This contract requires separate storage. It does not establish
 what happens if the caller passes the same pointer for `z` and `x`.
 
+This checkout tracks the [packed profile](../docs/wiki/specs/packed.md).
+For example, [PackedPoint.lean](PackedPoint.lean) proves what
+`curve.Pack` and `curve.Unpack` do to the first byte. Unpacking removes
+only bit 527. If a reserved bit is set, the field decoder still sees it
+and rejects the input. [Verify.lean](Verify.lean) compares all 66 bytes
+of the reconstructed nonce, including parity.
+
+The very same width appears in [scalar reduction](Wide.lean). This time
+the first byte has eight bits of entropy. The proof follows all seven
+high bits through the five multiply-adds in [reduceWide](../internal/curve/expand.go).
+Masking those bits as if they were the spare bits of a point would
+change the answer.
+
 ## Replay the proofs
 
 From the libp521 root with Go, Git and [elan](https://github.com/leanprover/elan)
@@ -132,6 +145,14 @@ installed, use a separate checkout of [Perennial](https://github.com/mit-pdos/pe
 git clone https://github.com/mit-pdos/perennial.git ../perennial-p521
 git -C ../perennial-p521 checkout --detach 4b18a8f4bb14e57a2eec31007f881afa45711f2e
 ./lean-goose/check.sh ../perennial-p521
+```
+
+For [draft 1](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a), export the matching Go and Lean trees together.
+
+```sh
+v1=$(mktemp -d)
+git archive 514e95eb571c7954e773dbfc6953d51299dde70a | tar -x -C "$v1"
+"$v1/lean-goose/check.sh" ../perennial-p521
 ```
 
 The [replay script](check.sh) checks the pin and toolchain, rebuilds
@@ -153,10 +174,25 @@ Consider [the Schnorr challenge](Challenge.lean#L14). The theorem
 relates the scalar returned by Go to the [Lean specification](../lean/Spec.lean)
 for the nonce, public key and message in that order. Read the arguments
 above the first pair of braces. They include a contract for the expansion
-function and a rule for converting a slice to a 98-byte array. A proof
+function and a rule for converting a slice to a 66-byte array. A proof
 can pass the axiom audit while still requiring those hypotheses. The
 [coverage table](../docs/wiki/verification/coverage.md) lists the
 premises for individual Go bodies.
+
+The MuSig2 combiner runs the signature parser after verification.
+[CachedSignature.lean](CachedSignature.lean) takes `PreparationSound` as
+a premise for the successful path. The exact statement is proved as
+[`Batch.prepare_rejects`](../lean/BatchInput.lean) in the mathlib build.
+The premise connects two separate builds. The all-zero packed point
+is finite, so [nonce registration](Register.lean) tracks which slots
+are occupied before comparing their contents.
+
+For adaptor signatures, follow [the parser](PreSignatureBytes.lean)
+through [verification](PrePublic.lean) and [checked completion](AdaptCheckedPublic.lean).
+On successful [extraction](AdaptPublic.lean), the proof also shows why
+the private key parser accepts the recovered scalar. The separate
+[VCVio experiment](../lean-vcv/AdaptorPair.lean) explains why two
+valid responses with the same packed nonce reveal that scalar.
 
 Replaying the translation catches a stale copy of the Go code. We
 still rely on the translator and Perennial’s model of Go. These proofs

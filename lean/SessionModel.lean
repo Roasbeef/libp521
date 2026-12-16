@@ -12,13 +12,13 @@ def sessionTrace (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Bytes)
     (signature : Bytes) :=
   2 ≤ g.keys.length ∧ g.keys.eraseDups = g.keys ∧ pairs.eraseDups = pairs ∧
   g.digest = derive sp 64 "musig/list" [g.keys.foldl (· ++ ·) #[]] ∧
-  ∃ xs rx b e odd total s a c,
+  ∃ xs rx b e total s a c,
     roundInputs sp g.keys pairs shares xs ∧
-    checkedRound sp g.pk m rx xs b e odd total ∧
+    checkedRound sp g.pk m rx xs b e total ∧
     g.weights = xs.map RawSigner.weight ∧ xs[i]? = some s ∧
     startTrace sp g i sk fresh bound a c (some pair) ∧
     (bound = none ∨ bound = some m) ∧ pairs[i]? = some pair ∧
-    finishTrace (num sk) a c b e s.weight odd (some localBytes) ∧
+    finishTrace (num sk) a c b e s.weight (some localBytes) ∧
     signature = rx ++ be 66 total
 
 end P521.Spec.Triple

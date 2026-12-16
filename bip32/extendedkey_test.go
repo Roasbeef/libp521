@@ -60,7 +60,7 @@ func TestHD(t *testing.T) {
 
 // TestLeanVectors checks the four HD records in the original shared file.
 func TestLeanVectors(t *testing.T) {
-	data, err := os.ReadFile("../testdata/shake256.txt")
+	data, err := os.ReadFile("../testdata/packed66/shake256.txt")
 	check(t, err)
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
 	if len(lines) != 12 {
@@ -92,7 +92,8 @@ func TestLeanVectors(t *testing.T) {
 	check(t, err)
 	pub, err := parent.Derive(42)
 	check(t, err)
-	if lines[3] != "normalPub "+hex.EncodeToString(pub.key[:]) ||
+	packed := curve.Pack(pub.key)
+	if lines[3] != "normalPub "+hex.EncodeToString(packed[:]) ||
 		pub.chain != normal.chain {
 		t.Fatal("normal public child")
 	}
@@ -101,7 +102,7 @@ func TestLeanVectors(t *testing.T) {
 // TestHDTranscript independently frames the three derivations and writes
 // the proposal's provisional envelope. No wallet export API is implied.
 func TestHDTranscript(t *testing.T) {
-	want, err := os.ReadFile("../testdata/hd.txt")
+	want, err := os.ReadFile("../testdata/packed66/hd.txt")
 	check(t, err)
 
 	var got bytes.Buffer
@@ -139,42 +140,48 @@ func TestHDTranscript(t *testing.T) {
 			tag = "hd/normal"
 			pub, e := node.Neuter()
 			check(t, e)
-			fields = [][]byte{node.chain[:], pub.key[:], i}
+			packed := curve.Pack(pub.key)
+			fields = [][]byte{node.chain[:], packed[:], i}
 			node, err = node.Derive(index)
 		}
 		check(t, err)
 
-		input := frame(nil, []byte("libp521/v1"))
+		input := frame(nil, []byte("libp521/v4"))
 		input = frame(input, []byte("SHAKE256"))
 		input = frame(input, []byte(tag))
-		input = binary.BigEndian.AppendUint64(input, 162)
+		input = binary.BigEndian.AppendUint64(input, 130)
 		for _, field := range fields {
 			input = frame(input, field)
 		}
 
-		stream := sha3.SumSHAKE256(input, 162)
+		stream := sha3.SumSHAKE256(input, 130)
 		tweak, chain := split(curve.ShakeProfile(), tag, fields...)
-		if chain != node.chain || !bytes.Equal(chain[:], stream[98:]) {
+		if chain != node.chain || !bytes.Equal(chain[:], stream[66:]) {
 			t.Fatal("wrong chain code")
 		}
 
 		pub, err := node.Neuter()
 		check(t, err)
-		id := curve.ShakeProfile().Expand(32, "hd/id", pub.key[:])
+		packed := curve.Pack(pub.key)
+		id := curve.ShakeProfile().Expand(32, "hd/id", packed[:])
 		record(tag+".input", input)
 		record(tag+".stream", stream)
 		record(tag+".scalar", tweak[:])
 		record(tag+".id", id)
 
 		for kind, key := range []*ExtendedKey{node, pub} {
-			var out [147]byte
+			var out [146]byte
 			copy(out[:4], "P521")
-			out[4], out[5] = 1, 1
+			out[4], out[5] = 4, 1
 			out[6], out[7] = byte(kind), byte(depth)
 			copy(out[8:12], parent[:])
 			copy(out[12:16], i)
 			copy(out[16:80], key.chain[:])
-			copy(out[80:], key.key[:])
+			if kind == 0 {
+				copy(out[80:], key.key[1:])
+			} else {
+				copy(out[80:], packed[:])
+			}
 			record(tag+[]string{".private", ".public"}[kind], out[:])
 		}
 		copy(parent[:], id[:4])

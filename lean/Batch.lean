@@ -2,7 +2,7 @@ import Cofactor
 
 namespace P521.Spec.Batch
 
--- Each item has already passed canonical parsing and even point lifting.
+-- Each item has already passed canonical parsing and packed point decoding.
 structure Item where
   key : curve.Point
   nonce : curve.Point

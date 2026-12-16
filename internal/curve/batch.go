@@ -6,7 +6,7 @@ type Equation struct {
 	response, challenge scalar
 }
 
-// PrepareEquation lifts both x coordinates to even points. Individual
+// PrepareEquation decodes both packed points. Individual
 // verification can reconstruct R, but the batch needs R as an input.
 func (s Profile) PrepareEquation(pk [66]byte, msg []byte, sig [132]byte) (Equation, bool) {
 	z, ok := parseScalar([66]byte(sig[66:]))
@@ -14,13 +14,13 @@ func (s Profile) PrepareEquation(pk [66]byte, msg []byte, sig [132]byte) (Equati
 		return Equation{}, false
 	}
 
-	p, ok := lift(pk, 0)
+	p, ok := parsePacked(pk)
 	if !ok {
 		return Equation{}, false
 	}
 
 	r := [66]byte(sig[:66])
-	nonce, ok := lift(r, 0)
+	nonce, ok := parsePacked(r)
 	if !ok {
 		return Equation{}, false
 	}

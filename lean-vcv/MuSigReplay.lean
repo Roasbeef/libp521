@@ -31,7 +31,7 @@ def replayStep (sp : Profile) (d : Nat) (cmd : Command) (st : State) : Reply × 
     let out := (attempt sp (st.handles[h]?.join) d m pairs).2
     let reply := match out with | none => Reply.rejected | some z => Reply.finished z
     (reply, st.consume h)
-  | .probe mode slot fields => (.answer (derive sp 98 (label mode slot) fields), st)
+  | .probe mode slot fields => (.answer (derive sp 66 (label mode slot) fields), st)
 
 private def Extends (c t : Cache) := ∀ q x, c q = some x → t q = some x
 
@@ -41,8 +41,8 @@ private theorem Extends.trans {a b c : Cache} (ab : Extends a b) (bc : Extends b
 private theorem read_once (sp : Profile) (c : Cache) (clean : Clean sp c)
     (mode : Option Bytes) (j : Slot) (fields : List Bytes) (x : Draw) (t : Cache)
     (hit : (x,t) ∈ support
-      ((nonceSpec.randomOracle (query sp.id 98 (label mode j) fields)).run c)) :
-    Clean sp t ∧ Extends c t ∧ t (query sp.id 98 (label mode j) fields) = some x := by
+      ((nonceSpec.randomOracle (query sp.id 66 (label mode j) fields)).run c)) :
+    Clean sp t ∧ Extends c t ∧ t (query sp.id 66 (label mode j) fields) = some x := by
   rw [randomOracle.run_eq] at hit
   split at hit
   · rename_i found
@@ -53,7 +53,7 @@ private theorem read_once (sp : Profile) (c : Cache) (clean : Clean sp c)
     obtain ⟨_,_,rfl,rfl⟩ := hit
     refine ⟨clean.store_nonce mode j fields _,?_,QueryCache.cacheQuery_self _ _ _⟩
     intro q v hv
-    have ne : q ≠ query sp.id 98 (label mode j) fields := by
+    have ne : q ≠ query sp.id 66 (label mode j) fields := by
       rintro rfl
       rw [miss] at hv
       contradiction
@@ -88,7 +88,7 @@ theorem invalid_start (sp : Profile) (s : Session) (bad : ¬s.valid) :
   · cases key : s.group.keys[s.index]? with
     | none => simp [h]
     | some k =>
-      have ne : compressed s.secret ≠ k := by
+      have ne : pack (base s.secret) ≠ k := by
         rintro rfl
         exact bad ⟨h,key⟩
       simp [guard,h,ne]
@@ -109,7 +109,7 @@ private theorem replay_one (sp : Profile) (d : Nat) (cmd : Command) (st : State)
     rw [eq_of_mem_support_pure _ h]
     refine ⟨ok,ext,?_⟩
     intro f tf _
-    have addr : f (query sp.id 98 (label mode j) fields) = some x := tf _ _ hit
+    have addr : f (query sp.id 66 (label mode j) fields) = some x := tf _ _ hit
     simp [replayStep,derive_eq,cached,addr]
   | finish h m pairs =>
     rw [eq_of_mem_support_pure _ reach]

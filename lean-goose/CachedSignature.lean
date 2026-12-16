@@ -1,5 +1,6 @@
 import CollectRoster
 import CheckedRound
+import RowModel
 
 namespace Perennial
 noncomputable section
@@ -19,26 +20,39 @@ open P521 P521.Spec
 set_option maxRecDepth 8000
 set_option exponentiation.threshold 2048
 
--- Successful verification bounds both halves of the exact bytes
--- that CombineSig hands to the Schnorr parser.
+-- Batch.prepare_rejects proves this in lean/BatchInput.lean. The
+-- projective verifier reconstructs the nonce while ParseSignature
+-- independently checks the lift of its packed encoding.
+def PreparationSound : Prop :=
+  ∀ (sp : Spec.Profile) (pk m r s : Bytes),
+    ¬(num s < n ∧ Batch.liftable pk ∧ Batch.liftable r) → ¬Triple.accepts sp pk m r s
+
+-- Successful verification implies both signature parser checks.
 omit [GooseSemantics] [GooseInterp] go_gctx sem package_sem in
-theorem combine_canonical (sp : Spec.Profile) (g : github_com.roasbeef.libp521.internal.curve.SigningGroup)
+theorem combine_canonical (rejects : PreparationSound)
+    (sp : Spec.Profile) (g : github_com.roasbeef.libp521.internal.curve.SigningGroup)
     (m : List w8) (keys : List RosterKey) (ws : List scalar) (ns : List PublicNonce)
     (xs : List ShareBytes) (sig : GoArray w8 132)
     (h : CombineResult sp g m keys ws ns xs sig true) :
     Triple.accepts sp (transcriptBytes g.pk'.arr) (transcriptBytes m)
       (transcriptBytes (sig.arr.take 66)) (transcriptBytes (sig.arr.drop 66)) ∧
-    (wideValue (sig.arr.take 66) < p ∧ wideValue (sig.arr.drop 66) < n) := by
-  obtain ⟨t,live,_,_,_,wire,accept⟩ := combined_signature sp g m keys ws ns xs sig h
-  have width := (round_canonical live).2.2.2
+    (PackedValid (sig.arr.take 66) ∧ wideValue (sig.arr.drop 66) < n) := by
+  obtain ⟨t,live,_,_,_,wire,accept⟩ := combined_tweaked_signature sp g m keys ws ns xs sig h
+  have width := (round_canonical live).2.2
   have parts := split_candidate sig.arr _ _ (by simp [transcriptBytes,width]) wire
   rw [← parts.1,← parts.2] at accept
-  exact ⟨accept,accept.2.1,accept.2.2.1⟩
+  have lifts : Batch.liftable (transcriptBytes (sig.arr.take 66)) :=
+    Classical.byContradiction fun bad => rejects _ _ _ _ _ (fun h => bad h.2.2) accept
+  refine ⟨accept,?_,accept.2.1⟩
+  unfold Batch.liftable transcriptBytes at lifts
+  unfold PackedValid rootValue rhsValue wideValue
+  dsimp only at lifts ⊢
+  exact ⟨lifts.1,lifts.2.2⟩
 
 -- A terminal submission either records a verified signature or
 -- leaves the cache unchanged and returns the combination error.
 omit package_sem in
-theorem terminal_collection (r : Loc) (st : round) (sp : Spec.Profile) (m : List w8)
+theorem terminal_collection (rejects : PreparationSound) (r : Loc) (st : round) (sp : Spec.Profile) (m : List w8)
     (keys : List RosterKey) (ws : List scalar) (ns : List PublicNonce)
     (xs : List ShareBytes) (done : Bool) (err : GoInterface)
     (full : (collected st).numShares' = st.shares'.len) :
@@ -60,7 +74,7 @@ theorem terminal_collection (r : Loc) (st : round) (sp : Spec.Profile) (m : List
     iframe
     ipureintro
     exact ⟨flag,sig,check⟩
-  · have canonical := combine_canonical _ _ _ _ _ _ _ _ check
+  · have canonical := combine_canonical rejects _ _ _ _ _ _ _ _ check
     simp only [ite_true,ite_eq_left canonical.2]
     icases rest with ⟨%final,state,stored,%success⟩
     iright
@@ -76,19 +90,20 @@ theorem wp_final_checked (l r : Loc) (st : round) (sig : GoArray w8 132)
     (sp : Spec.Profile) (m : List w8) (keys : List RosterKey) (ws : List scalar)
     (ns : List PublicNonce) (xs : List ShareBytes)
     (group : ∃ q, rosterSum sp (rosterHash sp keys) keys keys.length = some q ∧
-      q.z ≠ 0 ∧ transcriptBytes st.group'.pk'.arr = be 66 (q.x*q.z^(p-2)%p) ∧
-      weightsMatch sp (rosterHash sp keys) keys ws keys.length (rosterY q))
+      q.z ≠ 0 ∧ transcriptBytes st.group'.pk'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
+      weightsMatch sp (rosterHash sp keys) keys ws keys.length)
+    (plain : st.group'.tweak' = zero_val scalar)
     (result : CombineResult sp st.group' m keys ws ns xs sig true) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
       l ↦ Session.mk r ∗ r ↦ st ∗ st.final' ↦ Signature.mk sig }}
       (App (Val (l @!! go.GoType.PointerType Session.ty @!! go!"FinalSig")) (Val #()))
     {{ RET #st.final'; l ↦ Session.mk r ∗ r ↦ st ∗ st.final' ↦ Signature.mk sig ∗
       ⌜st.final' ≠ Loc.null ∧
-        ∃ rx b e odd, transcriptBytes sig.arr = rx ++ be 66 (sharesTotal xs) ∧
+        ∃ rx b e, transcriptBytes sig.arr = rx ++ be 66 (sharesTotal xs) ∧
           Triple.accepts sp (transcriptBytes st.group'.pk'.arr) (transcriptBytes m)
             rx (be 66 (sharesTotal xs)) ∧
           Triple.checkedRound sp (transcriptBytes st.group'.pk'.arr) (transcriptBytes m) rx
-            ((List.range keys.length).map (signerAt sp keys ws ns xs)) b e odd (sharesTotal xs)⌝ }} := by
+            ((List.range keys.length).map (signerAt keys ws ns xs)) b e (sharesTotal xs)⌝ }} := by
   wp_start_folded as ⟨session,state,stored⟩
   ihave %nonnull := typedPointsto_not_null _ _ _ $$ stored
   wp_apply wp_final_sig l r st $$ [$session $state] as ⟨session,state⟩
@@ -96,8 +111,8 @@ theorem wp_final_checked (l r : Loc) (st : round) (sig : GoArray w8 132)
   iframe
   ipureintro
   obtain ⟨q,agg,finite,pk,weights⟩ := group
-  obtain ⟨t,live,count,size,checked,wire,accept⟩ := combined_signature _ _ _ _ _ _ _ _ result
-  exact ⟨nonnull,_,_,_,_,wire,accept,
+  obtain ⟨t,live,count,size,checked,wire,accept⟩ := combined_signature _ _ _ _ _ _ _ _ plain result
+  exact ⟨nonnull,_,_,_,wire,accept,
     checked_round _ _ _ _ _ _ _ _ _ agg finite pk weights count size live checked⟩
 
 end

@@ -5,6 +5,7 @@ namespace P521.Spec
 
 set_option maxHeartbeats 3000000
 set_option maxRecDepth 6000
+set_option exponentiation.threshold 2048
 
 private theorem position {α β : Type} (f : α → Option β) (xs : List α) (ys : List β)
     (i : Nat) (x : α) (y : β) (ok : xs.mapM f = some ys)
@@ -30,7 +31,7 @@ private theorem position {α β : Type} (f : α → Option β) (xs : List α) (y
 
 private theorem pair_at (sp : Profile) (g : Roster) (m : Bytes) (pairs : List Bytes)
     (r : Round) (i a c : Nat) (ha : 0 < a ∧ a < n) (hc : 0 < c ∧ c < n)
-    (raw : pairs[i]? = some (compressed a ++ compressed c))
+    (raw : pairs[i]? = some (pack (base a) ++ pack (base c)))
     (prepared : prepare sp g m pairs = some r) :
     r.pairs[i]? = some (base a,base c) ∧ r.binding < n := by
   unfold prepare at prepared
@@ -40,15 +41,15 @@ private theorem pair_at (sp : Profile) (g : Roster) (m : Bytes) (pairs : List By
   obtain ⟨_,_,out⟩ := Option.bind_eq_some_iff.mp rest
   rw [← Option.some.inj out]
   refine ⟨position _ _ _ _ _ _ parsed raw ?_,Nat.mod_lt _ prime_n.pos⟩
-  have la : (compressed a).size = 67 := by simp [compressed,be]
-  have lc : (compressed c).size = 67 := by simp [compressed,be]
-  have first : (compressed a ++ compressed c).extract 0 67 = compressed a := by
+  have la : (pack (base a)).size = 66 := by simp [pack,be]
+  have lc : (pack (base c)).size = 66 := by simp [pack,be]
+  have first : (pack (base a) ++ pack (base c)).extract 0 66 = pack (base a) := by
     rw [← la,Array.extract_append_left]
     simp
-  have second : (compressed a ++ compressed c).extract 67 134 = compressed c := by
-    rw [show 134 = (compressed a).size+(compressed c).size by omega,← la,Array.extract_append_right]
+  have second : (pack (base a) ++ pack (base c)).extract 66 132 = pack (base c) := by
+    rw [show 132 = (pack (base a)).size+(pack (base c)).size by omega,← la,Array.extract_append_right]
     simp
-  simp [la,lc,first,second,guard,unpack_compressed a ha.2 ha.1.ne',unpack_compressed c hc.2 hc.1.ne']
+  simp [la,lc,first,second,guard,unpack_base a ha.2 ha.1.ne',unpack_base c hc.2 hc.1.ne']
 
 private theorem accepted {p : Prop} [Decidable p] {x : Unit}
     (h : (guard p : Option Unit) = some x) : p := by
@@ -57,9 +58,9 @@ private theorem accepted {p : Prop} [Decidable p] {x : Unit}
 
 private theorem started (sp : Profile) (g : Roster) (i d : Nat) (bound : Option Bytes)
     (fresh : Bytes) (t : Secrets) (ok : start sp g i d bound fresh = some t) :
-    (0 < d ∧ d < n) ∧ g.keys[i]? = some (compressed d) ∧
+    (0 < d ∧ d < n) ∧ g.keys[i]? = some (pack (base d)) ∧
     (0 < t.first ∧ t.first < n) ∧ (0 < t.second ∧ t.second < n) ∧
-    t.pair = compressed t.first ++ compressed t.second ∧
+    t.pair = pack (base t.first) ++ pack (base t.second) ∧
     t.group = g ∧ t.message = bound ∧ t.position = i := by
   unfold start at ok
   obtain ⟨_,hd,rest⟩ := Option.bind_eq_some_iff.mp ok
@@ -82,7 +83,7 @@ theorem attempt_exact (sp : Profile) (g : Roster) (i d : Nat) (bound : Option By
     (weight : g.weights[i]? = some w) :
     let k := (t.first + r.binding*t.second)%n
     attempt sp (some t) d m pairs =
-      (none,some (be 66 (response (signed k r.nonce.y) r.challenge (w*d)))) := by
+      (none,some (be 66 (response k r.challenge (w*d)))) := by
   obtain ⟨hd,key,ha,hc,pair,group,msg,pos⟩ := started sp g i d bound fresh t ok
   have data := pair_at sp g m pairs r i t.first t.second ha hc (slot.trans (congrArg some pair)) prepared
   have check := local_response g r i d t.first t.second w hd ha.2 hc.2 key data.1 weight
@@ -91,19 +92,18 @@ theorem attempt_exact (sp : Profile) (g : Roster) (i d : Nat) (bound : Option By
   rfl
 
 -- Use the Go callback's output directly. The binding bound follows
--- from preparation, and the sign bit is the final nonce's parity.
+-- from preparation.
 theorem attempt_finish (sp : Profile) (g : Roster) (i d : Nat) (bound : Option Bytes)
     (fresh m : Bytes) (t : Secrets) (pairs : List Bytes) (r : Round) (w : Nat)
     (ok : start sp g i d bound fresh = some t) (matchesMsg : bound = none ∨ bound = some m)
     (slot : pairs[i]? = some t.pair) (prepared : prepare sp g m pairs = some r)
     (weight : g.weights[i]? = some w) (out : Option Bytes)
-    (trace : Triple.finishTrace d t.first t.second r.binding r.challenge w (r.nonce.y%2) out) :
+    (trace : Triple.finishTrace d t.first t.second r.binding r.challenge w out) :
     attempt sp (some t) d m pairs = (none,out) := by
   obtain ⟨hd,_,ha,hc,pair,_⟩ := started sp g i d bound fresh t ok
   have data := pair_at sp g m pairs r i t.first t.second ha hc (slot.trans (congrArg some pair)) prepared
   rw [attempt_exact sp g i d bound fresh m t pairs r w ok matchesMsg slot prepared weight,
-    Triple.finish_exact _ _ _ _ _ _ _ _ hd.2 ha.2 hc.2 data.2 (by omega) trace]
-  simp only [signed,Nat.mod_mod]
+    Triple.finish_exact _ _ _ _ _ _ _ hd.2 ha.2 hc.2 data.2 trace]
 
 private theorem roster_lengths (sp : Profile) (keys : List Bytes) (g : Roster)
     (made : roster sp keys = some g) : g.weights.length = g.keys.length := by

@@ -54,7 +54,7 @@ theorem public_child_trace (sp : Spec.Profile) (tag : w8) (pub : tag ≠ W8 0)
     (bs : List w8) (cc : Bytes) (i : Nat) (ts : List w8) (chain : GoArray w8 64)
     (r : Loc) (err : GoInterface)
     (wire : let node := Spec.split sp "hd/normal"
-              [cc,#[UInt8.ofBitVec tag] ++ transcriptBytes bs,be 4 i]
+              [cc,packSEC (#[UInt8.ofBitVec tag] ++ transcriptBytes bs),be 4 i]
             transcriptBytes ts = be 66 node.1 ∧ transcriptBytes chain.arr = node.2) :
     childResult (GF := GF) tag bs ts chain r err ⊢
       (⌜Triple.publicTrace sp (UInt8.ofBitVec tag) (transcriptBytes bs) cc i none⌝ ∗

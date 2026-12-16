@@ -8,9 +8,9 @@ set_option exponentiation.threshold 2048
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
 
-theorem unpack_pack (x y : K) (h : curve.Nonsingular x y) :
+theorem unpack_sec (x y : K) (h : curve.Nonsingular x y) :
     let q := affinePoint (.some x y h)
-    unpack (pack q) = some q := by
+    unpackSEC (sec q) = some q := by
   let tag : UInt8 := 2+(y.val%2).toUInt8
   let bs := be 66 x.val
   have bit : y.val%2 = 0 ∨ y.val%2 = 1 := by omega
@@ -25,14 +25,20 @@ theorem unpack_pack (x y : K) (h : curve.Nonsingular x y) :
     exact (Array.extract_append_right (as := #[tag]) (bs := bs) (i := bs.size)).trans (by simp)
   have bound : x.val < p := modulus_eq ▸ x.val_lt
   have lift := liftX_recovers bs x y h width (Triple.num_be _ _ (lt_trans bound (by decide)))
-  change unpack (#[tag] ++ bs) = _
-  simp only [unpack,bytes,firstByte,tagOK.1,tagOK.2,tail,guard_true,pure_bind,lift]
+  change unpackSEC (#[tag] ++ bs) = _
+  simp only [unpackSEC,bytes,firstByte,tagOK.1,tagOK.2,tail,guard_true,pure_bind,lift]
   rfl
 
 theorem unpack_compressed (d : Nat) (small : d < n) (nz : d ≠ 0) :
-    unpack (compressed d) = some (base d) := by
+    unpackSEC (compressed d) = some (base d) := by
   obtain ⟨_,x,y,h,eq,_⟩ := Triple.publicKey_correct d small nz
   rw [compressed,base_affine _ small,eq]
+  exact unpack_sec x y h
+
+theorem unpack_base (d : Nat) (small : d < n) (nz : d ≠ 0) :
+    unpack (pack (base d)) = some (base d) := by
+  obtain ⟨_,x,y,h,eq,_⟩ := Triple.publicKey_correct d small nz
+  rw [base_affine _ small,eq]
   exact unpack_pack x y h
 
 theorem normal_sum (d t : Nat) (hd : d < n) (ht : t < n) :
@@ -45,7 +51,7 @@ theorem normal_sum (d t : Nat) (hd : d < n) (ht : t < n) :
 theorem normal_child_exact (sp : Profile) (d : Nat) (cc : Bytes) (i : Nat)
     (small : d < n) (nz : d ≠ 0) (low : i < 2^31) :
     publicChild sp (neuter (d,cc)) i = (privateChild sp (d,cc) i).map neuter := by
-  let node := split sp "hd/normal" [cc,compressed d,be 4 i]
+  let node := split sp "hd/normal" [cc,pack (base d),be 4 i]
   let k := (d+node.1)%n
   have bound : node.1 < n := Nat.mod_lt _ prime_n.pos
   have high : i < 2^32 := lt_trans low (by decide)
@@ -56,7 +62,7 @@ theorem normal_child_exact (sp : Profile) (d : Nat) (cc : Bytes) (i : Nat)
     unpack_compressed d small nz]
   change (do
     guard ((plus [base d,base node.1]).z ≠ 0)
-    return (pack (plus [base d,base node.1]),node.2)) =
+    return (sec (plus [base d,base node.1]),node.2)) =
     (do
       guard (k ≠ 0)
       return (k,node.2) : Option HD.Node).map neuter
@@ -104,7 +110,7 @@ end P521.Spec
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.unpack_pack, ``P521.Spec.unpack_compressed, ``P521.Spec.normal_sum,
+  for name in [``P521.Spec.unpack_sec, ``P521.Spec.unpack_compressed, ``P521.Spec.normal_sum,
       ``P521.Spec.normal_child_exact, ``P521.Spec.normal_walk_exact] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)

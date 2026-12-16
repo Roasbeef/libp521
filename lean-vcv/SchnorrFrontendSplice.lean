@@ -24,7 +24,7 @@ def askMemo {tail : Nat} (tag : Label) : OracleComp (Mixed tail) (Option Bytes) 
 def boundedMask {tail : Nat} (u : Raw tail) : Mask :=
   ⟨rawPrefix u 66,prefix_size _ _ (by omega)⟩
 
-def memoFrontend (id : String) (pk : XOnly) (tail : Nat) :
+def memoFrontend (id : String) (pk : PackedPoint) (tail : Nat) :
     QueryImpl (Wire tail) (StateT (State tail) (OracleComp (Mixed tail))) where
   toFun
   | .inl (.inl i) => liftM (query (spec := Mixed tail) (.inl (.inl i)) :
@@ -38,20 +38,20 @@ def memoFrontend (id : String) (pk : XOnly) (tail : Nat) :
     let a ← askMemo (tail := tail) (mask,ask.2)
     return (a,recordSign s ask mask.val)
 
-def restoreRoles (id : String) (pk : XOnly) (d : Scalar) (tail : Nat) :
+def restoreRoles (id : String) (pk : PackedPoint) (d : Scalar) (tail : Nat) :
     QueryImpl (Mixed tail) (OracleComp (PrefixWorld tail)) where
   toFun
   | .inl (.inl i) => liftM ((PrefixWorld tail).query (.inl i))
   | .inl (.inr x) => liftM ((PrefixWorld tail).query (.inr (false,x)))
   | .inr tag => do
-    let secret := signed d.val (base d.val).y
+    let secret := d.val
     let nx ← liftM ((PrefixWorld tail).query (.inr (true,privateAddr id pk secret tag)))
     let k := reducedChallenge nx.1
     let r := SchnorrCurve.encode (k • generator)
     let c ← liftM ((PrefixWorld tail).query (.inr (false,address id pk (tag.2,r))))
     return pack (round d k (reducedChallenge c.1))
 
-private theorem compile_frontend_step (id : String) (pk : XOnly) (d : Scalar) (tail : Nat)
+private theorem compile_frontend_step (id : String) (pk : PackedPoint) (d : Scalar) (tail : Nat)
     (hd : d ≠ 0) (key : SchnorrCurve.encode (d • generator) = some pk)
     (q : (Wire tail).Domain) (s : State tail) :
     simulateQ (restoreRoles id pk d tail) ((memoFrontend id pk tail q).run s) =
@@ -89,7 +89,7 @@ private theorem translate_state
     intro z
     exact ih z.1 z.2
 
-theorem splice_frontend (id : String) (pk : XOnly) (d : Scalar) (tail : Nat)
+theorem splice_frontend (id : String) (pk : PackedPoint) (d : Scalar) (tail : Nat)
     (hd : d ≠ 0) (key : SchnorrCurve.encode (d • generator) = some pk)
     {α : Type} (p : OracleComp (Wire tail) α) (s : State tail) :
     simulateQ (restoreRoles id pk d tail) ((simulateQ (memoFrontend id pk tail) p).run s) =
@@ -101,21 +101,21 @@ theorem splice_frontend (id : String) (pk : XOnly) (d : Scalar) (tail : Nat)
 
 /-- A private nonce or a routed public challenge uses a reweighted draw.
 All other public cells keep their original distribution. -/
-def reweightCell (id : String) (pk : XOnly) (t : Bool × Bytes) : Bool :=
+def reweightCell (id : String) (pk : PackedPoint) (t : Bool × Bytes) : Bool :=
   t.1 || (routeHashOnly id pk t.2).isSome
 
 abbrev SplitCache (tail : Nat) := (TwoRoleOracle.Roles Bytes (Raw tail)).QueryCache
 
-def reweighted (id : String) (pk : XOnly) (tail : Nat) :
+def reweighted (id : String) (pk : PackedPoint) (tail : Nat) :
     QueryImpl (PrefixWorld tail) (StateT (SplitCache tail) ProbComp) :=
   unifFwdImpl (TwoRoleOracle.Roles Bytes (Raw tail)) + (liftRawImpl tail (reweightCell id pk)).withCaching
 
-private def projectRoles {tail : Nat} (id : String) (pk : XOnly) (d : Scalar)
+private def projectRoles {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     (s : SplitCache tail) : RoleState tail :=
-  let secret := signed d.val (base d.val).y
+  let secret := d.val
   ⟨⟨fun x => s (false,x)⟩,⟨fun t => s (true,privateAddr id pk secret t)⟩⟩
 
-private theorem project_public {tail : Nat} (id : String) (pk : XOnly) (d : Scalar)
+private theorem project_public {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     (x : Bytes) (s : SplitCache tail) :
     rolePublic id pk x (projectRoles id pk d s) =
       Prod.map _root_.id (projectRoles id pk d) <$>
@@ -146,14 +146,14 @@ private theorem project_public {tail : Nat} (id : String) (pk : XOnly) (d : Scal
       reweightCell,Bool.false_or]
     rfl
 
-private theorem project_private {tail : Nat} (id : String) (pk : XOnly) (d : Scalar)
+private theorem project_private {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     (tag : Label) (s : SplitCache tail) :
     rolePrivate tag (projectRoles id pk d s) =
       Prod.map _root_.id (projectRoles id pk d) <$>
         ((liftRawImpl tail (reweightCell id pk)).withCaching
-          (true,privateAddr id pk (signed d.val (base d.val).y) tag)).run s := by
+          (true,privateAddr id pk d.val tag)).run s := by
   let u := projectRoles id pk d s
-  let f := privateAddr id pk (signed d.val (base d.val).y)
+  let f := privateAddr id pk d.val
   have get : u.privBytes tag = s (true,f tag) := rfl
   unfold rolePrivate
   cases h : s (true,f tag) with
@@ -176,12 +176,12 @@ private theorem project_private {tail : Nat} (id : String) (pk : XOnly) (d : Sca
           simp [f,QueryCache.cacheQuery_self]
         · have ne : f t ≠ f tag := fun same => eq (privateAddr_inj _ _ _ same)
           simp [QueryCache.cacheQuery_of_ne,eq,u,projectRoles,show
-            privateAddr id pk (signed d.val (base d.val).y) t ≠ f tag from ne]
+            privateAddr id pk d.val t ≠ f tag from ne]
     simp only [Prod.map,id_eq,put,liftRawImpl,QueryImpl.mk_apply,
       reweightCell,Bool.true_or]
     rfl
 
-private theorem project_step {tail : Nat} (id : String) (pk : XOnly) (d : Scalar)
+private theorem project_step {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     (q : (Mixed tail).Domain) (s : SplitCache tail) :
     (roleImpl id pk d q).run (projectRoles id pk d s) =ᵈ
       Prod.map _root_.id (projectRoles id pk d) <$>
@@ -204,7 +204,7 @@ private theorem project_step {tail : Nat} (id : String) (pk : XOnly) (d : Scalar
 
 /-- Project the full split cache onto the signer's public tags and keep
 the result and both logs through adaptive calls. -/
-theorem restored_run_memo {tail : Nat} (id : String) (pk : XOnly) (d : Scalar)
+theorem restored_run_memo {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     {α : Type} (p : OracleComp (Mixed tail) α) :
     (simulateQ (reweighted id pk tail) (simulateQ (restoreRoles id pk d tail) p)).run' ∅ =ᵈ
       (simulateQ (mixedTarget id pk d) p).run' ⟨Shadow.empty tail,∅⟩ := by
@@ -218,7 +218,7 @@ theorem restored_run_memo {tail : Nat} (id : String) (pk : XOnly) (d : Scalar)
   simp only [StateT.run'_eq]
   exact a.trans b
 
-def memoVerify {tail : Nat} (id : String) (pk : XOnly) (m : Msg) (sig : Bytes) :
+def memoVerify {tail : Nat} (id : String) (pk : PackedPoint) (m : Msg) (sig : Bytes) :
     OracleComp (Mixed tail) Bool :=
   match unpack sig with
   | some (some r,z) => do
@@ -226,13 +226,13 @@ def memoVerify {tail : Nat} (id : String) (pk : XOnly) (m : Msg) (sig : Bytes) :
     return rSigma.verify (point pk) (some r) (reducedChallenge e.1) z
   | _ => pure false
 
-def memoGame (id : String) (pk : XOnly) (tail : Nat) (a : WireAdversary tail) :
+def memoGame (id : String) (pk : PackedPoint) (tail : Nat) (a : WireAdversary tail) :
     OracleComp (Mixed tail) (Bool × DynamicLog) := do
   let ((m,sig),s) ← (simulateQ (memoFrontend id pk tail) (a pk)).run (State.empty tail)
   let ok ← memoVerify id pk m sig
   return (decide (m ∉ s.seen) && ok,⟨s.auxLog,s.rawLog⟩)
 
-private theorem restore_verify {tail : Nat} (id : String) (pk : XOnly) (d : Scalar)
+private theorem restore_verify {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     (m : Msg) (sig : Bytes) :
     simulateQ (restoreRoles id pk d tail) (memoVerify id pk m sig) =
       simulateQ (compilePrefix id pk tail) (verifyBody pk m sig) := by
@@ -248,7 +248,7 @@ private theorem restore_verify {tail : Nat} (id : String) (pk : XOnly) (d : Scal
 
 /-- The reweighted split byte experiment has the memoized experiment's
 joint law of success and overlap evidence, including the verifier read. -/
-theorem byteGame_reweighted_memo (id : String) (pk : XOnly) (tail : Nat) (d : Scalar)
+theorem byteGame_reweighted_memo (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
     (hd : d ≠ 0) (key : SchnorrCurve.encode (d • generator) = some pk)
     (a : WireAdversary tail) :
     (simulateQ (reweighted id pk tail) (byteGame id pk tail d a)).run' ∅ =ᵈ

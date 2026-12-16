@@ -48,7 +48,7 @@ def play {α : Type} (fresh : Fresh α) (s : Profile) (log : List Bytes)
         play fresh t log (Function.update cache i (some child)) xs (next child)
 
 abbrev Raw := Nat × Block 64
-abbrev Balanced := Fin n × Fin (256^98/n) × Block 64
+abbrev Balanced := Fin n × Fin (256^66/n) × Block 64
 
 def encode (d : Secret) (x : Balanced) : Raw :=
   ((balancedChoice d.val x.1 x.2.1).val, x.2.2)
@@ -71,7 +71,7 @@ theorem address_injective (s : Profile) (d : Secret) (cc : Bytes) :
 def deriveFresh (d : Secret) (cc : Bytes) (tail : Index → Bytes) : Fresh Raw :=
   fun s log i x =>
     let m := address s d cc i
-    let stream : Stream := fun len => (be 98 x.1 ++ x.2.val ++ tail i).extract 0 len
+    let stream : Stream := fun len => (be 66 x.1 ++ x.2.val ++ tail i).extract 0 len
     let t := if m ∈ log then s else program s m stream
     (t, privateChild t (d.val, cc) i.val)
 
@@ -85,15 +85,15 @@ private def Agree (pk : Bytes) (s t : Profile) :=
   ∀ m, ¬ IsLog pk (queryScalar m) → s.expand m = t.expand m
 
 private theorem target_log (s : Profile) (d : Secret) (cc : Bytes) (i : Index) :
-    IsLog (compressed d.val) (queryScalar (address s d cc i)) := by
+    IsLog (packedParent d.val) (queryScalar (address s d cc i)) := by
   rw [address, hardened_queryScalar _ _ _ _ d.property.2]
   exact ⟨d.property.1, d.property.2, rfl⟩
 
 private theorem fresh_agrees (s t : Profile) (d : Secret) (cc : Bytes)
     (tail : Index → Bytes) (i : Index) (x : Balanced) (log : List Bytes)
-    (miss : Miss (compressed d.val) log) (same : Agree (compressed d.val) s t) :
+    (miss : Miss (packedParent d.val) log) (same : Agree (packedParent d.val) s t) :
     let out := deriveFresh d cc tail s log i (encode d x)
-    Agree (compressed d.val) out.1 t ∧ out.2 = expose x.1.val x.2.2.val := by
+    Agree (packedParent d.val) out.1 t ∧ out.2 = expose x.1.val x.2.2.val := by
   have absent : address s d cc i ∉ log := fun h => miss _ h (target_log s d cc i)
   simp only [deriveFresh, ite_eq_right absent]
   constructor
@@ -109,10 +109,10 @@ private theorem fresh_agrees (s t : Profile) (d : Secret) (cc : Bytes)
 
 private theorem play_agrees (d : Secret) (cc : Bytes) (tail : Index → Bytes)
     (a : Strategy) (s t : Profile) (log : List Bytes) (cache : Cache)
-    (xs : List Balanced) (same : Agree (compressed d.val) s t) :
+    (xs : List Balanced) (same : Agree (packedParent d.val) s t) :
     let base := play simulateFresh t log cache xs a
-    Miss (compressed d.val) base.2 →
-      Miss (compressed d.val) log ∧
+    Miss (packedParent d.val) base.2 →
+      Miss (packedParent d.val) log ∧
         play (deriveFresh d cc tail) s log cache (xs.map (encode d)) a = base := by
   induction a generalizing s log cache xs with
   | done => exact fun h => ⟨h, rfl⟩
@@ -155,9 +155,9 @@ theorem solve_sound (w : Setup) (pk : Bytes) (coins : List Balanced) (k : Nat)
 
 theorem extract (w : Setup) (d : Secret) (cc : Bytes) (coins : List Balanced)
     (diff : real w d cc (coins.map (encode d)) ≠ (baseline w coins).1) :
-    (solve w (compressed d.val) coins).isSome := by
+    (solve w (packedParent d.val) coins).isSome := by
   by_contra no
-  have miss : Miss (compressed d.val) (baseline w coins).2 :=
+  have miss : Miss (packedParent d.val) (baseline w coins).2 :=
     fun m mem found => no (extractLog_complete _ _ m mem found)
   exact diff (congrArg Prod.fst (play_agrees d cc w.tail w.strategy w.table w.table []
     (fun _ => none) coins (fun _ _ => rfl) miss).2)
@@ -184,7 +184,7 @@ private theorem average_gap {α : Type} (mx : ProbComp α) (f g : α → ProbCom
     average_le mx g f ε (fun a => (ENNReal.absDiff_le_iff.mp (h a)).2)⟩
 
 local instance : NeZero n := ⟨by decide⟩
-local instance : NeZero (256^98/n) := ⟨by decide⟩
+local instance : NeZero (256^66/n) := ⟨by decide⟩
 
 def drawRaw : ProbComp Raw := do
   let c ← $ᵗ (Fin (256^64))
@@ -194,7 +194,7 @@ def drawRaw : ProbComp Raw := do
 def drawBalanced : ProbComp Balanced := do
   let c ← $ᵗ (Fin (256^64))
   let z ← $ᵗ (Fin n)
-  let q ← $ᵗ (Fin (256^98/n))
+  let q ← $ᵗ (Fin (256^66/n))
   return (z, q, ⟨be 64 c.val, by simp [be]⟩)
 
 private theorem draw_gap (d : Secret) (test : Raw → Bool) :
@@ -245,7 +245,7 @@ abbrev PublicSetup := (Bytes × Bytes) → ProbComp Setup
 def experiment (keys : ProbComp Secret) (cc : Bytes) (setup : PublicSetup)
     (k : Nat) : ProbComp Bool := do
   let d ← keys
-  let w ← setup (compressed d.val, cc)
+  let w ← setup (packedParent d.val, cc)
   let xs ← tape drawRaw k
   return real w d cc xs
 
@@ -271,9 +271,9 @@ theorem simulate_sound (pub : Bytes × Bytes) (setup : PublicSetup) (k : Nat)
 private def coupled (keys : ProbComp Secret) (cc : Bytes) (setup : PublicSetup)
     (k : Nat) : ProbComp (Bool × Bool × Option Nat) := do
   let d ← keys
-  let w ← setup (compressed d.val, cc)
+  let w ← setup (packedParent d.val, cc)
   let xs ← tape drawBalanced k
-  return (real w d cc (xs.map (encode d)), (baseline w xs).1, solve w (compressed d.val) xs)
+  return (real w d cc (xs.map (encode d)), (baseline w xs).1, solve w (packedParent d.val) xs)
 
 private theorem balanced_gap (keys : ProbComp Secret) (cc : Bytes) (setup : PublicSetup)
     (k : Nat) :
@@ -307,9 +307,9 @@ private theorem balanced_gap (keys : ProbComp Secret) (cc : Bytes) (setup : Publ
 
 -- Only the prefix bias scales with the number of distinct siblings.
 -- All pre-exposure and post-exposure queries feed a single extractor.
-theorem hardened_162 (keys : ProbComp Secret) (cc : Bytes) (setup : PublicSetup)
+theorem hardened_130 (keys : ProbComp Secret) (cc : Bytes) (setup : PublicSetup)
     (k : Nat) :
-    let sim := keys >>= fun d => simulate (compressed d.val, cc) setup k
+    let sim := keys >>= fun d => simulate (packedParent d.val, cc) setup k
     ENNReal.absDiff Pr{let bit ← experiment keys cc setup k}[bit = true]
       Pr{let b ← sim}[b.1 = true] ≤
       (k : ℝ≥0∞) * prefixLoss + Pr{let b ← sim}[b.2.isSome] := by

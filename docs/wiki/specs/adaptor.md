@@ -1,5 +1,7 @@
 # Adaptor signatures for P521-Schnorr, draft 1
 
+> **Draft 1.** The default Go implementation now follows the [packed points and 66-byte draws in draft 4](packed.md).
+
 | Proposal | P521-Adaptor |
 |---|---|
 | Status | Experimental local draft, unnumbered |

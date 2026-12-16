@@ -8,7 +8,7 @@ import (
 	"github.com/roasbeef/libp521/internal/curve"
 )
 
-// BatchItem associates a signature with its x-only key and exact message.
+// BatchItem associates a signature with its full public key and exact message.
 // A nil Message denotes the empty message.
 type BatchItem struct {
 	PubKey    *p521.PublicKey

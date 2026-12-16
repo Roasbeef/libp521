@@ -3,7 +3,7 @@ import SchnorrMemoVerify
 
 /-!
 Combine the wire experiment with the typed P-521 reduction. The public
-query budgets apply to every x-only public key. The signing key itself
+query budgets apply to every packed public key. The signing key itself
 is uniform over the nonzero scalars.
 -/
 namespace P521.Spec.SchnorrAdapter
@@ -43,7 +43,7 @@ def typedWin (id : String) (tail : Nat) (a : WireAdversary tail) (d : Scalar) :=
 open scoped Classical in
 theorem typed_average (id : String) (tail : Nat) (a : WireAdversary tail) :
     SignatureAlg.unforgeableAdvantage
-      (FiatShamir.runtime (Commit := Option XOnly) (Chal := Scalar) Bytes)
+      (FiatShamir.runtime (Commit := Option PackedPoint) (Chal := Scalar) Bytes)
       (augmentedAdversary id tail a) =
     Pr{let b ← ($ᵗ Scalar) >>= typedWin id tail a}[b = true] := by
   rw [SignatureAlg.unforgeableAdvantage,FiatShamir.runtime_eq_runtimeWithCache_empty,
@@ -52,11 +52,11 @@ theorem typed_average (id : String) (tail : Nat) (a : WireAdversary tail) :
   have key : P521Signature.keygen = liftM keyGen.gen := rfl
   rw [SignatureAlg.unforgeableExperiment,key,simulateQ_bind,OracleSpec.romImpl,roSim.run'_liftM_bind]
   unfold typedWin
-  simp only [keyGen,bind_assoc,pure_bind,typedTrial,OracleSpec.romImpl]
+  simp only [keyGen,dlogGenerable,bind_assoc,pure_bind,typedTrial,OracleSpec.romImpl]
   have beq : (fun a b : Bytes => Classical.propDecidable (a = b)) =
       (inferInstance : DecidableEq Bytes) := Subsingleton.elim _ _
-  have oeq : (fun a b : Option XOnly => Classical.propDecidable (a = b)) =
-      (inferInstance : DecidableEq (Option XOnly)) := Subsingleton.elim _ _
+  have oeq : (fun a b : Option PackedPoint => Classical.propDecidable (a = b)) =
+      (inferInstance : DecidableEq (Option PackedPoint)) := Subsingleton.elim _ _
   rw [beq,oeq]
 
 -- A wire key always encodes. The typed key generator also samples
@@ -77,7 +77,7 @@ theorem wire_to_typed (id : String) (tail : Nat) (a : WireAdversary tail) (qS qH
     (hH : ∀ pk, (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
     (Fintype.card WireKey : ℝ≥0∞) * wireAdvantage id tail a ≤
       (Fintype.card Scalar : ℝ≥0∞) * SignatureAlg.unforgeableAdvantage
-        (FiatShamir.runtime (Commit := Option XOnly) (Chal := Scalar) Bytes)
+        (FiatShamir.runtime (Commit := Option PackedPoint) (Chal := Scalar) Bytes)
         (augmentedAdversary id tail a) + Fintype.card WireKey * wideLoss qS qH := by
   rw [typed_average]
   apply average (Function.Embedding.subtype (fun d : Scalar => d ≠ 0))
@@ -111,10 +111,10 @@ theorem wire_euf_cma (id : String) (tail : Nat) (a : WireAdversary tail) (qS qH 
     (hH : ∀ pk, (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
     let h := qH + qS + 1
     let eps := adjusted (wireAdvantage id tail a) (wideLoss qS qH) -
-      ((qS : ℝ≥0∞) * (qS + (h : ℝ≥0∞)) * (2 * (n : ℝ≥0∞)⁻¹))
+      ((qS : ℝ≥0∞) * (qS + (h : ℝ≥0∞)) * (n : ℝ≥0∞)⁻¹)
     eps * (eps / (h + 1 : ℝ≥0∞) - FiatShamir.challengeSpaceInv Scalar) ≤
-      Pr{let x ← dlogExperiment generator (unnormalize (FiatShamir.cmaReduction
-        rSigma keyGen Bytes (P521.NormalizedSchnorr.simulator Scalar generator codec)
+      Pr{let x ← dlogExperiment generator (asDLog (FiatShamir.cmaReduction
+        rSigma keyGen Bytes (P521.PackedSchnorr.simulator Scalar generator codec)
         (augmentedAdversary id tail a) h))}[x = true] := by
   intro h eps
   have bound := wire_to_typed id tail a qS qH hS hH
@@ -123,7 +123,7 @@ theorem wire_euf_cma (id : String) (tail : Nat) (a : WireAdversary tail) (qS qH 
   rw [size,ZMod.card] at bound
   have lower : adjusted (wireAdvantage id tail a) (wideLoss qS qH) ≤
       SignatureAlg.unforgeableAdvantage
-        (FiatShamir.runtime (Commit := Option XOnly) (Chal := Scalar) Bytes)
+        (FiatShamir.runtime (Commit := Option PackedPoint) (Chal := Scalar) Bytes)
         (augmentedAdversary id tail a) := by
     unfold adjusted
     rw [ENNReal.div_le_iff (by exact_mod_cast (by decide : n ≠ 0)) (by simp),mul_comm _ (n : ℝ≥0∞)]

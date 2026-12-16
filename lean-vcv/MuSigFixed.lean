@@ -6,7 +6,7 @@ open OracleSpec
 
 /-- The two hashes used by Finish still use the supplied profile. -/
 def Clean (sp : Profile) (c : Cache) : Prop :=
-  ∀ l ∈ ["musig/binding", "schnorr/challenge"], ∀ xs, c (query sp.id 98 l xs) = none
+  ∀ l ∈ ["musig/binding", "schnorr/challenge"], ∀ xs, c (query sp.id 66 l xs) = none
 
 theorem clean_empty (sp : Profile) : Clean sp ∅ := by
   intro l _ xs
@@ -14,7 +14,7 @@ theorem clean_empty (sp : Profile) : Clean sp ∅ := by
 
 theorem Clean.store_nonce {sp : Profile} {c : Cache} (h : Clean sp c)
     (mode : Option Bytes) (slot : Slot) (fields : List Bytes) (x : Draw) :
-    Clean sp (c.cacheQuery (query sp.id 98 (label mode slot) fields) x) := by
+    Clean sp (c.cacheQuery (query sp.id 66 (label mode slot) fields) x) := by
   intro l hl xs
   rw [QueryCache.cacheQuery_of_ne]
   · exact h l hl xs
@@ -24,7 +24,7 @@ theorem Clean.store_nonce {sp : Profile} {c : Cache} (h : Clean sp c)
     rcases hl with rfl | rfl <;> decide
   have right : (text (label mode slot)).size < 2^64 := by
     cases mode <;> cases slot <;> simp only [label] <;> decide
-  have same := (domain_inj left right (by decide : 98 < 2^64) (by decide : 98 < 2^64) eq).1
+  have same := (domain_inj left right (by decide : 66 < 2^64) (by decide : 66 < 2^64) eq).1
   subst l
   cases mode <;> cases slot <;> simp [label] at hl
 

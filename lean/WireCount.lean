@@ -14,9 +14,9 @@ private theorem row_exists (pk m sig : Bytes) (ok : equation shake pk m sig ≠ 
     by_contra h
     simp [equation,guard,h] at ok
   have width : pk.size = 66 := by
-    cases eq : liftX pk 0 with
+    cases eq : unpack pk with
     | none => simp [equation,size,eq] at ok
-    | some key => exact (liftX_sound pk 0 key eq).1
+    | some key => rw [← (unpack_sound pk key eq).1]; simp [pack,be]
   let r := sig.extract 0 66
   let s := sig.extract 66 132
   have hr : r.size = 66 := by simp [r,size]

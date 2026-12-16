@@ -19,9 +19,7 @@ theorem wp_public_sign_trace (l : Loc) (key : PrivateKey) (msg opts : GoSlice)
     (count : fs.length = values.length)
     (expand66 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
       Spec.shake.expand (W64 66))
-    (expand98 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98) (convert66 : SliceArraySpec (GF := GF) 66)
+    (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable internal.curve.field.ty internal.curve.field]
     [go.IsStrictlyComparable internal.curve.scalar.ty internal.curve.scalar]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
@@ -37,7 +35,7 @@ theorem wp_public_sign_trace (l : Loc) (key : PrivateKey) (msg opts : GoSlice)
           ⌜err = interface.nil ∧ transcriptBytes sig.arr = bytes⌝
       | none => parseFailure p err (go!"unable to sign message") }} := by
   wp_start_folded as ⟨#ready,priv,message,options,calls⟩
-  wp_apply wp_sign_public l key msg opts m fs values dq count expand66 expand98 convert98 convert66
+  wp_apply wp_sign_public l key msg opts m fs values dq count expand66 convert66
     $$ [$ready $priv $message $options $calls]
     as %p %err ⟨priv,message,options,%sig,%ok,%result,rest⟩
   iapply HΦ
@@ -61,13 +59,12 @@ theorem wp_public_sign_trace (l : Loc) (key : PrivateKey) (msg opts : GoSlice)
   ipureintro
   exact ⟨success,rfl⟩
 
--- The zero tag denotes the Go zero value. Every other tag leaves
--- only x for the lift and the challenge.
+-- The zero tag denotes the Go zero value. For a live key, both the lift
+-- and challenge use the original parity bit.
 theorem wp_public_accepts (l s : Loc) (tag : w8) (pk sig : List w8)
     (hp : pk.length = 66) (len : sig.length = 132) (msg : GoSlice) (m : List w8)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98)
+      Spec.shake.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable internal.curve.field.ty internal.curve.field]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
@@ -78,10 +75,10 @@ theorem wp_public_accepts (l s : Loc) (tag : w8) (pk sig : List w8)
     {{ (ok : Bool), RET #ok;
       l ↦ PublicKey.mk (array.mk 67 (tag :: pk)) ∗ s ↦ Signature.mk (array.mk 132 sig) ∗
       msg ↦* m ∗ ⌜ok = true ↔ tag ≠ W8 0 ∧
-        Spec.Triple.accepts Spec.shake (transcriptBytes pk) (transcriptBytes m)
+        Spec.Triple.accepts Spec.shake (transcriptBytes (packedSEC (tag :: pk))) (transcriptBytes m)
           (transcriptBytes (sig.take 66)) (transcriptBytes (sig.drop 66))⌝ }} := by
   wp_start_folded as ⟨#ready,key,signature,message⟩
-  wp_apply wp_public_verify l s tag pk sig hp len msg m primitive convert98 convert66
+  wp_apply wp_public_verify l s tag pk sig hp len msg m primitive convert66
     $$ [$ready $key $signature $message] as ⟨key,signature,message⟩
   iapply HΦ
   iframe

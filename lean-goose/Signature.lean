@@ -23,7 +23,7 @@ theorem wp_signature (r : List w8) (z : List w64) (hr : r.length = 66) (hz : z.l
         (r.map UInt8.ofBitVec).toArray ++ be 66 (decodeWords (array.mk 9 z))⌝ }} := by
   wp_start
   wp_auto
-  -- The two copies partition the output at the end of the x coordinate.
+  -- The two copies partition the output at the end of the packed nonce.
   let dst := slice.mk sig_ptr (W64 132) (W64 132)
   let zeros := List.replicate 66 (zero_val w8)
   let left := slice.slice dst w8 (W64 0) (W64 66)

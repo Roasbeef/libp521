@@ -1,11 +1,13 @@
 ---
 title: Overview
 type: overview
-updated: 2026-12-11
+updated: 2026-12-15
 sources: [docs/wiki/sources/references.md]
 ---
 
 # libp521
+
+> The [packed draft](specs/packed.md) uses one spare bit for parity and keeps a 66-byte key. Its [proof status](specs/packed.md#what-can-we-replay) is separate from draft 1.
 
 What changes when we move Bitcoin's elliptic curve operations to
 [secp521r1](curves/secp521r1.md)? Start with a public key. Its x coordinate
@@ -26,6 +28,8 @@ Follow [one field product](implementation/field.md) into [projective addition](i
 and then [check the proof obligations](verification/overview.md).
 The [VCVio walkthrough](verification/vcvio.md) shows how the three
 protocols use a random oracle and what each security game proves.
+[Security proof gaps](open-questions.md#security-proof-gaps) lists the
+remaining assumptions and missing reductions by protocol.
 
 The [benchmarks](implementation/benchmarks.md) record the baseline.
 [Open questions](open-questions.md) track the work from field arithmetic

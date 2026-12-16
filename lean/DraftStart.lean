@@ -7,32 +7,10 @@ set_option maxHeartbeats 3000000
 set_option maxRecDepth 6000
 set_option exponentiation.threshold 2048
 
-private theorem finite_nonce (a : Nat) (small : a < n) :
-    (accumulate a 105).z = 0 ↔ a = 0 := by
-  constructor
-  · intro zero
-    by_contra nz
-    have live := compressed_agreement a small nz
-    rw [compressedBytes,ite_eq_left zero] at live
-    contradiction
-  · rintro rfl
-    have reduced : (accumulate 0 105).z < p := by
-      rw [accumulate]
-      exact Nat.mod_lt _ (by decide)
-    have none := compressed_correct _ _ reduced (mulBase_correct 0 (by decide))
-    rw [zero_nsmul] at none
-    have no_bytes (q : Triple) (h : compressedBytes q = pointBytes 0) : q.z = 0 := by
-      unfold compressedBytes at h
-      split at h
-      · assumption
-      change some _ = (Option.none : Option Bytes) at h
-      cases h
-    exact no_bytes _ none
-
 private theorem encode_nonce (a : Nat) (small : a < n) (bs : Bytes)
-    (ok : secBytes (accumulate a 105) bs) : bs = compressed a := by
+    (ok : packedBytes (accumulate a 105) bs) : bs = pack (base a) := by
   have nz := mt (finite_nonce a small).mpr ok.1
-  exact Option.some.inj (((secBytes_iff _ _).mp ok).symm.trans (compressed_agreement a small nz))
+  exact ok.2.trans (oracle_packed a small nz).symm
 
 theorem start_exact (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Bytes)
     (bound : Option Bytes) (a c : Nat) (out : Option Bytes)
@@ -51,7 +29,7 @@ theorem start_exact (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Bytes)
   have valid : 0 < num sk ∧ num sk < n ∧ fresh.size = 32 := ⟨Nat.pos_of_ne_zero nz,small,width⟩
   have form : start sp g i (num sk) bound fresh = (do
     guard (a ≠ 0 ∧ c ≠ 0)
-    return (⟨a,c,compressed a ++ compressed c,bound,g,i⟩ : Secrets)) := by
+    return (⟨a,c,pack (base a) ++ pack (base c),bound,g,i⟩ : Secrets)) := by
     rw [first,second]
     cases bound <;>
       simp only [start,valid,and_self,guard_true,Option.pure_def,slot,Option.bind_eq_bind,
@@ -70,7 +48,7 @@ theorem start_exact (sp : Profile) (g : Roster) (i : Nat) (sk fresh : Bytes)
   rfl
 
 -- Use the same nonce scalars for the start and finish traces.
--- Neither their compressed pair nor the draft state is an input
+-- Neither their packed pair nor the draft state is an input
 -- assumption separate from the successful Start result.
 theorem start_finish (sp : Profile) (g : Roster) (i : Nat) (sk fresh m : Bytes)
     (bound : Option Bytes) (a c : Nat) (pair : Bytes) (pairs : List Bytes)
@@ -79,7 +57,7 @@ theorem start_finish (sp : Profile) (g : Roster) (i : Nat) (sk fresh m : Bytes)
     (matchesMsg : bound = none ∨ bound = some m)
     (slot : pairs[i]? = some pair) (prepared : Spec.prepare sp g m pairs = some r)
     (weight : g.weights[i]? = some w)
-    (trace : finishTrace (num sk) a c r.binding r.challenge w (r.nonce.y%2) out) :
+    (trace : finishTrace (num sk) a c r.binding r.challenge w out) :
     attempt sp (start sp g i (num sk) bound fresh) (num sk) m pairs = (none,out) := by
   let t : Secrets := ⟨a,c,pair,bound,g,i⟩
   have ok : start sp g i (num sk) bound fresh = some t := start_exact _ _ _ _ _ _ _ _ _ init

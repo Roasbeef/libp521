@@ -162,7 +162,7 @@ theorem shared_tree (w : Nat) (length : 32 ≤ w ∧ w ≤ 64)
     (cc : Block 64) (setup : PublicTree) (k q : Nat)
     (bound : ∀ pub, ∀ t ∈ support (setup pub), t.strategy.Fits q) :
     let a := lowerTree setup
-    let sim := parents >>= fun d => simulate (compressed d.val,cc.val) a k
+    let sim := parents >>= fun d => simulate (packedParent d.val,cc.val) a k
     ENNReal.absDiff Pr{let b ← coupledMaster w cc a k}[b.1 = true]
       Pr{let b ← sim}[b.1 = true] ≤
       (q : ℝ≥0∞) / (256^w : Nat) +

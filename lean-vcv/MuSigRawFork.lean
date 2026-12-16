@@ -66,7 +66,7 @@ abbrev byteHandler (id : String) (tail : Nat) :=
   unifFwdImpl (Bytes →ₒ Raw tail) +
     (SchnorrRoute.liftRawImpl tail (onCell id)).withCaching
 
-/-- Interpret a scalar request by reading the 98-byte prefix from
+/-- Interpret a scalar request by reading the 66-byte prefix from
     the same store as the player's probes. -/
 def ask (id : String) (tail : Nat) (h : Cell) : OracleComp (Source tail) Scalar :=
   (fun v : Raw tail => reducedChallenge v.1) <$>

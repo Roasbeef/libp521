@@ -5,20 +5,36 @@ cd "$(dirname "$0")"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 export LEAN_PATH="$out"
-for unit in Field Shake Spec ScalarBytes SecurityTranscript WideScalar Drafts HDOracle MuSigNonceROM MuSigPrior SchnorrNonceROM Arithmetic Adaptor; do
+for unit in Field Shake Spec Packed ScalarBytes PackedBytes SecurityTranscript WideScalar Drafts MuSigExtensions HDOracle MuSigNonceROM MuSigPrior SchnorrNonceROM Arithmetic Adaptor; do
     lean -DwarningAsError=true -o "$out/$unit.olean" "$unit.lean"
 done
-lean -DwarningAsError=true --run CheckExamples.lean
+# Draft 1 is frozen at the common parent of the encoding experiments.
+# Check its inline proofs against that source and retain the old Go fixtures.
+v1=514e95eb571c7954e773dbfc6953d51299dde70a
+mkdir "$out/v1"
+git -C .. archive "$v1" lean lean-vcv testdata | tar -x -C "$out/v1"
+for mode in shake256 session preprocess hd adaptor; do
+    cmp "$out/v1/testdata/$mode.txt" "../testdata/$mode.txt"
+done
+lean -DwarningAsError=true --run CheckExamples.lean "$out/v1"
 lean -DwarningAsError=true --run CheckDrafts.lean
 lean -DwarningAsError=true --run Vectors.lean > "$out/shake256.txt"
-cmp "$out/shake256.txt" ../testdata/shake256.txt
+cmp "$out/shake256.txt" ../testdata/packed66/shake256.txt
+lean -DwarningAsError=true --run Vectors.lean tweaked > "$out/tweaked.txt"
+cmp "$out/tweaked.txt" ../testdata/packed66/tweaked.txt
 lean -DwarningAsError=true --run Vectors.lean session > "$out/session.txt"
-cmp "$out/session.txt" ../testdata/session.txt
+cmp "$out/session.txt" ../testdata/packed66/session.txt
 lean -DwarningAsError=true --run Vectors.lean preprocess > "$out/preprocess.txt"
-cmp "$out/preprocess.txt" ../testdata/preprocess.txt
+cmp "$out/preprocess.txt" ../testdata/packed66/preprocess.txt
 lean -DwarningAsError=true --run Vectors.lean hd > "$out/hd.txt"
-cmp "$out/hd.txt" ../testdata/hd.txt
+cmp "$out/hd.txt" ../testdata/packed66/hd.txt
 lean -DwarningAsError=true --run Vectors.lean adaptor > "$out/adaptor.txt"
-cmp "$out/adaptor.txt" ../testdata/adaptor.txt
+cmp "$out/adaptor.txt" ../testdata/packed66/adaptor.txt
 lean -DwarningAsError=true --run GenerateOrder.lean > "$out/Order.lean"
 cmp "$out/Order.lean" Order.lean
+
+# Compare the independent, success-only oracle with the same packed fixtures.
+for mode in shake256 session preprocess hd adaptor tweaked; do
+    lean -DwarningAsError=true --run PackedVectors.lean "$mode" > "$out/packed-$mode.txt"
+    cmp "$out/packed-$mode.txt" "../testdata/packed66/$mode.txt"
+done

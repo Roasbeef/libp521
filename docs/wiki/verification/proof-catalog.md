@@ -1,19 +1,22 @@
 ---
 title: Proof catalog
 type: verification
-updated: 2026-12-12
+updated: 2026-12-15
 sources: [lean-goose/Audit.lean, lean-vcv/Security.lean]
 ---
 
 # Proof catalog
 
-This is the detailed index of the Go, Lean and Goose proof steps for
-the 123 named bodies with proof statements. The 13
-[adaptor functions](coverage.md#adaptorgo) have no Goose proofs yet. The [adaptor proof status](adaptor-security.md) is
-tracked separately.
+> **Packed points, draft 4.** Start with the [current protocol](../specs/packed.md#what-can-we-replay), [Go contracts](coverage.md) and [games](vcvio.md#packed-points). The historical explanations below refer to [draft 1 and its source](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/proof-catalog.md).
+
+The packed proofs include the [adaptor bodies](coverage.md#adaptorgo)
+and their [public wrappers](coverage.md#presignaturego). The
+[adaptor experiment](adaptor-security.md) bounds a pair of accepted
+responses with a common packed nonce.
 Start with the [coverage inventory](coverage.md) for the exact status of
 each translated body and the [VCVio walkthrough](vcvio.md) for the
-security games.
+security games. See [security proof gaps](../open-questions.md#security-proof-gaps)
+for the limits of each result.
 
 ## Replay
 
@@ -227,9 +230,8 @@ separately.
 The [inventory](../../../docs/wiki/verification/coverage.md)
 tracks the SHAKE256, array equality and slice conversion assumptions.
 
-There are proofs for 123 named Go bodies. Goose now
-[translates 133 of 136 named bodies](coverage.md), including 10 of the
-13 adaptor functions whose body proofs remain open.
+The original draft proved contracts for 123 named Go bodies.
+For the current status of each operation, use the [packed inventory](coverage.md).
 The [context proofs](../../../lean-goose/ContextKeys.lean) follow the local,
 aggregate and ordered signer keys. The [share I/O proofs](../../../lean-goose/PartialIO.lean)
 check writer errors and short writes, and show that a failed decode

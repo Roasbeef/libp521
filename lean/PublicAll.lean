@@ -57,13 +57,13 @@ private theorem encoding (tag : UInt8) (bs : Bytes) (size : bs.size = 66)
 
 private theorem malformed (tag : UInt8) (bs : Bytes) (size : bs.size = 66)
     (bad : ¬∃ d, d < n ∧ d ≠ 0 ∧ compressed d = #[tag] ++ bs) :
-    unpack (#[tag] ++ bs) = none := by
+    unpackSEC (#[tag] ++ bs) = none := by
   have bytes : (#[tag] ++ bs).size = 67 := by simp [size]
   have first : (#[tag] ++ bs)[0]! = tag := by simp
   have tail : (#[tag] ++ bs).extract 1 67 = bs := by
     rw [show 67 = (#[tag] : Bytes).size+bs.size by simp [size]]
     exact (Array.extract_append_right (as := #[tag]) (bs := bs) (i := bs.size)).trans (by simp)
-  simp only [unpack,bytes,first,tail,guard_true,pure_bind]
+  simp only [unpackSEC,bytes,first,tail,guard_true,pure_bind]
   by_cases ok : tag.toNat = 2 ∨ tag.toNat = 3
   · simp only [ok,guard_true,pure_bind]
     cases h : liftX bs (tag.toNat%2) with

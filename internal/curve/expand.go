@@ -24,7 +24,7 @@ func frame(dst, data []byte) []byte {
 
 // Expand frames each input and binds the profile, purpose and output size.
 func (s Profile) Expand(size int, purpose string, parts ...[]byte) []byte {
-	buf := frame(nil, []byte("libp521/v1"))
+	buf := frame(nil, []byte("libp521/v4"))
 	buf = frame(buf, []byte(s.id))
 	buf = frame(buf, []byte(purpose))
 	buf = binary.BigEndian.AppendUint64(buf, uint64(size))
@@ -35,22 +35,33 @@ func (s Profile) Expand(size int, purpose string, parts ...[]byte) []byte {
 	return s.expand(buf, size)
 }
 
-const wideSize = 98
+const wideSize = 66
 
-// reduceWide splits the 784-bit input at a word boundary. The low 512
-// bits and high 272 bits both fit below n. Multiplying the high part by
-// 2^1088 in mont shifts it left by 1088-576 = 512 bits modulo n.
+// reduceWide folds the seven high bits of a 528-bit draw back into
+// the low 521 bits. For x = lo + h*2^521, the residue is the same as
+// lo + h*(2^521-n). The gap fits in five words and h is at most 127,
+// so the product fits in five words as well.
+//
+// The sum is below 2n even when lo is at least n. The single masked
+// subtraction in add therefore produces a canonical scalar.
 func reduceWide(buf [wideSize]byte) scalar {
-	var hi, lo scalar
+	var lo, fold scalar
 	for i := 0; i < 8; i++ {
-		lo[i] = binary.BigEndian.Uint64(buf[90-8*i:])
+		lo[i] = binary.BigEndian.Uint64(buf[58-8*i:])
 	}
-	for i := 0; i < 4; i++ {
-		hi[i] = binary.BigEndian.Uint64(buf[26-8*i:])
-	}
-	hi[4] = uint64(binary.BigEndian.Uint16(buf[:2]))
+	top := uint64(binary.BigEndian.Uint16(buf[:2]))
+	lo[8] = top & 511
 
-	return lo.add(mont(hi, power1088()))
+	h := top >> 9
+	gap := power521()
+	var c uint64
+	c, fold[0] = mac(gap[0], h, 0, 0)
+	c, fold[1] = mac(gap[1], h, 0, c)
+	c, fold[2] = mac(gap[2], h, 0, c)
+	c, fold[3] = mac(gap[3], h, 0, c)
+	_, fold[4] = mac(gap[4], h, 0, c)
+
+	return lo.add(fold)
 }
 
 func (s Profile) hashScalar(purpose string, parts ...[]byte) scalar {

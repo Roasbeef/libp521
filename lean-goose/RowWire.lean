@@ -18,8 +18,8 @@ theorem prepareRow_exact (sp : Spec.Profile) (pk msg sig : List w8) :
       Batch.prepare sp (transcriptBytes pk) (transcriptBytes msg)
         (transcriptBytes (sig.take 66)) (transcriptBytes (sig.drop 66)) := by
   unfold prepareRow Batch.prepare CanLift liftTriple rootValue rhsValue
-    Batch.liftable Batch.evenTriple wideValue transcriptBytes
-  simp only [Nat.zero_le, _root_.true_and, apply_ite (Option.map BatchRow.raw)]
+    Batch.liftable Batch.packedTriple wideValue transcriptBytes
+  simp only [apply_ite (Option.map BatchRow.raw)]
   rfl
 
 end Perennial

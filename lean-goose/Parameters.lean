@@ -102,7 +102,7 @@ theorem wp_infinity :
   wp_auto
   wp_end
 
--- Reading the cached x coordinate preserves the exact 66 wire bytes.
+-- Reading the cached packed key preserves the exact 66 wire bytes.
 theorem wp_group_key (g : SigningGroup) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
       (App (Val (g @!! SigningGroup.ty @!! go!"Key")) (Val #()))

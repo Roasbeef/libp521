@@ -31,8 +31,8 @@ Take two copies of a valid signature and change the responses to $s + 1$
 and $s - 1$ modulo n. Each fails alone. With both weights set to one,
 the two changes cancel. With weights one and two, the residual is −G.
 Run `go test ./schnorr -run TestBatchCancellation` to see both cases.
-The [draft](../specs/schnorr.md#randomized-batch-verification) gives the
-sampling rule and the bound on false acceptance.
+The [packed draft](../specs/packed.md#schnorr-and-batch-verification) preserves
+the [original sampling rule](../specs/schnorr.md#randomized-batch-verification).
 
 Each draw has 528 bits. Go discards the top seven, so the 128
 encodings of weight one all produce the same cancellation. The test

@@ -4,7 +4,7 @@ import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 
 /-!
 A peer can ask for arbitrary bytes before choosing the roster.
-Recover both x-only coordinates from the input and check the entire
+Recover both packed points from the input and check the entire
 framing before treating any byte string as a challenge address.
 -/
 namespace P521.Spec.Security.MuSig.Live.RawChallenge
@@ -16,19 +16,19 @@ noncomputable section
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
 
-abbrev Cell := Bytes × XOnly × XOnly
+abbrev Cell := Bytes × PackedPoint × PackedPoint
 abbrev Source (tail : Nat) := unifSpec + (Bytes →ₒ Raw tail)
 abbrev Store (tail : Nat) := (Bytes →ₒ Raw tail).QueryCache
 
 def tag (h : Cell) : Bytes × Commitment := (h.1,some h.2.1,some h.2.2)
 
 def address (id : String) (h : Cell) : Bytes :=
-  Security.query id 98 "schnorr/challenge" [h.2.2.val,h.2.1.val,h.1]
+  Security.query id 66 "schnorr/challenge" [h.2.2.val,h.2.1.val,h.1]
 
 private def skip (b : Bytes) (n : Nat) := b.extract n b.size
 
 private def guess (id : String) (x : Bytes) : Option Cell := do
-  let rs := skip x ((SchnorrRoute.header id "schnorr/challenge" 98).size + 8)
+  let rs := skip x ((SchnorrRoute.header id "schnorr/challenge" 66).size + 8)
   let r ← SchnorrAdapter.decode (rs.extract 0 66)
   let ks := skip rs (66 + 8)
   let k ← SchnorrAdapter.decode (ks.extract 0 66)
@@ -41,21 +41,21 @@ private theorem skip_left (a b : Bytes) : skip (a ++ b) a.size = b := by
   rw [skip,Array.size_append,Array.extract_append_right]
   simp
 
-private theorem first (a : XOnly) (b : Bytes) :
+private theorem first (a : PackedPoint) (b : Bytes) :
     (a.val ++ b).extract 0 66 = a.val := by
   have cut (x : Bytes) (sz : x.size = 66) : (x ++ b).extract 0 66 = x := by
     rw [← sz,Array.extract_append_left]
     exact Array.extract_eq_self_of_le le_rfl
   exact cut _ a.property.1
 
-private theorem skip_field (a : XOnly) (b c : Bytes) :
+private theorem skip_field (a : PackedPoint) (b c : Bytes) :
     skip (a.val ++ (be 8 b.size ++ c)) (66+8) = c := by
   have size : 66 + 8 = (a.val ++ be 8 b.size).size := by simp [be,a.property.1]
   rw [← Array.append_assoc,size,skip_left]
 
 theorem route_address (id : String) (h : Cell) : route id (address id h) = some h := by
   rcases h with ⟨m,k,r⟩
-  let top := SchnorrRoute.header id "schnorr/challenge" 98
+  let top := SchnorrRoute.header id "schnorr/challenge" 66
   have enc : address id (m,k,r) =
       (top ++ be 8 r.val.size) ++ (r.val ++ (be 8 k.val.size ++
         (k.val ++ (be 8 m.size ++ m)))) := by
@@ -78,7 +78,7 @@ variable {tail : Nat}
 
 /-- On a cache miss, a canonical challenge gets one scalar from the
     managed oracle. Complete it to a byte string once, including the
-    suffix beyond the 98 bytes used by the protocol. -/
+    suffix beyond the 66 bytes used by the protocol. -/
 def fill (id : String) (tail : Nat) (x : Bytes) : OracleComp World (Raw tail) :=
   match route id x with
   | none => liftComp ($ᵗ Raw tail : ProbComp _) World

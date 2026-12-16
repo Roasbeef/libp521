@@ -37,23 +37,23 @@ private theorem ratios (a b c x y : Nat) (hx : x ≠ 0) (hy : y ≠ 0)
   exact_mod_cast h
 
 local instance : NeZero n := ⟨by decide⟩
-local instance : NeZero (256^98/n) := ⟨by decide⟩
-local instance : NeZero (n*(256^98/n)) := ⟨by decide⟩
+local instance : NeZero (256^66/n) := ⟨by decide⟩
+local instance : NeZero (n*(256^66/n)) := ⟨by decide⟩
 
-abbrev Wide := Fin (256^98)
+abbrev Wide := Fin (256^66)
 
 noncomputable def prefixLoss : ℝ≥0∞ :=
-  ((256^98 % n : Nat) : ℝ≥0∞) / (256^98 : Nat)
+  ((256^66 % n : Nat) : ℝ≥0∞) / (256^66 : Nat)
 
 -- The incomplete block contains zero once more than a complete-block
 -- count alone would predict. A single draw includes the all-zero input.
 theorem wide_zero :
     Pr{let x ← $ᵗ Wide}[x.val % n = 0] =
-      ((256^98 / n + 1 : Nat) : ℝ≥0∞) / (256^98 : Nat) := by
+      ((256^66 / n + 1 : Nat) : ℝ≥0∞) / (256^66 : Nat) := by
   have hit (m : Nat) (pos : 0 < m) : Security.hits m (· == 0) = 1 := by
     rw [Security.hits,← List.count_eq_countP]
     exact List.count_eq_one_of_mem List.nodup_range (List.mem_range.mpr pos)
-  have count := draw_count (256^98) (fun x => x % n == 0)
+  have count := draw_count (256^66) (fun x => x % n == 0)
   rw [Security.residue_hits _ n (by decide : 0 < n) (· == 0),hit n (by decide : 0 < n),
     hit _ (by decide),Nat.mul_one] at count
   simpa only [beq_iff_eq] using count
@@ -66,16 +66,16 @@ theorem prefix_gap (test : Nat → Bool) :
   refine ⟨ratios _ _ _ _ _ (by decide) (by decide) left,?_⟩
   unfold prefixLoss
   rw [ENNReal.div_add_div_same,← Nat.cast_add]
-  have h := ratios _ _ 0 _ _ (by decide : n*(256^98/n) ≠ 0)
-    (by decide : 256^98 ≠ 0)
-    (show 256^98 * Security.hits (n*(256^98/n)) test ≤
-      n*(256^98/n) * (Security.hits (256^98) test + 256^98 % n) + 256^98*0 by
+  have h := ratios _ _ 0 _ _ (by decide : n*(256^66/n) ≠ 0)
+    (by decide : 256^66 ≠ 0)
+    (show 256^66 * Security.hits (n*(256^66/n)) test ≤
+      n*(256^66/n) * (Security.hits (256^66) test + 256^66 % n) + 256^66*0 by
         rw [Nat.mul_add,Nat.mul_zero,Nat.add_zero]; exact right)
   simpa only [Nat.cast_zero,ENNReal.zero_div,add_zero] using h
 
 
 -- The adversary and the rest of the XOF stream may depend on the
--- public node. The fresh 98-byte prefix is sampled after setup.
+-- public node. The fresh 66-byte prefix is sampled after setup.
 structure WideWorld where
   table : Profile
   adversary : (Bytes × Bytes) → PickProbe
@@ -83,14 +83,14 @@ structure WideWorld where
   tail : Bytes
 
 def WideWorld.play (w : WideWorld) (d : Nat) (cc : Bytes) (x : Nat) : Bool :=
-  let (r,pre) := choose w.table (w.adversary (compressed d,cc))
+  let (r,pre) := choose w.table (w.adversary (packedParent d,cc))
   let addr := query w.table "hd/hardened" [cc,be 66 d,be 4 r.index]
-  let answer : Stream := fun len => (be 98 x ++ w.chain.val ++ w.tail).extract 0 len
+  let answer : Stream := fun len => (be 66 x ++ w.chain.val ++ w.tail).extract 0 len
   let table := if addr ∈ pre then w.table else program w.table addr answer
   (run table (r.after (privateChild table (d,cc) r.index))).1
 
 private theorem balanced_play (w : WideWorld) (d : Secret) (cc : Bytes)
-    (z : Fin n) (q : Fin (256^98/n)) :
+    (z : Fin n) (q : Fin (256^66/n)) :
     w.play d.val cc (balancedChoice d.val z q).val =
       adaptiveHard w.table w.adversary d.val cc z.val q.val w.chain w.tail := by
   unfold WideWorld.play adaptiveHard
@@ -99,7 +99,7 @@ private theorem balanced_play (w : WideWorld) (d : Secret) (cc : Bytes)
 
 def WideWorld.balance (w : WideWorld) : ProbComp AdaptiveWorld := do
   let z ← $ᵗ (Fin n)
-  let q ← $ᵗ (Fin (256^98/n))
+  let q ← $ᵗ (Fin (256^66/n))
   return ⟨w.table,w.adversary,z,q,w.chain,w.tail⟩
 
 theorem wide_step (w : WideWorld) (d : Secret) (cc : Bytes) :
@@ -125,7 +125,7 @@ private theorem after_draw {α β γ : Type} (mx : ProbComp α) (f : α → Prob
 def wideExperiment (keys : ProbComp Secret) (cc : Bytes)
     (setup : (Bytes × Bytes) → ProbComp WideWorld) : ProbComp Bool := do
   let d ← keys
-  let w ← setup (compressed d.val,cc)
+  let w ← setup (packedParent d.val,cc)
   let x ← $ᵗ Wide
   return w.play d.val cc x.val
 
@@ -157,7 +157,7 @@ theorem adaptive_wide_advantage (keys : ProbComp Secret) (cc : Bytes)
     simpa only [prEvent_norm] using (ENNReal.absDiff_le_iff.mp (wide_step w d cc)).2
 
 -- Give the chain code its own uniform 64 bytes, independent of the
--- table, the probe strategy, and the 98-byte prefix in wideExperiment.
+-- table, the probe strategy, and the 66-byte prefix in wideExperiment.
 structure PublicSetup where
   table : Profile
   adversary : (Bytes × Bytes) → PickProbe
@@ -169,7 +169,7 @@ def freshChain (setup : (Bytes × Bytes) → ProbComp PublicSetup)
   let c ← $ᵗ (Fin (256^64))
   return ⟨w.table,w.adversary,⟨be 64 c.val,by simp [be]⟩,w.tail⟩
 
-theorem hardened_162 (keys : ProbComp Secret) (cc : Bytes)
+theorem hardened_130 (keys : ProbComp Secret) (cc : Bytes)
     (setup : (Bytes × Bytes) → ProbComp PublicSetup) :
     let sim := adaptiveExperiment keys cc (fun pub => freshChain setup pub >>= WideWorld.balance)
     ENNReal.absDiff Pr{let b ← wideExperiment keys cc (freshChain setup)}[b = true]
@@ -177,7 +177,7 @@ theorem hardened_162 (keys : ProbComp Secret) (cc : Bytes)
       prefixLoss + Pr{let b ← sim}[b.2.2 = true] :=
   adaptive_wide_advantage keys cc (freshChain setup)
 
-theorem prefixLoss_lt : prefixLoss < (2 : ℝ≥0∞)⁻¹ ^ 264 := by
+theorem prefixLoss_lt : prefixLoss < (2 : ℝ≥0∞)⁻¹ ^ 262 := by
   unfold prefixLoss
   rw [← ENNReal.inv_pow, ENNReal.div_lt_iff (by simp) (by simp)]
   rw [mul_comm,← div_eq_mul_inv,ENNReal.lt_div_iff_mul_lt (by simp) (by simp)]

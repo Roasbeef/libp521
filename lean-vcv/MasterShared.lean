@@ -23,7 +23,7 @@ theorem other_label (s : Profile) (seed : Bytes) (label : String) (xs : List Byt
     query s label xs ≠ masterAddr s seed := by
   intro h
   exact ne (Security.domain_inj size (by decide : (text "hd/master").size < 2^64)
-    (by decide : 162 < 2^64) (by decide : 162 < 2^64) h).1
+    (by decide : 130 < 2^64) (by decide : 130 < 2^64) h).1
 
 private theorem distinct (s : Profile) (seed : Bytes) (xs : List Bytes) :
     query s "hd/hardened" xs ≠ masterAddr s seed :=
@@ -45,7 +45,7 @@ private theorem same_child (s : Profile) (seed : Bytes) (r : Stream)
       split (program s (masterAddr s seed) r) "hd/hardened" xs = split s "hd/hardened" xs := by
     rw [split_decode,split_decode]
     change decode ((if query s "hd/hardened" xs = masterAddr s seed then r else
-      s.expand (query s "hd/hardened" xs)) 162) = _
+      s.expand (query s "hd/hardened" xs)) 130) = _
     rw [ite_eq_right (distinct s seed xs)]
     rfl
   rw [childBytes,childBytes,same]
@@ -118,7 +118,7 @@ def openings (cc : Block 64) (setup : PublicSetup) (k : Nat) : ProbComp (Option 
   match masterBytes cc x with
   | none => return none
   | some parent =>
-    let w ← setup (compressed (num parent.1),parent.2)
+    let w ← setup (packedParent (num parent.1),parent.2)
     let xs ← tape drawRaw k
     return some ⟨x,parent,w,xs⟩
 
@@ -130,7 +130,7 @@ theorem opening_trace (seed : Bytes) (length : 32 ≤ seed.size ∧ seed.size �
     let s := o.setup.table
     let sp := program s (masterAddr s seed) (masterStream s seed cc o.x)
     Triple.masterTrace sp seed (some o.parent) ∧
-      derive sp 162 "hd/master" [seed] = be 98 o.x.val ++ cc.val := by
+      derive sp 130 "hd/master" [seed] = be 66 o.x.val ++ cc.val := by
   unfold openings at mem
   obtain ⟨x,_,hx⟩ := mem_support_bind_peel _ _ mem
   cases result : masterBytes cc x with
@@ -277,7 +277,7 @@ local instance : SampleableType Scalar := SampleableType.ofFintype _
 theorem shared_of_guesses (w : Nat) (length : 32 ≤ w ∧ w ≤ 64)
     (cc : Block 64) (setup : PublicSetup) (k q : Nat)
     (budget : GuessBudget cc setup k q) :
-    let sim := parents >>= fun d => simulate (compressed d.val,cc.val) setup k
+    let sim := parents >>= fun d => simulate (packedParent d.val,cc.val) setup k
     ENNReal.absDiff Pr{let b ← coupledMaster w cc setup k}[b.1 = true]
       Pr{let b ← sim}[b.1 = true] ≤
       (q : ℝ≥0∞) / (256^w : Nat) +
@@ -295,7 +295,7 @@ theorem shared_of_guesses (w : Nat) (length : 32 ≤ w ∧ w ≤ 64)
 theorem shared_hardened (w : Nat) (length : 32 ≤ w ∧ w ≤ 64)
     (cc : Block 64) (setup : PublicSetup) (k q : Nat)
     (budget : ProbeBudget cc setup k q) :
-    let sim := parents >>= fun d => simulate (compressed d.val,cc.val) setup k
+    let sim := parents >>= fun d => simulate (packedParent d.val,cc.val) setup k
     ENNReal.absDiff Pr{let b ← coupledMaster w cc setup k}[b.1 = true]
       Pr{let b ← sim}[b.1 = true] ≤
       (q : ℝ≥0∞) / (256^w : Nat) +

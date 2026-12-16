@@ -2,7 +2,7 @@ import DraftVerify
 import SchnorrNonceROM
 import Mathlib.Algebra.Module.ZMod
 
-/-! The concrete prime-order group and even-lift codec used by the wire
+/-! The concrete prime-order group and packed codec used by the wire
     verifier. None stands for the identity in a total algebraic game;
     it is not a 66-byte wire encoding. -/
 
@@ -40,79 +40,62 @@ theorem generator_bijective : Function.Bijective (· • generator : Scalar → 
   exact Batch.unique_weight generator (-(a.val • generator)) (by intro e; cases e)
     ha hb (by simp) (by rw [← h]; simp)
 
-def flip : Point → Bool
-  | .zero => false
-  | .some _ y _ => decide (y.val % 2 ≠ 0)
-
-def orient {A : Type} [Neg A] (b : Bool) (a : A) : A :=
-  if b then -a else a
-
-def normal (q : Point) : Point := orient (flip q) q
-
 def raw : Point → Option Bytes
   | .zero => none
-  | .some x _ _ => some (be 66 x.val)
+  | .some x y _ => some (pack ⟨x.val,y.val,1⟩)
 
-abbrev XOnly := {b : Bytes // b.size = 66 ∧ ∃ q, Batch.evenPoint b q}
-
-theorem raw_normal (q : Point) : raw (normal q) = raw q := by
-  cases q with
-  | zero => rfl
-  | some x y h =>
-    by_cases even : y.val % 2 = 0
-    · simp [normal, orient, flip, even]
-    · simp [normal, orient, flip, even, Point.neg_some, raw]
+abbrev PackedPoint := {b : Bytes // b.size = 66 ∧ ∃ q, Batch.packedPoint b q}
 
 theorem raw_valid (q : Point) (b : Bytes) (h : raw q = some b) :
-    b.size = 66 ∧ Batch.evenPoint b (normal q) := by
+    b.size = 66 ∧ Batch.packedPoint b q := by
   cases q with
   | zero => contradiction
   | some x y hq =>
-    have eq : be 66 x.val = b := Option.some.inj h
+    have eq : pack ⟨x.val,y.val,1⟩ = b := Option.some.inj h
     subst b
-    have bound : x.val < p := modulus_eq ▸ x.val_lt
-    have val : num (be 66 x.val) = x.val :=
-      num_be _ _ (lt_trans bound (by decide))
-    refine ⟨by simp [be], ?_⟩
-    by_cases even : y.val % 2 = 0
-    · refine ⟨x, y, hq, ?_, val, even⟩
-      simp [normal, orient, flip, even]
-    · have ny : y ≠ 0 := fun e => no_vertical_tangent hq (by rw [e, neg_zero])
-      refine ⟨x, curve.negY x y, (nonsingular_neg x y).mpr hq, ?_, val, ?_⟩
-      · simp [normal, orient, flip, even, Point.neg_some]
-      · rw [neg_y, parity_flip _ ny]
-        omega
+    exact ⟨by simp [pack,be],x,y,hq,rfl,(packed_parts x y).1,(packed_parts x y).2.symm⟩
 
-def encode (q : Point) : Option XOnly :=
+def decodePoint (b : Bytes) : Option PackedPoint :=
+  match h : unpack b with
+  | none => none
+  | some j => some ⟨b,by rw [← (unpack_sound b j h).1]; simp [pack,be],packed_of_unpack _ _ h⟩
+
+theorem decodePoint_ok (b : PackedPoint) : decodePoint b.val = some b := by
+  obtain ⟨q,hq⟩ := packed_lift b.val b.property.1 b.property.2
+  unfold decodePoint
+  split
+  · rename_i bad; rw [hq] at bad; contradiction
+  · rfl
+
+def encode (q : Point) : Option PackedPoint :=
   match h : raw q with
   | none => none
-  | some b => some ⟨b, (raw_valid q b h).1, ⟨normal q, (raw_valid q b h).2⟩⟩
+  | some b => some ⟨b, (raw_valid q b h).1, ⟨q, (raw_valid q b h).2⟩⟩
 
-def point (b : XOnly) : Point := Classical.choose b.property.2
+def point (b : PackedPoint) : Point := Classical.choose b.property.2
 
-theorem point_even (b : XOnly) : Batch.evenPoint b.val (point b) :=
+theorem point_packed (b : PackedPoint) : Batch.packedPoint b.val (point b) :=
   Classical.choose_spec b.property.2
 
-def lift (x : Option XOnly) : Point := x.elim 0 point
+def lift (x : Option PackedPoint) : Point := x.elim 0 point
 
-theorem lift_encode (q : Point) : lift (encode q) = normal q := by
+theorem lift_encode (q : Point) : lift (encode q) = q := by
   unfold encode
   split
   · cases q with
     | zero => rfl
     | some => contradiction
-  · exact Batch.even_unique (point_even _) (raw_valid q _ (by assumption)).2
+  · exact Batch.packed_unique (point_packed _) (raw_valid q _ (by assumption)).2
 
 theorem encode_bytes (q : Point) : (encode q).map Subtype.val = raw q := by
   unfold encode
   split <;> simp only [Option.map_none, Option.map_some] <;> symm <;> assumption
 
-theorem raw_point (b : XOnly) : raw (point b) = some b.val := by
-  obtain ⟨x,y,h,hq,hx,_⟩ := point_even b
-  rw [hq,raw,← hx]
-  exact congrArg some (by simpa only [b.property.1] using be_num b.val)
+theorem raw_point (b : PackedPoint) : raw (point b) = some b.val := by
+  obtain ⟨x,y,h,hq,hx,hy⟩ := point_packed b
+  rw [hq,raw,Batch.packed_bytes b.property.1 hx hy]
 
-theorem encode_lift (x : Option XOnly) : encode (lift x) = x := by
+theorem encode_lift (x : Option PackedPoint) : encode (lift x) = x := by
   cases x with
   | none => rfl
   | some b =>
@@ -122,86 +105,60 @@ theorem encode_lift (x : Option XOnly) : encode (lift x) = x := by
     | none => simp [h] at eq
     | some c => simpa [h, Subtype.ext_iff] using eq
 
-theorem encode_normal (q : Point) : encode (normal q) = encode q := by
-  rw [← lift_encode,encode_lift]
-
-theorem normal_raw_eq (q : Point) (s : Scalar) (h : s • generator = q) :
-    orient (flip q) s • generator = normal q := by
-  unfold normal orient
-  cases flip q <;> simp [h]
-
 theorem generator_encode (d : Scalar) (hd : d ≠ 0) :
-    let p := d • generator
-    publicX (be 66 d.val) = raw p ∧
-      signed d.val (base d.val).y • generator = normal p := by
-  intro p
+    publicX (be 66 d.val) = raw (d • generator) := by
+  let p := d • generator
   have val : num (be 66 d.val) = d.val := num_be _ _ (lt_trans d.val_lt (by decide))
   have pos : 0 < d.val := Nat.pos_of_ne_zero fun h => hd (ZMod.val_injective _ (by simpa using h))
   have nonzero : p ≠ 0 := fun h => hd (generator_bijective.1 (h.trans (zero_smul Scalar generator).symm))
   have ds : d.val • generator = p := (scalar_action _ _).symm
   have aff : base d.val = affinePoint p := (base_affine _ d.val_lt).trans (congrArg affinePoint ds)
-  constructor
-  · have width : (be 66 d.val).size = 66 := by simp [be]
-    simp only [publicX, val, pos, d.val_lt, width, true_and, guard_true, pure_bind, aff]
-    cases hq : p with
-    | zero => exact (nonzero hq).elim
-    | some x y h => rfl
-  · rw [aff, normalize_key _ _ d.val_lt, ds]
-    cases p with
-    | zero => simp [normal, orient, flip, affinePoint]
-    | some x y h => by_cases e : y.val%2 = 0 <;> simp [affinePoint,normal,orient,flip,e]
+  have width : (be 66 d.val).size = 66 := by simp [be]
+  simp only [publicX, val, pos, d.val_lt, width, true_and, guard_true, pure_bind, aff]
+  change pure (pack (affinePoint p)) = raw p
+  cases hq : p with
+  | zero => exact (nonzero hq).elim
+  | some x y h => rfl
 
 theorem generator_raw (d : Scalar) (hd : d ≠ 0) :
-    raw (d • generator) = some (be 66 (base d.val).x) := by
-  rw [← (generator_encode d hd).1]
+    raw (d • generator) = some (pack (base d.val)) := by
+  rw [← generator_encode d hd]
   have val : num (be 66 d.val) = d.val := num_be _ _ (lt_trans d.val_lt (by decide))
   have pos : 0 < d.val := Nat.pos_of_ne_zero fun h => hd (ZMod.val_injective _ (by simpa using h))
   have width : (be 66 d.val).size = 66 := by simp [be]
   simp only [publicX, val, pos, d.val_lt, width, true_and, guard_true, pure_bind]
   rfl
 
-theorem scalar_normal (d : Scalar) (hd : d ≠ 0) :
-    (signed d.val (base d.val).y : Scalar) = orient (flip (d • generator)) d := by
-  apply generator_bijective.1
-  change (signed d.val (base d.val).y : Scalar) • generator =
-    orient (flip (d • generator)) d • generator
-  rw [nat_action, (generator_encode d hd).2, normal_raw_eq _ _ rfl]
-
 def challenge (sp : Profile) (pk m r : Bytes) : Scalar :=
   (hash sp "schnorr/challenge" [r,pk,m] : Nat)
 
--- Once the nonce draw is fixed, this is the exact integer response
--- serialized by the signer. The normalized scalar response reduces
--- naturally in the same field instead of explicitly modding twice.
+-- The field response serializes to the same bytes as the integer calculation.
 theorem response_encoded (sp : Profile) (m : Bytes) (d k : Scalar)
     (hd : d ≠ 0) (hk : k ≠ 0) :
     let P := d • generator
     let R := k • generator
-    let pk := be 66 (base d.val).x
-    let rx := be 66 (base k.val).x
+    let pk := pack (base d.val)
+    let rx := pack (base k.val)
     let e := challenge sp pk m rx
-    let z := orient (flip R) k + e * orient (flip P) d
-    (encode (normal P)).map Subtype.val = some pk ∧
+    let z := k + e * d
+    (encode P).map Subtype.val = some pk ∧
     (encode R).map Subtype.val = some rx ∧
-    be 66 z.val = be 66 (response (signed k.val (base k.val).y)
-      (hash sp "schnorr/challenge" [rx,pk,m]) (signed d.val (base d.val).y)) := by
+    be 66 z.val = be 66 (response k.val
+      (hash sp "schnorr/challenge" [rx,pk,m]) d.val) := by
   dsimp only
-  refine ⟨by rw [encode_normal,encode_bytes,generator_raw d hd],
+  refine ⟨by rw [encode_bytes,generator_raw d hd],
     by rw [encode_bytes,generator_raw k hk],?_⟩
-  rw [← scalar_normal k hk, ← scalar_normal d hd]
   unfold challenge response
   congr 1
-  rw [← Nat.cast_mul, ← Nat.cast_add, ZMod.val_natCast]
+  rw [← ZMod.val_natCast, Nat.cast_add, Nat.cast_mul, ZMod.natCast_zmod_val, ZMod.natCast_zmod_val]
 
 theorem sampled_response (sp : Profile) (req : Security.Nonce.Request)
     (draw : Security.Nonce.Draw) (d : Scalar) (hd : d ≠ 0)
     (represent : req.sk = be 66 d.val) :
     let k : Scalar := draw.val
-    let P := d • generator
-    let R := k • generator
-    let pk := be 66 (base d.val).x
-    let rx := be 66 (base k.val).x
-    let z := orient (flip R) k + challenge sp pk req.m rx * orient (flip P) d
+    let pk := pack (base d.val)
+    let rx := pack (base k.val)
+    let z := k + challenge sp pk req.m rx * d
     Security.Nonce.sampled sp req draw =
       if k = 0 then none else some (rx ++ be 66 z.val) := by
   dsimp only
@@ -216,39 +173,39 @@ theorem sampled_response (sp : Profile) (req : Security.Nonce.Request)
   · have as_nat (a : Scalar) (h : a ≠ 0) : a.val ≠ 0 := fun h' =>
       h (ZMod.val_injective _ (by simpa using h'))
     have nonzero := as_nat k zero
-    have dl := oracle_even d.val d.val_lt (as_nat d hd)
-    have kl := oracle_even k.val k.val_lt nonzero
-    have pass := response_accepted sp _ req.m _ _ _ _ _ d.val_lt (as_nat d hd)
+    have dl := oracle_packed d.val d.val_lt (as_nat d hd)
+    have kl := oracle_packed k.val k.val_lt nonzero
+    have pass := response_accepted sp _ req.m _ _ _ d.val_lt (as_nat d hd)
       k.val_lt nonzero dl kl
-    have verified := (verify_iff _ _ _ _ _ (by simp [be]) (by simp [be]) (by simp [be])).mpr pass
+    have verified := (verify_iff _ _ _ _ _ (by simp [pack,be]) (by simp [pack,be]) (by simp [be])).mpr pass
     have wire := (response_encoded sp req.m d k hd zero).2.2
     simp only [guard, nonzero, Ne, not_false_eq_true, ite_true, Option.pure_def, Option.bind_eq_bind,
       Option.bind_some, verified, show (draw.val : Scalar) ≠ 0 from zero, ite_false]
     rw [wire]
 
-theorem verify_valid (sp : Profile) (pk r : XOnly) (m : Bytes) (s : Scalar) :
+theorem verify_valid (sp : Profile) (pk r : PackedPoint) (m : Bytes) (s : Scalar) :
     verify sp pk.val m (r.val ++ be 66 s.val) = true ↔
       s • generator = point r + challenge sp pk.val m r.val • point pk := by
   let row : Batch.Item := ⟨point pk, point r, s.val, hash sp "schnorr/challenge" [r.val,pk.val,m], 1⟩
   have val : num (be 66 s.val) = s.val := num_be _ _ (lt_trans s.val_lt (by decide))
   rw [verify_iff sp _ _ _ _ pk.property.1 r.property.1 (by simp [be])]
   have rowEq := Batch.row_iff sp pk.val m r.val (be 66 s.val) r.property.1
-    row (point_even pk) (point_even r) val.symm s.val_lt rfl
+    row (point_packed pk) (point_packed r) val.symm s.val_lt rfl
   rw [challenge, nat_action, scalar_action s]
   exact rowEq
 
 theorem verify_parsed (sp : Profile) (pk m r s : Bytes)
     (hp : pk.size = 66) (hr : r.size = 66) (hs : s.size = 66) :
     verify sp pk m (r ++ s) = true ↔
-      ∃ (key nonce : XOnly) (z : Scalar), key.val = pk ∧ nonce.val = r ∧
+      ∃ (key nonce : PackedPoint) (z : Scalar), key.val = pk ∧ nonce.val = r ∧
         s = be 66 z.val ∧ z • generator =
           point nonce + challenge sp pk m r • point key := by
   constructor
   · intro h
     obtain ⟨small, key, nonce⟩ :=
       Batch.acceptance_requires_points sp pk m r s ((verify_iff _ _ _ _ _ hp hr hs).mp h)
-    let k : XOnly := ⟨pk, hp, key⟩
-    let t : XOnly := ⟨r, hr, nonce⟩
+    let k : PackedPoint := ⟨pk, hp, key⟩
+    let t : PackedPoint := ⟨r, hr, nonce⟩
     let z : Scalar := num s
     have val : z.val = num s := by simp [z, ZMod.val_natCast, Nat.mod_eq_of_lt small]
     have repr : s = be 66 z.val := by rw [val, ← hs, be_num]
@@ -259,13 +216,13 @@ theorem verify_parsed (sp : Profile) (pk m r s : Bytes)
 
 -- The actual per-key challenge input is named explicitly: equal requests
 -- cannot hide different valid commitments or messages.
-theorem challenge_address_inj {id : String} {pk pk' r r' : XOnly} {m m' : Bytes}
+theorem challenge_address_inj {id : String} {pk pk' r r' : PackedPoint} {m m' : Bytes}
     (hm : m.size < 2^64) (hm' : m'.size < 2^64)
-    (eq : Security.query id 98 "schnorr/challenge" [r.val,pk.val,m] =
-      Security.query id 98 "schnorr/challenge" [r'.val,pk'.val,m']) :
+    (eq : Security.query id 66 "schnorr/challenge" [r.val,pk.val,m] =
+      Security.query id 66 "schnorr/challenge" [r'.val,pk'.val,m']) :
     r = r' ∧ pk = pk' ∧ m = m' := by
-  have width (r : XOnly) : r.val.size < 2^64 := by rw [r.property.1]; decide
-  have valid (r pk : XOnly) (m : Bytes) (hm : m.size < 2^64) :
+  have width (r : PackedPoint) : r.val.size < 2^64 := by rw [r.property.1]; decide
+  have valid (r pk : PackedPoint) (m : Bytes) (hm : m.size < 2^64) :
       ∀ b ∈ [r.val,pk.val,m], b.size < 2^64 := by
     intro b h
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
@@ -274,7 +231,7 @@ theorem challenge_address_inj {id : String} {pk pk' r r' : XOnly} {m m' : Bytes}
   obtain ⟨_,_,same⟩ := Security.query_inj
     (by decide : (text "schnorr/challenge").size < 2^64)
     (by decide : (text "schnorr/challenge").size < 2^64)
-    (by decide : 98 < 2^64) (by decide : 98 < 2^64)
+    (by decide : 66 < 2^64) (by decide : 66 < 2^64)
     (valid r pk m hm) (valid r' pk' m' hm') eq
   simpa [Subtype.ext_iff] using same
 
@@ -286,7 +243,7 @@ open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.SchnorrCurve.generator_bijective,
       ``P521.Spec.SchnorrCurve.lift_encode, ``P521.Spec.SchnorrCurve.encode_lift,
-      ``P521.Spec.SchnorrCurve.scalar_normal, ``P521.Spec.SchnorrCurve.generator_encode,
+      ``P521.Spec.SchnorrCurve.decodePoint_ok, ``P521.Spec.SchnorrCurve.generator_encode,
       ``P521.Spec.SchnorrCurve.sampled_response, ``P521.Spec.SchnorrCurve.verify_parsed,
       ``P521.Spec.SchnorrCurve.challenge_address_inj] do
     let deps ← liftCoreM (collectAxioms name)

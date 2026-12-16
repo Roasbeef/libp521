@@ -74,43 +74,5 @@ theorem wp_ValidPoint (tag : w8) (bs : List w8) (len : bs.length = 66)
     rw [h.1,decide_eq_false (fun v => bad ⟨v.2.1,valid.mpr v.1,v.2.2⟩)]
     wp_end
 
--- ValidSignature checks integer ranges only. The first rejection path
--- returns before the second slice is converted.
-theorem wp_ValidSignature (bs : List w8) (len : bs.length = 132)
-    [go.IsStrictlyComparable scalar.ty scalar] (convert66 : SliceArraySpec (GF := GF) 66) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
-      (App (Val (@! ValidSignature)) (Val #(array.mk 132 bs)))
-    {{ RET #(decide (wideValue (bs.take 66) < p ∧ wideValue (bs.drop 66) < Spec.n));
-       True }} := by
-  wp_start
-  wp_auto
-  let src := slice.mk buf_ptr (W64 132) (W64 132)
-  ihave data := slice_array buf_ptr 132 (array.mk 132 bs) (by simp [len]) $$ buf
-  have limit : 0 ≤ sint.Z (W64 66) ∧ sint.Z (W64 66) ≤ 132 := by decide
-  icases (ownSlice_split_all (W64 66) src (DFrac.own 1) bs limit).1 $$ data
-    with ⟨left,right⟩
-  have ln : (bs.take 66).length = 66 := by simp [len]
-  have rn : (bs.drop 66).length = 66 := by simp [len]
-  rw [show sint.nat (W64 66) = 66 by rfl,
-    show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) buf_ptr) (W64 66 - W64 0)
-      (W64 132 - W64 0) = slice.slice src w8 (W64 0) (W64 66) by rfl]
-  wp_apply convert66 _ _ (DFrac.own 1) ln $$ left as left
-  wp_apply wp_decode _ ln as %r %ok %parsed
-  unfold Parsed at parsed
-  split at parsed
-  · rename_i valid
-    rw [parsed.1]
-    wp_auto
-    rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 66)) buf_ptr) (W64 132 - W64 66)
-      (W64 132 - W64 66) = slice.slice src w8 (W64 66) (W64 132) by rfl]
-    wp_apply convert66 _ _ (DFrac.own 1) rn $$ right as right
-    wp_apply wp_ValidScalar _ rn
-    simp only [valid,_root_.true_and]
-    wp_end
-  · rename_i invalid
-    rw [parsed.1,decide_eq_false (fun v => invalid v.1)]
-    wp_auto
-    wp_end
-
 end
 end Perennial

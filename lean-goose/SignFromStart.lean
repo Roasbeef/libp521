@@ -23,10 +23,10 @@ theorem wp_sign_from_start (l r : Loc) (state : round) (msg : List w8) (len : ms
     (ns : List github_com.roasbeef.libp521.internal.curve.PublicNonce)
     (shares : List (GoArray w8 66))
     (sp : P521.Spec.Profile) (early : Bool) (original : List w8)
-    (key : GoArray w8 67) (own : curve.PublicNonce) (keys : List (GoArray w8 67))
+    (key : GoArray w8 66) (own : curve.PublicNonce) (keys : List (GoArray w8 66))
     (dq : DFrac) (d k1 k2 : Nat) (ws : List curve.scalar) (w : curve.scalar)
     (weight : ws[sint.nat state.index']? = some w) (canonical : CanonicalScalar w)
-    (width : ∀ pair ∈ ns, pair.First'.arr.length = 67 ∧ pair.Second'.arr.length = 67)
+    (width : ∀ pair ∈ ns, pair.First'.arr.length = 66 ∧ pair.Second'.arr.length = 66)
     (live : state.finish' ≠ func.nil) (full : state.numNonces' = state.nonces'.len)
     (index : 0 ≤ sint.Z state.index' ∧ sint.Z state.index' < shares.length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗

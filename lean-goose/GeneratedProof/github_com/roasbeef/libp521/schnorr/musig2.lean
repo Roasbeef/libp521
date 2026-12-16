@@ -126,6 +126,7 @@ noncomputable instance contextOptions_typed_pointsto :
     TypedPointsto (GF := GF) github_com.roasbeef.libp521.schnorr.musig2.contextOptions where
   typedPointstoDef l v dq := iprop(
     "keys" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.contextOptions go!"keys" l) v.keys' dq ∗
+    "tweaks" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.contextOptions go!"tweaks" l) v.tweaks' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -148,6 +149,22 @@ noncomputable instance contextOptions_access_store_keys (l : Loc) (v : github_co
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.contextOptions go!"keys" l) v.keys' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.contextOptions go!"keys" l) keys' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with keys' := keys' } : github_com.roasbeef.libp521.schnorr.musig2.contextOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance contextOptions_access_load_tweaks (l : Loc) (v : github_com.roasbeef.libp521.schnorr.musig2.contextOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.contextOptions go!"tweaks" l) v.tweaks' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.contextOptions go!"tweaks" l) v.tweaks' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance contextOptions_access_store_tweaks (l : Loc) (v : github_com.roasbeef.libp521.schnorr.musig2.contextOptions) (tweaks' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.contextOptions go!"tweaks" l) v.tweaks' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.contextOptions go!"tweaks" l) tweaks' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tweaks' := tweaks' } : github_com.roasbeef.libp521.schnorr.musig2.contextOptions) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -207,6 +224,7 @@ noncomputable instance sessionOptions_typed_pointsto :
   typedPointstoDef l v dq := iprop(
     "msg" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.sessionOptions go!"msg" l) v.msg' dq ∗
     "r" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.sessionOptions go!"r" l) v.r' dq ∗
+    "pair" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.sessionOptions go!"pair" l) v.pair' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -248,8 +266,64 @@ noncomputable instance sessionOptions_access_store_r (l : Loc) (v : github_com.r
  by
   solve_pointsto_access_struct
 
+noncomputable instance sessionOptions_access_load_pair (l : Loc) (v : github_com.roasbeef.libp521.schnorr.musig2.sessionOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.sessionOptions go!"pair" l) v.pair' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.sessionOptions go!"pair" l) v.pair' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance sessionOptions_access_store_pair (l : Loc) (v : github_com.roasbeef.libp521.schnorr.musig2.sessionOptions) (pair' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.sessionOptions go!"pair" l) v.pair' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.sessionOptions go!"pair" l) pair' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pair' := pair' } : github_com.roasbeef.libp521.schnorr.musig2.sessionOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
 end def_
 end sessionOptions
+
+namespace Nonces
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.roasbeef.libp521.schnorr.musig2.Assumptions]
+
+noncomputable instance Nonces_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.roasbeef.libp521.schnorr.musig2.Nonces where
+  typedPointstoDef l v dq := iprop(
+    "pair" ∷ typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.Nonces go!"pair" l) v.pair' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance Nonces_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.roasbeef.libp521.schnorr.musig2.Nonces github_com.roasbeef.libp521.schnorr.musig2.Nonces.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Nonces_access_load_pair (l : Loc) (v : github_com.roasbeef.libp521.schnorr.musig2.Nonces) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.Nonces go!"pair" l) v.pair' dq)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.Nonces go!"pair" l) v.pair' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Nonces_access_store_pair (l : Loc) (v : github_com.roasbeef.libp521.schnorr.musig2.Nonces) (pair' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.Nonces go!"pair" l) v.pair' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.roasbeef.libp521.schnorr.musig2.Nonces go!"pair" l) pair' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pair' := pair' } : github_com.roasbeef.libp521.schnorr.musig2.Nonces) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end Nonces
 
 namespace Session
 section def_

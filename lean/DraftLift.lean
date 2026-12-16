@@ -16,7 +16,7 @@ private theorem squares (a i : Nat) (bound : a < p) :
     rw [List.range_succ,List.foldl_append,ih,List.foldl_cons,List.foldl_nil,
       Nat.mul_mod_mod,Nat.mod_mul_mod,← sq,← pow_mul,← pow_succ]
 
-private theorem cast_sub (a b : Nat) : (sub a b : K) = (a : K)-b := by
+theorem cast_sub (a b : Nat) : (sub a b : K) = (a : K)-b := by
   have lt := Nat.mod_lt b (by decide : 0 < p)
   rw [sub,← modulus_eq,ZMod.natCast_mod,Nat.cast_sub (by rw [modulus_eq]; omega),
     Nat.cast_add,ZMod.natCast_self,add_zero,ZMod.natCast_mod]
@@ -100,11 +100,54 @@ theorem liftX_sound (bs : Bytes) (parity : Nat) (q : J)
   · rw [vx,vy]
     exact (Option.some.inj ok).symm
 
+theorem num_bound (bs : Bytes) : num bs < 256^bs.size := by
+  rw [← (show bs.toList.toArray = bs from Array.toArray_toList)]
+  generalize bs.toList = xs
+  rw [num,← Array.foldl_toList,List.toList_toArray,List.size_toArray]
+  induction xs using List.reverseRecOn with
+  | nil => decide
+  | append_singleton xs x ih =>
+    rw [List.foldl_append,List.foldl_cons,List.foldl_nil,List.length_append,
+      List.length_singleton,pow_succ]
+    have small := x.toNat_lt
+    omega
+
+private theorem num_x (a : Nat) (h : a < 2^527) : num (be 66 a) = a :=
+  Triple.num_be _ _ (lt_trans h (by decide))
+
+-- The sign bit selects the original y, even for an odd point.
+theorem unpack_pack (x y : K) (h : curve.Nonsingular x y) :
+    unpack (pack ⟨x.val,y.val,1⟩) = some ⟨x.val,y.val,1⟩ := by
+  have hx : x.val < p := modulus_eq ▸ x.val_lt
+  have small : x.val < 2^527 := lt_trans hx (by decide)
+  have bound : (x.val + y.val%2 * 2^527) < 256^66 := by omega
+  have lo : (x.val + y.val%2 * 2^527) % 2^527 = x.val := by omega
+  have hi : (x.val + y.val%2 * 2^527) / 2^527 = y.val%2 := by omega
+  change unpack (be 66 ((x.val + y.val%2 * 2^527))) = _
+  rw [unpack, ite_eq_left (by simp [be]), Triple.num_be _ _ bound, lo, hi]
+  exact liftX_recovers _ x y h (by simp [be]) (num_x _ small)
+
+-- Any successful parse identifies a finite curve point and reproduces
+-- every input byte, ruling out alternate encodings from reserved bits.
+theorem unpack_sound (bs : Bytes) (q : J) (h : unpack bs = some q) :
+    pack q = bs ∧ ∃ x y : K, curve.Nonsingular x y ∧ q = ⟨x.val,y.val,1⟩ := by
+  unfold unpack at h
+  split at h
+  · rename_i size
+    obtain ⟨_,x,y,onCurve,hx,hy,hq⟩ := liftX_sound _ _ _ h
+    refine ⟨?_, x, y, onCurve, hq⟩
+    rw [num_x _ (Nat.mod_lt _ (by decide))] at hx
+    rw [hq]
+    change be 66 (x.val + (y.val%2) * 2^527) = bs
+    rw [← hx, hy, Nat.mul_comm, Nat.mod_add_div, ← size, Triple.be_num]
+  · contradiction
+
 end P521.Spec
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``P521.Spec.liftX_recovers, ``P521.Spec.liftX_sound] do
+  for name in [``P521.Spec.liftX_recovers, ``P521.Spec.liftX_sound,
+    ``P521.Spec.unpack_pack,``P521.Spec.unpack_sound,``P521.Spec.num_bound] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

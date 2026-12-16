@@ -22,7 +22,7 @@ private theorem build_roster (sp : Profile) (a b l : Bytes) (x y q : J) (w : Nat
     (digest : derive sp 64 "musig/list" [a ++ b] = l)
     (weight : hash sp "musig/weight" [l,a] = w) (nz : w ≠ 0)
     (sum : plus [times w x,times 1 y] = q) (finite : q.z ≠ 0) :
-    roster sp [a,b] = some ⟨[a,b],[signed w q.y,signed 1 q.y],l,be 66 q.x⟩ := by
+    roster sp [a,b] = some ⟨[a,b],[w,1],l,pack q⟩ := by
   have len : 2 ≤ [a,b].length := by simp
   have weights : [a,b].zipIdx.map (fun (k,i) => if i = 1 then 1 else
       hash sp "musig/weight" [l,k]) = [w,1] := by
@@ -37,16 +37,16 @@ private theorem build_roster (sp : Profile) (a b l : Bytes) (x y q : J) (w : Nat
 
 private theorem two_keys (sp : Profile) (d f : Nat) (hd : d < n) (hf : f < n)
     (nd : d ≠ 0) (nf : f ≠ 0) :
-    let a := compressed d
-    let b := compressed f
+    let a := pack (base d)
+    let b := pack (base f)
     let l := derive sp 64 "musig/list" [a ++ b]
     let w := hash sp "musig/weight" [l,a]
     let q := base ((w*d+f)%n)
     [a,b].eraseDups = [a,b] → w ≠ 0 → (w*d+f)%n ≠ 0 →
-    roster sp [a,b] = some ⟨[a,b],[signed w q.y,signed 1 q.y],l,be 66 q.x⟩ := by
+    roster sp [a,b] = some ⟨[a,b],[w,1],l,pack q⟩ := by
   intro a b l w q distinct nz live
   have parsed : [a,b].mapM unpack = some [base d,base f] := by
-    simp [List.mapM_cons,a,b,unpack_compressed _ hd nd,unpack_compressed _ hf nf]
+    simp [List.mapM_cons,a,b,unpack_base _ hd nd,unpack_base _ hf nf]
   have sum : plus [times w (base d),times 1 (base f)] = q := by
     rw [times_base _ _ hd,times_base _ _ hf,one_mul,Nat.mod_eq_of_lt hf,
       normal_sum _ _ (Nat.mod_lt _ prime_n.pos) hf,Nat.mod_add_mod]
@@ -54,31 +54,31 @@ private theorem two_keys (sp : Profile) (d f : Nat) (hd : d < n) (hf : f < n)
     (live_base _ (Nat.mod_lt _ prime_n.pos) live)
 
 private def decodePair (pair : Bytes) : Option (J × J) := do
-  guard (pair.size = 134)
-  return (← unpack (pair.extract 0 67), ← unpack (pair.extract 67 134))
+  guard (pair.size = 132)
+  return (← unpack (pair.extract 0 66), ← unpack (pair.extract 66 132))
 
 private theorem decode_pair (a c : Nat) (ha : a < n) (hc : c < n) (na : a ≠ 0) (nc : c ≠ 0) :
-    decodePair (compressed a ++ compressed c) = some (base a,base c) := by
-  have la : (compressed a).size = 67 := by simp [compressed,be]
-  have lc : (compressed c).size = 67 := by simp [compressed,be]
-  have first : (compressed a ++ compressed c).extract 0 67 = compressed a := by
+    decodePair (pack (base a) ++ pack (base c)) = some (base a,base c) := by
+  have la : (pack (base a)).size = 66 := by simp [pack,be]
+  have lc : (pack (base c)).size = 66 := by simp [pack,be]
+  have first : (pack (base a) ++ pack (base c)).extract 0 66 = pack (base a) := by
     rw [← la,Array.extract_append_left]
     simp
-  have second : (compressed a ++ compressed c).extract 67 134 = compressed c := by
-    rw [show 134 = (compressed a).size+(compressed c).size by omega,← la,Array.extract_append_right]
+  have second : (pack (base a) ++ pack (base c)).extract 66 132 = pack (base c) := by
+    rw [show 132 = (pack (base a)).size+(pack (base c)).size by omega,← la,Array.extract_append_right]
     simp
-  simp [decodePair,la,lc,first,second,guard,unpack_compressed a ha na,unpack_compressed c hc nc]
+  simp [decodePair,la,lc,first,second,guard,unpack_base a ha na,unpack_base c hc nc]
 
 private theorem two_pairs (sp : Profile) (g : Roster) (m : Bytes) (a c b d : Nat)
     (size : g.keys.length = 2)
     (ha : a < n) (hc : c < n) (hb : b < n) (hd : d < n)
     (na : a ≠ 0) (nc : c ≠ 0) (nb : b ≠ 0) (nd : d ≠ 0) :
-    let pairs := [compressed a ++ compressed c,compressed b ++ compressed d]
+    let pairs := [pack (base a) ++ pack (base c),pack (base b) ++ pack (base d)]
     let u := (a+b)%n
     let v := (c+d)%n
-    let t := hash sp "musig/binding" [compressed u,compressed v,g.pk,m]
+    let t := hash sp "musig/binding" [pack (base u),pack (base v),g.pk,m]
     let r := base ((u+t*v)%n)
-    let e := hash sp "schnorr/challenge" [be 66 r.x,g.pk,m]
+    let e := hash sp "schnorr/challenge" [pack r,g.pk,m]
     pairs.eraseDups = pairs → u ≠ 0 → v ≠ 0 → (u+t*v)%n ≠ 0 →
       prepare sp g m pairs = some ⟨[(base a,base c),(base b,base d)],t,r,e⟩ := by
   intro pairs u v t r e distinct nu nv nr
@@ -102,38 +102,31 @@ private theorem two_pairs (sp : Profile) (g : Roster) (m : Bytes) (a c b d : Nat
   change (do
     let q := plus [base u,times t (base v)]
     guard (q.z ≠ 0)
-    return (⟨ps,t,q,hash sp "schnorr/challenge" [be 66 q.x,g.pk,m]⟩ : Round) : Option Round) = _
+    return (⟨ps,t,q,hash sp "schnorr/challenge" [pack q,g.pk,m]⟩ : Round) : Option Round) = _
   simp [sum,final,guard,e,ps]
 
-private theorem adjusted (k e w d y : Nat) (hw : w < n) :
-    response k e (signed w y*d) = response k e (signed (w*d%n) y) := by
-  have cast (a : Nat) (small : a < n) : (signed a y : ZMod n) =
-      if y%2 = 0 then (a : ZMod n) else -(a : ZMod n) := by
-    unfold signed
-    split
-    · rfl
-    rw [ZMod.natCast_mod,Nat.cast_sub small.le,ZMod.natCast_self,zero_sub]
-  have eq : ((k+e*(signed w y*d) : Nat) : ZMod n) = ((k+e*signed (w*d%n) y : Nat) : ZMod n) := by
-    simp only [Nat.cast_add,Nat.cast_mul,cast _ hw,cast _ (Nat.mod_lt _ prime_n.pos),ZMod.natCast_mod]
-    split <;> ring
-  simpa only [ZMod.val_natCast,response] using congrArg ZMod.val eq
+private theorem reduced_response (k e d : Nat) :
+    response k e d = response k e (d%n) := by
+  unfold response
+  rw [← Nat.add_mod_mod k (e*(d%n)), Nat.mul_mod_mod, Nat.add_mod_mod]
 
 private theorem start_pair (sp : Profile) (g : Roster) (i d : Nat) (seed m : Bytes) (early : Bool)
-    (len : seed.size = 32) (hd : d < n) (nd : d ≠ 0) (slot : g.keys[i]? = some (compressed d)) :
-    let fields := [seed,be 66 d,compressed d,g.digest,g.pk]
+    (pk : Bytes) (pub : pack (base d) = pk)
+    (len : seed.size = 32) (hd : d < n) (nd : d ≠ 0) (slot : g.keys[i]? = some pk) :
+    let fields := [seed,be 66 d,pk,g.digest,g.pk]
     let nonce := fun (j : String) => if early then hash sp ("musig/pre/nonce" ++ j) fields
       else hash sp ("musig/nonce" ++ j) (fields ++ [m])
     let a := nonce "1"
     let b := nonce "2"
     let bound := if early then none else some m
     a ≠ 0 → b ≠ 0 →
-    start sp g i d bound seed = some ⟨a,b,compressed a ++ compressed b,bound,g,i⟩ := by
+    start sp g i d bound seed = some ⟨a,b,pack (base a) ++ pack (base b),bound,g,i⟩ := by
   intro fields nonce a b bound na nb
   have secret : 0 < d ∧ d < n ∧ seed.size = 32 := ⟨Nat.pos_of_ne_zero nd,hd,len⟩
   have form : start sp g i d bound seed = (do
     guard (a ≠ 0 ∧ b ≠ 0)
-    return (⟨a,b,compressed a ++ compressed b,bound,g,i⟩ : Secrets)) := by
-    cases early <;> simp [start,secret,guard,slot,a,b,nonce,fields,bound]
+    return (⟨a,b,pack (base a) ++ pack (base b),bound,g,i⟩ : Secrets)) := by
+    cases early <;> simp [start,secret,guard,slot,pub,a,b,nonce,fields,bound]
   rw [form]
   simp [guard,na,nb]
 
@@ -141,8 +134,8 @@ private theorem combine_two (sp : Profile) (g : Roster) (m : Bytes) (pairs : Lis
     (r : Round) (sa sb : Bytes) (za zb : Nat) (len : g.keys.length = 2)
     (ready : prepare sp g m pairs = some r)
     (one : checkShare g r 0 sa = some za) (two : checkShare g r 1 sb = some zb)
-    (valid : verify sp g.pk m (be 66 r.nonce.x ++ be 66 ((za+zb)%n)) = true) :
-    combine sp g m pairs [sa,sb] = some (be 66 r.nonce.x ++ be 66 ((za+zb)%n)) := by
+    (valid : verify sp g.pk m (pack r.nonce ++ be 66 ((za+zb)%n)) = true) :
+    combine sp g m pairs [sa,sb] = some (pack r.nonce ++ be 66 ((za+zb)%n)) := by
   have checked : [sa,sb].zipIdx.mapM (fun (raw,i) => checkShare g r i raw) = some [za,zb] := by
     simp [List.zipIdx,List.mapM_cons,one,two]
   simp only [combine,len,List.length_cons,List.length_nil,show 0+1+1 = 2 by rfl,
@@ -150,18 +143,17 @@ private theorem combine_two (sp : Profile) (g : Roster) (m : Bytes) (pairs : Lis
     List.sum_cons,List.sum_nil,add_zero,valid]
   rfl
 
--- The oracle adjusts the weighted secrets. The draft adjusts the
--- weights before multiplying. Replay both signers and their checks.
+-- Replay both signers and their checks with the original weights.
 theorem pair_records (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
     (preprocess : Bool) (hd : d < n) (hf : f < n) (nd : d ≠ 0) (nf : f ≠ 0)
     (la : seedA.size = 32) (lb : seedB.size = 32) :
-  let a := compressed d
-  let b := compressed f
+  let a := pack (base d)
+  let b := pack (base f)
   let l := derive s 64 "musig/list" [a ++ b]
   let w := hash s "musig/weight" [l,a]
   let key := (w*d+f)%n
   let q := base key
-  let pk := be 66 q.x
+  let pk := pack q
   let nonce := fun (i : String) (seed : Bytes) (x : Nat) (pub : Bytes) =>
     if preprocess then hash s ("musig/pre/nonce" ++ i) [seed,be 66 x,pub,l,pk]
     else hash s ("musig/nonce" ++ i) [seed,be 66 x,pub,l,pk,m]
@@ -171,10 +163,10 @@ theorem pair_records (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
   let b2 := nonce "2" seedB f b
   let u := (a1+b1)%n
   let v := (a2+b2)%n
-  let c := hash s "musig/binding" [compressed u,compressed v,pk,m]
+  let c := hash s "musig/binding" [pack (base u),pack (base v),pk,m]
   let k := (u+c*v)%n
   let records := musigPair s d f m seedA seedB preprocess
-  let pairs := [compressed a1 ++ compressed a2,compressed b1 ++ compressed b2]
+  let pairs := [pack (base a1) ++ pack (base a2),pack (base b1) ++ pack (base b2)]
   let bound := if preprocess then none else some m
   [a,b].eraseDups = [a,b] → w ≠ 0 → key ≠ 0 →
   a1 ≠ 0 → a2 ≠ 0 → b1 ≠ 0 → b2 ≠ 0 →
@@ -190,48 +182,48 @@ theorem pair_records (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
         records[5]? = some ("combined",sig) ∧ verify s g.pk m sig = true := by
   intro a b l w key q pk nonce a1 a2 b1 b2 u v c k records pairs bound
     distinct nw live na1 na2 nb1 nb2 unique nu nv nk
-  let g : Roster := ⟨[a,b],[signed w q.y,signed 1 q.y],l,pk⟩
-  let x : Secrets := ⟨a1,a2,compressed a1 ++ compressed a2,bound,g,0⟩
-  let y : Secrets := ⟨b1,b2,compressed b1 ++ compressed b2,bound,g,1⟩
+  let g : Roster := ⟨[a,b],[w,1],l,pk⟩
+  let x : Secrets := ⟨a1,a2,pack (base a1) ++ pack (base a2),bound,g,0⟩
+  let y : Secrets := ⟨b1,b2,pack (base b1) ++ pack (base b2),bound,g,1⟩
   have group : roster s [a,b] = some g := two_keys s d f hd hf nd nf distinct nw live
   have initA : start s g 0 d bound seedA = some x :=
-    start_pair s g 0 d seedA m preprocess la hd nd rfl na1 na2
+    start_pair s g 0 d seedA m preprocess a rfl la hd nd rfl na1 na2
   have initB : start s g 1 f bound seedB = some y :=
-    start_pair s g 1 f seedB m preprocess lb hf nf rfl nb1 nb2
+    start_pair s g 1 f seedB m preprocess b rfl lb hf nf rfl nb1 nb2
   have small (i seed z pub) : nonce i seed z pub < n := by
     unfold nonce
     split <;> exact Nat.mod_lt _ prime_n.pos
   let r := base k
-  let e := hash s "schnorr/challenge" [be 66 r.x,pk,m]
+  let e := hash s "schnorr/challenge" [pack r,pk,m]
   let round : Round := ⟨[(base a1,base a2),(base b1,base b2)],c,r,e⟩
   have prep : prepare s g m pairs = some round := two_pairs s g m a1 a2 b1 b2 rfl
     (small _ _ _ _) (small _ _ _ _) (small _ _ _ _) (small _ _ _ _)
     na1 na2 nb1 nb2 unique nu nv nk
   have msg : bound = none ∨ bound = some m := by cases preprocess <;> simp [bound]
-  have one := attempt_exact s g 0 d bound seedA m x pairs round (signed w q.y)
+  have one := attempt_exact s g 0 d bound seedA m x pairs round w
     initA msg rfl prep rfl
-  have two := attempt_exact s g 1 f bound seedB m y pairs round (signed 1 q.y)
+  have two := attempt_exact s g 1 f bound seedB m y pairs round 1
     initB msg rfl prep rfl
   dsimp only at one two
-  rw [adjusted _ _ _ _ _ (show w < n from Nat.mod_lt _ prime_n.pos)] at one
-  rw [adjusted _ _ 1 _ _ (by decide),one_mul,Nat.mod_eq_of_lt hf] at two
+  rw [reduced_response _ _ (w*d)] at one
+  rw [one_mul] at two
   refine ⟨g,x,y,_,_,group,rfl,initA,initB,rfl,rfl,one,two,rfl,rfl,?_⟩
-  have left := local_response g round 0 d a1 a2 (signed w q.y)
+  have left := local_response g round 0 d a1 a2 w
     ⟨Nat.pos_of_ne_zero nd,hd⟩ (small _ _ _ _) (small _ _ _ _) rfl rfl rfl
-  have right := local_response g round 1 f b1 b2 (signed 1 q.y)
+  have right := local_response g round 1 f b1 b2 1
     ⟨Nat.pos_of_ne_zero nf,hf⟩ (small _ _ _ _) (small _ _ _ _) rfl rfl rfl
   dsimp only at left right
-  rw [adjusted _ _ _ _ _ (show w < n from Nat.mod_lt _ prime_n.pos)] at left
-  rw [adjusted _ _ 1 _ _ (by decide),one_mul,Nat.mod_eq_of_lt hf] at right
-  let share := fun (i j z : Nat) => response (signed ((i+c*j)%n) r.y) e (signed z q.y)
-  let sig := be 66 r.x ++ be 66 ((share a1 a2 (w*d%n) + share b1 b2 f)%n)
+  rw [reduced_response _ _ (w*d)] at left
+  rw [one_mul] at right
+  let share := fun (i j z : Nat) => response ((i+c*j)%n) e z
+  let sig := pack r ++ be 66 ((share a1 a2 (w*d%n) + share b1 b2 f)%n)
   have output : records[5]? = some ("combined",sig) := rfl
-  obtain ⟨_,rx,z,hr,hz,wire,pass⟩ := pair_signature s d f m seedA seedB preprocess hf live nk
+  obtain ⟨_,rx,z,hr,hz,wire,pass⟩ := pair_signature s d f m seedA seedB preprocess live nk
   have same := congrArg Prod.snd (Option.some.inj (output.symm.trans wire))
   have valid : verify s g.pk m sig = true := by
     change sig = rx ++ z at same
     rw [same]
-    exact (verify_iff s pk m rx z (by simp [pk,be]) hr hz).mpr pass
+    exact (verify_iff s pk m rx z (by simp [pk,pack,be]) hr hz).mpr pass
   exact ⟨sig,combine_two s g m pairs round _ _ _ _ rfl prep left right valid,output,valid⟩
 
 end P521.Spec

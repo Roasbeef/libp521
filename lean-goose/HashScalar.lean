@@ -26,8 +26,8 @@ theorem wp_hashScalar (pr : Profile) (sp : Spec.Profile) (purpose : GoString)
     (dq dq' : DFrac) (hlen : sls.length = fields.length)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
     (htag : transcriptBytes purpose = Spec.text label)
-    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 98))
-    (convert98 : SliceArraySpec (GF := GF) 98) :
+    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
       parts ↦*{dq} sls ∗ ([∗list] p ∈ sls.zip fields, p.1 ↦*{dq'} p.2) }}
       (App (App (Val (pr @!! Profile.ty @!! go!"hashScalar")) (Val #purpose)) (Val #parts))
@@ -39,11 +39,11 @@ theorem wp_hashScalar (pr : Profile) (sp : Spec.Profile) (purpose : GoString)
   wp_auto
   wp_method_call
   wp_auto
-  wp_apply wp_expand pr sp (W64 98) purpose label parts sls fields dq dq'
+  wp_apply wp_expand pr sp (W64 66) purpose label parts sls fields dq dq'
     hlen (by decide) hid htag primitive $$ [$headers $inputs] as %out ⟨headers,inputs,result⟩
   icases result with ⟨%bs,bytes,cap,%h⟩
-  have len : bs.length = 98 := h.1
-  wp_apply convert98 out bs (DFrac.own 1) len $$ bytes as bytes
+  have len : bs.length = 66 := h.1
+  wp_apply convert66 out bs (DFrac.own 1) len $$ bytes as bytes
   wp_apply wp_reduceWide bs len as %z %hz
   iapply HΦ
   iframe

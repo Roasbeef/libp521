@@ -18,8 +18,8 @@ abbrev SignLog := QueryLog (Bytes →ₒ TypedSig)
 
 def logged (d : Scalar) {α : Type} (p : OracleComp TypedWorld α) :
     OracleComp Ambient (α × SignLog) :=
-  P521Signature.runWithSigningOracle (normal (d • generator))
-    (orient (flip (d • generator)) d) p
+  P521Signature.runWithSigningOracle (d • generator)
+    d p
 
 theorem logged_bind (d : Scalar) {α β : Type} (p : OracleComp TypedWorld α)
     (k : α → OracleComp TypedWorld β) :
@@ -73,7 +73,7 @@ theorem logged_erase (d : Scalar) {α : Type} (p : OracleComp TypedWorld α)
     rw [bind_pure_comp]
     exact ih z.1.1 z.2
 
-theorem memo_logged_run (id : String) (pk : XOnly) (d : Scalar) {tail : Nat}
+theorem memo_logged_run (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
     {α : Type} (p : OracleComp (Wire tail) α) :
     (fun z => observe pk (z.1.1,z.2)) <$>
         (simulateQ HashOracle.romImpl (logged d
@@ -109,12 +109,12 @@ theorem logged_coins (d : Scalar) {α : Type} (p : ProbComp α) :
     simp only [logged_bind,logged_left,bind_map_left,map_bind,ih,List.nil_append,bind_pure_comp]
     simp only [Functor.map_map]
 
-theorem logged_hash (d : Scalar) (m : Bytes) (r : Option XOnly) :
+theorem logged_hash (d : Scalar) (m : Bytes) (r : Option PackedPoint) :
     logged d (typedHash m r) =
       (fun c => (c,[])) <$> (query (spec := Ambient) (.inr (m,r)) : OracleComp Ambient Scalar) :=
   logged_left d (.inr (m,r))
 
-private theorem logged_raw (d : Scalar) (id : String) (pk : XOnly) (tail : Nat) (x : Bytes)
+private theorem logged_raw (d : Scalar) (id : String) (pk : PackedPoint) (tail : Nat) (x : Bytes)
     (u : Raw tail) (l : SignLog) (h : (u,l) ∈ support (logged d (rawDraw id pk tail x))) :
     l = [] := by
   unfold rawDraw at h
@@ -138,7 +138,7 @@ private theorem logged_raw (d : Scalar) (id : String) (pk : XOnly) (tail : Nat) 
   rw [hr,hn.2,show m = [] from (congrArg Prod.snd e)]
   rfl
 
-private theorem logged_fill (d : Scalar) (id : String) (pk : XOnly) {tail : Nat} (x : Bytes)
+private theorem logged_fill (d : Scalar) (id : String) (pk : PackedPoint) {tail : Nat} (x : Bytes)
     (s t : State tail) (u : Raw tail) (l : SignLog)
     (h : ((u,t),l) ∈ support (logged d ((fillRaw id pk tail x).run s))) :
     l = [] ∧ t.seen = s.seen := by
@@ -154,7 +154,7 @@ private theorem logged_fill (d : Scalar) (id : String) (pk : XOnly) {tail : Nat}
     rw [logged_raw d id pk tail x _ _ ha,hb.2,hb.1.2]
     exact ⟨rfl,rfl⟩
 
-private theorem logged_aux (d : Scalar) (id : String) (pk : XOnly) {tail : Nat} (x : Aux)
+private theorem logged_aux (d : Scalar) (id : String) (pk : PackedPoint) {tail : Nat} (x : Aux)
     (s t : State tail) (u : Bytes) (l : SignLog)
     (h : ((u,t),l) ∈ support (logged d ((readAux id pk tail x).run s))) :
     l = [] ∧ t.seen = s.seen := by
@@ -168,7 +168,7 @@ private theorem logged_aux (d : Scalar) (id : String) (pk : XOnly) {tail : Nat} 
 def Covers {tail : Nat} (s t : State tail) (l : SignLog) : Prop :=
   ∀ m : Bytes, m ∈ s.seen.map Subtype.val ∨ m ∈ l.map Sigma.fst → m ∈ t.seen.map Subtype.val
 
-private theorem logged_step (d : Scalar) (id : String) (pk : XOnly) {tail : Nat}
+private theorem logged_step (d : Scalar) (id : String) (pk : PackedPoint) {tail : Nat}
     (q : (Wire tail).Domain) (s t : State tail) (u : (Wire tail).Range q) (l : SignLog)
     (h : ((u,t),l) ∈ support (logged d ((eagerImpl id pk tail q).run s))) :
     Covers s t l := by
@@ -206,7 +206,7 @@ private theorem logged_step (d : Scalar) (id : String) (pk : XOnly) {tail : Nat}
       rw [hk.1.2,hk.2,Prod.mk.inj eq |>.2]
       simp [Covers,ee,recordSign,e,or_comm]
 
-theorem logged_covers (d : Scalar) (id : String) (pk : XOnly) {tail : Nat} {α : Type}
+theorem logged_covers (d : Scalar) (id : String) (pk : PackedPoint) {tail : Nat} {α : Type}
     (p : OracleComp (Wire tail) α) (s t : State tail) (u : α) (l : SignLog)
     (h : ((u,t),l) ∈ support (logged d ((simulateQ (eagerImpl id pk tail) p).run s))) :
     Covers s t l := by

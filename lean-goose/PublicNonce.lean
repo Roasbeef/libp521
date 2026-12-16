@@ -16,16 +16,16 @@ set_option maxRecDepth 4000
 set_option maxHeartbeats 3000000
 
 -- The local slot is set before the session is published. Its two
--- compressed commitments occupy consecutive halves of the wire pair.
+-- packed commitments occupy consecutive halves of the wire pair.
 theorem wp_public_nonce (l r : Loc) (state : github_com.roasbeef.libp521.schnorr.musig2.round) (ns : List PublicNonce)
-    (xs ys : List w8) (hx : xs.length = 67) (hy : ys.length = 67)
+    (xs ys : List w8) (hx : xs.length = 66) (hy : ys.length = 66)
     (inside : 0 ≤ sint.Z state.index')
     (slot : ns[(sint.Z state.index').toNat]? =
-      some (PublicNonce.mk (array.mk 67 xs) (array.mk 67 ys))) :
+      some (PublicNonce.mk (array.mk 66 xs) (array.mk 66 ys))) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
       l ↦ Session.mk r ∗ r ↦ state ∗ state.nonces' ↦* ns }}
       (App (Val (l @!! go.GoType.PointerType Session.ty @!! go!"PublicNonce")) (Val #()))
-    {{ RET #(array.mk 134 (xs ++ ys)); l ↦ Session.mk r ∗ r ↦ state ∗ state.nonces' ↦* ns }} := by
+    {{ RET #(array.mk 132 (xs ++ ys)); l ↦ Session.mk r ∗ r ↦ state ∗ state.nonces' ↦* ns }} := by
   wp_start as ⟨session,state,items⟩
   ihave %hl := typedPointsto_not_null _ _ _ $$ session
   ihave %hr := typedPointsto_not_null _ _ _ $$ state
@@ -44,36 +44,36 @@ theorem wp_public_nonce (l r : Loc) (state : github_com.roasbeef.libp521.schnorr
   iStructNamed n
   let first := n_ptr.[PublicNonce, go!"First"]
   let second := n_ptr.[PublicNonce, go!"Second"]
-  let dst := slice.mk buf_ptr (W64 134) (W64 134)
-  let zeros := List.replicate 67 (zero_val w8)
-  let left := slice.slice dst w8 (W64 0) (W64 67)
-  let right := slice.slice dst w8 (W64 67) (W64 134)
-  have limit : 0 ≤ sint.Z (W64 67) ∧ sint.Z (W64 67) ≤ 134 := by decide
-  ihave bytes := slice_array buf_ptr 134 (zero_val (GoArray w8 134)) (by decide) $$ buf
-  ihave src := slice_array first 67 (array.mk 67 xs) (by simp [hx]) $$ First
-  rw [show (zero_val (GoArray w8 134)).arr = zeros ++ zeros by rfl]
-  icases (ownSlice_split_all (W64 67) dst (DFrac.own 1)
+  let dst := slice.mk buf_ptr (W64 132) (W64 132)
+  let zeros := List.replicate 66 (zero_val w8)
+  let left := slice.slice dst w8 (W64 0) (W64 66)
+  let right := slice.slice dst w8 (W64 66) (W64 132)
+  have limit : 0 ≤ sint.Z (W64 66) ∧ sint.Z (W64 66) ≤ 132 := by decide
+  ihave bytes := slice_array buf_ptr 132 (zero_val (GoArray w8 132)) (by decide) $$ buf
+  ihave src := slice_array first 66 (array.mk 66 xs) (by simp [hx]) $$ First
+  rw [show (zero_val (GoArray w8 132)).arr = zeros ++ zeros by rfl]
+  icases (ownSlice_split_all (W64 66) dst (DFrac.own 1)
     (zeros ++ zeros) limit).1 $$ bytes with ⟨head,tail⟩
-  rw [show (zeros ++ zeros).take (sint.nat (W64 67)) = zeros by rfl,
-    show (zeros ++ zeros).drop (sint.nat (W64 67)) = zeros by rfl]
-  rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) buf_ptr) (W64 67-W64 0)
-      (W64 134-W64 0) = left by rfl,
-    show sint.Z (W64 0) = 0 by rfl, go.arrayIndexRef_0, show W64 67 - W64 0 = W64 67 by rfl]
+  rw [show (zeros ++ zeros).take (sint.nat (W64 66)) = zeros by rfl,
+    show (zeros ++ zeros).drop (sint.nat (W64 66)) = zeros by rfl]
+  rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) buf_ptr) (W64 66-W64 0)
+      (W64 132-W64 0) = left by rfl,
+    show sint.Z (W64 0) = 0 by rfl, go.arrayIndexRef_0, show W64 66 - W64 0 = W64 66 by rfl]
   wp_apply wp_slice_copy (st := go.SliceType go.byte) left zeros _ xs (DFrac.own 1)
     $$ [$head $src] as %n1 ⟨%hn1,head,-⟩
-  ihave encoded := slice_array second 67 (array.mk 67 ys) (by simp [hy]) $$ Second
-  rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 67)) buf_ptr) (W64 134-W64 67)
-      (W64 134-W64 67) = right by rfl,
-    show sint.Z (W64 0) = 0 by rfl, go.arrayIndexRef_0, show W64 67 - W64 0 = W64 67 by rfl]
+  ihave encoded := slice_array second 66 (array.mk 66 ys) (by simp [hy]) $$ Second
+  rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 66)) buf_ptr) (W64 132-W64 66)
+      (W64 132-W64 66) = right by rfl,
+    show sint.Z (W64 0) = 0 by rfl, go.arrayIndexRef_0, show W64 66 - W64 0 = W64 66 by rfl]
   wp_apply wp_slice_copy (st := go.SliceType go.byte) right zeros _ ys (DFrac.own 1)
     $$ [$tail $encoded] as %n2 ⟨%hn2,tail,-⟩
-  have len : zeros.length = 67 := List.length_replicate
+  have len : zeros.length = 66 := List.length_replicate
   rw [len,hx,hy,List.take_of_length_le (Nat.le_of_eq hx),
     List.take_of_length_le (Nat.le_of_eq hy),List.drop_of_length_le (Nat.le_of_eq len),
     List.append_nil,List.append_nil]
   ihave joined : (dst ↦* (xs ++ ys) : IProp GF) $$ [head tail]
-  · iapply (ownSlice_split_all (W64 67) dst (DFrac.own 1) (xs ++ ys) limit).2
-    rw [show sint.nat (W64 67) = xs.length by rw [hx]; rfl,
+  · iapply (ownSlice_split_all (W64 66) dst (DFrac.own 1) (xs ++ ys) limit).2
+    rw [show sint.nat (W64 66) = xs.length by rw [hx]; rfl,
       List.take_left,List.drop_left]
     iframe
   rw [ownSlice_unseal]
@@ -81,8 +81,8 @@ theorem wp_public_nonce (l r : Loc) (state : github_com.roasbeef.libp521.schnorr
   icases joined with (nil | ⟨out,_⟩)
   · icases nil with %h
     have e := congrArg (fun s : GoSlice => s.len) h.1
-    exact False.elim ((by decide : W64 134 ≠ W64 0) e)
-  rw [show sint.Z dst.len = 134 by rfl]
+    exact False.elim ((by decide : W64 132 ≠ W64 0) e)
+  rw [show sint.Z dst.len = 132 by rfl]
   wp_auto
   iapply HΦ
   iframe

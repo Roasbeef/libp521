@@ -1,19 +1,62 @@
 ---
 title: Adaptor signature security, work in progress
 type: verification
-updated: 2026-12-12
+updated: 2026-12-14
 sources: [docs/wiki/specs/adaptor.md, lean/AdaptorGroup.lean, docs/wiki/sources/references.md]
 ---
 
 # Adaptor signature security, work in progress
 
-**Nothing on this page is a security proof.** It states the properties
-the [adaptor draft](../specs/adaptor.md) should have, what we argue for
-each, what Lean checks and what is open. The checked statements are
-algebraic identities about scalars and points. They say nothing about
-an adversary.
+## One packed nonce, two accepted responses
 
-## Which definitions?
+Start with the [draft 4 protocol](../specs/packed.md#adaptor-signatures).
+Suppose you have a pre-signature $(C(R),s')$ for $T$ and a signature
+$(C(R),s)$ for the same key and message. The same 66 bytes identify
+the same point and enter the same challenge. The two verifiers give
+
+$$
+s'G-eP=R-T,\qquad sG-eP=R.
+$$
+
+Subtract. The common terms cancel and $(s-s')G=T$. There is no case
+split on the sign of $R$. The executable extractor checks that the
+difference is nonzero and encodes the supplied $T$ before returning it.
+
+[AdaptorPair.lean](../../../lean-vcv/AdaptorPair.lean) checks this
+argument from the executable Lean verifiers. `pre_equation` also proves
+that $R\ne T$. The theorem `extract_wire` goes through the byte parser
+and the final equality check in [`extract`](../../../lean/Adaptor.lean).
+Try the following after building `Security` in `lean-vcv`.
+
+```lean
+import Security
+open P521.Spec.Security.AdaptorPair
+
+#print wins
+#check extract_wire
+#check success_le_dlog
+```
+
+In this experiment, the player receives a random point $T=tG$ and
+chooses the verification key, message, one nonce and both responses.
+The player receives no signing or pre-signing oracle. The identity has
+no wire encoding and cannot win. The theorem bounds the player's success
+by the success of a discrete-log solver using the same player.
+
+**Why require the same nonce?** With two different nonces the two
+challenges may also differ. Subtraction no longer cancels those terms.
+This leaves the adaptive forgery and witness-extractability games open.
+The [five internal Goose contracts](coverage.md#adaptorgo) and
+[seven public contracts](coverage.md#presignaturego) follow the Go
+implementation through parsing, verification, completion and extraction.
+Connecting their projective results to the two executable Lean verifiers
+in this experiment remains open.
+
+## Historical draft 1 analysis
+
+The rest of this page describes the
+[x-only profile](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a).
+Use that revision for the older equations and proof status.
 
 We follow the properties defined by Aumayr, Ersoy, Erwig, Faust,
 Hostáková, Maffei, Moreno-Sanchez and Riahi in "Generalized Channels

@@ -23,28 +23,28 @@ def askPrefix {tail : Nat} (privateSide : Bool) (a : Bytes) (width : Nat) :
 def auxAddress (id : String) (a : Aux) :=
   Security.query id 66 "schnorr/aux" [a.val]
 
-def challengeAddress (id : String) (key : SchnorrCurve.XOnly) (h : Hash) :=
+def challengeAddress (id : String) (key : SchnorrCurve.PackedPoint) (h : Hash) :=
   encodeCell id key (.inr h)
 
 /-- In a combined run, a public probe of any allowed length and the
-signer's 98-byte read of the same address see the same underlying draw. -/
+signer's 66-byte read of the same address see the same underlying draw. -/
 theorem same_address_prefix {tail : Nat} (a : Bytes) (width : Nat)
     (st : Cache Bytes (Raw tail)) :
     let prog : OracleComp (PrefixWorld tail) (Bytes × Bytes) := do
-      let privateAnswer ← askPrefix true a 98
+      let privateAnswer ← askPrefix true a 66
       let publicAnswer ← askPrefix false a width
       return (privateAnswer, publicAnswer)
     let out := (simulateQ rawBare prog).run st
     Pr{let z ← out}[
-      z.1.1.extract 0 (min 98 width) = z.1.2.extract 0 (min 98 width)] = 1 := by
+      z.1.1.extract 0 (min 66 width) = z.1.2.extract 0 (min 66 width)] = 1 := by
   intro prog out
   have consistent (x : Raw tail) :
-      (rawPrefix x 98).extract 0 (min 98 width) =
-        (rawPrefix x width).extract 0 (min 98 width) := by
+      (rawPrefix x 66).extract 0 (min 66 width) =
+        (rawPrefix x width).extract 0 (min 66 width) := by
     rw [prefix_consistent x (min_le_left _ _), prefix_consistent x (min_le_right _ _)]
   have progRun :
       out = (fun z : Raw tail × Cache Bytes (Raw tail) =>
-        ((rawPrefix z.1 98, rawPrefix z.1 width), z.2)) <$>
+        ((rawPrefix z.1 66, rawPrefix z.1 width), z.2)) <$>
         (((Bytes →ₒ Raw tail).randomOracle a).run st) := by
     simp only [out, prog, askPrefix, simulateQ_bind, simulateQ_pure,
       HasQuery.query, simulateQ_spec_query, rawBare, QueryImpl.add_apply_inr, bare,
@@ -64,7 +64,7 @@ theorem same_address_prefix {tail : Nat} (a : Bytes) (width : Nat)
 -- drops no result bytes and has the intended single-oracle semantics.
 abbrev Frontend (tail : Nat) := World tail + (Bytes →ₒ Raw tail)
 
-noncomputable def compilePrefix (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat) :
+noncomputable def compilePrefix (id : String) (pk : SchnorrCurve.PackedPoint) (tail : Nat) :
     QueryImpl (Frontend tail) (OracleComp (PrefixWorld tail)) where
   toFun
   | .inl (.inl i) => liftM ((PrefixWorld tail).query (.inl i))
@@ -73,11 +73,11 @@ noncomputable def compilePrefix (id : String) (pk : SchnorrCurve.XOnly) (tail : 
   | .inl (.inr (.inr raw)) => liftM ((PrefixWorld tail).query (.inr (false, raw)))
   | .inr raw => liftM ((PrefixWorld tail).query (.inr (true, raw)))
 
-noncomputable def singleFrontend (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat) :
+noncomputable def singleFrontend (id : String) (pk : SchnorrCurve.PackedPoint) (tail : Nat) :
     QueryImpl (Frontend tail) (StateT (Cache Bytes (Raw tail)) ProbComp) :=
   (encoding id pk tail).singleImpl + (Bytes →ₒ Raw tail).randomOracle
 
-theorem compile_shared (id : String) (pk : SchnorrCurve.XOnly) (tail : Nat)
+theorem compile_shared (id : String) (pk : SchnorrCurve.PackedPoint) (tail : Nat)
     {α : Type} (program : OracleComp (Frontend tail) α) :
     simulateQ rawBare (simulateQ (compilePrefix id pk tail) program) =
       simulateQ (singleFrontend id pk tail) program := by
@@ -115,7 +115,7 @@ theorem prefix_overlap_charge {tail : Nat} (sp : Profile)
       Pr{let z ← (simulateQ rawBare program).run ∅}[z.1.1 = true]
       Pr{let z ← (simulateQ (rawHandler false) program).run Tables.empty}[z.1.1 = true] ≤
       Pr{let z ← (simulateQ (rawHandler false) program).run Tables.empty}[
-        (SchnorrCurve.nonceWitness sp (SchnorrCurve.normal (d • generator)) z.1.2).isSome = true] := by
+        (SchnorrCurve.nonceWitness sp (d • generator) z.1.2).isSome = true] := by
   refine (prefix_nonce_split program (fun x => x.1 = true)).trans ?_
   apply prEvent_mono_of_support
   intro z hz h

@@ -11,16 +11,16 @@ import (
 // output is an ordinary Signature, checked by the unchanged Verify. The
 // pre-signature itself is a separate type so it cannot be mistaken for one.
 
-// PreSignatureSize is a compressed nonce point followed by a response.
-const PreSignatureSize = 133
+// PreSignatureSize is a packed nonce point followed by a response.
+const PreSignatureSize = 132
 
-// PreSignature encodes C(R) || S(s'), where R = k'G + T is the nonce point
-// of the completed signature before its parity is normalized.
+// PreSignature encodes pack(R) || S(s'), where R = k'G + T is the nonce point
+// of the completed signature.
 type PreSignature struct {
 	data [PreSignatureSize]byte
 }
 
-// ParsePreSignature requires a finite compressed point and a response
+// ParsePreSignature requires a finite packed point and a response
 // below the group order.
 func ParsePreSignature(b []byte) (*PreSignature, error) {
 	if len(b) != PreSignatureSize {
@@ -28,9 +28,7 @@ func ParsePreSignature(b []byte) (*PreSignature, error) {
 	}
 
 	pre := [PreSignatureSize]byte(b)
-	if !curve.ValidPoint([67]byte(pre[:67])) ||
-		!curve.ValidScalar([66]byte(pre[67:])) {
-
+	if !curve.ValidSignature(pre) {
 		return nil, errors.New("noncanonical pre-signature")
 	}
 
@@ -50,7 +48,8 @@ func (p PreSignature) Serialize() []byte {
 func PreSign(key *p521.PrivateKey, msg []byte, adaptor *p521.PublicKey,
 	opts ...SignOption) (*PreSignature, error) {
 
-	if key == nil || adaptor == nil {
+	packed := adaptor.SerializePacked()
+	if key == nil || packed == nil {
 		return nil, errors.New("missing private key or adaptor point")
 	}
 
@@ -60,7 +59,7 @@ func PreSign(key *p521.PrivateKey, msg []byte, adaptor *p521.PublicKey,
 	}
 
 	d := [66]byte(key.Serialize())
-	t := [67]byte(adaptor.SerializeCompressed())
+	t := [66]byte(packed)
 	pre, ok := curve.ShakeProfile().PreSign(d, msg, o.aux, t)
 	if !ok {
 		return nil, errors.New("unable to pre-sign message")
@@ -69,16 +68,17 @@ func PreSign(key *p521.PrivateKey, msg []byte, adaptor *p521.PublicKey,
 	return &PreSignature{data: pre}, nil
 }
 
-// Verify checks the pre-signature against the even lift of the public key
+// Verify checks the pre-signature against the full public key
 // and the adaptor point. Passing this check is what lets the holder of the
 // adaptor secret complete it into a signature that Verify accepts.
 func (p *PreSignature) Verify(msg []byte, pub, adaptor *p521.PublicKey) bool {
+	packed := adaptor.SerializePacked()
 	x := SerializePubKey(pub)
-	if p == nil || x == nil || adaptor == nil {
+	if p == nil || x == nil || packed == nil {
 		return false
 	}
 
-	t := [67]byte(adaptor.SerializeCompressed())
+	t := [66]byte(packed)
 	return curve.ShakeProfile().PreVerify([66]byte(x), msg, t, p.data)
 }
 
@@ -104,13 +104,14 @@ func (p *PreSignature) Adapt(secret *p521.PrivateKey) (*Signature, error) {
 func (p *PreSignature) AdaptVerified(secret *p521.PrivateKey, msg []byte,
 	pub, adaptor *p521.PublicKey) (*Signature, error) {
 
+	packed := adaptor.SerializePacked()
 	x := SerializePubKey(pub)
-	if p == nil || secret == nil || x == nil || adaptor == nil {
+	if p == nil || secret == nil || x == nil || packed == nil {
 		return nil, errors.New("missing completion input")
 	}
 
 	sig, ok := curve.ShakeProfile().AdaptVerified([66]byte(x), msg,
-		[67]byte(adaptor.SerializeCompressed()), p.data,
+		[66]byte(packed), p.data,
 		[66]byte(secret.Serialize()))
 	if !ok {
 		return nil, errors.New("completed signature does not verify")
@@ -125,11 +126,12 @@ func (p *PreSignature) AdaptVerified(secret *p521.PrivateKey, msg []byte,
 func (p *PreSignature) Extract(sig *Signature,
 	adaptor *p521.PublicKey) (*p521.PrivateKey, error) {
 
-	if p == nil || sig == nil || adaptor == nil {
+	packed := adaptor.SerializePacked()
+	if p == nil || sig == nil || packed == nil {
 		return nil, errors.New("missing extraction input")
 	}
 
-	t := [67]byte(adaptor.SerializeCompressed())
+	t := [66]byte(packed)
 	secret, ok := curve.Extract(p.data, sig.data, t)
 	if !ok {
 		return nil, errors.New("signature does not reveal the adaptor secret")

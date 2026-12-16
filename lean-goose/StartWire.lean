@@ -33,7 +33,7 @@ theorem start_trace (sp : Spec.Profile) (c : Context) (keys : List RosterKey)
   intro sk g fields k result
   obtain ⟨small,nz,_,slot,parsed⟩ := signer
   refine ⟨by simp [sk,transcriptBytes,width],by simp [transcriptBytes,entropy],
-    small,nz,keyWire key,?_,compressed_sec _ _ parsed,?_,?_,?_⟩
+    small,nz,keyWire key,?_,packed_bytes _ _ parsed,?_,?_,?_⟩
   · change (keys.map keyWire)[(sint.Z c.index').toNat]? = _
     rw [List.getElem?_map,slot]
     rfl
@@ -47,6 +47,6 @@ theorem start_trace (sp : Spec.Profile) (c : Context) (keys : List RosterKey)
     rfl
   rename_i good
   rw [ite_eq_right good,result.1]
-  exact ⟨_,_,compressed_sec _ _ result.2.1,compressed_sec _ _ result.2.2.1,rfl⟩
+  exact ⟨_,_,packed_bytes _ _ result.2.1,packed_bytes _ _ result.2.2.1,rfl⟩
 
 end Perennial

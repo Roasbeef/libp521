@@ -1,11 +1,134 @@
 ---
 title: Reading the VCVio security proofs
 type: walkthrough
-updated: 2026-12-12
+updated: 2026-12-15
 sources: [lean-vcv/Security.lean, lean-vcv/lake-manifest.json]
 ---
 
 # Reading the VCVio security proofs
+
+## Packed points
+
+Start with a nonzero signing nonce $k$. In draft 1 the verifier saw
+only $x(kG)$. Both $k$ and $n-k$ produced that coordinate. In
+[draft 4](../specs/packed.md), the high bit of $C(kG)$ gives the
+parity of $y$. Pick a commitment and ask how many scalars could have
+produced it. The left inverse in the
+[codec](../../../lean-vcv/P521Schnorr.lean) gives the answer.
+
+$$
+\mathrm{lift}(C(kG))=kG,\qquad
+\Pr_{k\gets\mathbb{Z}_n}[C(kG)=c]\leq\frac{1}{n}.
+$$
+
+This is a uniform scalar in the intermediate game. Zero maps to a
+separate identity symbol. The wire signer rejects zero and reduces
+66-byte draws. The [wire reduction](../../../lean-vcv/SchnorrEnd.lean)
+accounts for both differences. With $h=q_H+q_S+1$, the commitment
+prediction term falls from $2q_S(q_S+h)/n$ to $q_S(q_S+h)/n$.
+
+How does the shorter draw affect the same bound? The [counting
+proof](../../../lean-vcv/P521WideChallenge.lean) starts with
+$M=256^{66}$ and $r=M\bmod n$. The first $r$ scalars each have one
+extra preimage. For $q_S$ signing requests and $q_H$ public probes,
+the [wire game](../../../lean-vcv/SchnorrEnd.lean) charges at most
+
+$$
+(q_H+2q_S+1)\delta,\qquad
+\delta=\frac{r(n-r)}{nM}<2^{-262}.
+$$
+
+Each signature can need one nonce and one challenge. Verification can
+need a final challenge. A cache hit reuses the answer. In particular,
+changing the width from 98 to 66 does not make the auxiliary mask a
+second scalar. We use those 66 bytes directly. The
+[framed labels](../../../lean-vcv/SchnorrRoute.lean) now distinguish
+roles even when all three calls request the same number of bytes.
+The [public encoding](../../../lean-vcv/SchnorrRoute.lean#L37) separates
+the mask and challenge. The [disjointness proof](../../../lean-vcv/SchnorrLogCoverage.lean#L31)
+shows that neither can have the private nonce address.
+
+Try the actual statements after `cd lean-vcv && lake build Security`.
+Save this in a Lean file and run `lake env lean` on that file from
+the same directory.
+
+```lean
+import Security
+
+#check P521.PackedSchnorr.predictability
+#check P521.Spec.Security.draw_comparison
+#print P521.Spec.SchnorrRoute.encodeCell
+#check P521.Spec.SchnorrRoute.encodeCell_inj
+#check P521.Spec.SchnorrAdapter.cell_disjoint
+#check P521.Spec.SchnorrAdapter.wire_euf_cma
+#check P521.Spec.HDOracle.Multi.shared_tree
+#check P521.Spec.Security.AdaptorPair.success_le_dlog
+#check P521.Spec.Security.MuSig.Live.RawChallenge.raw_averaged_bound
+```
+
+* **HD.** Follow [the simulation](../../../lean-vcv/HardenedDLog.lean)
+  from the disclosed packed parent to `exact_log`. Recovering the
+  encoded point fixes its sign. Normal derivation hashes that same
+  packed key. Hardened derivation still hashes a scalar.
+* **MuSig2.** In [a share](../../../lean-vcv/MuSigShare.lean), the
+  coefficients of the nonce points are $1,b$. The coefficient of
+  signer $i$'s key is $ea_i$. No parity corrections enter those
+  coefficients. [The live game](../../../lean-vcv/MuSigRawLive.lean)
+  still uses the secret during signing and a fixed profile for roster
+  and binding hashes. Extracting an aggregate log leaves the malicious
+  cosigner problem open.
+* **Adaptors.** [Completion and extraction](../../../lean/AdaptorGroup.lean)
+  give a discrete-log solver for [a pair of accepted responses](adaptor-security.md)
+  with the same packed nonce. The player has no signing oracle.
+  Adaptive pre-signature unforgeability remains open.
+
+## Can Bob sign without Alice?
+
+Bob sees Alice's public key, chooses the other keys and interleaves
+signing sessions. He can decide what to ask next after each reply.
+In the [MuSig2 forgery game](../../../lean-vcv/MuSigForgery.lean), he
+submits an ordered list of public keys, a message and a final signature.
+Here is the entire win condition.
+
+```lean
+def Target.Wins (goal : Target) (scope : Scope) (sp : Profile) (pk : Bytes)
+    (a : Strategy) (history : List Reply) : Prop :=
+  pk ∈ goal.keys ∧ ∃ g, roster sp goal.keys = some g ∧
+    verify sp g.pk goal.message goal.signature = true ∧
+    ∀ t, Released a history t goal.message → ¬scope.same g t
+```
+
+The list must include Alice and aggregate successfully. The signature
+must verify under that aggregate key. The last line asks whether Alice
+already released a share for this message and signing group.
+
+<details>
+<summary>Alice sent her nonce pair. Bob aborted. Is the message still fresh?</summary>
+
+Yes, provided she never released a share for the same group and message
+in another session. If Bob waited for her partial signature before
+aborting, that release counts even if Alice never saw a final signature.
+
+</details>
+
+What is the same group? The ordered rule compares the lists of keys.
+The aggregate rule compares the resulting packed points.
+[`ordered_split`](../../../lean-vcv/MuSigScope.lean) isolates exactly
+the additional wins where Alice signed that message with a different
+list that produced the same aggregate key.
+
+The [live game](../../../lean-vcv/MuSigRawLive.lean) uses a known roster
+at nonce generation and no tweaks. Recovering the aggregate secret
+still leaves us with the [individual signer problem](../open-questions.md#security-proof-gaps).
+The [mixed example](../specs/vectors.md#draft-4) tests the new signing
+modes. Their interactive security game remains open.
+
+## Replaying the x-only experiments
+
+The detailed examples below describe draft 1. Use the
+[matching sources](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a)
+for their names, encodings and bounds. For draft 4 see the
+[current experiment guide](../../../lean-vcv/README.md).
 
 Suppose the Schnorr signer reads 98 bytes from the XOF at address
 $a$. A caller then asks for the first 32 bytes at exactly $a$. What

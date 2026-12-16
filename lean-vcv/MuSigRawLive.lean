@@ -1,4 +1,5 @@
 import MuSigRawFork
+import MuSigExtensions
 
 /-!
 Share the byte table among the peer, signer and verifier. The signer
@@ -22,19 +23,19 @@ variable {tail : Nat} {sp : Profile}
 
 /-- A prefix query does not change the requested length encoded in
     the input. Peers may also inspect the entire bounded response. -/
-def prefixAt (tail : Nat) (x : Bytes) (len : Fin (98+tail+1)) :
+def prefixAt (tail : Nat) (x : Bytes) (len : Fin (66+tail+1)) :
     OracleComp (Source tail) Bytes :=
   (fun v : Raw tail => rawPrefix v len.val) <$>
     (liftM ((Source tail).query (.inr x)) : OracleComp (Source tail) _)
 
 theorem ask_prefix (id : String) (tail : Nat) (h : Cell) :
     ask id tail h = (fun b => ((num b % n : Nat) : Scalar)) <$>
-      prefixAt tail (address id h) ⟨98,by omega⟩ := by
+      prefixAt tail (address id h) ⟨66,by omega⟩ := by
   rw [ask,prefixAt,Functor.map_map]
   have eq : (fun v : Raw tail => reducedChallenge v.1) =
-      (fun b => ((num b % n : Nat) : Scalar)) ∘ (fun v => rawPrefix v 98) := by
+      (fun b => ((num b % n : Nat) : Scalar)) ∘ (fun v => rawPrefix v 66) := by
     funext v
-    rw [Function.comp_apply,SchnorrRoute.prefix98]
+    rw [Function.comp_apply,SchnorrRoute.scalarPrefix]
     rfl
   rw [eq]
   rfl
@@ -47,7 +48,7 @@ def view (id : String) (tail : Nat) : QueryImpl World (OracleComp (Source tail))
   | .inr (m,some k,some r) => ask id tail (m,k,r)
   | .inr _ => pure (0 : Scalar)
 
-theorem signing_read (sp : Profile) (tail : Nat) (m : Bytes) (k r : XOnly) :
+theorem signing_read (sp : Profile) (tail : Nat) (m : Bytes) (k r : PackedPoint) :
     simulateQ (view sp.id tail) (read sp k.val m r.val) = ask sp.id tail (m,k,r) := by
   simp [read,SchnorrAdapter.decode_ok,view]
 
@@ -87,7 +88,7 @@ def Peer.bounded (a : Peer sp tail σ) (q qOut : Nat) : Prop :=
     consume a challenge slot, even with an arbitrary payload. -/
 theorem other_domain (id label : String) (width : Nat) (parts : List Bytes)
     (short : (text label).size < 2^64) (fits : width < 2^64)
-    (away : label ≠ "schnorr/challenge" ∨ width ≠ 98) :
+    (away : label ≠ "schnorr/challenge" ∨ width ≠ 66) :
     route id (Security.query id width label parts) = none := by
   cases h : route id (Security.query id width label parts) with
   | none => rfl
@@ -106,15 +107,35 @@ inductive NonceSource where
 def nonceDraw (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
     OracleComp (Source tail) Draw :=
   (fun v : Raw tail => v.1) <$>
-    (liftM ((Source tail).query (.inr (Security.query id 98 (label m j) parts))) :
+    (liftM ((Source tail).query (.inr (Security.query id 66 (label m j) parts))) :
       OracleComp (Source tail) _)
 
 theorem nonce_cost (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
     (nonceDraw tail id m j parts).IsQueryBoundP (charge id tail) 0 := by
-  have away := other_domain id (label m j) 98 parts
+  have away := other_domain id (label m j) 66 parts
     (by cases m <;> cases j <;> simp only [label] <;> decide) (by decide)
     (.inl (by cases m <;> cases j <;> simp only [label] <;> decide))
   simp [nonceDraw,charge,SchnorrRoute.chargeRaw,onCell,away]
+
+-- Publishing before roster selection uses two additional addresses.
+-- Neither can be a roster-bound nonce, even for arbitrary input fields.
+theorem early_separate (id : String) (second : Bool) (m : Option Bytes)
+    (slot : Slot) (xs ys : List Bytes) :
+    Security.query id 66 (earlyLabel second) xs ≠
+      Security.query id 66 (label m slot) ys := by
+  intro same
+  have lhs : (text (earlyLabel second)).size < 2^64 := by cases second <;> decide
+  have rhs : (text (label m slot)).size < 2^64 := by cases m <;> cases slot <;> simp only [label] <;> decide
+  have eq := (domain_inj lhs rhs (by decide) (by decide) same).1
+  have ne : earlyLabel second ≠ label m slot := by
+    cases second <;> cases m <;> cases slot <;> simp only [label] <;> decide
+  exact ne eq
+
+-- This is a routing fact. The live game still creates roster-bound handles.
+theorem early_route (id : String) (second : Bool) (parts : List Bytes) :
+    route id (Security.query id 66 (earlyLabel second) parts) = none :=
+  other_domain id _ 66 parts (by cases second <;> decide) (by decide)
+    (.inl (by cases second <;> decide))
 
 private instance validSession (s : Session) : Decidable s.valid := by
   unfold Session.valid
@@ -160,7 +181,7 @@ def respond (tail : Nat) (nonce : NonceSource) (sp : Profile) (d : Nat)
   | .shared, .begin g i m => beginShared tail sp.id d g i m st
   | .shared, .probe m j parts => do
     let x ← nonceDraw tail sp.id m j parts
-    return (.answer (be 98 x.val),st)
+    return (.answer (be 66 x.val),st)
   | .shared, .finish .. => simulateQ (view sp.id tail) (execute run sp d cmd st)
 
 theorem respond_cost (tail : Nat) (nonce : NonceSource) (sp : Profile) (d : Nat)
@@ -187,10 +208,10 @@ def sessions (nonce : NonceSource) (sp : Profile) (d : Nat) (a : Peer sp tail σ
     sessions nonce sp d a steps ((cmd,r) :: log) mem' next
 
 def submit (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
-    (a : Peer sp tail σ) (steps : Nat) : ByteProgram tail sp (compressed d.val.val) := do
+    (a : Peer sp tail σ) (steps : Nat) : ByteProgram tail sp (pack (base d.val.val)) := do
   let (log,mem) ← sessions nonce sp d.val.val a steps [] a.initial ⟨∅,[],[]⟩
   let out ← a.output log mem
-  return parse sp (compressed d.val.val) scope log out
+  return parse sp (pack (base d.val.val)) scope log out
 
 private theorem sessions_cost (nonce : NonceSource) (sp : Profile) (d : Nat) (a : Peer sp tail σ)
     (steps q : Nat) (cost : ∀ log mem, (a.act log mem).IsQueryBoundP (charge sp.id tail) q)
@@ -220,7 +241,7 @@ theorem submit_cost (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scop
     sessions and the peer's final output. Both belong to one run. -/
 def historyOf (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
     (a : Peer sp tail σ) (steps : Nat) (x : Trace) : Prop :=
-  ∃ past memory, ∃ c : Candidate sp (compressed d.val.val), ∃ s t next last e,
+  ∃ past memory, ∃ c : Candidate sp (pack (base d.val.val)), ∃ s t next last e,
     (((past,memory),s),t) ∈ support ((simulateQ handler ((simulateQ (adapter sp.id tail)
       (sessions nonce sp d.val.val a steps [] a.initial ⟨∅,[],[]⟩)).run ∅)).run (∅,[])) ∧
     ((c.target,next),last) ∈ support ((simulateQ handler ((simulateQ (adapter sp.id tail)
@@ -241,7 +262,7 @@ private theorem recover (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (
     bind_map_left,bind_assoc,pure_bind] at hz
   obtain ⟨⟨⟨⟨past,memory⟩,s⟩,t⟩,hp,rest⟩ := mem_support_bind_peel _ _ hz
   obtain ⟨⟨⟨out,next⟩,last⟩,ho,rest⟩ := mem_support_bind_peel _ _ rest
-  cases parsed : parse sp (compressed d.val.val) scope past out with
+  cases parsed : parse sp (pack (base d.val.val)) scope past out with
   | none =>
     simp only [parsed,simulateQ_pure,StateT.run_pure] at rest
     obtain rfl := eq_of_mem_support_pure _ rest
@@ -350,13 +371,13 @@ def directNonce : NonceAlgorithm := fun sp s cache =>
 
 def directStep (sp : Profile) (d : Nat) (cmd : Command) (st : State) : ProbComp (Reply × State) :=
   match cmd with
-  | .probe m j parts => pure (.answer (sp.expand (Security.query sp.id 98 (label m j) parts) 98),st)
+  | .probe m j parts => pure (.answer (sp.expand (Security.query sp.id 66 (label m j) parts) 66),st)
   | _ => step directNonce sp d cmd st
 
 private theorem draw_fixed (stream : Bytes → Raw tail) (id : String)
     (m : Option Bytes) (j : Slot) (parts : List Bytes) :
     simulateQ (streamHandler stream) (nonceDraw tail id m j parts) =
-      pure (stream (Security.query id 98 (label m j) parts)).1 := by
+      pure (stream (Security.query id 66 (label m j) parts)).1 := by
   simp [nonceDraw,streamHandler]
 
 theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
@@ -368,7 +389,7 @@ theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
   cases cmd with
   | probe m j parts =>
     simp only [respond,directStep,simulateQ_bind,draw_fixed,pure_bind,simulateQ_pure]
-    simp [sp,streamProfile,SchnorrRoute.prefix98]
+    simp [sp,streamProfile,SchnorrRoute.scalarPrefix]
   | finish h m pairs =>
     change simulateQ _ (simulateQ (view id tail) (execute run sp d (.finish h m pairs) st)) = _
     rw [view_fixed,execute_fixed]
@@ -381,8 +402,8 @@ theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
       by_cases valid : s.valid
       · have same := start_eq_sampled sp valid (stream (s.request id .first)).1
           (stream (s.request id .second)).1
-          (by simp [sp,streamProfile,SchnorrRoute.prefix98])
-          (by simp [sp,streamProfile,SchnorrRoute.prefix98])
+          (by simp [sp,streamProfile,SchnorrRoute.scalarPrefix])
+          (by simp [sp,streamProfile,SchnorrRoute.scalarPrefix])
         dsimp only [s] at valid same
         simp only [respond,beginShared,directStep,step,hs,valid,ite_true,simulateQ_bind,
           draw_fixed,pure_bind,simulateQ_pure,directNonce,same]
@@ -438,7 +459,7 @@ theorem shared_trial (id : String) (stream : Bytes → Raw tail) (d : Forgery.Ke
       (submit .shared sp d scope a steps >>= verifyBytes id tail) = (do
         let (log,mem) ← directSessions id stream d.val.val a steps [] a.initial ⟨∅,[],[]⟩
         let out ← simulateQ (streamHandler stream) (a.output log mem)
-        simulateQ (fixed sp) (check (parse sp (compressed d.val.val) scope log out))) := by
+        simulateQ (fixed sp) (check (parse sp (pack (base d.val.val)) scope log out))) := by
   intro sp
   rw [submit,bind_assoc,simulateQ_bind,shared_sessions_fixed]
   apply bind_congr
@@ -471,7 +492,7 @@ def drawPeer (keys : ProbComp Forgery.Key) {q qOut : Nat}
     (choose : Bytes → ProbComp (BoundedPeer sp tail q qOut σ)) :
     ProbComp (Forgery.Key × BoundedPeer sp tail q qOut σ) := do
   let d ← keys
-  let a ← choose (compressed d.val.val)
+  let a ← choose (pack (base d.val.val))
   return (d,a)
 
 /-- Use the same key and private setup for the two paths. Apply
