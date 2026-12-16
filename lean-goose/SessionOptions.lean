@@ -15,7 +15,7 @@ theorem wp_known_signers (keys : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 }}
       (App (Val (@! WithKnownSigners)) (Val #keys))
     {{ (f : GoFunc), RET #f; □ ∀ (l : Loc) (o : contextOptions) (Φ : val → IProp GF),
-      l ↦ o -∗ ▷ (l ↦ contextOptions.mk keys -∗ Φ #()) -∗
+      l ↦ o -∗ ▷ (l ↦ contextOptions.mk keys o.tweaks' -∗ Φ #()) -∗
         WP (App (Val #f) (Val #l)) {{ Φ }} }} := by
   wp_start
   iapply wp_fupd
@@ -38,7 +38,7 @@ theorem wp_nonce_reader (r : io.Reader) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 }}
       (App (Val (@! WithNonceReader)) (Val #r))
     {{ (f : GoFunc), RET #f; □ ∀ (l : Loc) (o : sessionOptions) (Φ : val → IProp GF),
-      l ↦ o -∗ ▷ (l ↦ sessionOptions.mk o.msg' r -∗ Φ #()) -∗
+      l ↦ o -∗ ▷ (l ↦ sessionOptions.mk o.msg' r o.pair' -∗ Φ #()) -∗
         WP (App (Val #f) (Val #l)) {{ Φ }} }} := by
   wp_start
   iapply wp_fupd
@@ -61,7 +61,7 @@ theorem wp_with_message (msg : GoArray w8 32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 }}
       (App (Val (@! WithMessage)) (Val #msg))
     {{ (f : GoFunc), RET #f; ∃ (ptr : Loc), ptr ↦{DFrac.discard} msg ∗ □ ∀ (l : Loc) (o : sessionOptions) (Φ : val → IProp GF),
-      l ↦ o -∗ ▷ (l ↦ sessionOptions.mk ptr o.r' -∗ Φ #()) -∗
+      l ↦ o -∗ ▷ (l ↦ sessionOptions.mk ptr o.r' o.pair' -∗ Φ #()) -∗
         WP (App (Val #f) (Val #l)) {{ Φ }} }} := by
   wp_start
   iapply wp_fupd

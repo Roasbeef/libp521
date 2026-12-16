@@ -75,6 +75,7 @@ variable [DecidableEq PublicNonce]
 -- Keep the group calculations from context_roster.
 def SessionSource.grouped (x : SessionSource) :=
   2 ≤ x.keys.length ∧ distinctKeys x.keys x.keys.length ∧
+  x.ctx.group'.tweak' = zero_val scalar ∧
   x.ctx.group'.suite' = curve.Profile.mk (go!"SHAKE256")
     (functions crypto.sha3.SumSHAKE256 []) ∧
   transcriptBytes x.ctx.group'.list'.arr = rosterHash shake x.keys ∧
@@ -135,7 +136,7 @@ theorem wp_session_sign (x : SessionSource) (l r : Loc) (st : round)
             x.secret (x.nonce "1") (x.nonce "2") z false⌝) }} := by
   intro shares
   wp_start_folded as ⟨#keys,#weights,pending⟩
-  obtain ⟨_,_,_,_,count,_,canonical,_⟩ := group
+  obtain ⟨_,_,_,_,_,count,_,canonical,_⟩ := group
   obtain ⟨w,slot,valid⟩ := signer_weight x.ctx x.keys x.ws x.key opened.1 count canonical
   have weight : x.ws[sint.nat st.index']? = some w := by rw [link.1]; exact slot
   wp_apply wp_start_collection l r st m len ns shake x.early x.original x.key x.pair x.keys
@@ -198,13 +199,14 @@ theorem wp_session_submit (rejects : PreparationSound)
   iunfold signedCollection at round
   icases round with ⟨collect,%facts⟩
   obtain ⟨link,signedOk⟩ := facts
-  obtain ⟨size,distinct,suite,digest,count,kw,weights,agg⟩ := group
+  obtain ⟨size,distinct,base,suite,digest,count,kw,weights,agg⟩ := group
+  have plain : st.group'.tweak' = zero_val scalar := by rw [link.2]; exact base
   have alg : st.group'.suite' = x.ctx.group'.suite' := by rw [link.2]
   have id : transcriptBytes st.group'.suite'.id' = text shake.id := by rw [alg,suite]; rfl
   have expand : st.group'.suite'.expand' = functions crypto.sha3.SumSHAKE256 [] := by rw [alg,suite]
   rw [← expand] at primitive
   wp_apply wp_submit_collection l r ptr st z room m x.keys x.ws ns xs received own x.pair
-    kw weights count shake id primitive convert66 convert132
+    kw weights count (by rw [plain]; exact ⟨rfl,by change 0 < n; decide⟩) shake id primitive convert66 convert132
     $$ [$ready $share $collect] as %done %err ⟨share,result⟩
   iapply HΦ
   iframe
@@ -229,7 +231,7 @@ theorem wp_session_submit (rejects : PreparationSound)
     obtain ⟨nonces,shares,_⟩ := last
     rw [link.1] at nonces shares
     exact ⟨ok.1,ok.2.1,session_trace shake x.ctx x.keys x.ws x.key x.fresh x.original m
-      x.early x.pair x.callback ns st.shares'.len w own all (received ++ [z]) g st.group' sig
+      x.early x.pair x.callback ns st.shares'.len w own all (received ++ [z]) g st.group' sig plain
       size distinct kw count digest agg opened.1 opened.2.1 opened.2.2.1 weight nonces shares
       pk (by rw [link.2]) opened.2.2.2 signedResult ok.2.2.1⟩
   have ne : st.numShares' + W64 1 ≠ st.shares'.len := full

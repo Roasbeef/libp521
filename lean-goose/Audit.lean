@@ -134,6 +134,8 @@ run_cmd do
       ``Perennial.signer_weight, ``Perennial.new_round_roster,
       ``Perennial.wp_register_pending, ``Perennial.wp_sign_pending,
       ``Perennial.split_candidate, ``Perennial.decoded_iff, ``Perennial.partial_equation_iff,
+      ``Perennial.wp_applyTweak, ``Perennial.wp_claim_spent,
+      ``Perennial.combined_tweaked_signature,
       ``Perennial.checked_share_points, ``Perennial.combined_signature,
       ``Perennial.packed_bytes, ``Perennial.round_trace, ``Perennial.nonce_folds,
       ``Perennial.ready_signer, ``Perennial.checked_round,

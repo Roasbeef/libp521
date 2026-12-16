@@ -32,6 +32,7 @@ theorem wp_collect_roster (l r ptr : Loc) (st : round) (z : ShareBytes)
     (roster : ShareRoster st.index' st.numShares' st.shares'.len own received xs)
     (kw : ∀ k ∈ keys, k.arr.length = 66)
     (weights : ∀ w ∈ ws, CanonicalScalar w) (count : ws.length = keys.length)
+    (tweakOk : CanonicalScalar st.group'.tweak')
     (sp : Spec.Profile) (hid : transcriptBytes st.group'.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66)
@@ -58,7 +59,7 @@ theorem wp_collect_roster (l r ptr : Loc) (st : round) (z : ShareBytes)
     iframe
   have next := roster.collected room z (by omega)
   wp_apply wp_combineSig l r ptr st z next.1 m keys ws ns xs DFrac.discard
-    nonces.width kw roster.width weights count sp hid primitive convert66 convert132
+    nonces.width kw roster.width weights count tweakOk sp hid primitive convert66 convert132
     $$ [$ready $session $state $share $keys $weights $pairs $items $msg]
     as %done %err ⟨session,share,_,_,pairs,items,msg,result⟩
   iapply HΦ

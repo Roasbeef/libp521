@@ -92,7 +92,7 @@ variable [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
 
 theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc)
     (values : List (sessionOptions → sessionOptions)) (count : fs.length = values.length)
-    (o : sessionOptions) (selected : selectedSession values = o) (m : List w8)
+    (o : sessionOptions) (selected : selectedSession values = o) (readerOnly : o.pair' = Loc.null) (m : List w8)
     (ks : List (GoArray w8 66)) (dq : DFrac) (size : c.keys'.len = c.group'.keys'.len)
     (sp : Spec.Profile) (hid : transcriptBytes c.group'.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) c.group'.suite'.expand' sp.expand (W64 66))
@@ -176,6 +176,7 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
   rw [done,List.take_length]
   rw [selected]
   iStructNamed o
+  rw [readerOnly]
   cases hr : o.r' with
   | nil =>
     wp_auto
@@ -191,47 +192,6 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
   | ok src =>
     icases reader with #read
     wp_auto
-    rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 32 - W64 0 = W64 32 by rfl]
-    let zeros := List.replicate 32 (W8 0)
-    rw [show zero_val (GoArray w8 32) = array.mk 32 zeros by rfl]
-    ihave data := slice_array fresh_ptr 32 (array.mk 32 zeros) (by simp [zeros]) $$ fresh
-    wp_apply io.wp_ReadFull src Pre S E start _ zeros eof (interface.ok unexpected) $$
-      [$read $eof $unexpected $state $data] as %n %err ⟨%ys,%len,buf,state,#result⟩
-    · ipureintro
-      exact allowed
-    rw [show zeros.length = 32 by rfl]
-    cases err
-    · rename_i failure
-      wp_auto
-      iapply HΦ
-      simp only [reduceCtorEq,ite_false]
-      iframe ctx roster options empty
-      iexists ys, interface.ok failure
-      simp only [reduceCtorEq,ite_false]
-      iframe result
-      iframe
-      ipureintro; simp
-
-    -- ReadFull can return nil only after filling the entire buffer.
-    -- Every transcript below therefore receives all 32 bytes.
-    ihave %full : (⌜ys.length = 32⌝ : IProp GF) $$ []
-    · iunfold io.readFullRes at result
-      icases result with (%success | ⟨%e,%bad,_⟩)
-      · ipureintro; exact success.1
-      exfalso
-      by_cases last : e = eof ∧ ys ≠ []
-      · have clash := bad.2.2.1 last
-        contradiction
-      exact bad.2.1 (bad.2.2.2 last).symm
-    wp_auto
-    rw [ownSlice_unseal]
-    iunfold ownSliceDef at buf
-    icases buf with (%bad | ⟨bytes,-⟩)
-    · have h := congrArg (fun x : GoSlice => x.len) bad.1
-      exact False.elim ((by decide : W64 32 ≠ W64 0) h)
-    rw [show sint.Z (W64 32) = 32 by rfl,show zeros.drop ys.length = [] by simp [zeros,full],
-        List.append_nil]
-    rw [← ownSlice_unseal]
     ihave %nn := typedPointsto_not_null _ _ _ $$ ctx
     iStructNamed ctx
     icases duplicateEmptyMessage _ $$ empty with ⟨saved,empty⟩
@@ -278,6 +238,52 @@ theorem wp_newSession (p : Loc) (c : Context) (opts : GoSlice) (fs : List GoFunc
     ihave %bs := ownSlice_len _ _ _ $$ secret
     have kl : c.key'.key'.arr.length = 66 := by word
     wp_apply convert66 b _ (DFrac.own 1) kl $$ secret as -
+    rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 32 - W64 0 = W64 32 by rfl]
+    let zeros := List.replicate 32 (W8 0)
+    rw [show zero_val (GoArray w8 32) = array.mk 32 zeros by rfl]
+    ihave data := slice_array fresh_ptr 32 (array.mk 32 zeros) (by simp [zeros]) $$ fresh
+    wp_apply io.wp_ReadFull src Pre S E start _ zeros eof (interface.ok unexpected) $$
+      [$read $eof $unexpected $state $data] as %n %err ⟨%ys,%len,buf,state,#result⟩
+    · ipureintro
+      exact allowed
+    rw [show zeros.length = 32 by rfl]
+    cases err
+    · rename_i failure
+      wp_auto
+      iapply HΦ
+      simp only [reduceCtorEq,ite_false]
+      iframe roster options saved
+      isplitl [key keys index group]
+      · iapply typedPointsto_combine _ _ _ nn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      iexists ys, interface.ok failure
+      simp only [reduceCtorEq,ite_false]
+      iframe result
+      iframe
+      ipureintro; simp
+
+    -- ReadFull can return nil only after filling the entire buffer.
+    -- Every transcript below therefore receives all 32 bytes.
+    ihave %full : (⌜ys.length = 32⌝ : IProp GF) $$ []
+    · iunfold io.readFullRes at result
+      icases result with (%success | ⟨%e,%bad,_⟩)
+      · ipureintro; exact success.1
+      exfalso
+      by_cases last : e = eof ∧ ys ≠ []
+      · have clash := bad.2.2.1 last
+        contradiction
+      exact bad.2.1 (bad.2.2.2 last).symm
+    wp_auto
+    rw [ownSlice_unseal]
+    iunfold ownSliceDef at buf
+    icases buf with (%bad | ⟨bytes,-⟩)
+    · have h := congrArg (fun x : GoSlice => x.len) bad.1
+      exact False.elim ((by decide : W64 32 ≠ W64 0) h)
+    rw [show sint.Z (W64 32) = 32 by rfl,show zeros.drop ys.length = [] by simp [zeros,full],
+        List.append_nil]
+    rw [← ownSlice_unseal]
+    wp_auto
     wp_method_call
     wp_auto
     -- The omitted message selects the preprocessing domain. A bound

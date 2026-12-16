@@ -54,7 +54,7 @@ variable [sem : go.Semantics] [package_sem : github_com.roasbeef.libp521.schnorr
 
 def setsKeys (f : GoFunc) (keys : GoSlice) : IProp GF :=
   iprop(□ ∀ (l : Loc) (o : contextOptions) (Φ : val → IProp GF),
-    l ↦ o -∗ ▷ (l ↦ contextOptions.mk keys -∗ Φ #()) -∗
+    l ↦ o -∗ ▷ (l ↦ contextOptions.mk keys o.tweaks' -∗ Φ #()) -∗
       WP (App (Val #f) (Val #l)) {{ Φ }})
 
 -- A missing pointer and a zero-value public key both serialize to nil.
@@ -168,10 +168,10 @@ theorem wp_newContext (p : Loc) (key : Option PrivateKey) (sort : Bool) (opts : 
   wp_auto
   ihave HI : iprop(∃ (j : w64) (prev : GoFunc),
     "i" ∷ i_ptr ↦ j ∗ "opt" ∷ opt_ptr ↦ prev ∗
-    "o" ∷ o_ptr ↦ contextOptions.mk (selectedKeys (values.take (sint.nat j))) ∗
+    "o" ∷ o_ptr ↦ contextOptions.mk (selectedKeys (values.take (sint.nat j))) slice.nil ∗
     "%range" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ (fs.length : Int)⌝) $$ [i opt o]
   · iexists (W64 0),_
-    rw [show contextOptions.mk (selectedKeys (values.take (sint.nat (W64 0)))) =
+    rw [show contextOptions.mk (selectedKeys (values.take (sint.nat (W64 0)))) slice.nil =
       zero_val contextOptions by rfl]
     iframe
     ipureintro
@@ -503,6 +503,9 @@ theorem wp_newContext (p : Loc) (key : Option PrivateKey) (sort : Bool) (opts : 
     iframe
     ipureintro; exact ⟨rfl,rfl⟩
   wp_auto
+  ihave HT : iprop("i" ∷ i_ptr ↦ (W64 0)) $$ [i]
+  · iframe
+  wp_for HT
   iapply HΦ
   iunfold contextKey
   iframe

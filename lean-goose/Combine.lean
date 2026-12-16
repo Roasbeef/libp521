@@ -67,7 +67,7 @@ def CombineResult (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
     let fail := ok = false ∧ out = zero_val (GoArray w8 132)
     if valid = true ∧ shares.length = keys.length ∧ CheckedPrefix keys ws ns t shares shares.length
     then ∃ sig : GoArray w8 132, transcriptBytes sig.arr =
-      transcriptBytes t.r'.arr ++ be 66 (sharesTotal shares) ∧
+      transcriptBytes t.r'.arr ++ be 66 (response (sharesTotal shares) (decodeWords t.e') (decodeWords g.tweak')) ∧
       if verifyTriple sp g.pk'.arr m sig.arr then ok = true ∧ out = sig else fail
     else fail
 
@@ -109,7 +109,7 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
-    (rosterDQ : DFrac := dq) :
+    (tweakOk : CanonicalScalar g.tweak') (rosterDQ : DFrac := dq) :
     {{ curveReady (GF := GF) ∗ g.keys' ↦*{rosterDQ} keys ∗ g.weights' ↦*{rosterDQ} ws ∗
       pairs ↦*{dq} ns ∗ buf ↦*{dq} shares ∗ g.message' ↦* m }}
       (App (App (Val (g @!! SigningGroup.ty @!! go!"Combine")) (Val #pairs)) (Val #buf))
@@ -157,7 +157,7 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
     refine ⟨t,true,session,?_⟩
     simp [mt eqs.mpr Hif]
   have slen := eqs.mp Hif
-  ihave group : (g_ptr ↦ g : IProp GF) $$ [suite keys weights list pk message]
+  ihave group : (g_ptr ↦ g : IProp GF) $$ [suite keys weights list pk message tweak]
   · iapply typedPointsto_combine _ _ _ gn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
@@ -282,8 +282,20 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
   have done : sint.nat j = shares.length := by word
   rw [done,List.take_length] at total
   rw [done] at checked
-  wp_apply wp_signature t.r'.arr acc.arr rl canonical.1 as %sig %hsig
   iStructNamed group
+  iStructNamed t
+  wp_method_call
+  wp_auto
+  wp_apply wp_scalar_mul t.e'.arr g.tweak'.arr he.1 tweakOk.1 he.2 tweakOk.2 as %v %hv
+  have av : Limbs.valOf acc.arr < n := canonical.2
+  have vl : Limbs.valOf v.arr < n := by
+    change decodeWords v < n
+    rw [hv.2]
+    exact Nat.mod_lt _ (by decide)
+  wp_method_call
+  wp_auto
+  wp_apply wp_scalar_add acc.arr v.arr canonical.1 hv.1 (by omega) as %hz
+  wp_apply wp_signature t.r'.arr (Limbs.scalarAdd acc.arr v.arr) rl hz.1 as %sig %hsig
   ihave %siglen := array_len _ _ _ _ $$ sig
   ihave %pklen := array_len _ _ _ _ $$ pk
   change (66 : Int) = ↑g.pk'.arr.length at pklen
@@ -291,8 +303,18 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
   wp_auto
   wp_apply wp_verify g.suite' sp g.pk'.arr sig.arr (by omega) (by omega)
     g.message' m hid primitive convert66 $$ [$ready $msg] as msg
-  have wire : transcriptBytes sig.arr = transcriptBytes t.r'.arr ++ be 66 (sharesTotal shares) := by
+  have wire : transcriptBytes sig.arr = transcriptBytes t.r'.arr ++ be 66
+      (response (sharesTotal shares) (decodeWords t.e') (decodeWords g.tweak')) := by
     rw [← total]
+    have value : decodeWords (array.mk 9 (Limbs.scalarAdd acc.arr v.arr)) =
+        response (decodeWords acc) (decodeWords t.e') (decodeWords g.tweak') := by
+      change Limbs.valOf (Limbs.scalarAdd acc.arr v.arr) = _
+      rw [hz.2]
+      change (decodeWords acc + decodeWords v) % n = _
+      unfold response
+      rw [hv.2,Nat.add_mod_mod]
+      rfl
+    rw [value] at hsig
     exact hsig
   cases verified : verifyTriple sp g.pk'.arr m sig.arr <;> wp_auto
   all_goals

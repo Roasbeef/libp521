@@ -276,13 +276,40 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
     rw [h2.2] at hb
     cases first <;> cases second <;> wp_auto
   all_goals
-    iapply HΦ
-    iframe
     first
-    | (isplitr; · ipureintro; exact nonce_failed ha hb rfl)
+    | iapply HΦ
+      iframe
+      (isplitr; · ipureintro; exact nonce_failed ha hb rfl)
       simp only [Bool.false_eq_true,ite_false]
       itrivial
-    | isplitr
+    | wp_method_call
+      -- Recover the two arrays borrowed by the transcript. The
+      -- closure copies the entire group before binding the message.
+      ihave list : (g_ptr.[SigningGroup, go!"list"] ↦ g.list' : IProp GF) $$ [lb]
+      · simp only [ownSlice_unseal,ownSliceDef] at *
+        icases lb with (%bad | ⟨data,-⟩)
+        · have h := congrArg (fun x : GoSlice => x.len) bad.1
+          exact False.elim ((by decide : W64 64 ≠ W64 0) h)
+        rw [show sint.Z ls.len = 64 by rfl,show ls.ptr = g_ptr.[SigningGroup, go!"list"] by rfl]
+        iexact data
+      ihave aggregate : (g_ptr.[SigningGroup, go!"pk"] ↦ g.pk' : IProp GF) $$ [pb]
+      · simp only [ownSlice_unseal,ownSliceDef] at *
+        icases pb with (%bad | ⟨data,-⟩)
+        · have h := congrArg (fun x : GoSlice => x.len) bad.1
+          exact False.elim ((by decide : W64 66 ≠ W64 0) h)
+        rw [show sint.Z ps.len = 66 by rfl,show ps.ptr = g_ptr.[SigningGroup, go!"pk"] by rfl]
+        iexact data
+      ihave group : (g_ptr ↦ g : IProp GF) $$ [suite keys weights list aggregate message tweak]
+      · iapply typedPointsto_combine _ _ _ gn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      wp_auto
+      wp_method_call
+      wp_call
+      wp_auto
+      iapply HΦ
+      iframe
+      isplitr
       · ipureintro; exact nonce_live ha hb (by intro h; cases h)
       simp only [ite_true]
 
@@ -338,27 +365,6 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
           fun e => Hif (congrArg PublicNonce.Second' e)
         simp [FinishResult,here,mismatch]
 
-      -- Recover the two arrays borrowed by the transcript. The
-      -- closure copies the entire group before binding the message.
-      ihave list : (g_ptr.[SigningGroup, go!"list"] ↦ g.list' : IProp GF) $$ [lb]
-      · simp only [ownSlice_unseal,ownSliceDef] at *
-        icases lb with (%bad | ⟨data,-⟩)
-        · have h := congrArg (fun x : GoSlice => x.len) bad.1
-          exact False.elim ((by decide : W64 64 ≠ W64 0) h)
-        rw [show sint.Z ls.len = 64 by rfl,show ls.ptr = g_ptr.[SigningGroup, go!"list"] by rfl]
-        iexact data
-      ihave aggregate : (g_ptr.[SigningGroup, go!"pk"] ↦ g.pk' : IProp GF) $$ [pb]
-      · simp only [ownSlice_unseal,ownSliceDef] at *
-        icases pb with (%bad | ⟨data,-⟩)
-        · have h := congrArg (fun x : GoSlice => x.len) bad.1
-          exact False.elim ((by decide : W64 66 ≠ W64 0) h)
-        rw [show sint.Z ps.len = 66 by rfl,show ps.ptr = g_ptr.[SigningGroup, go!"pk"] by rfl]
-        iexact data
-      ihave group : (g_ptr ↦ g : IProp GF) $$ [suite keys weights list aggregate message]
-      · iapply typedPointsto_combine _ _ _ gn
-        simp only [TypedPointsto.typedPointstoDef]
-        iframe
-      wp_auto
       first
       | wp_method_call
         wp_auto
@@ -444,6 +450,25 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
       rw [hz.2,h1.2,h2.2,value] at accepted enc
       simp [FinishResult,plen,here]
       exact ⟨t,session,accepted,enc⟩
+
+omit [go.IsStrictlyComparable field.ty field] [DecidableEq PublicNonce] in
+open sync.atomic in
+-- An alias cannot acquire a second signing closure after a successful
+-- exchange of the flag, even if the first context failed validation.
+theorem wp_claim_spent (l : Loc) (g : SigningGroup) (i : w64)
+    (secret : GoArray w8 66) (early : Bool) (present : l ≠ Loc.null) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
+       isPkgInit pkg_id.sync.atomic ∗ ownBool l.[Reservation, go!"used"] (DFrac.own 1) true }}
+      (App (App (App (App (Val (l @!! go.GoType.PointerType Reservation.ty @!! go!"Claim"))
+        (Val #g)) (Val #i)) (Val #secret)) (Val #early))
+    {{ RET (PairV (PairV #(zero_val PublicNonce) #func.nil) #false);
+       ownBool l.[Reservation, go!"used"] (DFrac.own 1) true }} := by
+  wp_start as flag
+  wp_auto
+  wp_if_destruct
+  · contradiction
+  wp_apply wp_nonce_swap_owned _ true $$ [$flag] as flag
+  wp_end
 
 end
 end Perennial

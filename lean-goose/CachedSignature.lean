@@ -37,7 +37,7 @@ theorem combine_canonical (rejects : PreparationSound)
     Triple.accepts sp (transcriptBytes g.pk'.arr) (transcriptBytes m)
       (transcriptBytes (sig.arr.take 66)) (transcriptBytes (sig.arr.drop 66)) ∧
     (PackedValid (sig.arr.take 66) ∧ wideValue (sig.arr.drop 66) < n) := by
-  obtain ⟨t,live,_,_,_,wire,accept⟩ := combined_signature sp g m keys ws ns xs sig h
+  obtain ⟨t,live,_,_,_,wire,accept⟩ := combined_tweaked_signature sp g m keys ws ns xs sig h
   have width := (round_canonical live).2.2
   have parts := split_candidate sig.arr _ _ (by simp [transcriptBytes,width]) wire
   rw [← parts.1,← parts.2] at accept
@@ -92,6 +92,7 @@ theorem wp_final_checked (l r : Loc) (st : round) (sig : GoArray w8 132)
     (group : ∃ q, rosterSum sp (rosterHash sp keys) keys keys.length = some q ∧
       q.z ≠ 0 ∧ transcriptBytes st.group'.pk'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
       weightsMatch sp (rosterHash sp keys) keys ws keys.length)
+    (plain : st.group'.tweak' = zero_val scalar)
     (result : CombineResult sp st.group' m keys ws ns xs sig true) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
       l ↦ Session.mk r ∗ r ↦ st ∗ st.final' ↦ Signature.mk sig }}
@@ -110,7 +111,7 @@ theorem wp_final_checked (l r : Loc) (st : round) (sig : GoArray w8 132)
   iframe
   ipureintro
   obtain ⟨q,agg,finite,pk,weights⟩ := group
-  obtain ⟨t,live,count,size,checked,wire,accept⟩ := combined_signature _ _ _ _ _ _ _ _ result
+  obtain ⟨t,live,count,size,checked,wire,accept⟩ := combined_signature _ _ _ _ _ _ _ _ plain result
   exact ⟨nonnull,_,_,_,wire,accept,
     checked_round _ _ _ _ _ _ _ _ _ agg finite pk weights count size live checked⟩
 

@@ -36,7 +36,8 @@ theorem group_roster (pr : internal.curve.Profile) (sp : Spec.Profile)
     (ks : List RosterKey) (g : SigningGroup) :
     groupResult (GF := GF) pr sp ks [] g true ⊢
       |={⊤}=> ∃ ws : List scalar, g.keys' ↦*□ ks ∗ g.weights' ↦*□ ws ∗
-        g.message' ↦* ([] : List w8) ∗ ⌜2 ≤ ks.length ∧ distinctKeys ks ks.length ∧ g.suite' = pr ∧
+        g.message' ↦* ([] : List w8) ∗ ⌜2 ≤ ks.length ∧ distinctKeys ks ks.length ∧
+          g.tweak' = zero_val scalar ∧ g.suite' = pr ∧
           transcriptBytes g.list'.arr = rosterHash sp ks ∧
           ws.length = ks.length ∧ (∀ w ∈ ws, CanonicalScalar w) ∧
           ∃ q, rosterSum sp (rosterHash sp ks) ks ks.length = some q ∧
@@ -68,9 +69,9 @@ theorem group_roster (pr : internal.curve.Profile) (sp : Spec.Profile)
     · iexact weights
     iframe
     ipureintro
-    obtain ⟨_,suite,digest,pk,size,coeffs⟩ := ok
+    obtain ⟨_,plain,suite,digest,pk,size,coeffs⟩ := ok
     exact ⟨Nat.le_of_not_gt (fun h => valid (.inl h)),
-      Classical.byContradiction (fun h => valid (.inr h)),suite,digest,size,
+      Classical.byContradiction (fun h => valid (.inr h)),plain,suite,digest,size,
       weights_canonical _ _ _ _ size coeffs,q,rfl,by assumption,pk,coeffs⟩
 
 -- A nil error excludes each constructor failure. The context and
@@ -84,7 +85,7 @@ theorem context_roster (key : Option PrivateKey) (sort : Bool)
         c.group'.weights' ↦*□ ws ∗ c.group'.message' ↦* ([] : List w8) ∗
         ⌜key = some c.key' ∧ orderedRoster sort ks out ∧
           c.keys'.len = c.group'.keys'.len ∧ 2 ≤ out.length ∧ distinctKeys out out.length ∧
-          c.group'.suite' = internal.curve.Profile.mk (go!"SHAKE256")
+          c.group'.tweak' = zero_val scalar ∧ c.group'.suite' = internal.curve.Profile.mk (go!"SHAKE256")
             (functions crypto.sha3.SumSHAKE256 []) ∧
           transcriptBytes c.group'.list'.arr = rosterHash Spec.shake out ∧
           ws.length = out.length ∧ (∀ k ∈ out, k.arr.length = 66) ∧
@@ -136,8 +137,8 @@ theorem context_roster (key : Option PrivateKey) (sort : Bool)
       isplitl []
       · iexact weights
       ipureintro
-      obtain ⟨size,distinct,suite,digest,count,canonical,aggregate⟩ := facts
-      refine ⟨rfl,order,?_,size,distinct,suite,digest,count,success.2,canonical,aggregate,self,?_⟩
+      obtain ⟨size,distinct,plain,suite,digest,count,canonical,aggregate⟩ := facts
+      refine ⟨rfl,order,?_,size,distinct,plain,suite,digest,count,success.2,canonical,aggregate,self,?_⟩
       · change sl.len = g.keys'.len
         word
       · split at pub

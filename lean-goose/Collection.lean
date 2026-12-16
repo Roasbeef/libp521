@@ -100,6 +100,7 @@ theorem wp_submit_collection (l r ptr : Loc) (st : round) (z : ShareBytes)
     (xs received : List ShareBytes) (own : ShareBytes) (pair : PublicNonce)
     (kw : ∀ k ∈ keys, k.arr.length = 66)
     (weights : ∀ w ∈ ws, CanonicalScalar w) (count : ws.length = keys.length)
+    (tweakOk : CanonicalScalar st.group'.tweak')
     (sp : Spec.Profile) (hid : transcriptBytes st.group'.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66)
@@ -125,7 +126,7 @@ theorem wp_submit_collection (l r ptr : Loc) (st : round) (z : ShareBytes)
   icases round with ⟨session,state,#keys,#weights,pairs,items,msg,%facts⟩
   obtain ⟨nonces,roster,size,used,empty⟩ := facts
   wp_apply wp_collect_roster l r ptr st z room m keys ws ns xs received own pair
-    nonces roster kw weights count sp hid primitive convert66 convert132
+    nonces roster kw weights count tweakOk sp hid primitive convert66 convert132
     $$ [$ready $session $state $share $keys $weights $pairs $items $msg]
     as %done %err ⟨session,share,_,_,pairs,items,msg,%next,result⟩
   iapply HΦ

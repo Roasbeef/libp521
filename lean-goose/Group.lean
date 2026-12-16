@@ -67,7 +67,7 @@ def groupResult (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp : 
   | some q =>
     if q.z = 0 then fail else
     iprop(∃ ws : List scalar, g.keys' ↦* ks ∗ g.weights' ↦* ws ∗ g.message' ↦* msg ∗
-      ⌜ok = true ∧ g.suite' = pr ∧ transcriptBytes g.list'.arr = digest ∧
+      ⌜ok = true ∧ g.tweak' = zero_val scalar ∧ g.suite' = pr ∧ transcriptBytes g.list'.arr = digest ∧
         transcriptBytes g.pk'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
         ws.length = ks.length ∧ weightsMatch sp digest ks ws ks.length⌝)
 
@@ -405,6 +405,105 @@ theorem wp_group (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp :
   iexists ws
   iframe
   ipureintro
-  exact ⟨trivial,trivial,heq,enc,len,matchW⟩
+  exact ⟨trivial,trivial,trivial,heq,enc,len,matchW⟩
+
+omit [go.IsStrictlyComparable scalar.ty scalar] [go.IsStrictlyComparable (go.ArrayType 66 go.byte) RosterKey] in
+-- One step must preserve the signer list and weights. Failure on a bad
+-- scalar or an infinite intermediate sum cannot be hidden by a later step.
+theorem wp_applyTweak (g : SigningGroup) (bs : List w8) (len : bs.length = 66)
+    (kl : g.pk'.arr.length = 66) (canon : CanonicalScalar g.tweak')
+    (convert66 : SliceArraySpec (GF := GF) 66) :
+    {{ curveReady (GF := GF) }}
+      (App (Val (g @!! SigningGroup.ty @!! go!"ApplyTweak")) (Val #(array.mk 66 bs)))
+    {{ (out : SigningGroup) (ok : Bool), RET (PairV #out #ok);
+      let x := wideValue g.pk'.arr % 2^527
+      let parity := wideValue g.pk'.arr / 2^527
+      let q := (liftTriple x parity).sum (Triple.accumulate (wideValue bs) 105)
+      iprop(⌜if CanLift x parity ∧ wideValue bs < n ∧ q.z ≠ 0 then
+        ok = true ∧ Packed q out.pk' true ∧ CanonicalScalar out.tweak' ∧
+        decodeWords out.tweak' = (decodeWords g.tweak' + wideValue bs) % n ∧
+        out = {g with pk' := out.pk', tweak' := out.tweak'}
+      else ok = false ∧ out = zero_val SigningGroup⌝) }} := by
+  wp_start as #ready
+  ihave #pkg : isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve $$ []
+  · iunfold curveReady at ready
+    icases ready with ⟨pkg,_⟩
+    iexact pkg
+  wp_auto
+  wp_apply wp_parseScalar bs len as %t %valid %parsed
+  ihave %nn := typedPointsto_not_null _ _ _ $$ g
+  iStructNamed g
+  wp_apply wp_parsePacked _ kl convert66 as %q %ok %point
+  simp only [Lifted] at point
+  unfold Parsed at parsed
+  split at point
+  · rename_i good
+    obtain ⟨rfl,enc⟩ := point
+    split at parsed
+    · rename_i small
+      obtain ⟨rfl,size,value⟩ := parsed
+      obtain ⟨ts⟩ := t
+      wp_auto
+      wp_apply wp_mulBase_ready ts size $$ ready as %u %hu
+      wp_method_call
+      wp_auto
+      wp_apply wp_point_add q u _ _ enc hu as %sum %hs
+      wp_apply wp_packed sum _ hs convert66 as %key %finite %packed
+      rw [value] at packed
+      let pt := (liftTriple (wideValue g.pk'.arr % 2^527) (wideValue g.pk'.arr / 2^527)).sum
+        (Triple.accumulate (wideValue bs) 105)
+      change Packed pt key finite at packed
+      unfold Packed at packed
+      by_cases inf : pt.z = 0
+      · rw [ite_eq_left inf] at packed
+        obtain ⟨rfl,_⟩ := packed
+        wp_auto
+        iapply HΦ
+        ipureintro
+        rw [ite_eq_right (fun h => h.2.2 inf)]
+        exact ⟨rfl,rfl⟩
+      have alive := inf
+      rw [ite_eq_right alive] at packed
+      obtain ⟨rfl,wire⟩ := packed
+      wp_auto
+      wp_method_call
+      wp_auto
+      change Limbs.valOf ts = wideValue bs at value
+      have bound : Limbs.valOf g.tweak'.arr < n := canon.2
+      wp_apply wp_scalar_add g.tweak'.arr ts canon.1 size (by omega) as %hz
+      ihave updated : (g_ptr ↦ {g with pk' := key, tweak' := array.mk 9 (Limbs.scalarAdd g.tweak'.arr ts)} : IProp GF)
+          $$ [suite keys weights list pk message tweak]
+      · iapply typedPointsto_combine _ _ _ nn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      wp_auto
+      iapply HΦ
+      ipureintro
+      rw [ite_eq_left ⟨good,small,alive⟩]
+      refine ⟨rfl,?_,⟨hz.1,?_⟩,?_,rfl⟩
+      · change Packed pt key true
+        unfold Packed
+        rw [ite_eq_right alive]
+        exact ⟨rfl,wire⟩
+      · change Limbs.valOf (Limbs.scalarAdd g.tweak'.arr ts) < n
+        rw [hz.2]
+        exact Nat.mod_lt _ (by decide)
+      · change Limbs.valOf (Limbs.scalarAdd g.tweak'.arr ts) = _
+        rw [hz.2,value]
+        rfl
+    · rename_i large
+      obtain ⟨rfl,_⟩ := parsed
+      wp_auto
+      iapply HΦ
+      ipureintro
+      rw [ite_eq_right (fun h => large h.2.1)]
+      exact ⟨rfl,rfl⟩
+  · rename_i bad
+    obtain ⟨rfl,_⟩ := point
+    cases valid <;> wp_auto <;> iapply HΦ <;> ipureintro
+    all_goals
+      rw [ite_eq_right (fun h => bad h.1)]
+      exact ⟨rfl,rfl⟩
+
 end
 end Perennial

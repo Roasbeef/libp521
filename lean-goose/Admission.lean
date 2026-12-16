@@ -115,12 +115,13 @@ theorem combined_inputs (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
       weightsMatch sp (rosterHash sp keys) keys ws keys.length)
     {index total : w64} {own : PublicNonce}
     (h : NonceRoster index total total own ns)
+    (plain : g.tweak' = zero_val scalar)
     (done : CombineResult sp g m keys ws ns zs out true) :
     Triple.combinedInputs sp (transcriptBytes g.pk'.arr) (transcriptBytes m)
       (keys.map keyWire) (ns.map nonceWire) (zs.map fun z => transcriptBytes z.arr)
       (transcriptBytes out.arr) := by
   obtain ⟨q,agg,finite,pk,weights⟩ := group
-  obtain ⟨t,live,count,len,checks,wire,_⟩ := combined_signature sp g m keys ws ns zs out done
+  obtain ⟨t,live,count,len,checks,wire,_⟩ := combined_signature sp g m keys ws ns zs out plain done
   exact ⟨by simpa using size,distinct_keys_wire keys distinct,distinct_pairs_wire h,
     _,_,_,_,_,ordered_round sp keys ws ns zs q t kw h.width zw agg weights count len checks,
     checked_round sp g m keys ws ns zs q t agg finite pk weights count len live checks,wire⟩

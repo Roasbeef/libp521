@@ -108,6 +108,7 @@ theorem wp_combineSig (l r ptr : Loc) (st : round) (z : ShareBytes)
     (width : ∀ pair ∈ ns, pair.First'.arr.length = 66 ∧ pair.Second'.arr.length = 66)
     (kw : ∀ k ∈ keys, k.arr.length = 66) (sw : ∀ x ∈ xs, x.arr.length = 66)
     (weights : ∀ w ∈ ws, CanonicalScalar w) (count : ws.length = keys.length)
+    (tweakOk : CanonicalScalar st.group'.tweak')
     (sp : Spec.Profile) (hid : transcriptBytes st.group'.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 66))
     (convert66 : SliceArraySpec (GF := GF) 66)
@@ -184,7 +185,7 @@ theorem wp_combineSig (l r ptr : Loc) (st : round) (z : ShareBytes)
   unfold submitted at updated
   wp_apply wp_combine st.group' st.nonces' st.shares' m keys ws ns
     (xs.set (sint.Z (peerSlot st.index' st.numShares')).toNat z) (DFrac.own 1)
-    width kw updated weights count sp hid primitive convert66 dq
+    width kw updated weights count sp hid primitive convert66 tweakOk dq
     $$ [$ready $roster $coeffs $pairs $items $msg] as %sig %ok ⟨roster,coeffs,pairs,items,msg,%hc⟩
   cases ok
   · wp_apply errors.New.wp_proof _ as %err ⟨ptrE,reason⟩

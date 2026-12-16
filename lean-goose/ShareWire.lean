@@ -63,15 +63,15 @@ theorem checked_share_points (keys : List (GoArray w8 66)) (ws : List scalar)
 
 -- Combine checks every share before verifying the candidate. Recover
 -- its exact two halves, including any leading zero bytes in the sum.
-theorem combined_signature (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
+theorem combined_tweaked_signature (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
     (keys : List (GoArray w8 66)) (ws : List scalar) (ns : List PublicNonce)
     (shares : List ShareBytes) (out : GoArray w8 132)
     (h : CombineResult sp g m keys ws ns shares out true) :
     ∃ t, RoundResult sp g m (sumNonces ns) t true ∧ ns.length = keys.length ∧
       shares.length = keys.length ∧ CheckedPrefix keys ws ns t shares shares.length ∧
-      transcriptBytes out.arr = transcriptBytes t.r'.arr ++ be 66 (sharesTotal shares) ∧
+      transcriptBytes out.arr = transcriptBytes t.r'.arr ++ be 66 (response (sharesTotal shares) (decodeWords t.e') (decodeWords g.tweak')) ∧
       Triple.accepts sp (transcriptBytes g.pk'.arr) (transcriptBytes m)
-        (transcriptBytes t.r'.arr) (be 66 (sharesTotal shares)) := by
+        (transcriptBytes t.r'.arr) (be 66 (response (sharesTotal shares) (decodeWords t.e') (decodeWords g.tweak'))) := by
   obtain ⟨t,ok,round,h⟩ := h
   dsimp only at h
   split at h
@@ -89,5 +89,27 @@ theorem combined_signature (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
   have both := split_candidate sig.arr _ _ (by simp [transcriptBytes,len]) wire
   rw [verifyTriple_iff,both.1,both.2] at accepted
   exact ⟨t,round,size,good.2.1,good.2.2,check.2 ▸ wire,accepted⟩
+
+-- With no tweaks the response is the original sum of shares.
+theorem combined_signature (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
+    (keys : List (GoArray w8 66)) (ws : List scalar) (ns : List PublicNonce)
+    (shares : List ShareBytes) (out : GoArray w8 132)
+    (plain : g.tweak' = zero_val scalar)
+    (h : CombineResult sp g m keys ws ns shares out true) :
+    ∃ t, RoundResult sp g m (sumNonces ns) t true ∧ ns.length = keys.length ∧
+      shares.length = keys.length ∧ CheckedPrefix keys ws ns t shares shares.length ∧
+      transcriptBytes out.arr = transcriptBytes t.r'.arr ++ be 66 (sharesTotal shares) ∧
+      Triple.accepts sp (transcriptBytes g.pk'.arr) (transcriptBytes m)
+        (transcriptBytes t.r'.arr) (be 66 (sharesTotal shares)) := by
+  have small : sharesTotal shares < n := by
+    suffices ∀ (xs : List ShareBytes) (z : Nat), z < n →
+        xs.foldl (fun acc x => (acc + shareValue x) % n) z < n from this shares 0 (by decide)
+    intro xs
+    induction xs with
+    | nil => exact fun _ hz => hz
+    | cons x xs ih => exact fun _ _ => ih _ (Nat.mod_lt _ (by decide))
+  have corrected := combined_tweaked_signature sp g m keys ws ns shares out h
+  simpa only [plain,show decodeWords (zero_val scalar) = 0 by rfl,response,Nat.mul_zero,
+    Nat.add_zero,Nat.mod_eq_of_lt small] using corrected
 
 end Perennial

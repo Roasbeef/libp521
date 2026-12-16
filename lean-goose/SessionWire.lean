@@ -54,7 +54,7 @@ theorem session_trace (sp : Spec.Profile) (c : Context) (keys : List RosterKey)
     (ws : List scalar) (key : RosterKey) (fresh original m : List w8) (early : Bool)
     (own : PublicNonce) (finish : GoFunc) (ns : List PublicNonce)
     (total : w64) (w : scalar) (z : ShareBytes) (zs received : List ShareBytes)
-    (g h : SigningGroup) (sig : GoArray w8 132)
+    (g h : SigningGroup) (sig : GoArray w8 132) (plain : h.tweak' = zero_val scalar)
     (size : 2 ≤ keys.length) (distinct : distinctKeys keys keys.length)
     (kw : ∀ k ∈ keys, k.arr.length = 66) (count : ws.length = keys.length)
     (digest : transcriptBytes c.group'.list'.arr = rosterHash sp keys)
@@ -94,7 +94,7 @@ theorem session_trace (sp : Spec.Profile) (c : Context) (keys : List RosterKey)
     _ _ _ finish z true signer.2.2.2.2 opened total ⟨nonces,guards.1⟩ guards.2 signedResult
   cases valid
   · cases localTrace.1
-  obtain ⟨u,second,len,shareLen,checked,wire,_⟩ := combined_signature _ _ _ _ _ _ _ _ combined
+  obtain ⟨u,second,len,shareLen,checked,wire,_⟩ := combined_signature _ _ _ _ _ _ _ _ plain combined
   obtain ⟨binding,challenge⟩ := round_agreement sp g h m ns t u
     (before.trans after.symm) first second
   simp only [ite_true,binding,challenge] at localTrace
