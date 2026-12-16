@@ -97,6 +97,165 @@ def NonceCalls (f : GoFunc) (sp : Spec.Profile) (g : SigningGroup) (i : w64)
         Φ (PairV #z #ok)) -∗
         WP (App (App (Val #f) (Val #ns)) (Val #msg)) {{ Φ }})
 
+-- Both Start and Claim install this closure. The captured scalars stay
+-- available for the first call after Claim clears the reservation.
+theorem wp_sign_once (g : SigningGroup) (i : w64) (d k1 k2 : scalar)
+    (own : PublicNonce) (early : Bool) (roster : List (GoArray w8 66)) (dq : DFrac)
+    (m : List w8) (pk : GoArray w8 66) (width : pk.arr.length = 66)
+    (lo : 0 ≤ sint.Z i) (hi : sint.Z i < sint.Z g.keys'.len) (slot : roster[(sint.Z i).toNat]? = some pk)
+    (cd : CanonicalScalar d) (c1 : CanonicalScalar k1) (c2 : CanonicalScalar k2)
+    (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
+    (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (convert66 : SliceArraySpec (GF := GF) 66)
+    [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
+    [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
+    {{ curveReady (GF := GF) ∗ isPkgInit pkg_id.sync.atomic }}
+      (App (App (App (App (App (App (Val (g @!! SigningGroup.ty @!! go!"signOnce"))
+        (Val #i)) (Val #d)) (Val #k1)) (Val #k2)) (Val #own)) (Val #early))
+    {{ (finish : GoFunc), RET #finish; ⌜finish ≠ func.nil⌝ ∗
+      NonceCalls finish sp g i early m pk own roster dq (decodeWords d)
+        (decodeWords k1) (decodeWords k2) }} := by
+  obtain ⟨a,b⟩ := own
+  wp_start as ⟨#ready,#atomic⟩
+  ihave #pkg : isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve $$ []
+  · iunfold curveReady at ready
+    icases ready with ⟨pkg,_⟩
+    iexact pkg
+  wp_auto
+  iapply HΦ
+  isplitr
+  · ipureintro; intro h; cases h
+
+  -- Both the first call and every later call exchange the same flag.
+  iunfold NonceCalls
+  iexists used_ptr
+  isplitl [used]
+  · simp only [ownBool_unseal,ownBoolDef,b32w, Bool.false_eq_true,ite_false]
+    rw [show ({ «_#0'» := zero_val _, v' := W32 0 } : Bool') = zero_val Bool' by rfl]
+    iexact used
+  isplitr
+  · iunfold ReuseRejected
+    imodintro
+    iintro %ns %buf %post flag finish
+    wp_auto
+    wp_apply wp_nonce_swap_owned used_ptr true $$ [$flag] as flag
+    iapply finish
+    iframe
+  iintro %ns %buf %pairs %supplied %ws %w %post %assumptions flag roster coeffs original rosterData src finish
+  wp_auto
+  wp_apply wp_nonce_swap_owned used_ptr false $$ [$flag] as flag
+  ihave %sizes := ownSlice_len _ _ _ $$ rosterData
+  wp_if_destruct
+  rotate_left
+  · ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
+    iapply finish
+    ipureintro
+    have bad : pairs.length ≠ (sint.Z g.keys'.len).toNat := by word
+    simp [FinishResult,bad]
+  have within : sint.nat i < pairs.length := by word
+  let pair := pairs[sint.nat i]
+  have here : pairs[sint.nat i]? = some pair := List.getElem?_eq_getElem within
+  haveI := go.tagged_steps _ _ _ _ (go.is_strictly_comparable
+    (t := PublicNonce.ty) (V := PublicNonce) pair (PublicNonce.mk a b))
+  rw [ite_eq_left (And.intro lo (show sint.Z i < sint.Z ns.len by word))]
+  wp_apply wp_load_slice_index ns _ pairs (DFrac.own 1) pair lo $$ [rosterData] as rosterData
+  · iframe; ipureintro; exact here
+  have plen : pairs.length = (sint.Z g.keys'.len).toNat := by word
+  wp_if_destruct
+  rotate_left
+  · ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
+    iapply finish
+    ipureintro
+    have mismatch : pair ≠ PublicNonce.mk a b :=
+      fun e => Hif (congrArg PublicNonce.First' e)
+    simp [FinishResult,here,mismatch]
+  wp_if_destruct
+  rotate_left
+  · ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
+    iapply finish
+    ipureintro
+    have mismatch : pair ≠ PublicNonce.mk pair.First' b :=
+      fun e => Hif (congrArg PublicNonce.Second' e)
+    simp [FinishResult,here,mismatch]
+
+  cases early <;> wp_auto <;> first
+  | wp_method_call
+    wp_auto
+    wp_apply wp_bind_message g buf supplied (DFrac.own 1) $$ [$src] as %boundMsg ⟨src,data,-⟩
+    let boundG := {g with message' := boundMsg}
+    wp_method_call
+    wp_auto
+    wp_apply wp_session boundG ns pairs supplied (DFrac.own 1) assumptions.2.2 sp hid
+      primitive convert66 $$ [$rosterData $data] as %t %valid ⟨rosterData,-,%session⟩
+  | wp_apply wp_bytes_to_string buf supplied (DFrac.own 1) $$ src as src
+    iStructNamed g
+    wp_apply wp_bytes_to_string g.message' m (DFrac.own 1) $$ original as original
+    wp_if_destruct
+    rotate_left
+    · ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
+      iapply finish
+      ipureintro
+      simp [FinishResult,Hif]
+    subst supplied
+    let boundG := g
+    wp_method_call
+    wp_auto
+    wp_apply wp_session g ns pairs m (DFrac.own 1) assumptions.2.2 sp hid
+      primitive convert66 $$ [$rosterData $original] as %t %valid ⟨rosterData,-,%session⟩
+
+  all_goals
+    -- Both branches now have a signing round for the supplied bytes.
+    have lenEq : ns.len = g.keys'.len := by assumption
+    change RoundResult sp g _ (if ns.len = g.keys'.len then sumNonces pairs else none) t valid at session
+    rw [ite_eq_left lenEq] at session
+    cases valid
+    · wp_auto
+      ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
+      iapply finish
+      ipureintro
+      simp [FinishResult,plen,here]
+      exact ⟨t,Or.inl session⟩
+    obtain ⟨bindOk,challengeOk,_⟩ := round_canonical session
+    wp_auto
+    ihave %wdims := ownSlice_len _ _ _ $$ coeffs
+    obtain ⟨wbound,_⟩ := List.getElem?_eq_some_iff.mp assumptions.1
+    have whi : sint.Z i < sint.Z g.weights'.len := by word
+    rw [ite_eq_left (And.intro lo whi)]
+    wp_apply wp_load_slice_index g.weights' _ ws dq w lo $$ [coeffs] as coeffs
+    · iframe; ipureintro; exact assumptions.1
+    wp_apply wp_partial _ _ _ w t c1 c2 cd assumptions.2.1 bindOk challengeOk as %z %hz
+    wp_method_call
+    wp_auto
+    have pw := assumptions.2.2 pair (List.getElem_mem within)
+    wp_apply wp_check_entry boundG i z t pk pair w width pw roster ws dq lo slot
+      assumptions.1 hz.1 assumptions.2.1 bindOk challengeOk convert66
+      $$ [$ready roster coeffs] as ⟨-,-⟩
+    · iframe
+
+    -- The share is released only after its own equation passes.
+    cases accepted : partialEquation (readPoint pk) (readPoint pair.First') (readPoint pair.Second')
+        (decodeWords z) (decodeWords t.b') (decodeWords t.e') (decodeWords w)
+    · wp_auto
+      ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
+      iapply finish
+      ipureintro
+      rw [hz.2] at accepted
+      simp [FinishResult,plen,here]
+      refine ⟨t,Or.inr ⟨session,?_⟩⟩
+      exact accepted
+    wp_auto
+    wp_method_call
+    wp_auto
+    wp_apply wp_scalar_bytes z.arr hz.1.1
+    ispecialize finish $$ %(array.mk 66 (bigBytes z.arr)) %true flag rosterData src
+    iapply finish
+    ipureintro
+    have enc := bigBytes_eq z.arr hz.1.1
+    change transcriptBytes (bigBytes z.arr) = be 66 (decodeWords z) at enc
+    rw [hz.2] at accepted enc
+    simp [FinishResult,plen,here]
+    exact ⟨t,session,accepted,enc⟩
+
 -- Once the secret matches the selected slot, Start must derive both
 -- public nonce points or return the empty result. On success the
 -- callback captures the same scalars that produced those points.
@@ -304,111 +463,6 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       wp_auto
-      wp_method_call
-      wp_call
-      wp_auto
-      iapply HΦ
-      iframe
-      isplitr
-      · ipureintro; exact nonce_live ha hb (by intro h; cases h)
-      simp only [ite_true]
-
-      -- Both the first call and every later call exchange the same flag.
-      iunfold NonceCalls
-      iexists used_ptr
-      isplitl [used]
-      · simp only [ownBool_unseal,ownBoolDef,b32w, Bool.false_eq_true,ite_false]
-        rw [show ({ «_#0'» := zero_val _, v' := W32 0 } : Bool') = zero_val Bool' by rfl]
-        iexact used
-      isplitr
-      · iunfold ReuseRejected
-        imodintro
-        iintro %ns %buf %post flag finish
-        wp_auto
-        wp_apply wp_nonce_swap_owned used_ptr true $$ [$flag] as flag
-        iapply finish
-        iframe
-      iintro %ns %buf %pairs %supplied %ws %w %post %assumptions flag roster coeffs original rosterData src finish
-      wp_auto
-      wp_apply wp_nonce_swap_owned used_ptr false $$ [$flag] as flag
-      ihave %sizes := ownSlice_len _ _ _ $$ rosterData
-      wp_if_destruct
-      rotate_left
-      · ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
-        iapply finish
-        ipureintro
-        have bad : pairs.length ≠ (sint.Z g.keys'.len).toNat := by word
-        simp [FinishResult,bad]
-      have within : sint.nat i < pairs.length := by word
-      let pair := pairs[sint.nat i]
-      have here : pairs[sint.nat i]? = some pair := List.getElem?_eq_getElem within
-      haveI := go.tagged_steps _ _ _ _ (go.is_strictly_comparable
-        (t := PublicNonce.ty) (V := PublicNonce) pair (PublicNonce.mk a b))
-      rw [ite_eq_left (And.intro lo (show sint.Z i < sint.Z ns.len by word))]
-      wp_apply wp_load_slice_index ns _ pairs (DFrac.own 1) pair lo $$ [rosterData] as rosterData
-      · iframe; ipureintro; exact here
-      have plen : pairs.length = (sint.Z g.keys'.len).toNat := by word
-      wp_if_destruct
-      rotate_left
-      · ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
-        iapply finish
-        ipureintro
-        have mismatch : pair ≠ PublicNonce.mk a b :=
-          fun e => Hif (congrArg PublicNonce.First' e)
-        simp [FinishResult,here,mismatch]
-      wp_if_destruct
-      rotate_left
-      · ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
-        iapply finish
-        ipureintro
-        have mismatch : pair ≠ PublicNonce.mk pair.First' b :=
-          fun e => Hif (congrArg PublicNonce.Second' e)
-        simp [FinishResult,here,mismatch]
-
-      first
-      | wp_method_call
-        wp_auto
-        wp_apply wp_bind_message g buf supplied (DFrac.own 1) $$ [$src] as %boundMsg ⟨src,data,-⟩
-        let boundG := {g with message' := boundMsg}
-        wp_method_call
-        wp_auto
-        wp_apply wp_session boundG ns pairs supplied (DFrac.own 1) assumptions.2.2 sp hid
-          primitive convert66 $$ [$rosterData $data] as %t %valid ⟨rosterData,-,%session⟩
-      | wp_apply wp_bytes_to_string buf supplied (DFrac.own 1) $$ src as src
-        iStructNamed group
-        wp_apply wp_bytes_to_string g.message' m (DFrac.own 1) $$ original as original
-        wp_if_destruct
-        rotate_left
-        · ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
-          iapply finish
-          ipureintro
-          simp [FinishResult,Hif]
-        subst supplied
-        let boundG := g
-        wp_method_call
-        wp_auto
-        wp_apply wp_session g ns pairs m (DFrac.own 1) assumptions.2.2 sp hid
-          primitive convert66 $$ [$rosterData $original] as %t %valid ⟨rosterData,-,%session⟩
-
-      -- Both branches now have a signing round for the supplied bytes.
-      have lenEq : ns.len = g.keys'.len := by assumption
-      change RoundResult sp g _ (if ns.len = g.keys'.len then sumNonces pairs else none) t valid at session
-      rw [ite_eq_left lenEq] at session
-      cases valid
-      · wp_auto
-        ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
-        iapply finish
-        ipureintro
-        simp [FinishResult,plen,here]
-        exact ⟨t,Or.inl session⟩
-      obtain ⟨bindOk,challengeOk,_⟩ := round_canonical session
-      wp_auto
-      ihave %wdims := ownSlice_len _ _ _ $$ coeffs
-      obtain ⟨wbound,_⟩ := List.getElem?_eq_some_iff.mp assumptions.1
-      have whi : sint.Z i < sint.Z g.weights'.len := by word
-      rw [ite_eq_left (And.intro lo whi)]
-      wp_apply wp_load_slice_index g.weights' _ ws dq w lo $$ [coeffs] as coeffs
-      · iframe; ipureintro; exact assumptions.1
       have c1 : CanonicalScalar (array.mk 9 xs) := by
         refine ⟨h1.1,?_⟩
         rw [h1.2]
@@ -418,38 +472,19 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
         rw [h2.2]
         exact Nat.mod_lt _ (by decide)
       have cd : CanonicalScalar (array.mk 9 ds) := ⟨size,by rw [value]; exact small⟩
-      wp_apply wp_partial _ _ _ w t c1 c2 cd assumptions.2.1 bindOk challengeOk as %z %hz
-      wp_method_call
-      wp_auto
-      have pw := assumptions.2.2 pair (List.getElem_mem within)
-      wp_apply wp_check_entry boundG i z t pk pair w (by omega) pw roster ws dq lo slot
-        assumptions.1 hz.1 assumptions.2.1 bindOk challengeOk convert66
-        $$ [$ready roster coeffs] as ⟨-,-⟩
-      · iframe
-
-      -- The share is released only after its own equation passes.
-      cases accepted : partialEquation (readPoint pk) (readPoint pair.First') (readPoint pair.Second')
-          (decodeWords z) (decodeWords t.b') (decodeWords t.e') (decodeWords w)
-      · wp_auto
-        ispecialize finish $$ %(zero_val (GoArray w8 66)) %false flag rosterData src
-        iapply finish
-        ipureintro
-        rw [hz.2,h1.2,h2.2,value] at accepted
-        simp [FinishResult,plen,here]
-        refine ⟨t,Or.inr ⟨session,?_⟩⟩
-        exact accepted
-      wp_auto
-      wp_method_call
-      wp_auto
-      wp_apply wp_scalar_bytes z.arr hz.1.1
-      ispecialize finish $$ %(array.mk 66 (bigBytes z.arr)) %true flag rosterData src
-      iapply finish
-      ipureintro
-      have enc := bigBytes_eq z.arr hz.1.1
-      change transcriptBytes (bigBytes z.arr) = be 66 (decodeWords z) at enc
-      rw [hz.2,h1.2,h2.2,value] at accepted enc
-      simp [FinishResult,plen,here]
-      exact ⟨t,session,accepted,enc⟩
+      wp_apply wp_sign_once g i _ _ _ ⟨a,b⟩ _ roster dq m pk (by omega)
+        lo hi slot cd c1 c2 sp hid primitive convert66 $$ [$ready $atomic] as %f ⟨%live,calls⟩
+      iapply HΦ
+      iframe
+      isplitr
+      · ipureintro; exact nonce_live ha hb live
+      simp only [ite_true,Bool.false_eq_true,ite_false,List.cons_append,List.nil_append,
+        show "musig/pre/nonce" ++ "1" = "musig/pre/nonce1" by rfl,
+        show "musig/pre/nonce" ++ "2" = "musig/pre/nonce2" by rfl,
+        show "musig/nonce" ++ "1" = "musig/nonce1" by rfl,
+        show "musig/nonce" ++ "2" = "musig/nonce2" by rfl]
+      rw [← value,← h1.2,← h2.2]
+      iexact calls
 
 omit [go.IsStrictlyComparable field.ty field] [DecidableEq PublicNonce] in
 open sync.atomic in

@@ -1,3 +1,4 @@
+import Reservation
 import PreSignatureBytes
 import PrePublic
 import AdaptPublic
@@ -93,6 +94,13 @@ run_cmd do
       ``Perennial.wp_register,
       ``Perennial.wp_nonce_swap, ``Perennial.wp_nonce_swap_owned,
       ``Perennial.nonce_guard_init, ``Perennial.wp_claim_nonce,
+      ``Perennial.wp_sign_once, ``Perennial.wp_reserve,
+      ``Perennial.wp_claim_nil, ``Perennial.wp_reservation_public,
+      ``Perennial.wp_claim_first, ``Perennial.wp_claim_shared,
+      ``Perennial.reservation_exclusive,
+      ``Perennial.wp_with_tweaks, ``Perennial.wp_pre_generated_nonce,
+      ``Perennial.wp_reserved_public_nonce, ``Perennial.wp_gen_nonces_missing,
+      ``Perennial.wp_gen_nonces,
       ``Perennial.wp_start_rejected,
       ``Perennial.wp_start_nonces, ``Perennial.wp_checkPartial,
       ``Perennial.wp_readPoint, ``Perennial.wp_session,
