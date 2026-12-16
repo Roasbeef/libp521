@@ -251,6 +251,8 @@ run_cmd do
       ``P521.Spec.Security.MuSig.Live.RawChallenge.submit_view,
       ``P521.Spec.Security.MuSig.Live.RawChallenge.view_fixed,
       ``P521.Spec.Security.MuSig.Live.RawChallenge.raw_trial,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.early_separate,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.early_route,
       ``P521.Spec.Security.MuSig.Live.RawChallenge.other_domain,
       ``P521.Spec.Security.MuSig.Live.RawChallenge.raw_averaged_bound,
       ``P521.Spec.Security.MuSig.empty_transcript,

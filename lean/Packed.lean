@@ -54,16 +54,17 @@ def child (s : Profile) (parent : Nat × Bytes) (i : Nat) : Nat × Bytes :=
 -- This two-party oracle knows both scalars, so it can aggregate before
 -- multiplying by G. The Go signers only exchange points and responses.
 def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
-    (preprocess : Bool := false) :
+    (preprocess : Bool := false) (earlyA : Bool := false) (tweak : Nat := 0) :
     List (String × Bytes) :=
   let a := pointBytesOf d
   let b := pointBytesOf f
   let l := derive s 64 "musig/list" [a ++ b]
   let w := hash s "musig/weight" [l,a]
-  let q := base ((w*d+f)%n)
+  let q := base ((w*d+f+tweak)%n)
   let pk := pack q
   let nonce := fun (i : String) (seed : Bytes) (x : Nat) (key : Bytes) =>
-    if preprocess then hash s ("musig/pre/nonce" ++ i) [seed,be 66 x,key,l,pk]
+    if earlyA && key == a then hash s ("musig/early/nonce" ++ i) [seed,be 66 x,key]
+    else if preprocess then hash s ("musig/pre/nonce" ++ i) [seed,be 66 x,key,l,pk]
     else hash s ("musig/nonce" ++ i) [seed,be 66 x,key,l,pk,m]
   let a1 := nonce "1" seedA d a
   let a2 := nonce "2" seedA d a
@@ -81,6 +82,6 @@ def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
   let s₂ := share b1 b2 f
   [("aggregate",pk), ("nonceA",pointBytesOf a1 ++ pointBytesOf a2),
    ("nonceB",pointBytesOf b1 ++ pointBytesOf b2), ("shareA",be 66 s₁),
-   ("shareB",be 66 s₂), ("combined",rx ++ be 66 ((s₁+s₂)%n))]
+   ("shareB",be 66 s₂), ("combined",rx ++ be 66 ((s₁+s₂+e*tweak)%n))]
 
 end P521.Packed

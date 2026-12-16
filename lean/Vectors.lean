@@ -1,4 +1,5 @@
 import Adaptor
+import MuSigExtensions
 
 open P521 P521.Spec
 
@@ -46,6 +47,12 @@ def main (args : List String) : IO Unit := do
   -- Use separate fresh inputs for each nonce generation mode.
   if args == ["preprocess"] then
     for (name,bytes) in musigPair shake 3 5 (be 32 1) (be 32 10) (be 32 11) true do
+      IO.println s!"{name} {hexBytes bytes}"
+    return
+
+  if args == ["tweaked"] then
+    let some rows := extendedSession shake | throw (IO.userError "invalid tweaked session")
+    for (name,bytes) in rows do
       IO.println s!"{name} {hexBytes bytes}"
     return
 

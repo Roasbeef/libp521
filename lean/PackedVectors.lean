@@ -46,6 +46,12 @@ def main (args : List String) : IO Unit := do
       IO.println s!"{name} {hexBytes bytes}"
     return
 
+  if args == ["tweaked"] then
+    for (name,bytes) in Packed.musigPair shake 3 5 (be 32 1) (be 32 12) (be 32 13)
+        false true 18 do
+      IO.println s!"{name} {hexBytes bytes}"
+    return
+
   if args == ["session"] then
     for (name,bytes) in Packed.musigPair shake 3 5 (be 32 1) (be 32 8) (be 32 9) do
       IO.println s!"{name} {hexBytes bytes}"

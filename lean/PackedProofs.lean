@@ -1,4 +1,5 @@
 import Packed
+import MuSigExtensions
 import ScalarBytes
 import DraftLift
 import AdaptorGroup
@@ -64,6 +65,15 @@ theorem share (u v b e a d : Nat) :
   rw [verify_response, public_derivation, reduce_action generator generator_annihilated,
     mul_smul, mul_smul]
 
+-- The aggregate key gains tG. Adding e*t once after summation
+-- preserves the Schnorr equation for any list of checked shares.
+theorem aggregate_tweaked (xs : List Share) (e t : Nat)
+    (valid : ∀ s ∈ xs, s.response • generator = s.nonce + e • s.key) :
+    response ((xs.map Share.response).sum % n) e t • generator =
+      (xs.map Share.nonce).sum + e • ((xs.map Share.key).sum + t • generator) := by
+  rw [verify_response,sub_eq_iff_eq_add.mp (aggregate_verified xs e valid),
+    nsmul_add,add_assoc]
+
 theorem complete (z e t : Nat) (key r : curve.Point)
     (pre : z • generator - e • key = r - t • generator) :
     ((z+t)%n) • generator - e • key = r := by
@@ -79,6 +89,7 @@ open Lean Elab Command in
 run_cmd do
   for name in [``P521.Packed.roundtrip, ``P521.Packed.canonical,
       ``P521.Packed.normal_child, ``P521.Packed.verify_response,
+      ``P521.Packed.aggregate_tweaked, ``P521.Spec.claim_once,
       ``P521.Packed.share, ``P521.Packed.complete, ``P521.Packed.extract,
       ``P521.Spec.Batch.complete, ``P521.Spec.aggregate_verified] do
     let deps ← liftCoreM (collectAxioms name)

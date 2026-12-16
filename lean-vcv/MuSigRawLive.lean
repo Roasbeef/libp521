@@ -1,4 +1,5 @@
 import MuSigRawFork
+import MuSigExtensions
 
 /-!
 Share the byte table among the peer, signer and verifier. The signer
@@ -115,6 +116,26 @@ theorem nonce_cost (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (par
     (by cases m <;> cases j <;> simp only [label] <;> decide) (by decide)
     (.inl (by cases m <;> cases j <;> simp only [label] <;> decide))
   simp [nonceDraw,charge,SchnorrRoute.chargeRaw,onCell,away]
+
+-- Publishing before roster selection uses two additional addresses.
+-- Neither can be a roster-bound nonce, even for arbitrary input fields.
+theorem early_separate (id : String) (second : Bool) (m : Option Bytes)
+    (slot : Slot) (xs ys : List Bytes) :
+    Security.query id 66 (earlyLabel second) xs ≠
+      Security.query id 66 (label m slot) ys := by
+  intro same
+  have lhs : (text (earlyLabel second)).size < 2^64 := by cases second <;> decide
+  have rhs : (text (label m slot)).size < 2^64 := by cases m <;> cases slot <;> simp only [label] <;> decide
+  have eq := (domain_inj lhs rhs (by decide) (by decide) same).1
+  have ne : earlyLabel second ≠ label m slot := by
+    cases second <;> cases m <;> cases slot <;> simp only [label] <;> decide
+  exact ne eq
+
+-- This is a routing fact. The live game still creates roster-bound handles.
+theorem early_route (id : String) (second : Bool) (parts : List Bytes) :
+    route id (Security.query id 66 (earlyLabel second) parts) = none :=
+  other_domain id _ 66 parts (by cases second <;> decide) (by decide)
+    (.inl (by cases second <;> decide))
 
 private instance validSession (s : Session) : Decidable s.valid := by
   unfold Session.valid
