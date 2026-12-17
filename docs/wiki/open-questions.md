@@ -64,14 +64,18 @@ The aggregate replay covers this choice. To isolate Alice's scalar the
 before drawing its weights. The [public discrete-log reduction](../../lean-vcv/MuSigPublicFork.lean)
 covers zero signing moves. The live extraction proof still uses Alice's
 secret. [Two simulated runs](../../lean-vcv/MuSigTwoRuns.lean) share
-one log-query budget, with an explicit probability of conflicting requests.
+one log-query budget. [Four histories](../../lean-vcv/MuSigPools.lean)
+fit a single budget when the weight settings use disjoint pools.
+[Grouping wins by final list](../../lean-vcv/MuSigMarginal.lean) costs
+a factor of the family size and leaves wins outside the family explicit.
 
 For [#3](https://github.com/Roasbeef/libp521/issues/3) we still need to
 
-* generate the simulator's public pairs and signing requests from the
-  live experiment, including aborts, probes and mixed nonce modes,
-* relate the actual forks to the two-run model and bound conflicts for
-  previously queried or adaptively chosen binding addresses,
+* derive the [supplied pairs and scripts](../../lean-vcv/MuSigReservationBridge.lean)
+  from the live forks, preserving public pairs already seen before roster
+  selection, raw probes and all nonce modes,
+* show that the [binding table](../../lean-vcv/MuSigBindingCollision.lean)
+  records the actual requests, and bound conflicts at the same address,
 * account for roster choice, key weights and nonce binding in the
   shared byte oracle, and
 * settle [ordered-list versus aggregate freshness](../../lean-vcv/MuSigScope.lean).

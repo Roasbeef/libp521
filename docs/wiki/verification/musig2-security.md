@@ -1,8 +1,8 @@
 ---
 title: Following a MuSig2 forgery through the proof
 type: walkthrough
-updated: 2026-12-15
-sources: [lean-vcv/MuSigIndividual.lean, lean-vcv/MuSigPublicFork.lean, lean-vcv/MuSigChecked.lean, lean-vcv/MuSigTwoRuns.lean]
+updated: 2026-12-16
+sources: [lean-vcv/MuSigIndividual.lean, lean-vcv/MuSigPublicFork.lean, lean-vcv/MuSigChecked.lean, lean-vcv/MuSigTwoRuns.lean, lean-vcv/MuSigPools.lean, lean-vcv/MuSigBindingCollision.lean, lean-vcv/MuSigMarginal.lean, lean-vcv/MuSigReservationBridge.lean]
 ---
 
 # Following a MuSig2 forgery through the proof
@@ -230,12 +230,106 @@ the conflict costs at most $1/n$ for a uniform scalar or $129/256^{66}$
 for a reduced draw. A previously queried or adaptively selected address
 need not have that fresh law.
 
+## Which list did Bob choose?
+
+Suppose we track two possible final lists, $[A,B]$ and $[B,A]$.
+Bob can still pick one after Alice replies. We record the list he
+actually submits alongside the verification bit. For any finite
+family $S$, the [partition proof](../../../lean-vcv/MuSigMarginal.lean)
+gives
+
+$$
+p = p_{\mathrm{outside}} + \sum_{L\in S} p_L.
+$$
+
+Here $p_L$ counts wins **and** a submission for $L$. If $S$ is
+nonempty, at least one list accounts for $(p-p_{\mathrm{outside}})/|S|$
+or more. Both terms come from the same experiment. This bound can
+be weak when Bob has many possible lists. It doesn't give an
+efficient way to find the best list.
+
+```lean
+import Security
+open P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay
+#check accepted_partition
+#check marginal_focused_bound
+#print programmingLoss
+#check marginal_individual_bound
+```
+
+We can replay the challenge for that list. For the individual signer
+bound, each list in $S$ must contain Alice's key exactly once and
+have no duplicate keys. We use the same opponent for every weight
+vector. We replace the fixed profile's weights by random draws.
+`programmingLoss` measures how much that replacement lowers the chance
+of winning for the list. We haven't proved that loss is small.
+
+## Can we simulate four histories?
+
+Here $q$ counts moves per history. Give each weight setting $q$
+public pairs. Its two challenge histories
+share those pairs. The two settings share Alice's public key and use
+disjoint positions in one table. That gives us $4q+1$ target logs and
+[at most $4q$ queries](../../../lean-vcv/MuSigPools.lean). If Bob saw
+a pair before choosing the roster, we still have to show which histories
+must agree on that pair. Assigning it a fresh position could change his
+choice.
+
+[The reservation interpreter](../../../lean-vcv/MuSigReservationBridge.lean)
+assigns one pair to each move in reverse index order. Only a publication
+uses its pair. If the first publication fails and the next succeeds, Bob
+gets handle zero. The two attempts used different positions. The public
+book keeps the position behind each handle so that a later signing
+request uses the right pair.
+
+```lean
+import Security
+open P521.Spec.Security.MuSig
+open Live.RawChallenge.Reservations.Bridge
+#check supplied_eq_reserve
+#check compile_exact
+#check four_histories
+#check OMDL.Pools.cost
+#check OMDL.Pools.success_bound
+```
+
+Fix the profiles, pairs and rules for choosing each move from the log.
+Assume $x \ne 0$ and compatible equations within each pool.
+Then the solver recovers every target log if and only if joining
+the four script outputs returns $x$. The second execution in each pair
+can depend on the first one's scalar output. A complete replay may
+need more information, including the oracle queries made along the way.
+
+## Does a repeated probe cost another draw?
+
+No. The [binding table](../../../lean-vcv/MuSigBindingCollision.lean)
+stores all 66 bytes on the first read. Bob can inspect previous draws
+before choosing the next address. With $k$ reads, the chance that
+distinct addresses give equal reduced bindings is at most
+
+$$
+\binom{k}{2}\frac{129}{256^{66}}.
+$$
+
+```lean
+import Security
+open P521.Spec.Security.MuSig.OMDL.Binding
+#check collision_bound
+#print Recorded
+#print SameAddress
+#check conflict_bound
+```
+
+To apply this bound we must show where each signing equation read
+its binding. Two histories can read the **same** address. Then equal
+bindings are certain, and the proof separately charges the case where
+the weighted challenges differ.
+
 ## What would finish the argument?
 
-We still need to derive these simulator inputs from the live byte
-experiment. In particular, a proof must account for the shared XOF
-addresses, preselected and repeated binding probes, the choice of
-target roster and how many signing equations the actual forks need.
-Two challenge forks under different weight settings can produce more
-than two histories. The two-run result alone cannot pay for all of them.
+We still need one reduction from a fresh signature in the live game.
+It has to reproduce what Bob sees across the forks, including the
+nonce pairs he already knows and the bytes he can read at weight and
+binding addresses. It also has to bound the cost of choosing the
+target list, changing the weights and handling same-address conflicts.
 The [open questions](../open-questions.md#musig2) track that work.

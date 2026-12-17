@@ -435,7 +435,13 @@ different-nonce case for two accepted inputs.
 * [MuSigChecked](MuSigChecked.lean) answers adaptive claim-and-sign
   requests for a given table of pairs. [MuSigTwoRuns](MuSigTwoRuns.lean)
   keeps one algebraic log budget across resets and charges incompatible
-  equations. [Walk through the games](../docs/wiki/verification/musig2-security.md)
+  equations. [MuSigReservationBridge](MuSigReservationBridge.lean)
+  checks publication, binding and signing on a supplied tape.
+  [MuSigPools](MuSigPools.lean) accounts for four histories using two
+  pools. [MuSigBindingCollision](MuSigBindingCollision.lean) bounds
+  collisions across distinct addresses. [MuSigMarginal](MuSigMarginal.lean)
+  groups wins by the final roster and separates the cost of changing its
+  weights. [Walk through the games](../docs/wiki/verification/musig2-security.md)
   to see what still separates this simulation from the live fork.
 * [MuSigTranscript](MuSigTranscript.lean) reconstructs the roster and
   round for a share from the ordered public bytes. `Transcript.read_iff` characterizes
