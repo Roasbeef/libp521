@@ -1,3 +1,7 @@
+import MuSigPools
+import MuSigReservationBridge
+import MuSigBindingCollision
+import MuSigMarginal
 import MuSigTwoRuns
 import MuSigAffine
 import MuSigPublicFork
@@ -78,6 +82,24 @@ import P521WideChallenge
 open Lean Elab Command in
 run_cmd do
   for name in [
+      ``P521.Spec.Security.MuSig.OMDL.Pools.separate,
+      ``P521.Spec.Security.MuSig.OMDL.Pools.cost,
+      ``P521.Spec.Security.MuSig.OMDL.Pools.solve_iff,
+      ``P521.Spec.Security.MuSig.OMDL.Pools.success_bound,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Bridge.compile_exact,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Bridge.pair_exact,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Bridge.four_histories,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Bridge.supplied_eq_reserve,
+      ``P521.Spec.Security.MuSig.OMDL.Binding.collision_bound,
+      ``P521.Spec.Security.MuSig.OMDL.Binding.conflict,
+      ``P521.Spec.Security.MuSig.OMDL.Binding.conflict_bound,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay.accepted_submitted,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay.accepted_focus,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay.accepted_partition,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay.exists_focus,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay.outside_eq_zero,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay.marginal_focused_bound,
+      ``P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay.marginal_individual_bound,
       ``P521.Spec.Security.MuSig.OMDL.Checked.answer_eq,
       ``P521.Spec.Security.MuSig.OMDL.TwoRuns.conflict_iff,
       ``P521.Spec.Security.MuSig.OMDL.TwoRuns.exact_runs,

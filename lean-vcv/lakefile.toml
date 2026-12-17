@@ -16,6 +16,7 @@ roots = ["Field", "Shake", "Spec", "Drafts", "MuSigExtensions", "Adaptor", "Scal
 [[lean_lib]]
 name = "Security"
 roots = [
+  "MuSigPools", "MuSigReservationBridge", "MuSigBindingCollision", "MuSigMarginal",
   "MuSigAffine", "MuSigPublicFork", "MuSigOMDL", "MuSigOMDLReplay",
   "MuSigOracleShare", "MuSigRosterEquation", "MuSigWeightDraw",
   "MuSigWeightFork", "MuSigWeightProfile", "MuSigDeTweak",
