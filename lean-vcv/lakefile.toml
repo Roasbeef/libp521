@@ -16,6 +16,11 @@ roots = ["Field", "Shake", "Spec", "Drafts", "MuSigExtensions", "Adaptor", "Scal
 [[lean_lib]]
 name = "Security"
 roots = [
+  "MuSigAGMChallenge", "MuSigAGMCoordinates", "MuSigAGMDraw",
+  "MuSigAGMGame", "MuSigAGMOrder", "MuSigAGMPoints",
+  "MuSigAGMProbability", "MuSigAGMRank", "MuSigAGMResidual",
+  "MuSigAGMSingle", "MuSigAGMStages", "MuSigAGMTrace",
+  "MuSigAGMWeightMenu",
   "MuSigPools", "MuSigReservationBridge", "MuSigBindingCollision", "MuSigMarginal",
   "MuSigAffine", "MuSigPublicFork", "MuSigOMDL", "MuSigOMDLReplay",
   "MuSigOracleShare", "MuSigRosterEquation", "MuSigWeightDraw",

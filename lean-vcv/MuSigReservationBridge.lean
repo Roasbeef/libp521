@@ -156,9 +156,10 @@ def draft (sp : Profile) (x : Scalar) (p : Scalar × Scalar) (book : Book) :
 
 /-- The public interpreter asks for a share only at a ready handle.
     The checked oracle accounts for invalid messages and peer pairs. -/
-def stepPublic (sp : Profile) (pk : Bytes) (pairs : Fin q → Point × Point)
+def stepPublic {α : Type} (sp : Profile) (pk : Bytes) (pairs : Fin q → Point × Point)
     (i : Fin q) (b : Public q) (cmd : Move)
-    (next : Event → Public q → OMDL.Checked.Requests q) : OMDL.Checked.Requests q :=
+    (next : Event → Public q → OracleComp ((Fin q × OMDL.SigningRequest) →ₒ Option Bytes) α) :
+    OracleComp ((Fin q × OMDL.SigningRequest) →ₒ Option Bytes) α :=
   match cmd with
   | .publish =>
     match raw (pairs i).1,raw (pairs i).2 with
