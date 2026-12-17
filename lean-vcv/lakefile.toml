@@ -16,11 +16,18 @@ roots = ["Field", "Shake", "Spec", "Drafts", "MuSigExtensions", "Adaptor", "Scal
 [[lean_lib]]
 name = "Security"
 roots = [
-  "MuSigAGMChallenge", "MuSigAGMCoordinates", "MuSigAGMDraw",
-  "MuSigAGMGame", "MuSigAGMOrder", "MuSigAGMPoints",
-  "MuSigAGMProbability", "MuSigAGMRank", "MuSigAGMResidual",
-  "MuSigAGMSingle", "MuSigAGMStages", "MuSigAGMTrace",
-  "MuSigAGMWeightMenu",
+  "MuSigAGMBindingRows", "MuSigAGMCache", "MuSigAGMChallenge",
+  "MuSigAGMCombined", "MuSigAGMCoordinates", "MuSigAGMDeclared",
+  "MuSigAGMDraw", "MuSigAGMFamily", "MuSigAGMFirstUse",
+  "MuSigAGMGame", "MuSigAGMLive", "MuSigAGMNonceDraw",
+  "MuSigAGMNonceTape", "MuSigAGMOracleGame", "MuSigAGMOrder",
+  "MuSigAGMPath", "MuSigAGMPoints", "MuSigAGMProbability",
+  "MuSigAGMProbeTrial", "MuSigAGMProbes", "MuSigAGMRank",
+  "MuSigAGMReadCount", "MuSigAGMResidual", "MuSigAGMSeedGame",
+  "MuSigAGMSeedHits", "MuSigAGMSeedSessions", "MuSigAGMShared",
+  "MuSigAGMSingle", "MuSigAGMStages", "MuSigAGMStream",
+  "MuSigAGMTrace", "MuSigAGMTransfer", "MuSigAGMWeightMenu",
+  "MuSigAGMWindow",
   "MuSigPools", "MuSigReservationBridge", "MuSigBindingCollision", "MuSigMarginal",
   "MuSigAffine", "MuSigPublicFork", "MuSigOMDL", "MuSigOMDLReplay",
   "MuSigOracleShare", "MuSigRosterEquation", "MuSigWeightDraw",

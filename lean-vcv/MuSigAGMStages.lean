@@ -40,7 +40,7 @@ theorem rank_failure_explained {α : Type} (report : α → Form q × Scalar)
   exact ⟨h.2.1,fun i nz => covered i (fun mem => nz (unused i mem).1),dep⟩
 
 /-- With no new hit, every contributing coefficient has an earlier entry. -/
-private theorem earlier {f : Form q} {table : Fin m → Coeff} {past t : Reads}
+theorem earlier {f : Form q} {table : Fin m → Coeff} {past t : Reads}
     (clean : ¬ Late.newHit f past t) (dep : Explained f (Available table past t)) :
     Explained f (fun c => ∃ j, c = table j) := by
   obtain ⟨a,ok,zero⟩ := dep
@@ -50,7 +50,7 @@ private theorem earlier {f : Form q} {table : Fin m → Coeff} {past t : Reads}
   exact (clean ⟨(addr,u),mem,fun h => new (List.mem_map.mpr ⟨_,h,rfl⟩),i,nz,
     (sub_eq_zero.mp (zero (some i))).trans (congrArg (f.first i * ·) eq)⟩).elim
 
-private theorem fill (j : Fin m) {f : Form q} {table : Fin m → Coeff}
+theorem fill (j : Fin m) {f : Form q} {table : Fin m → Coeff}
     (dep : Explained f (fun c => ∃ u, c = table u)) : Dependent f table := by
   obtain ⟨a,ok,zero⟩ := dep
   have slots : ∀ i, ∃ u, f.first i ≠ 0 → a i = table u := by
