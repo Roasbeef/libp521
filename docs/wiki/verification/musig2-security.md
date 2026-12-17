@@ -2,7 +2,7 @@
 title: Following a MuSig2 forgery through the proof
 type: walkthrough
 updated: 2026-12-16
-sources: [lean-vcv/MuSigAGMTransfer.lean, lean-vcv/MuSigAGMOracleGame.lean, lean-vcv/MuSigAGMProbeTrial.lean, lean-vcv/MuSigAGMDraw.lean, lean-vcv/MuSigAGMStages.lean, lean-vcv/MuSigIndividual.lean, lean-vcv/MuSigPublicFork.lean, lean-vcv/MuSigChecked.lean, lean-vcv/MuSigTwoRuns.lean, lean-vcv/MuSigPools.lean, lean-vcv/MuSigBindingCollision.lean, lean-vcv/MuSigMarginal.lean, lean-vcv/MuSigReservationBridge.lean]
+sources: [lean-vcv/MuSigAGMLazyRecord.lean, lean-vcv/MuSigAGMLazySecurity.lean, lean-vcv/MuSigAGMLazyStage.lean, lean-vcv/MuSigAGMTransfer.lean, lean-vcv/MuSigAGMOracleGame.lean, lean-vcv/MuSigAGMProbeTrial.lean, lean-vcv/MuSigAGMDraw.lean, lean-vcv/MuSigAGMStages.lean, lean-vcv/MuSigIndividual.lean, lean-vcv/MuSigPublicFork.lean, lean-vcv/MuSigChecked.lean, lean-vcv/MuSigTwoRuns.lean, lean-vcv/MuSigPools.lean, lean-vcv/MuSigBindingCollision.lean, lean-vcv/MuSigMarginal.lean, lean-vcv/MuSigReservationBridge.lean]
 ---
 
 # Following a MuSig2 forgery through the proof
@@ -13,8 +13,10 @@ message for which Alice never released a share under that aggregate key?
 
 **The full question is open.** Our [one-history proof](#what-if-bob-uses-both-points-alice-published)
 lets Bob use published nonce points in his keys. The experiments
-differ in what we give the solver. The [shared oracle comparison](#what-happens-when-bob-probes-the-shared-oracle)
-shows what remains to prove for the live trial.
+differ in what we give the solver. The [online proof](#how-does-the-online-proof-work)
+lets Bob read from the same byte oracle as Alice. The [remaining
+rank question](#what-does-the-online-bound-leave-open) is how often
+his equation depends on the shares Alice released.
 
 | Experiment | What Lean proves | What the experiment has |
 |---|---|---|
@@ -22,10 +24,11 @@ shows what remains to prove for the live trial.
 | [Live reservations](../../../lean-vcv/MuSigIndividual.lean) | For a designated final roster, replay can isolate Alice's scalar even when her weight is one. | The experiment uses Alice's **secret** to answer signing requests. |
 | [Simulated signing](../../../lean-vcv/MuSigChecked.lean) | For supplied nonce pairs, a public simulator handles adaptive requests with a bounded algebraic log oracle. | Public challenges. The peer's goal here is to return Alice's scalar. |
 | [One history](../../../lean-vcv/MuSigAGMDraw.lean) | A represented forgery gives a one-more log solution unless the signature equation depends on the signing rows. | A public key, independent pairs and a fixed profile for each run. Bob supplies representations at submission. |
+| [Online reservations](../../../lean-vcv/MuSigAGMLazyRecord.lean) | The declared-win bound charges dependent equations, private probes, repeated seeds and the bias of the nonce draws. | One lazy byte oracle for all roles, including roster and binding hashes. |
 
 Lean proves probability comparisons. Interpreting a small success
 probability as security requires a hardness assumption for an efficient
-solver. Ordinary discrete log applies to the first row. The last two
+solver. Ordinary discrete log applies to the first row. The last three
 use one-more discrete log experiments. For that interpretation the
 challenges must have the stipulated random distribution. The theorem
 allows other input distributions too, including easy ones.
@@ -347,6 +350,146 @@ uses the peer's reads and moves, then appends the verifier's roster
 digest, variable weights and challenge. It doesn't instrument the
 signer's internal hash calls.
 
+### How does the online proof work?
+
+Start with the 16-byte probe above. The first time anyone asks for
+that address, VCVio samples a 66-byte prefix and a suffix of
+`tail` bytes. Bob gets the first 16 bytes. The verifier later gets
+the first 66 bytes of the **same** answer. A read past the configured
+length stops at the end of the answer. The width Bob asks for doesn't
+change the address.
+
+[`Lazy.online`](../../../lean-vcv/MuSigAGMLazyTrial.lean) samples
+Alice's nonzero key and one independent seed per move. The peer, nonce
+generator, [roster and round computations](../../../lean-vcv/MuSigAGMLazyRoster.lean)
+and [verifier](../../../lean-vcv/MuSigAGMLazyVerify.lean) all query
+one initially empty table. Look at `trial_fixed` first. If we supply
+the answers ourselves, the decision agrees with the draft. Now look
+at `online_eq`. It says which distribution of answers reproduces the
+online decision.
+
+```lean
+import Security
+open P521.Spec.Security.MuSig.AGM
+#print Lazy.online
+#check Lazy.trial_fixed
+#check Lazy.replay
+#check Lazy.exists_enough
+#check Lazy.online_eq
+```
+
+How do we sample answers in advance if Bob can ask for any byte
+string? At each query, there are finitely many possible replies.
+Follow every reply to the next query. [`family_cover`](../../../lean-vcv/MuSigAGMLazyCover.lean)
+collects a list of addresses sufficient for the result across all
+keys and seed tapes for this player. We can [fill that list](../../../lean-vcv/MuSigAGMLazyFill.lean)
+independently of the actual key and seeds. The list could be enormous.
+We use it to compare distributions. The online game never enumerates it.
+
+### Can we draw the nonce pairs independently?
+
+Suppose we ask the oracle for both nonce cells of each seed before
+Bob makes his first move. We hide those replies from Bob, but keep
+them in the cache. [`prefetch_program`](../../../lean-vcv/MuSigAGMLazyLaw.lean)
+shows that Bob and Alice still produce the same distribution of
+verification results. [`online_overlay`](../../../lean-vcv/MuSigAGMLazyObserve.lean)
+then lets us answer queries from the private cache first and use
+an independent stream for everything else.
+
+```lean
+import Security
+open P521.Spec.Security.MuSig.AGM
+#check Lazy.prefetch_program
+#check Lazy.online_overlay
+#check Lazy.prefetch_law
+#check Lazy.early_match
+#check Lazy.seed_loss
+```
+
+With distinct seeds, [the first 66 bytes at each private address](../../../lean-vcv/MuSigAGMLazyTape.lean)
+have exactly the joint law of $2q$ independent draws. We can use
+those draws for the nonce pairs and run Bob against the independent
+stream. What could Bob notice? He could query one of the private
+addresses. If he misses all those addresses we get the same
+moves, raw replies and [first-use declarations](../../../lean-vcv/MuSigAGMLazyDeclare.lean)
+on both paths.
+
+For $q$ moves and at most $B$ probes per move and at submission,
+the [loss](../../../lean-vcv/MuSigAGMLazyLoss.lean) is at most
+
+$$
+E_{\mathrm{private}} =
+\frac{\binom{q}{2}+q(q+1)B}{2^{256}}.
+$$
+
+We pay for repeated seeds and for at most $(q+1)B$ probes against
+$q$ seeds. Why no factor of two for the two nonce labels? A given
+address can name at most one seed across **both** labels. We count
+probes on the reference path, where Bob's choices are independent
+of the seeds. We don't pay for the size of the list in `family_cover`.
+
+### What does the online bound leave open?
+
+```lean
+import Security
+open P521.Spec.Security.MuSig.AGM
+#print Lazy.loss
+#print Lazy.cost
+#check Lazy.algebraic_bound
+#check Lazy.online_reduction
+#check Lazy.staged_bound
+```
+
+Write $F$ for acceptance under aggregate-key and message freshness.
+In the ideal experiment we replace the reduced nonce draws with
+uniform scalars. Each replacement costs at most $\delta$. Let $D$
+be a win in that experiment with valid first-use declarations whose
+signature equation depends on the signing rows. The
+[online reduction](../../../lean-vcv/MuSigAGMLazySecurity.lean) gives
+
+$$
+\Pr_{\mathrm{online}}[F]
+\le \Pr_{\mathrm{ideal}}[\mathrm{Solved}]
++ \Pr_{\mathrm{ideal}}[D] + 2q\delta
++ E_{\mathrm{private}} + E_{\mathrm{missing}}.
+$$
+
+`missing` counts accepts without declarations in the experiment
+that fills the private cells first. The verifier never checks declarations.
+So which part of this bound applies if we require them?
+
+```lean
+import Security
+open P521.Spec.Security.MuSig.AGM
+#print Lazy.Record
+#check Lazy.records_eq
+#check Lazy.verdict_eq
+#check Lazy.missing_eq
+#check Lazy.audited_bound
+```
+
+[`inspect`](../../../lean-vcv/MuSigAGMLazyRecord.lean) records the
+peer's probes, completed moves and final submission. After Bob's last
+decision we check his declarations using the same oracle. That check
+includes the verifier's raw reads. It excludes the signer's internal
+reads. The latter still affect the replies in the cache.
+
+`verdict_eq` shows that the extra bookkeeping preserves the online
+verdict distribution. We choose a list that also suffices for the
+record. Now `records_eq` preserves the joint law of the recorded fields,
+and `missing_eq` identifies the missing term in that experiment.
+`audited_bound` counts only accepts with valid declarations and
+omits this term. We still have to settle how to treat signer-internal
+reads when determining first use.
+
+The next question is how often $D$ occurs. [`staged_bound`](../../../lean-vcv/MuSigAGMLazyStage.lean)
+lets us choose a schedule after seeing the run and randomize each
+candidate's initial cache. Each candidate must induce the same joint
+law of key, nonce tape and completed profile as the ideal game.
+We still need to construct such schedules and account for dependent
+wins outside their coverage. We also need a runtime argument for the
+solver. The finite list proof alone doesn't give us one.
+
 ### Which histories does the rank estimate cover?
 
 Pick two places in the query order. The first is where we read a
@@ -397,6 +540,13 @@ wins.
 
 ### How much does the comparison cost?
 
+The earlier [scheduled comparison](../../../lean-vcv/MuSigAGMTransfer.lean)
+below compares **two supplied experiments**. It charges for the whole
+scheduled cache and for disagreements between the runs. The
+[online proof](#how-does-the-online-proof-work) above avoids those
+two costs by starting with an empty lazy oracle. The rank estimate
+still needs schedules that cover the right histories.
+
 Let $K$ bound the roster size and $I$ bound the initial cache size.
 Keep $p,r$ for the scheduled reads before and after the challenge.
 Let $B$ bound Bob's raw probes per move and at submission. The
@@ -434,9 +584,9 @@ The [comparison theorem](../../../lean-vcv/MuSigAGMTransfer.lean)
 takes a joint experiment. Its left side runs the pre-roster
 reservation trial against a bounded `Probes.Player`. We draw the key,
 stream and seed tape independently. The caller supplies a distribution
-of bounded streams. We haven't shown that sampling these streams
-reproduces an online random oracle. The right side runs the scheduled
-game. Each side must have its specified distribution.
+of bounded streams. The [lazy game](#how-does-the-online-proof-work) gives
+one choice with the right verification law. The right side runs
+the scheduled game. Each side must have its specified distribution.
 
 The solver runs in a third experiment, `Shared.ideal`. We draw uniform
 nonce scalars, then sample the profile conditional on the public key

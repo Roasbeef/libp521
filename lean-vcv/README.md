@@ -29,7 +29,7 @@ replies get reused? What counts as winning?
 | --- | --- | --- |
 | [Schnorr](SchnorrEnd.lean#L109) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
 | [HD derivation](RelatedTree.lean) | Follow watch-only paths from related public keys and request private descendants below a hardened first step. | The distinguishing bound includes seed guesses, sampling bias and discrete-log recovery. [Normal-only exposures](NormalExposure.lean) rule out replacing the private scalar independently. |
-| [MuSig2](MuSigReservations.lean) | Publish pairs before choosing keys, probe the shared oracle and request shares. | The [trial comparison](MuSigAGMTransfer.lean) charges missed query histories, differences between the two runs and missing declarations. Full unforgeability remains open. |
+| [MuSig2](MuSigAGMLazyTrial.lean) | Publish nonce pairs, choose keys and tweaks later, probe the same byte oracle as the signer and verifier. | [Declared wins](MuSigAGMLazyRecord.lean) reduce to a one-more log experiment plus a dependent-equation term and explicit sampling costs. Full unforgeability remains open. |
 | [Adaptors](AdaptorAdaptive.lean) | Request signatures and pre-signatures before and after a challenge. | Completing a fresh challenge with its issued nonce reduces to discrete log. |
 
 See the [security proof gaps](../docs/wiki/open-questions.md#security-proof-gaps) for the scope of each result.
@@ -41,9 +41,10 @@ Neither game mixes both kinds of session.
 
 Each game specifies which calls to the extendable-output function (XOF) it
 models as reads from an ideal source of random bytes. For example,
-[MuSig2](MuSigRawLive.lean#L3) can share one table for nonce generation,
-probes and challenges. It still uses a fixed function to hash the
-signer list and compute the nonce binding coefficient.
+the [earlier MuSig2 game](MuSigRawLive.lean#L3) uses a fixed
+function for the roster and nonce binding coefficient. In the
+[online reservation game](MuSigAGMLazyTrial.lean) the signer,
+verifier and peer read those bytes from the same lazy oracle.
 
 The theorems leave two questions open. How well does SHAKE256 realize
 the ideal model? Does the [Go implementation](../lean-goose/) follow
@@ -445,7 +446,17 @@ different-nonce case for two accepted inputs.
   the scheduled replies at every width. Its distribution still has
   to match the live experiment for `live_of_law` to apply. The
   [walkthrough](../docs/wiki/verification/musig2-security.md#how-much-does-the-comparison-cost)
-  explains the three remaining probability terms.
+  explains the terms in that comparison.
+* [MuSigAGMLazyTrial](MuSigAGMLazyTrial.lean) starts with an empty
+  byte table. [MuSigAGMLazyCouple](MuSigAGMLazyCouple.lean) fills
+  private addresses first. [MuSigAGMLazyDeclare](MuSigAGMLazyDeclare.lean)
+  preserves first-use declarations when the reference probes miss
+  those addresses.
+* [MuSigAGMLazyRecord](MuSigAGMLazyRecord.lean) retains the peer
+  transcript, submission, verdict and declaration check. See the
+  [online bound](../docs/wiki/verification/musig2-security.md#what-does-the-online-bound-leave-open)
+  and [MuSigAGMLazyStage](MuSigAGMLazyStage.lean) for the remaining
+  rank term and the hypothesis on the distribution of each schedule.
 * [MuSigDeTweak](MuSigDeTweak.lean) removes the public offset from each
   branch. [MuSigIndividual](MuSigIndividual.lean) isolates one signer
   for a designated roster, including the fixed second coefficient.

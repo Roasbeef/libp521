@@ -113,7 +113,7 @@ address. Repeated reads must agree.
 |---|---|
 | Schnorr | One table for 66-byte masks, nonces, challenges and bounded raw probes. Only the last two signing draws become scalars. |
 | HD | The master and child split uses 130 bytes, with a 66-byte scalar input followed by a 64-byte chain code. The shared-table experiment programs the master address. The 32-byte wallet identifier is outside the exposure game. |
-| MuSig2 reservations | The ideal table answers early nonce, probe and challenge queries. The profile fixes the roster, weight and binding hashes. |
+| [Online MuSig2 reservations](musig2-security.md#how-does-the-online-proof-work) | One lazy table answers peer probes and every nonce, roster, weight, binding and challenge query. |
 | Adaptors | The adaptive solver runs both byte algorithms with the same fixed profile. It samples the signing key and receives the public adaptor point. |
 
 In [Go](../../../internal/curve/expand.go), the callback is
@@ -2310,16 +2310,17 @@ a challenge query, then `view_fixed` evaluates it with the same stream.
 
 #### Which queries are still separate?
 
-In the random experiment the roster and binding coefficient still
-use the fixed profile. Fixing the stream in the compatibility theorem
-does not prove that a particular XOF behaves like a random oracle.
+In the earlier experiment above we fix the roster and binding
+hashes. The [online game](../../../lean-vcv/MuSigAGMLazyTrial.lean)
+puts them in the same lazy table as the nonce and challenge queries.
+A peer can read just 16 bytes and later ask for the full reply.
 
-This signer still has its secret. The [algebraic argument](musig2-security.md#what-happens-when-bob-probes-the-shared-oracle)
-compares the live trial with a public solver using scheduled cache reads.
-It accounts for private nonce address hits and seed collisions. The
-comparison still needs a coupling that preserves the live path and a
-bound for histories outside the chosen query order. The choice of
-freshness rule remains open.
+The [online reduction](musig2-security.md#what-does-the-online-bound-leave-open)
+keeps first-use declarations and bounds private probe hits, seed
+collisions and the bias of the nonce draws. We still need to bound
+dependent signature equations and establish solver efficiency. These
+are ideal-oracle statements. The choice of SHAKE256 and the freshness
+rule still require separate arguments.
 
 ## Replay and check the boundary
 
