@@ -59,26 +59,29 @@ wallet metadata and weak seeds.
 ### MuSig2
 
 Bob can [choose keys and tweaks after seeing a nonce pair](verification/vcvio.md#what-if-alice-publishes-first).
-The aggregate replay covers this choice. To isolate Alice's scalar the
-[new proof](verification/musig2-security.md) designates a final list
-before drawing its weights. The [public discrete-log reduction](../../lean-vcv/MuSigPublicFork.lean)
-covers zero signing moves. The live extraction proof still uses Alice's
-secret. [Two simulated runs](../../lean-vcv/MuSigTwoRuns.lean) share
-one log-query budget. [Four histories](../../lean-vcv/MuSigPools.lean)
-fit a single budget when the weight settings use disjoint pools.
-[Grouping wins by final list](../../lean-vcv/MuSigMarginal.lean) costs
-a factor of the family size and leaves wins outside the family explicit.
+The [algebraic group model](verification/musig2-security.md#what-if-bob-uses-both-points-alice-published)
+lets Bob use those points in representations of his keys and nonce.
+The [public solver](../../lean-vcv/MuSigAGMGame.lean) answers adaptive
+requests on independent supplied pairs. Its success bound still charges
+wins where the signing rows explain the signature. A [separate bound](../../lean-vcv/MuSigAGMStages.lean)
+allows adaptive binding reads around fresh weight and challenge draws.
 
-For [#3](https://github.com/Roasbeef/libp521/issues/3) we still need to
+To finish [#3](https://github.com/Roasbeef/libp521/issues/3) we need to
 
-* derive the [supplied pairs and scripts](../../lean-vcv/MuSigReservationBridge.lean)
-  from the live forks, preserving public pairs already seen before roster
-  selection, raw probes and all nonce modes,
-* show that the [binding table](../../lean-vcv/MuSigBindingCollision.lean)
-  records the actual requests, and bound conflicts at the same address,
-* account for roster choice, key weights and nonce binding in the
-  shared byte oracle, and
+* enforce representations over the public points available at each
+  first query, including queries made before the roster is known,
+* couple the independent pairs to all live nonce modes and preserve
+  every reply from the shared byte oracle,
+* account for roster selection, early probes and the order of weight,
+  binding and challenge reads, including when one binding value maps
+  to different weighted challenges,
+* bound the solver's runtime and specify the one-more discrete log
+  assumption for its challenge distribution, and
 * settle [ordered-list versus aggregate freshness](../../lean-vcv/MuSigScope.lean).
+
+The [earlier replay proof](verification/musig2-security.md#can-we-simulate-four-histories)
+uses separate nonce pools across weight settings. That route still
+needs a coupling across forks and a bound on the cost of changing weights.
 
 ### Adaptor signatures
 

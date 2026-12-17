@@ -2314,10 +2314,11 @@ In the random experiment the roster and binding coefficient still
 use the fixed profile. Fixing the stream in the compatibility theorem
 does not prove that a particular XOF behaves like a random oracle.
 
-The signer also still has its secret. A malicious-cosigner proof
-must simulate its replies from public information, unify the relevant
-XOF domains and relate the aggregate scalar to the individual signer.
-The choice of freshness rule remains open.
+This signer still has its secret. A [separate public simulation](musig2-security.md#what-if-bob-uses-both-points-alice-published)
+uses independent nonce pairs and algebraic representations over the
+published points. It needs a proof that the live shared oracle supplies
+the required distributions and query order. The choice of freshness
+rule remains open.
 
 ## Replay and check the boundary
 

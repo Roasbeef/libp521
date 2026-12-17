@@ -29,7 +29,7 @@ replies get reused? What counts as winning?
 | --- | --- | --- |
 | [Schnorr](SchnorrEnd.lean#L109) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
 | [HD derivation](RelatedTree.lean) | Follow watch-only paths from related public keys and request private descendants below a hardened first step. | The distinguishing bound includes seed guesses, sampling bias and discrete-log recovery. [Normal-only exposures](NormalExposure.lean) rule out replacing the private scalar independently. |
-| [MuSig2](MuSigReservations.lean) | Observe nonce pairs, choose rosters and tweaks, request shares and probe the byte oracle. | Replay recovers the aggregate scalar. [Isolating one signer](MuSigIndividual.lean) requires a designated roster. The public discrete-log bound covers zero signing requests. |
+| [MuSig2](MuSigReservations.lean) | Publish pairs before choosing keys, request shares and try to sign a fresh message. | The [one-history reduction](MuSigAGMDraw.lean) handles represented points and independent pairs. The [rank bound](MuSigAGMStages.lean) still needs a proof that the live oracle supplies its tables in order. |
 | [Adaptors](AdaptorAdaptive.lean) | Request signatures and pre-signatures before and after a challenge. | Completing a fresh challenge with its issued nonce reduces to discrete log. |
 
 See the [security proof gaps](../docs/wiki/open-questions.md#security-proof-gaps) for the scope of each result.
@@ -427,6 +427,17 @@ different-nonce case for two accepted inputs.
   roster and binding coefficient still use the fixed profile. A shared XOF across those domains,
   a public simulation of the live game and unrestricted individual
   extraction remain open.
+* [MuSigAGMPoints](MuSigAGMPoints.lean) expands the packed signature
+  equation over the generator, Alice's key and published pairs.
+  [MuSigAGMTrace](MuSigAGMTrace.lean) preserves the reservation log.
+  [MuSigAGMGame](MuSigAGMGame.lean) answers requests from public points
+  and solves for $2q+1$ logs using at most $2q$ queries whenever a
+  signature gives an independent equation. [MuSigAGMDraw](MuSigAGMDraw.lean)
+  charges the distance for $2q$ independent reduced nonce draws.
+* [MuSigAGMStages](MuSigAGMStages.lean) bounds dependence when roster
+  weights and the challenge are fresh and the tables of earlier rows
+  are consistent. The [walkthrough](../docs/wiki/verification/musig2-security.md#can-bob-pick-the-rows-after-seeing-the-challenge)
+  explains why a live history still needs a separate argument.
 * [MuSigDeTweak](MuSigDeTweak.lean) removes the public offset from each
   branch. [MuSigIndividual](MuSigIndividual.lean) isolates one signer
   for a designated roster, including the fixed second coefficient.
