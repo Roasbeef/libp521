@@ -2,7 +2,7 @@
 title: Following a MuSig2 forgery through the proof
 type: walkthrough
 updated: 2026-12-16
-sources: [lean-vcv/MuSigAGMDraw.lean, lean-vcv/MuSigAGMStages.lean, lean-vcv/MuSigIndividual.lean, lean-vcv/MuSigPublicFork.lean, lean-vcv/MuSigChecked.lean, lean-vcv/MuSigTwoRuns.lean, lean-vcv/MuSigPools.lean, lean-vcv/MuSigBindingCollision.lean, lean-vcv/MuSigMarginal.lean, lean-vcv/MuSigReservationBridge.lean]
+sources: [lean-vcv/MuSigAGMTransfer.lean, lean-vcv/MuSigAGMOracleGame.lean, lean-vcv/MuSigAGMProbeTrial.lean, lean-vcv/MuSigAGMDraw.lean, lean-vcv/MuSigAGMStages.lean, lean-vcv/MuSigIndividual.lean, lean-vcv/MuSigPublicFork.lean, lean-vcv/MuSigChecked.lean, lean-vcv/MuSigTwoRuns.lean, lean-vcv/MuSigPools.lean, lean-vcv/MuSigBindingCollision.lean, lean-vcv/MuSigMarginal.lean, lean-vcv/MuSigReservationBridge.lean]
 ---
 
 # Following a MuSig2 forgery through the proof
@@ -13,7 +13,8 @@ message for which Alice never released a share under that aggregate key?
 
 **The full question is open.** Our [one-history proof](#what-if-bob-uses-both-points-alice-published)
 lets Bob use published nonce points in his keys. The experiments
-differ in what we give the solver.
+differ in what we give the solver. The [shared oracle comparison](#what-happens-when-bob-probes-the-shared-oracle)
+shows what remains to prove for the live trial.
 
 | Experiment | What Lean proves | What the experiment has |
 |---|---|---|
@@ -172,8 +173,8 @@ Bob supplies the coefficients he used to form a point. Nobody has
 to infer them from its encoding. Our [submission check](../../../lean-vcv/MuSigAGMGame.lean)
 checks these representations for the other keys and the final nonce.
 A coefficient on a pair that Alice never published must be zero.
-We still need to enforce this at the **first oracle read** of each
-point, which can come well before submission.
+The [first-use check](../../../lean-vcv/MuSigAGMFirstUse.lean) below
+also binds representations to earlier raw probes.
 
 Write $Q$ for the final tweaked aggregate key, $R$ for the signature
 nonce, and $e$ for the challenge. Expand the right side of verification
@@ -311,6 +312,198 @@ if the table covers the issued rows, rank failure gives an explanation
 using those entries. We haven't proved that a live execution supplies
 these tables in this order. We can't substitute the last bound for
 $\Pr[W\land D]$ yet.
+
+## What happens when Bob probes the shared oracle?
+
+Suppose Bob asks for the first 16 bytes of the final challenge
+before sending his last message. When the verifier asks for 66
+bytes, the first 16 must agree. Sampling an independent challenge
+at verification would change Bob's experiment.
+
+The [probe tree](../../../lean-vcv/MuSigAGMProbes.lean) lets Bob
+choose each address and width after seeing earlier replies. Between
+decisions he keeps those replies and the completed moves. The
+[reservation opponent](../../../lean-vcv/MuSigAGMProbeTrial.lean)
+runs this tree through `Reservations.trial`. For any fixed stream
+we can sample all $q$ seeds independently up front. Look at
+`trial_seed` to see exactly what agrees. It's the verification bit.
+The verifier doesn't ask Bob for his algebraic representations.
+
+```lean
+import Security
+open P521.Spec.Security.MuSig.AGM
+#check Probes.trial_seed
+#check NonceTape.sessions_eq
+#check Probes.stable
+#check FirstUse.Declared.fixed
+```
+
+For the algebraic game, fix a declaration rule before the run. At
+the first relevant read it gets the earlier trace, the address and
+the point bytes. It doesn't get the answer to that read. If Bob used
+$U_i$ in a representation, the earlier trace must already contain
+a successful publication of that pair. The [check](../../../lean-vcv/MuSigAGMDeclared.lean)
+uses the peer's reads and moves, then appends the verifier's roster
+digest, variable weights and challenge. It doesn't instrument the
+signer's internal hash calls.
+
+### Which histories does the rank estimate cover?
+
+Pick two places in the query order. The first is where we read a
+roster's weights. The second is where we read the challenge. We call
+these places *cuts*. The [schedule](../../../lean-vcv/MuSigAGMCombined.lean)
+can depend on the public key and all public challenge pairs supplied
+to the solver. Bob still has to justify his own use of a pair from
+the publications he has seen.
+
+The [cache](../../../lean-vcv/MuSigAGMCache.lean) keeps an existing
+reply at every hit. It samples a fresh 66-byte prefix on a miss in
+the scheduled reads. A supplied stream fills in tails and addresses
+outside those reads. The peer and the verifier use the resulting
+profile. This construction by itself doesn't give us the law of an
+arbitrary online random oracle.
+
+```lean
+import Security
+open P521.Spec.Security.MuSig.AGM
+#print Shared.Fresh
+#print Shared.Covered
+#check Shared.report_eq
+#check BindingRow.same_challenge
+#check BindingRow.recorded_rows
+#check Shared.covered_bound
+```
+
+For the rank estimate the digest must be present before the weight
+block. We require distinct keys, fresh weight addresses and a fresh
+challenge at the chosen cut. The final submission must match those
+choices. The two tables enter the proof at different times.
+`Schedule.consistent` requires a consistent first table for **every**
+public key and set of nonce pairs the schedule can take as input.
+We check the second table and coverage of the released rows on each
+history. Only these per-history checks can fail into `outside`.
+Equal binding addresses fix the aggregate nonce
+points, key, message and challenge when the frame lengths fit.
+They don't by themselves identify Alice's roster weight.
+
+In the 16-byte example, choosing verification as the challenge cut
+misses Bob's earlier read. A different schedule could put the cut at
+that read. [`family_bound`](../../../lean-vcv/MuSigAGMFamily.lean)
+allows a choice from a finite family after observing the run. It
+requires the same joint distribution of key, nonce tape and completed
+profile in every ideal experiment. The intermediate caches may differ.
+We still have to construct such a family and account for any missed
+wins.
+
+### How much does the comparison cost?
+
+Let $K$ bound the roster size and $I$ bound the initial cache size.
+Keep $p,r$ for the scheduled reads before and after the challenge.
+Let $B$ bound Bob's raw probes per move and at submission. The
+scheduled cache has at most $C=I+K+p+1+r$ entries. The reference
+path adds at most $(q+1)B$ peer probes. We count repeated probes too.
+
+The seed tape is independent of this reference path. One cached
+address can name at most one seed, even across both nonce labels.
+[`hits_bound`](../../../lean-vcv/MuSigAGMSeedHits.lean) and
+[`seed_bound`](../../../lean-vcv/MuSigAGMNonceDraw.lean) therefore charge
+
+$$
+E_{\mathrm{seed}}=
+\frac{\binom{q}{2}+q(C+(q+1)B)}{2^{256}}.
+$$
+
+The first term covers repeated seeds. The second covers a cached
+address or a peer probe that coincides with a private nonce address.
+On a clean reference path, identical replies lead to the same next
+decision. We only need to count the probes Bob made on that path.
+
+```lean
+import Security
+open P521.Spec.Security.MuSig.AGM
+#check Shared.match_path
+#check Shared.shared_bound
+#print Shared.outside
+#print Transfer.Agrees
+#check Transfer.visible
+#check Transfer.algebraic_bound
+#check Transfer.coupled_bound
+```
+
+The [comparison theorem](../../../lean-vcv/MuSigAGMTransfer.lean)
+takes a joint experiment. Its left side runs the pre-roster
+reservation trial against a bounded `Probes.Player`. We draw the key,
+stream and seed tape independently. The caller supplies a distribution
+of bounded streams. We haven't shown that sampling these streams
+reproduces an online random oracle. The right side runs the scheduled
+game. Each side must have its specified distribution.
+
+The solver runs in a third experiment, `Shared.ideal`. We draw uniform
+nonce scalars, then sample the profile conditional on the public key
+and nonce points. Both `Solved` and `outside` refer to this experiment.
+Let $L$ be the earlier rank estimate with $k$ replaced by $K$.
+
+$$
+\Pr_{\mathrm{live}}[\mathrm{accept}]
+\le \Pr_{\mathrm{ideal}}[\mathrm{Solved}] + L + 2q\delta + E_{\mathrm{seed}}
++ E_{\mathrm{outside}} + E_{\mathrm{mismatch}} + E_{\mathrm{missing}}.
+$$
+
+| Term | Which runs count? |
+|---|---|
+| `outside` | A represented ideal win has a dependent equation and falls outside the chosen cuts or tables. |
+| `mismatch` | A declared live win fails the path checks in the joint experiment. We compare keys, probe replies, publication and signing inputs, final roster construction and the final challenge. |
+| `missing` | A live signature verifies without the required first-use declarations. A player who always supplies valid declarations rules out this case. |
+
+Suppose Bob reads 16 bytes at an address. For that address,
+[`Agrees`](../../../lean-vcv/MuSigAGMPath.lean) currently requires
+equal replies at **every** width. For nonce pairs we can say more.
+Once the inputs agree at each publication, `Transfer.visible` proves
+that every pair Bob can use in a representation agrees across the two
+runs. We never need to match unpublished pairs.
+
+`Transfer.algebraic_bound` counts only accepted submissions with valid
+first-use declarations, so it has no `missing` term. The live verifier
+checks the signature alone. For that event, `Transfer.coupled_bound`
+adds back the probability of acceptance without declarations.
+
+**The last three terms are still explicit probabilities.** A joint
+experiment with the right marginals can still disagree on every
+winning path. The theorem identifies what we need to preserve for
+the comparison to give a useful bound.
+
+### Can we run the scheduled game with one byte stream?
+
+Yes. Suppose Bob asks for 80 bytes. On a cache hit we keep the old
+reply. On a miss at a private nonce address we put the sampled 66
+bytes first and keep the next 14 bytes from the original stream, if
+available. Other addresses keep their original bytes. Now try the
+same read with a different width. [`realize_profile`](../../../lean-vcv/MuSigAGMStream.lean)
+proves that this one stream gives the scheduled reply for every
+address and width, even if two seeds coincide.
+
+```lean
+import Security
+open P521.Spec.Security.MuSig.AGM
+#check Transfer.realize_profile
+#check Transfer.no_mismatch
+#check Transfer.stream_bound
+#check Transfer.live_of_law
+```
+
+Why doesn't `no_mismatch` settle the comparison? We built both runs
+from **one scheduled sample**. They agree point by point, and
+`stream_bound` applies to that sample. In the live trial the stream
+must also have the right distribution independently of the key and
+seeds. A schedule can choose its initial table after seeing the
+public key and nonce points. That choice could change the distribution
+of a reply.
+
+Look at the `law` argument to `live_of_law`. It states exactly the
+joint distribution we would need for this construction. We haven't
+proved it for a random oracle. The earlier `coupled_bound` also
+allows us to use a different construction that agrees only along
+the observed path, with an explicit cost for any discrepancies.
 
 The remaining sections follow the earlier replay argument. The
 one-history solver above never rewinds Bob.
@@ -485,13 +678,11 @@ the weighted challenges differ.
 
 ## What would finish the argument?
 
-The algebraic proof needs a simulation of the shared byte oracle.
-Record representations when points first appear, including raw probes.
-Preserve the nonce pairs Bob saw before choosing a roster. Derive the
-two tables from those reads, account for inconsistent entries and
-early queries, and charge Bob's choice of the target roster and
-challenge. We also need an efficient solver and a precise statement
-of the hardness assumption for its challenge distribution.
+Construct the joint experiment for an online shared oracle. Prove
+that its first-use declarations and signing records supply the
+required rows, and bound missed histories across adaptive roster
+and challenge choices. We also need a runtime bound and a precise
+hardness assumption for the solver's challenge distribution.
 
 The earlier replay route instead needs to preserve those observations
 across forks and account for changing weights and repeated addresses.

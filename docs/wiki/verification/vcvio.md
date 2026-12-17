@@ -2314,11 +2314,12 @@ In the random experiment the roster and binding coefficient still
 use the fixed profile. Fixing the stream in the compatibility theorem
 does not prove that a particular XOF behaves like a random oracle.
 
-This signer still has its secret. A [separate public simulation](musig2-security.md#what-if-bob-uses-both-points-alice-published)
-uses independent nonce pairs and algebraic representations over the
-published points. It needs a proof that the live shared oracle supplies
-the required distributions and query order. The choice of freshness
-rule remains open.
+This signer still has its secret. The [algebraic argument](musig2-security.md#what-happens-when-bob-probes-the-shared-oracle)
+compares the live trial with a public solver using scheduled cache reads.
+It accounts for private nonce address hits and seed collisions. The
+comparison still needs a coupling that preserves the live path and a
+bound for histories outside the chosen query order. The choice of
+freshness rule remains open.
 
 ## Replay and check the boundary
 

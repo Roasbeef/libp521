@@ -29,7 +29,7 @@ replies get reused? What counts as winning?
 | --- | --- | --- |
 | [Schnorr](SchnorrEnd.lean#L109) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
 | [HD derivation](RelatedTree.lean) | Follow watch-only paths from related public keys and request private descendants below a hardened first step. | The distinguishing bound includes seed guesses, sampling bias and discrete-log recovery. [Normal-only exposures](NormalExposure.lean) rule out replacing the private scalar independently. |
-| [MuSig2](MuSigReservations.lean) | Publish pairs before choosing keys, request shares and try to sign a fresh message. | The [one-history reduction](MuSigAGMDraw.lean) handles represented points and independent pairs. The [rank bound](MuSigAGMStages.lean) still needs a proof that the live oracle supplies its tables in order. |
+| [MuSig2](MuSigReservations.lean) | Publish pairs before choosing keys, probe the shared oracle and request shares. | The [trial comparison](MuSigAGMTransfer.lean) charges missed query histories, differences between the two runs and missing declarations. Full unforgeability remains open. |
 | [Adaptors](AdaptorAdaptive.lean) | Request signatures and pre-signatures before and after a challenge. | Completing a fresh challenge with its issued nonce reduces to discrete log. |
 
 See the [security proof gaps](../docs/wiki/open-questions.md#security-proof-gaps) for the scope of each result.
@@ -434,10 +434,18 @@ different-nonce case for two accepted inputs.
   and solves for $2q+1$ logs using at most $2q$ queries whenever a
   signature gives an independent equation. [MuSigAGMDraw](MuSigAGMDraw.lean)
   charges the distance for $2q$ independent reduced nonce draws.
-* [MuSigAGMStages](MuSigAGMStages.lean) bounds dependence when roster
-  weights and the challenge are fresh and the tables of earlier rows
-  are consistent. The [walkthrough](../docs/wiki/verification/musig2-security.md#can-bob-pick-the-rows-after-seeing-the-challenge)
-  explains why a live history still needs a separate argument.
+* [MuSigAGMProbeTrial](MuSigAGMProbeTrial.lean) runs a bounded peer
+  through the reservation API. [MuSigAGMOracleGame](MuSigAGMOracleGame.lean)
+  bounds overlaps between adaptive probes and private nonce reads.
+  [MuSigAGMShared](MuSigAGMShared.lean) applies the rank argument to
+  two selected points in the shared cache's query order.
+* [MuSigAGMTransfer](MuSigAGMTransfer.lean) compares the live trial
+  and the scheduled game given a joint distribution.
+  [MuSigAGMStream](MuSigAGMStream.lean) constructs one stream with
+  the scheduled replies at every width. Its distribution still has
+  to match the live experiment for `live_of_law` to apply. The
+  [walkthrough](../docs/wiki/verification/musig2-security.md#how-much-does-the-comparison-cost)
+  explains the three remaining probability terms.
 * [MuSigDeTweak](MuSigDeTweak.lean) removes the public offset from each
   branch. [MuSigIndividual](MuSigIndividual.lean) isolates one signer
   for a designated roster, including the fixed second coefficient.

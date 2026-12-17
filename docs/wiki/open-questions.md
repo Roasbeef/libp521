@@ -61,20 +61,26 @@ wallet metadata and weak seeds.
 Bob can [choose keys and tweaks after seeing a nonce pair](verification/vcvio.md#what-if-alice-publishes-first).
 The [algebraic group model](verification/musig2-security.md#what-if-bob-uses-both-points-alice-published)
 lets Bob use those points in representations of his keys and nonce.
-The [public solver](../../lean-vcv/MuSigAGMGame.lean) answers adaptive
-requests on independent supplied pairs. Its success bound still charges
-wins where the signing rows explain the signature. A [separate bound](../../lean-vcv/MuSigAGMStages.lean)
-allows adaptive binding reads around fresh weight and challenge draws.
+The [live trial comparison](verification/musig2-security.md#how-much-does-the-comparison-cost)
+uses a shared cache, actual reservation moves and adaptive raw probes.
+It bounds seed collisions, private-address hits and dependence for
+covered query histories. [`coupled_bound`](../../lean-vcv/MuSigAGMTransfer.lean)
+still charges three events. To finish [#3](https://github.com/Roasbeef/libp521/issues/3)
+we need to
 
-To finish [#3](https://github.com/Roasbeef/libp521/issues/3) we need to
-
-* enforce representations over the public points available at each
-  first query, including queries made before the roster is known,
-* couple the independent pairs to all live nonce modes and preserve
-  every reply from the shared byte oracle,
-* account for roster selection, early probes and the order of weight,
-  binding and challenge reads, including when one binding value maps
-  to different weighted challenges,
+* bound `outside` by covering adaptive roster and challenge choices,
+  early probes and conflicting weights at a repeated binding address.
+  The [finite-family theorem](../../lean-vcv/MuSigAGMFamily.lean) needs
+  schedules that induce the same completed ideal view,
+* bound `mismatch` by constructing a coupling from an online shared
+  random oracle to the scheduled cache. Preserve the peer replies
+  and signing inputs along the actual path, including the nonce pairs
+  seen before choosing the roster. We can [realize the scheduled replies](../../lean-vcv/MuSigAGMStream.lean)
+  with one stream. Its independence from the key and seeds remains open,
+* rule out `missing` for the intended algebraic player class. The
+  [declaration check](../../lean-vcv/MuSigAGMDeclared.lean) covers
+  peer and final verifier reads. Specify how it extends to internal
+  signer reads and the other nonce modes,
 * bound the solver's runtime and specify the one-more discrete log
   assumption for its challenge distribution, and
 * settle [ordered-list versus aggregate freshness](../../lean-vcv/MuSigScope.lean).
