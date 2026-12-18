@@ -7,6 +7,23 @@ sources: [lean-vcv/Security.lean, lean-vcv/lake-manifest.json]
 
 # Reading the VCVio security proofs
 
+## Compact signing replies
+
+The [codec](../../../lean/Compact.lean) relates the [131-byte signature](../specs/packed.md#final-signature-encoding)
+to the expanded pair used inside the verifier. What if a caller chooses
+the next message based on the first byte of its last signature?
+
+[CompactWire.lean](../../../lean-vcv/CompactWire.lean) gives the caller
+the compact bytes before it chooses its next request. Each signing
+query goes to the existing signer once. A failed request still fails.
+A raw probe passes through unchanged. At the end we expand the candidate
+signature once, rejecting bad framing without asking for a challenge.
+
+The `game_eq` theorem gives the same outcome and logs, and `budget`
+preserves both query bounds. So `compact_euf_cma` gives the same
+single-signer bound below. The separate MuSig2 replay theorem still
+works with the expanded components.
+
 ## Packed points
 
 Start with a nonzero signing nonce $k$. In draft 1 the verifier saw
@@ -97,6 +114,7 @@ import Security
 #check P521.Spec.SchnorrRoute.encodeCell_inj
 #check P521.Spec.SchnorrAdapter.cell_disjoint
 #check P521.Spec.SchnorrAdapter.wire_euf_cma
+#check P521.Spec.SchnorrAdapter.CompactWire.compact_euf_cma
 #check P521.Spec.HDOracle.Multi.shared_tree
 #check P521.Spec.Security.AdaptorPair.success_le_dlog
 #check P521.Spec.Security.MuSig.Live.RawChallenge.raw_averaged_bound

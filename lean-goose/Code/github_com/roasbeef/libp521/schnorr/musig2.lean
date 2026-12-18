@@ -1327,8 +1327,12 @@ noncomputable def Session.CombineSig.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (Let "$a0" (Let "$s" (Var "sig")
-  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 132 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 132)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 132 go.byte)))) (Var "sig"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Compact []))) (Val #())) (Var "$a0")))
+  (Let "wire" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 131 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 131 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$s" (Var "wire")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 131 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 131)))))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.schnorr.ParseSignature []))) (Val #())) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -1370,6 +1374,8 @@ noncomputable def Session.CombineSig.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.roasbeef.libp521.schnorr.Signature.ty)))) (Pair (Var "final") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 131 go.byte)))) (Pair (Var "wire") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
   (Let "$r0" (Val #false)
   (Let "$r1" (Let "$a0" (Val #(go!"invalid partial signatures"))
@@ -1428,7 +1434,7 @@ noncomputable def Session.CombineSig.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- FinalSig returns nil until combination succeeds.
 
-    go: session.go:281:19 -/
+    go: session.go:282:19 -/
 noncomputable def Session.FinalSig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon

@@ -1,4 +1,4 @@
-import KeyBytes
+import CompactSignature
 import GeneratedProof.github_com.roasbeef.libp521.schnorr
 
 namespace Perennial
@@ -18,17 +18,17 @@ instance : GetIsPkgInitWf (IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr 
 theorem wp_signature_bytes (k : Signature) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr }}
       (App (Val (k @!! Signature.ty @!! go!"Serialize")) (Val #()))
-    {{ (s : GoSlice), RET #s; s ↦* k.data'.arr ∗
-      ⌜s.len = W64 132 ∧ s.cap = W64 132⌝ }} := by
+    {{ (s : GoSlice), RET #s; s ↦* compactBytes k.data'.arr ∗
+      ⌜s.len = W64 131 ∧ s.cap = W64 131⌝ }} := by
   wp_start
   wp_auto
-  iStructNamed s
+  wp_apply wp_Compact k.data'.arr
   rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
-    show W64 132 - W64 0 = W64 132 from rfl]
+    show W64 131 - W64 0 = W64 131 from rfl]
   iapply HΦ
-  isplitl [data]
-  · iapply owned_bytes _ 132 k.data' (by decide)
-    iexact data
+  isplitl [wire]
+  · iapply owned_bytes _ 131 (array.mk 131 (compactBytes k.data'.arr)) (by decide)
+    iexact wire
   ipureintro
   exact ⟨rfl,rfl⟩
 

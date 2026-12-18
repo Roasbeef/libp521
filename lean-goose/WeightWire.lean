@@ -4,7 +4,8 @@ import RowWire
 import PublicBatch
 
 namespace Perennial
-open P521 P521.Spec
+open P521
+open P521.Spec hiding Equation
 open github_com.roasbeef.libp521.internal.curve
 
 set_option maxRecDepth 6000

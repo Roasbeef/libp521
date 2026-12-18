@@ -108,8 +108,8 @@ s &= (k+ed)\bmod n.
 \end{aligned}
 $$
 
-Reject $k=0$. Return $C(R)\Vert S(s)$, 132 bytes in total, only
-after verifying the result. The challenge is a separate request for
+Reject $k=0$. Encode $C(R)\Vert S(s)$ as a 131-byte signature using
+the rule below. Verify the result before returning it. The challenge is a separate request for
 32 bytes. Truncating a 66-byte request changes the hash input.
 
 ```lean
@@ -138,9 +138,61 @@ def signChecked (s : Profile) (sk m aux : Bytes) : Option Bytes := do
   return sig
 ```
 
+### Final signature encoding
+
+The first byte of each component carries part of its value. We can fit
+both in one byte because each integer needs only 521 bits.
+
+```text
+expanded    [y000000x][65 bytes of x][0000000s][65 bytes of s]
+wire        [y00000sx][65 bytes of x]          [65 bytes of s]
+```
+
+Here `y` is the parity of $R_y$, and `x` and `s` are bit 520 of
+$R_x$ and $s$. Require exactly 131 bytes and reject a first byte
+`h` if `h & 0x7c != 0`. Reconstruct the two component headers as
+`h & 0x81` and `(h >> 1) & 1`. Hash the recovered 66-byte point.
+The response bit never enters the challenge.
+
+[Compact.lean](../../../lean/Compact.lean) wraps the expanded components
+used by the signing and verification algorithms. The same decoding step
+applies to every batch item.
+
+```lean
+def join (r s : UInt8) := (r.toNat + 2*s.toNat).toUInt8
+def pointHead (h : UInt8) := (h.toNat/128*128 + h.toNat%2).toUInt8
+def scalarHead (h : UInt8) := (h.toNat/2%2).toUInt8
+
+def packList : List UInt8 → Option (List UInt8)
+  | [] => none
+  | r :: tail =>
+    let x := tail.take 65
+    match tail.drop 65 with
+    | [] => none
+    | s :: z =>
+      if x.length = 65 ∧ z.length = 65 ∧ r.toNat%128 < 2 ∧ s.toNat < 2 then
+        some (join r s :: (x ++ z))
+      else none
+
+def unpackList : List UInt8 → Option (List UInt8)
+  | [] => none
+  | h :: tail =>
+    let x := tail.take 65
+    let z := tail.drop 65
+    if x.length = 65 ∧ z.length = 65 ∧ h.toNat%128 < 4 then
+      some (pointHead h :: (x ++ scalarHead h :: z))
+    else none
+
+def encode (full : Bytes) : Option Bytes :=
+  (packList full.toList).map List.toArray
+
+def decode (wire : Bytes) : Option Bytes :=
+  (unpackList wire.toList).map List.toArray
+```
+
 ### Verification
 
-**Verify** decodes $P,R,s$ and rejects malformed input. Compute $e$
+**Verify** expands the shared header, then decodes $P,R,s$ and rejects malformed input. Compute $e$
 as above from the packed nonce, packed key and message, in that order.
 Check $sG=R+eP$. The Go verifier computes $sG-eP$, rejects infinity
 and compares its entire packed encoding against $C(R)$.
@@ -219,7 +271,7 @@ The theorem does not establish a concrete security level for SHAKE256.
 ## Reference implementation and tests
 
 Compare [Go](../../../schnorr/signature.go) with the [signature
-transcript](../../../testdata/short256/shake256.txt). Flip only the
+transcript](../../../testdata/compact131/shake256.txt). Flip only the
 parity bit of $R$ and verify that the original message no longer passes.
 [The executable checks](../../../lean/CheckDrafts.lean) also flip the
 public key's sign and exercise malformed batches.
@@ -230,6 +282,25 @@ How should hardware wallets negotiate the profile and supply auxiliary
 randomness? Should a signer always require a fresh auxiliary input?
 
 ## Proofs
+
+<details>
+<summary>Both round trips preserve the bytes, so each component pair has a unique wire encoding.</summary>
+
+```lean
+theorem decode_encode {full wire : Bytes} (ok : encode full = some wire) :
+    decode wire = some full ∧ wire.size = 131 := by
+  obtain ⟨a,hit,rfl⟩ := Option.map_eq_some_iff.mp ok
+  obtain ⟨back,len⟩ := left _ _ hit
+  simp [decode,back,len]
+
+theorem encode_decode {wire full : Bytes} (ok : decode wire = some full) :
+    encode full = some wire ∧ wire.size = 131 := by
+  obtain ⟨a,hit,rfl⟩ := Option.map_eq_some_iff.mp ok
+  obtain ⟨back,len⟩ := right _ _ hit
+  simpa [encode,back] using len
+```
+
+</details>
 
 Run `./lean/check.sh` to compare the excerpts against their Lean
 sources and regenerate the transcripts. The group equations hold for

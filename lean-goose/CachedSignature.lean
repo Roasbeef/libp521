@@ -75,7 +75,13 @@ theorem terminal_collection (rejects : PreparationSound) (r : Loc) (st : round) 
     ipureintro
     exact ⟨flag,sig,check⟩
   · have canonical := combine_canonical rejects _ _ _ _ _ _ _ _ check
-    simp only [ite_true,ite_eq_left canonical.2]
+    have len : sig.arr.length = 132 := by
+      obtain ⟨t,live,_,_,_,wire,_⟩ := combined_tweaked_signature _ _ _ _ _ _ _ _ check
+      have width := (round_canonical live).2.2
+      have size := congrArg Array.size wire
+      simpa [transcriptBytes,width,be] using size
+    have back := (compactBytes_spec len canonical.2.1.1 canonical.2.2).2
+    simp only [back,ite_true,ite_eq_left canonical.2]
     icases rest with ⟨%final,state,stored,%success⟩
     iright
     iexists final,sig

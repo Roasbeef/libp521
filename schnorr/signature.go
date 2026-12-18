@@ -10,7 +10,7 @@ import (
 
 const (
 	PubKeyBytesLen = 66
-	SignatureSize  = 132
+	SignatureSize  = 131
 )
 
 // ParsePubKey decodes a packed public key, preserving its parity.
@@ -23,9 +23,9 @@ func SerializePubKey(p *p521.PublicKey) []byte {
 	return p.SerializePacked()
 }
 
-// Signature encodes the packed nonce point followed by the response scalar.
+// Signature keeps the packed nonce and response separate until serialization.
 type Signature struct {
-	data [SignatureSize]byte
+	data [132]byte
 }
 
 // ParseSignature enforces the field and scalar bounds independently.
@@ -34,7 +34,7 @@ func ParseSignature(b []byte) (*Signature, error) {
 		return nil, errors.New("invalid signature length")
 	}
 
-	sig := [SignatureSize]byte(b)
+	sig := curve.ExpandSignature([SignatureSize]byte(b))
 	if !curve.ValidSignature(sig) {
 		return nil, errors.New("noncanonical signature")
 	}
@@ -44,7 +44,8 @@ func ParseSignature(b []byte) (*Signature, error) {
 
 // Serialize returns a copy of the wire signature.
 func (s Signature) Serialize() []byte {
-	return s.data[:]
+	wire := curve.Compact(s.data)
+	return wire[:]
 }
 
 // IsEqual compares the complete signatures.

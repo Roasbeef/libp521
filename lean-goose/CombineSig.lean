@@ -92,9 +92,9 @@ def collectionResult (r : Loc) (st : round) (sp : Spec.Profile) (m : List w8)
   else iprop(∃ (sig : GoArray w8 132) (ok : Bool),
     ⌜CombineResult sp st.group' m keys ws ns xs sig ok⌝ ∗
     if ok then
-      if PackedValid (sig.arr.take 66) ∧ wideValue (sig.arr.drop 66) < n then
+      if PackedValid ((expandBytes (compactBytes sig.arr)).take 66) ∧ wideValue ((expandBytes (compactBytes sig.arr)).drop 66) < n then
         ∃ final : Loc, r ↦ {(collected st) with final' := final} ∗
-          final ↦ Signature.mk sig ∗ ⌜done = true ∧ err = interface.nil⌝
+          final ↦ Signature.mk (array.mk 132 (expandBytes (compactBytes sig.arr))) ∗ ⌜done = true ∧ err = interface.nil⌝
       else r ↦ collected st ∗ ⌜done = false⌝ ∗ parseFailure Loc.null err (go!"noncanonical signature")
     else r ↦ collected st ∗ ⌜done = false⌝ ∗ parseFailure Loc.null err (go!"invalid partial signatures"))
 
@@ -114,7 +114,7 @@ theorem wp_combineSig (l r ptr : Loc) (st : round) (z : ShareBytes)
     (expand32 : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 32))
     (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
-    (convert132 : SliceArraySpec (GF := GF) 132) :
+    (convert131 : SliceArraySpec (GF := GF) 131) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
       curveReady ∗ l ↦ Session.mk r ∗ r ↦ st ∗ ptr ↦ PartialSignature.mk z ∗
       st.group'.keys' ↦*{dq} keys ∗ st.group'.weights' ↦*{dq} ws ∗ st.nonces' ↦* ns ∗
@@ -214,13 +214,16 @@ theorem wp_combineSig (l r ptr : Loc) (st : round) (z : ShareBytes)
     ipureintro
     exact ⟨rfl,rfl⟩
   wp_auto
-  ihave %len := array_len _ _ _ _ $$ sig
-  change (132 : Int) = ↑sig.arr.length at len
-  ihave buf := slice_array sig_ptr 132 sig (by omega) $$ sig
-  rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 132 - W64 0 = W64 132 by rfl]
-  wp_apply wp_parseSignature _ sig.arr (DFrac.own 1) (by omega) convert132 convert66
+  wp_apply wp_Compact sig.arr
+  ihave %len := array_len _ _ _ _ $$ wire
+  change (131 : Int) = ↑(compactBytes sig.arr).length at len
+  ihave buf := slice_array wire_ptr 131 (array.mk 131 (compactBytes sig.arr))
+    (by change (compactBytes sig.arr).length < _; omega) $$ wire
+  rw [show sint.Z (W64 0) = 0 by rfl,go.arrayIndexRef_0,show W64 131 - W64 0 = W64 131 by rfl]
+  wp_apply wp_parseSignature _ (compactBytes sig.arr) (DFrac.own 1) (by omega) convert131 convert66
     $$ [$buf] as %loc %err ⟨-,parsed⟩
-  by_cases valid : PackedValid (sig.arr.take 66) ∧ wideValue (sig.arr.drop 66) < n
+  let restored := expandBytes (compactBytes sig.arr)
+  by_cases valid : PackedValid (restored.take 66) ∧ wideValue (restored.drop 66) < n
   · rw [ite_eq_left valid]
     icases parsed with ⟨output,%herr⟩
     subst err

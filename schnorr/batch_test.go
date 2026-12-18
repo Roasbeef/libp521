@@ -36,7 +36,7 @@ func checkBatch(t *testing.T, items []BatchItem, r io.Reader, want bool) {
 
 // TestBatchLeanVectors mixes a single signer with the final MuSig2 output.
 func TestBatchLeanVectors(t *testing.T) {
-	data, err := os.ReadFile("../testdata/short256/shake256.txt")
+	data, err := os.ReadFile("../testdata/compact131/shake256.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func (r changingReader) Read(p []byte) (int, error) {
 func TestBatchSingleFailure(t *testing.T) {
 	item := signedItem(t, 3, []byte("libp521"))
 	bad := *item.Signature
-	bad.data[SignatureSize-1] ^= 1
+	bad.data[len(bad.data)-1] ^= 1
 
 	items := []BatchItem{item, item, item, item}
 	draws := [3 * 66]byte{65: 1, 66: 0xfe, 131: 2, 132: 1, 197: 3}
@@ -188,7 +188,7 @@ func TestBatchSingleFailure(t *testing.T) {
 func TestBatchCancellation(t *testing.T) {
 	item := signedItem(t, 3, []byte("libp521"))
 	plus, minus := *item.Signature, *item.Signature
-	const last = SignatureSize - 1
+	const last = len(plus.data) - 1
 	if plus.data[last] == 255 || minus.data[last] == 0 {
 		t.Fatal("fixture requires a carry or borrow")
 	}

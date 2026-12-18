@@ -1,3 +1,4 @@
+import Compact
 import Adaptor
 import MuSigExtensions
 
@@ -38,27 +39,40 @@ def adaptorRecords : List (String × Bytes) := Id.run do
       (label ++ ".signature",sig),(label ++ ".secret",(extract pre sig tp).getD #[])]
   return out
 
+-- A public nonce pair and an adaptor pre-signature each still take
+-- 132 bytes. Only final signatures use the shared header.
+private def emit (compact : Bool) (name : String) (bytes : Bytes) : IO Unit := do
+  if compact && (name == "signature" || name == "combined" || name.endsWith ".signature") then
+    let some wire := Compact.encode bytes | throw (IO.userError s!"invalid {name}")
+    unless Compact.decode wire == some bytes do
+      throw (IO.userError s!"failed to round-trip {name}")
+    IO.println s!"{name} {hexBytes wire}"
+  else
+    IO.println s!"{name} {hexBytes bytes}"
+
 def main (args : List String) : IO Unit := do
+  let compact := args.contains "--compact"
+  let args := args.erase "--compact"
   if args == ["adaptor"] then
     for (name,bytes) in adaptorRecords do
-      IO.println s!"{name} {hexBytes bytes}"
+      emit compact name bytes
     return
 
   -- Use separate fresh inputs for each nonce generation mode.
   if args == ["preprocess"] then
     for (name,bytes) in musigPair shake 3 5 (be 32 1) (be 32 10) (be 32 11) true do
-      IO.println s!"{name} {hexBytes bytes}"
+      emit compact name bytes
     return
 
   if args == ["tweaked"] then
     let some rows := extendedSession shake | throw (IO.userError "invalid tweaked session")
     for (name,bytes) in rows do
-      IO.println s!"{name} {hexBytes bytes}"
+      emit compact name bytes
     return
 
   if args == ["session"] then
     for (name,bytes) in musigPair shake 3 5 (be 32 1) (be 32 8) (be 32 9) do
-      IO.println s!"{name} {hexBytes bytes}"
+      emit compact name bytes
     return
 
   let s := shake
@@ -75,7 +89,7 @@ def main (args : List String) : IO Unit := do
       hdRecord "hd/normal" [hard.2,pack (base hard.1),be 4 42] normal 2 42 (fp hard.1) ++
       hdRecord "hd/normal" [normal.2,pack (base normal.1),be 4 17] second 3 17 (fp normal.1)
     for (name,bytes) in records do
-      IO.println s!"{name} {hexBytes bytes}"
+      emit compact name bytes
     return
 
   let m := text "libp521"
@@ -85,4 +99,4 @@ def main (args : List String) : IO Unit := do
     ("public",pack (base 3)),("signature",schnorr s 3 m (be 32 4))] ++
     musigPair s 3 5 m (be 32 6) (be 32 7)
   for (name,bytes) in vectors do
-    IO.println s!"{name} {hexBytes bytes}"
+    emit compact name bytes

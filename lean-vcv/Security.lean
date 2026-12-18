@@ -25,6 +25,7 @@ import SchnorrCost
 import AdaptorPair
 import ShortChallenge
 import SchnorrEnd
+import CompactWire
 import SchnorrMemoEager
 import SchnorrMemoLog
 import SchnorrTrial
@@ -412,6 +413,13 @@ run_cmd do
       ``P521.Spec.SchnorrAdapter.typed_average,
       ``P521.Spec.SchnorrAdapter.wire_to_typed,
       ``P521.Spec.SchnorrAdapter.wire_euf_cma,
+      ``P521.Spec.SchnorrAdapter.CompactWire.budget,
+      ``P521.Spec.SchnorrAdapter.CompactWire.sign_roundtrip,
+      ``P521.Spec.SchnorrAdapter.CompactWire.sign_wire,
+      ``P521.Spec.SchnorrAdapter.CompactWire.check_wire,
+      ``P521.Spec.SchnorrAdapter.CompactWire.game_eq,
+      ``P521.Spec.SchnorrAdapter.CompactWire.advantage_eq,
+      ``P521.Spec.SchnorrAdapter.CompactWire.compact_euf_cma,
       ``P521.Spec.SchnorrCurve.Short256.p521_short_cma,
       ``P521.Spec.SchnorrRoute.first32_prefix,
       ``P521.Spec.SchnorrRoute.uniform32_exact,

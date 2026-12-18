@@ -4,7 +4,7 @@ The active bodies use [packed points](../specs/packed.md).
 The [draft 1 inventory](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/coverage.md)
 describes the earlier x-only protocols.
 
-This inventory covers the 153 named functions and methods in the library,
+This inventory covers the 155 named functions and methods in the library,
 including generated arithmetic. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
 outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean),
@@ -261,6 +261,11 @@ the signing and adaptor public keys to share storage.
 - [`wp_adapt_public` and `wp_adapt_missing`](../../../lean-goose/AdaptPublic.lean) cover completion and nil inputs. Completion alone does not verify the signature.
 - [`wp_public_adaptVerified`](../../../lean-goose/AdaptCheckedPublic.lean) checks both keys, the secret and the pre-signature before returning a verified signature or an error.
 - [`wp_extract_public`](../../../lean-goose/AdaptPublic.lean) proves that a successful internal extraction produces a scalar accepted by the private key parser. `wp_extract_nil_adaptor` and `wp_extract_missing` cover missing inputs.
+
+### [compact.go](../../../internal/curve/compact.go)
+
+- [`wp_Compact` and `wp_ExpandSignature`](../../../lean-goose/CompactSignature.lean) follow the byte copies that combine and restore the first bytes of the point and scalar.
+- [`compact_expand`](../../../lean-goose/CompactWire.lean) shows that encoding the components of a valid wire signature gives back the input. The [Lean codec](../../../lean/Compact.lean) also proves the converse on accepted expanded signatures.
 
 ### [signature.go](../../../schnorr/signature.go)
 

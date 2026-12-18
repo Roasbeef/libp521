@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 export LEAN_PATH="$out"
-for unit in Field Shake Spec Packed ScalarBytes PackedBytes SecurityTranscript WideScalar Drafts MuSigExtensions HDOracle MuSigNonceROM MuSigPrior SchnorrNonceROM Arithmetic Adaptor; do
+for unit in Field Shake Spec Packed ScalarBytes PackedBytes SecurityTranscript WideScalar Drafts MuSigExtensions HDOracle MuSigNonceROM MuSigPrior SchnorrNonceROM Arithmetic Adaptor Compact; do
     lean -DwarningAsError=true -o "$out/$unit.olean" "$unit.lean"
 done
 # Draft 1 is frozen at the common parent of the encoding experiments.
@@ -37,4 +37,12 @@ cmp "$out/Order.lean" Order.lean
 for mode in shake256 session preprocess hd adaptor tweaked; do
     lean -DwarningAsError=true --run PackedVectors.lean "$mode" > "$out/packed-$mode.txt"
     cmp "$out/packed-$mode.txt" "../testdata/short256/$mode.txt"
+done
+
+# Repack the final signatures only. Both generators must agree byte for byte.
+for mode in shake256 session preprocess adaptor tweaked; do
+    for generator in Vectors PackedVectors; do
+        lean -DwarningAsError=true --run "$generator.lean" "$mode" --compact > "$out/compact-$mode.txt"
+        cmp "$out/compact-$mode.txt" "../testdata/compact131/$mode.txt"
+    done
 done

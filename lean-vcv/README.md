@@ -28,7 +28,7 @@ replies get reused? What counts as winning?
 
 | Protocol | What the participant gets to do | What the result tells us |
 | --- | --- | --- |
-| [Schnorr](SchnorrEnd.lean#L109) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
+| [Schnorr](CompactWire.lean) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
 | [HD derivation](RelatedTree.lean) | Follow watch-only paths from related public keys and request private descendants below a hardened first step. | The distinguishing bound includes seed guesses, sampling bias and discrete-log recovery. [Normal-only exposures](NormalExposure.lean) rule out replacing the private scalar independently. |
 | [MuSig2](MuSigAGMLazyTrial.lean) | Publish nonce pairs, choose keys and tweaks later, probe the same byte oracle as the signer and verifier. | [Declared wins](MuSigAGMLazyRecord.lean) reduce to a one-more log experiment plus a dependent-equation term and explicit sampling costs. Full unforgeability remains open. |
 | [Adaptors](AdaptorAdaptive.lean) | Request signatures and pre-signatures before and after a challenge. | Completing a fresh challenge with its issued nonce reduces to discrete log. |
@@ -69,6 +69,29 @@ VCVio lets us write the requests once and change how the experiment
 answers them. Comparing the resulting probabilities is the basis of a
 *game hop*. Sometimes the probabilities are equal. Other times we have
 to bound how much they can differ.
+
+## Does packing the signature change the bound?
+
+The signer hashes the same 66-byte nonce point in both games.
+[The compact game](CompactWire.lean) gives the adversary 131-byte
+signatures, including when it chooses a message based on earlier
+replies. The [expanded game](SchnorrEnd.lean) uses 132 bytes internally.
+
+To compare them, `adapt` forwards each request once. It compresses every
+successful signing reply, passes failures through and leaves raw hash
+queries alone. The theorem
+`sign_roundtrip` checks that decoding a compact reply recovers the
+original signing result. The adapter expands the submitted signature
+before verification.
+An invalid header or length maps to an empty string, which fails before
+a challenge query. [The codec proofs](../lean/Compact.lean) show why
+two accepted encodings cannot represent the same signature.
+
+`game_eq` proves equality of the two computations, including the query
+logs and the freshness check. `budget` preserves both query bounds.
+Together they give `compact_euf_cma` the same probability bound as
+`wire_euf_cma`. This argument covers single-signer Schnorr. The MuSig2
+and adaptor games still use expanded signatures internally.
 
 ## Try two reads at the same address
 
@@ -159,7 +182,7 @@ instead of $1/3$. The gap is $1/12$. For the P-521 draw, the
 such gap over all tests. Replaying a cached answer adds no new draw.
 
 What would a successful forger give us? Given a point $P=dG$, the
-*discrete-log problem* is to recover $d$. [The final reduction](SchnorrEnd.lean#L109)
+*discrete-log problem* is to recover $d$. [The final reduction](CompactWire.lean)
 uses the forger as a subroutine in a program that tries to recover
 that scalar. The theorem gives a lower bound on the program's success
 in terms of the forgery probability and the number of queries allowed.

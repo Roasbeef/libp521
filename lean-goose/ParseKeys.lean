@@ -1,3 +1,4 @@
+import CompactWire
 import PackedPoint
 import KeyMethods
 
@@ -262,7 +263,7 @@ theorem wp_parseX (b : GoSlice) (xs : List w8) (dq : DFrac)
   iapply HΦ
   iframe
 
-theorem wp_parseSignature_length (b : GoSlice) (bad : b.len ≠ W64 132) :
+theorem wp_parseSignature_length (b : GoSlice) (bad : b.len ≠ W64 131) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr }}
       (App (Val (@! ParseSignature)) (Val #b))
     {{ (l : Loc) (err : GoInterface), RET (PairV #l #err);
@@ -282,28 +283,27 @@ theorem wp_parseSignature_length (b : GoSlice) (bad : b.len ≠ W64 132) :
 -- Parsing checks the packed point and scalar. Signature verification
 -- still needs to check the Schnorr equation against a key and message.
 theorem wp_parseSignature (b : GoSlice) (xs : List w8) (dq : DFrac)
-    (len : xs.length = 132) (convert132 : SliceArraySpec (GF := GF) 132)
+    (len : xs.length = 131) (convert131 : SliceArraySpec (GF := GF) 131)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable internal.curve.field.ty internal.curve.field]
     [go.IsStrictlyComparable internal.curve.scalar.ty internal.curve.scalar] :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr ∗ b ↦*{dq} xs }}
       (App (Val (@! ParseSignature)) (Val #b))
     {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); b ↦*{dq} xs ∗
-      if PackedValid (xs.take 66) ∧ wideValue (xs.drop 66) < n then
-        l ↦ Signature.mk (array.mk 132 xs) ∗ ⌜err = interface.nil⌝
+      if PackedValid ((expandBytes xs).take 66) ∧ wideValue ((expandBytes xs).drop 66) < n then
+        l ↦ Signature.mk (array.mk 132 (expandBytes xs)) ∗ ⌜err = interface.nil⌝
       else parseFailure l err (go!"noncanonical signature") }} := by
   wp_start as src
   ihave %dims := ownSlice_len _ _ _ $$ src
-  have full : b.len = W64 132 := by word
+  have full : b.len = W64 131 := by word
   wp_auto
   rw [full]
   wp_auto
-  wp_apply convert132 b _ dq len $$ src as src
-  wp_apply wp_ValidSignature xs len convert66
+  wp_apply convert131 b _ dq len $$ src as src
+  wp_apply wp_ExpandSignature xs len
+  wp_apply wp_ValidSignature (expandBytes xs) (expandBytes_len len) convert66
   wp_if_destruct
-  · rw [show ((132 : Nat) : Int) = 132 by rfl]
-    wp_auto
-    iapply HΦ
+  · iapply HΦ
     rw [ite_eq_left Hif]
     iframe
     ipureintro

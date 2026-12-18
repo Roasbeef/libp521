@@ -38,7 +38,7 @@ theorem wp_collect_roster (l r ptr : Loc) (st : round) (z : ShareBytes)
     (expand32 : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 32))
     (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
-    (convert132 : SliceArraySpec (GF := GF) 132) :
+    (convert131 : SliceArraySpec (GF := GF) 131) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
       curveReady ∗ l ↦ Session.mk r ∗ r ↦ st ∗ ptr ↦ PartialSignature.mk z ∗
       st.group'.keys' ↦*□ keys ∗ st.group'.weights' ↦*□ ws ∗ st.nonces' ↦* ns ∗
@@ -61,7 +61,7 @@ theorem wp_collect_roster (l r ptr : Loc) (st : round) (z : ShareBytes)
     iframe
   have next := roster.collected room z (by omega)
   wp_apply wp_combineSig l r ptr st z next.1 m keys ws ns xs DFrac.discard
-    nonces.width kw roster.width weights count tweakOk sp hid primitive expand32 convert32 convert66 convert132
+    nonces.width kw roster.width weights count tweakOk sp hid primitive expand32 convert32 convert66 convert131
     $$ [$ready $session $state $share $keys $weights $pairs $items $msg]
     as %done %err ⟨session,share,_,_,pairs,items,msg,result⟩
   iapply HΦ

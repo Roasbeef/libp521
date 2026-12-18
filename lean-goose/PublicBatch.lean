@@ -8,7 +8,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.roasbeef.libp521
 open github_com.roasbeef.libp521.schnorr
 open github_com.roasbeef.libp521.internal.curve (Equation field scalar)
-open P521 P521.Spec
+open P521
+open P521.Spec hiding Equation
 
 set_option maxHeartbeats 24000000
 set_option maxRecDepth 10000

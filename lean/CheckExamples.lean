@@ -4,7 +4,7 @@ def main (args : List String) : IO Unit := do
   let packed ← ["Packed", "PackedProofs"].mapM fun name =>
     IO.FS.readFile s!"{name}.lean"
   let current ← ["Spec", "Drafts", "MuSigExtensions", "PackedProofs", "Envelope",
-      "Batch", "BatchBound"].mapM fun name => IO.FS.readFile s!"{name}.lean"
+      "Batch", "BatchBound", "Compact"].mapM fun name => IO.FS.readFile s!"{name}.lean"
   let original ← ["Spec", "Drafts", "Group", "Coordinates", "Batch",
       "HDTrace", "MasterExact", "MasterWalk", "PublicAll", "AccountPath", "HDPath", "DraftVerify", "DraftHD", "Envelope", "DraftBatch", "BatchCases", "BatchSingle", "BatchBound", "BatchMask", "DraftCount", "WireCount", "DraftShare", "DraftAttempt", "DraftRound",
       "DraftRoster", "SessionRound", "Registration", "PairRecords", "Adaptor", "AdaptorGroup",
@@ -15,7 +15,8 @@ def main (args : List String) : IO Unit := do
       ("hd", ["split","master","neuter","child","privateChild","publicChild","walk",
         "fingerprint","readNode","writeNode","normal_child","node_roundtrip"]),
       ("schnorr", ["publicX","shortChallenge","schnorr","signChecked","equation","verify",
-        "coefficient","batch","verify_response","aggregate","cancellation_bound"]),
+        "join","pointHead","scalarHead","packList","unpackList","encode","decode",
+        "decode_encode","encode_decode","coefficient","batch","verify_response","aggregate","cancellation_bound"]),
       ("musig2", ["roster","applyTweaks","start","reserve","claim","claim_once","register",
         "assemble","attempt","prepare","share","checkShare","combine","extendedSession",
         "consumed","aggregate_tweaked"]),

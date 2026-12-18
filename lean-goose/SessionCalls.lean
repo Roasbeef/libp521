@@ -178,7 +178,7 @@ theorem wp_session_submit (rejects : PreparationSound)
     (expand32 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 []) shake.expand (W64 32))
     (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
-    (convert132 : SliceArraySpec (GF := GF) 132) :
+    (convert131 : SliceArraySpec (GF := GF) 131) :
     let all := submitted st xs z
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
       curveReady ∗ ptr ↦ PartialSignature.mk z ∗
@@ -208,7 +208,7 @@ theorem wp_session_submit (rejects : PreparationSound)
   have expand : st.group'.suite'.expand' = functions crypto.sha3.SumSHAKE256 [] := by rw [alg,suite]
   rw [← expand] at primitive expand32
   wp_apply wp_submit_collection l r ptr st z room m x.keys x.ws ns xs received own x.pair
-    kw weights count (by rw [plain]; exact ⟨rfl,by change 0 < n; decide⟩) shake id primitive expand32 convert32 convert66 convert132
+    kw weights count (by rw [plain]; exact ⟨rfl,by change 0 < n; decide⟩) shake id primitive expand32 convert32 convert66 convert131
     $$ [$ready $share $collect] as %done %err ⟨share,result⟩
   iapply HΦ
   iframe

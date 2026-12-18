@@ -357,8 +357,10 @@ s=\left(\sum_i s_i+eT\right)\bmod n,\qquad
 sG=R+eQ_0+eTG=R+eQ.
 $$
 
-Verify $C(R)\Vert S(s)$ under $Q$ before returning it. The public
-offset needs no extra signature bytes. The [mixed vector](../../../testdata/short256/tweaked.txt)
+Encode $C(R)\Vert S(s)$ with the [shared Schnorr header](schnorr.md#final-signature-encoding).
+Verify the 131-byte signature under $Q$ before returning it. Individual
+partial signatures still occupy 66 bytes. The public
+offset needs no extra signature bytes. The [mixed vector](../../../testdata/compact131/tweaked.txt)
 uses keys $3G,5G$, tweaks 7 and 11, and the message 1 encoded in 32
 bytes. Alice reserves early with test seed 12. Bob uses seed 13 and
 knows the message. Both seeds are 32-byte big-endian integers for
