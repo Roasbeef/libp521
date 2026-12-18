@@ -63,11 +63,13 @@ def main (args : List String) : IO Unit := do
   let hard := Packed.child s master (2^31+7)
   let normal := Packed.child s hard 42
   if args == ["hd"] then
+    let second := Packed.child s normal 17
     let fp := fun (d : Nat) => (Packed.derive s 32 "hd/id" [pointBytesOf d]).extract 0 4
     let records := hdRecord "hd/master" [seed] master 0 0 (be 4 0) ++
       hdRecord "hd/hardened" [master.2,be 66 master.1,be 4 (2^31+7)]
         hard 1 (2^31+7) (fp master.1) ++
-      hdRecord "hd/normal" [hard.2,pointBytesOf hard.1,be 4 42] normal 2 42 (fp hard.1)
+      hdRecord "hd/normal" [hard.2,pointBytesOf hard.1,be 4 42] normal 2 42 (fp hard.1) ++
+      hdRecord "hd/normal" [normal.2,pointBytesOf normal.1,be 4 17] second 3 17 (fp normal.1)
     for (name,bytes) in records do
       IO.println s!"{name} {hexBytes bytes}"
     return
