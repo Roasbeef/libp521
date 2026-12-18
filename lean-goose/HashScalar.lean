@@ -44,13 +44,13 @@ theorem wp_hashScalar (pr : Profile) (sp : Spec.Profile) (purpose : GoString)
   icases result with ⟨%bs,bytes,cap,%h⟩
   have len : bs.length = 66 := h.1
   wp_apply convert66 out bs (DFrac.own 1) len $$ bytes as bytes
-  wp_apply wp_reduceWide bs len as %z %hz
+  wp_apply wp_maskedScalar bs len as %z %hz
   iapply HΦ
   iframe
   ipureintro
   refine ⟨hz.1,?_⟩
   rw [hz.2]
-  change Spec.num (transcriptBytes bs) % Spec.n = _
+  change Spec.num (transcriptBytes bs) % 2^521 % Spec.n = _
   rw [h.2]
   rfl
 

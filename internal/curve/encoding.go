@@ -74,6 +74,11 @@ func ReduceWide(buf [66]byte) [66]byte {
 	return reduceWide(buf).bytes()
 }
 
+// MaskedScalar returns the canonical residue of the low 521 bits of buf.
+func MaskedScalar(buf [66]byte) [66]byte {
+	return maskedScalar(buf).bytes()
+}
+
 // AddScalars adds two canonical scalars modulo n. Zero is a valid result.
 func AddScalars(a, b [66]byte) ([66]byte, bool) {
 	x, ok := parseScalar(a)

@@ -140,6 +140,11 @@ func BenchmarkScalar(b *testing.B) {
 			reduceWide(buf)
 		}
 	})
+	b.Run("masked", func(b *testing.B) {
+		for b.Loop() {
+			maskedScalar(buf)
+		}
+	})
 	b.Run("partial", func(b *testing.B) {
 		t := round{b: w, e: d}
 		for b.Loop() {

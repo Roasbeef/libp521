@@ -13,7 +13,7 @@ $n$. Every 256-bit integer fits below the P-521 group order, so we
 get that for free. What changes is the probability of seeing the
 same challenge twice when we rerun the experiment.
 
-| What are we trying to predict? | Draft 4, ideal scalar game | Draft 5, ideal short challenge game |
+| What are we trying to predict? | Draft 4, ideal scalar game | Drafts 5 and 6, ideal short challenge game |
 |---|---:|---:|
 | One particular simulated nonce point $R$ | $1/n$ | $1/n$ |
 | The previous challenge on a fresh draw | $1/n$ | $1/2^{256}$ |
@@ -30,7 +30,7 @@ on any of my replies. You win if you give me a valid signature on a
 message you never asked me to sign. This is the single-signer
 unforgeability game under chosen-message attack (EUF-CMA).
 
-In [draft 5](../specs/packed.md), a signature consists of a packed
+In [draft 6](../specs/packed.md), a signature consists of a packed
 point $R$ and a scalar $s$. I'll write $H(R,P,m)$ for the framed
 32-byte challenge hash, interpreted as an unsigned big-endian integer.
 Verification checks
@@ -146,8 +146,8 @@ $\displaystyle \epsilon = \left[ \frac{n-1}{n}\left[p-(q_H+2q_S+1)\delta\right] 
 
 * The wire game samples a nonzero key. The typed game samples from
   all $n$ scalars, giving the factor $(n-1)/n$.
-* The [66-byte nonce draw](vcvio.md#where-the-wide-reduction-costs-probability)
-  has distance $\delta=r(n-r)/(nM)$ from uniform for $M=2^{528}$
+* The [66-byte nonce draw](../specs/packed.md#why-66-bytes)
+  has distance $\delta=r(n-r)/(nM)$ from uniform for $M=2^{521}$
   and $r=M\bmod n$. The bound conservatively charges that rate for
   every selected read. The 32-byte challenge itself has no reduction
   bias. [Splitting the oracle response](../../../lean-vcv/ChallengePrefix.lean)

@@ -4,7 +4,7 @@ The active bodies use [packed points](../specs/packed.md).
 The [draft 1 inventory](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/coverage.md)
 describes the earlier x-only protocols.
 
-This inventory covers the 155 named functions and methods in the library,
+This inventory covers the 157 named functions and methods in the library,
 including generated arithmetic. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
 outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean),
@@ -116,10 +116,12 @@ curve initialization.
 - `Pack`, `Unpack`, `point.packed`, `parsePacked` and `ValidPacked` have [packing and decoding proofs](../../../lean-goose/PackedPoint.lean). `unpacked_values` isolates the high bit and preserves the other 527 bits.
 - `ValidPoint` and `ValidSignature` have [`wp_ValidPoint`](../../../lean-goose/ParsePoint.lean) and [`wp_ValidSignature`](../../../lean-goose/PackedPoint.lean) conditional on array equality and slice conversion.
 - `AddGenerator` has [`wp_addGenerator`](../../../lean-goose/AddGenerator.lean) conditional on array equality and slice conversion.
+- `MaskedScalar` has [`wp_MaskedScalar`](../../../lean-goose/Wide.lean) for the canonical bytes used by HD derivation.
 - `ReduceWide` has [`wp_ReduceWide`](../../../lean-goose/Wide.lean).
 
 ### [expand.go](../../../internal/curve/expand.go)
 
+- `maskedScalar` has [`wp_maskedScalar`](../../../lean-goose/Wide.lean) for the low 521 bits of every 66-byte draw, including the conditional subtraction.
 - `reduceWide` has [`wp_reduceWide`](../../../lean-goose/Wide.lean) for every 66-byte draw. The seven high bits contribute a multiple of $2^{521}-n$.
 - `frame` has [`wp_frame`](../../../lean-goose/Frame.lean) for a destination with owned capacity and a separately readable field.
 - `Profile.Expand` has [`wp_expand`](../../../lean-goose/Expand.lean) for a nonnegative output size, conditional on the expansion callback contract.

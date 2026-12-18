@@ -1,4 +1,5 @@
 import HardenedAdaptiveSecurity
+import P521WideChallenge
 
 open scoped ENNReal
 namespace P521.Spec.HDOracle
@@ -45,22 +46,23 @@ abbrev Wide := Fin (256^66)
 noncomputable def prefixLoss : ℝ≥0∞ :=
   ((256^66 % n : Nat) : ℝ≥0∞) / (256^66 : Nat)
 
--- The incomplete block contains zero once more than a complete-block
--- count alone would predict. A single draw includes the all-zero input.
+-- The low 521 bits encode either zero or n on rejection.
 theorem wide_zero :
-    Pr{let x ← $ᵗ Wide}[x.val % n = 0] =
-      ((256^66 / n + 1 : Nat) : ℝ≥0∞) / (256^66 : Nat) := by
+    Pr{let x ← $ᵗ Wide}[x.val % 2^521 % n = 0] = 2 / (2^521 : Nat) := by
+  have law := Security.low521_uniform.prEvent_eq (fun x => x.val % n = 0)
+  rw [prEvent_map] at law
+  refine law.trans ?_
   have hit (m : Nat) (pos : 0 < m) : Security.hits m (· == 0) = 1 := by
     rw [Security.hits,← List.count_eq_countP]
     exact List.count_eq_one_of_mem List.nodup_range (List.mem_range.mpr pos)
-  have count := draw_count (256^66) (fun x => x % n == 0)
+  have count := draw_count (2^521) (fun x => x % n == 0)
   rw [Security.residue_hits _ n (by decide : 0 < n) (· == 0),hit n (by decide : 0 < n),
     hit _ (by decide),Nat.mul_one] at count
-  simpa only [beq_iff_eq] using count
+  simpa only [beq_iff_eq,show 2^521 / n + 1 = 2 by decide,Nat.cast_ofNat] using count
 
 theorem prefix_gap (test : Nat → Bool) :
     ENNReal.absDiff Pr{let x ← $ᵗ Wide}[test x.val = true]
-      Pr{let x ← $ᵗ FullBlocks}[test x.val = true] ≤ prefixLoss := by
+      Pr{let x ← $ᵗ FullBlocks}[(test ∘ expandBalanced) x.val = true] ≤ prefixLoss := by
   obtain ⟨left,right,_⟩ := balanced_prefix_bias test
   rw [draw_count,draw_count,ENNReal.absDiff_le_iff]
   refine ⟨ratios _ _ _ _ _ (by decide) (by decide) left,?_⟩
@@ -68,7 +70,7 @@ theorem prefix_gap (test : Nat → Bool) :
   rw [ENNReal.div_add_div_same,← Nat.cast_add]
   have h := ratios _ _ 0 _ _ (by decide : n*(256^66/n) ≠ 0)
     (by decide : 256^66 ≠ 0)
-    (show 256^66 * Security.hits (n*(256^66/n)) test ≤
+    (show 256^66 * Security.hits (n*(256^66/n)) (test ∘ expandBalanced) ≤
       n*(256^66/n) * (Security.hits (256^66) test + 256^66 % n) + 256^66*0 by
         rw [Nat.mul_add,Nat.mul_zero,Nat.add_zero]; exact right)
   simpa only [Nat.cast_zero,ENNReal.zero_div,add_zero] using h
@@ -91,8 +93,9 @@ def WideWorld.play (w : WideWorld) (d : Nat) (cc : Bytes) (x : Nat) : Bool :=
 
 private theorem balanced_play (w : WideWorld) (d : Secret) (cc : Bytes)
     (z : Fin n) (q : Fin (256^66/n)) :
-    w.play d.val cc (balancedChoice d.val z q).val =
+    w.play d.val cc (expandBalanced (balancedChoice d.val z q).val) =
       adaptiveHard w.table w.adversary d.val cc z.val q.val w.chain w.tail := by
+  rw [expandBalanced_choice]
   unfold WideWorld.play adaptiveHard
   dsimp only
   split <;> rfl
@@ -108,8 +111,8 @@ theorem wide_step (w : WideWorld) (d : Secret) (cc : Bytes) :
         adaptiveHard b.table b.adversary d.val cc b.z.val b.quotient.val b.chain b.tail = true] ≤
       prefixLoss := by
   have h := prefix_gap (w.play d.val cc)
-  rw [← balanced_uniform d.val d.property.2 (fun x => w.play d.val cc x.val = true)] at h
-  simpa only [WideWorld.balance,bind_assoc,prEvent_norm,balanced_play] using h
+  rw [← balanced_uniform d.val d.property.2 (fun x => (w.play d.val cc ∘ expandBalanced) x.val = true)] at h
+  simpa only [WideWorld.balance,bind_assoc,prEvent_norm,Function.comp_apply,balanced_play] using h
 
 open MeasureTheory
 private theorem after_draw {α β γ : Type} (mx : ProbComp α) (f : α → ProbComp β)
@@ -129,7 +132,7 @@ def wideExperiment (keys : ProbComp Secret) (cc : Bytes)
   let x ← $ᵗ Wide
   return w.play d.val cc x.val
 
--- Charge the incomplete residue block once, even when the adversary
+-- Charge the omitted low-bit values once, even when the adversary
 -- observes many prefixes of the same hardened address.
 theorem adaptive_wide_advantage (keys : ProbComp Secret) (cc : Bytes)
     (setup : (Bytes × Bytes) → ProbComp WideWorld) :

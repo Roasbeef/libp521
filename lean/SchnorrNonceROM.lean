@@ -40,7 +40,7 @@ def IsNonceTable (sp : Profile) (table : Bytes → Option Draw) : Prop :=
   ∀ q, table q ≠ none → ∃ fields, q = query sp.id 66 "schnorr/nonce" fields
 
 def sampled (sp : Profile) (s : Request) (x : Draw) : Option Bytes := do
-  let k := x.val % n
+  let k := x.val % 2^521 % n
   guard (k ≠ 0)
   let r := base k
   let rx := pack r
@@ -82,7 +82,7 @@ theorem sign_cached (hs : s.valid) (ht : IsNonceTable sp table)
       contradiction
     rw [derive_eq, derive_eq]
     simp [cached, miss]
-  have nonce : hash (cached sp table) "schnorr/nonce" (s.fields sp) = x.val % n := by
+  have nonce : hash (cached sp table) "schnorr/nonce" (s.fields sp) = x.val % 2^521 % n := by
     unfold hash
     rw [derive_eq]
     unfold Request.address at hx

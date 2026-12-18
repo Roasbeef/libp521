@@ -1,6 +1,6 @@
 # Expansion and encodings, draft 1
 
-> **Draft 1.** The default Go implementation now follows the [packed points and 256-bit challenge in draft 5](packed.md).
+> **Draft 1.** The default Go implementation now follows the [packed points and 256-bit challenge in draft 6](packed.md).
 
 All three drafts use [secp521r1](../curves/secp521r1.md). A profile
 consists of an identifier and a function `expand(transcript, length)`.

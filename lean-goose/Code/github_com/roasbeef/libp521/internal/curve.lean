@@ -143,6 +143,9 @@ noncomputable def PublicKey [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def ReduceWide [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.ReduceWide"
 
+noncomputable def MaskedScalar [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/internal/curve.MaskedScalar"
+
 noncomputable def AddScalars [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.AddScalars"
 
@@ -157,6 +160,9 @@ noncomputable def frame [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def reduceWide [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.reduceWide"
+
+noncomputable def maskedScalar [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/internal/curve.maskedScalar"
 
 noncomputable def decode [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.decode"
@@ -1884,9 +1890,26 @@ noncomputable def ReduceWide.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "$res0")))))
 
-/-- AddScalars adds two canonical scalars modulo n. Zero is a valid result.
+/-- MaskedScalar returns the canonical residue of the low 521 bits of buf.
 
     go: encoding.go:78:6 -/
+noncomputable def MaskedScalar.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "buf"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (Var "buf"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve scalar.ty go!"bytes"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "buf"))
+  (App (App (Val (GoInstruction (FuncResolve maskedScalar []))) (Val #())) (Var "$a0")))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "$res0")))))
+
+/-- AddScalars adds two canonical scalars modulo n. Zero is a valid result.
+
+    go: encoding.go:83:6 -/
 noncomputable def AddScalars.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -1952,7 +1975,7 @@ noncomputable def AddScalars.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- AddGenerator returns P + tG in compressed form. Infinity has no encoding.
 
-    go: encoding.go:89:6 -/
+    go: encoding.go:94:6 -/
 noncomputable def AddGenerator.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "t"
@@ -2077,7 +2100,7 @@ noncomputable def Profile.Expand.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "purpose" (App (Val (GoInstruction (GoAlloc go.string))) (Var "purpose"))
   (Let "size" (App (Val (GoInstruction (GoAlloc go.int))) (Var "size"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
-  (Let "$a1" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (Val #(go!"libp521/v5")))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (Val #(go!"libp521/v6")))
   (App (App (App (Val (GoInstruction (FuncResolve frame []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2271,7 +2294,48 @@ noncomputable def reduceWide.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "$res0")))))
 
-/-- go: expand.go:67:18 -/
+/-- maskedScalar keeps the low 521 bits of a big-endian draw. Since
+    2^521 < 2n, adding zero canonicalizes it with one masked subtraction.
+
+    go: expand.go:69:6 -/
+noncomputable def maskedScalar.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "buf"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (Var "buf"))
+  (Let "lo" (App (Val (GoInstruction (GoAlloc scalar.ty))) (App (Val (GoInstruction (GoZeroVal scalar.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoAnd go.uint64))) (Pair (App (Val (GoInstruction (Convert go.uint16 go.uint64))) (Let "$a0" (Let "$s" (Var "buf")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 66 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 2)))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.bigEndian.ty) go!"Uint16"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.BigEndian))) (Val #()))) (Var "$a0")))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val topMask))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (CompositeLiteral scalar.ty))) (LiteralValue []))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType scalar.ty) go!"add"))) (Var "lo")) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scalar.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "lo") (Val #(W64 8)))) (Var "$r0"))))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 8)))))) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$s" (Var "buf")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 66 go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Val #(W64 58)) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (Val #(W64 8)) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))) (Val #(W64 66)))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.bigEndian.ty) go!"Uint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.BigEndian))) (Val #()))) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "lo") (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad scalar.ty))) (Var "$res0")))))
+
+/-- go: expand.go:79:18 -/
 noncomputable def Profile.hashScalar.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "purpose"
@@ -2285,7 +2349,7 @@ noncomputable def Profile.hashScalar.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "purpose"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "parts"))
   (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Profile.ty) go!"Expand"))) (Var "s")) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
-  (App (App (Val (GoInstruction (FuncResolve reduceWide []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (FuncResolve maskedScalar []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -10254,11 +10318,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ValidSignature_unfold : FuncUnfold ValidSignature [] ValidSignature.impl
   PublicKey_unfold : FuncUnfold PublicKey [] PublicKey.impl
   ReduceWide_unfold : FuncUnfold ReduceWide [] ReduceWide.impl
+  MaskedScalar_unfold : FuncUnfold MaskedScalar [] MaskedScalar.impl
   AddScalars_unfold : FuncUnfold AddScalars [] AddScalars.impl
   AddGenerator_unfold : FuncUnfold AddGenerator [] AddGenerator.impl
   ShakeProfile_unfold : FuncUnfold ShakeProfile [] ShakeProfile.impl
   frame_unfold : FuncUnfold frame [] frame.impl
   reduceWide_unfold : FuncUnfold reduceWide [] reduceWide.impl
+  maskedScalar_unfold : FuncUnfold maskedScalar [] maskedScalar.impl
   decode_unfold : FuncUnfold decode [] decode.impl
   prime_unfold : FuncUnfold prime [] prime.impl
   correction_unfold : FuncUnfold correction [] correction.impl
@@ -10315,11 +10381,13 @@ attribute [instance] Assumptions.Equation_instance
   Assumptions.ValidSignature_unfold
   Assumptions.PublicKey_unfold
   Assumptions.ReduceWide_unfold
+  Assumptions.MaskedScalar_unfold
   Assumptions.AddScalars_unfold
   Assumptions.AddGenerator_unfold
   Assumptions.ShakeProfile_unfold
   Assumptions.frame_unfold
   Assumptions.reduceWide_unfold
+  Assumptions.maskedScalar_unfold
   Assumptions.decode_unfold
   Assumptions.prime_unfold
   Assumptions.correction_unfold

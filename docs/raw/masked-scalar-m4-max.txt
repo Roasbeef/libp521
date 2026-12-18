@@ -1,0 +1,26 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkScalar/wide         	15017408	        39.53 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/wide         	15611262	        38.41 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/wide         	15634092	        38.43 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/wide         	15071494	        38.78 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/wide         	15616221	        38.57 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/wide         	15572954	        38.44 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/wide         	15625609	        38.42 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/wide         	15634262	        38.70 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/wide         	14945852	        38.97 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/wide         	15623168	        38.43 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/masked       	17705817	        33.96 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/masked       	17690872	        33.96 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/masked       	17653332	        33.98 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/masked       	17704729	        33.95 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/masked       	17663920	        33.95 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/masked       	17690438	        34.00 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/masked       	17680447	        33.95 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/masked       	17693917	        33.95 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/masked       	17647533	        33.96 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScalar/masked       	17696156	        33.95 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/roasbeef/libp521/internal/curve	12.188s

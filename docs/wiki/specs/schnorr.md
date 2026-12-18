@@ -1,7 +1,7 @@
 # Schnorr signatures over P-521
 
-**P521-Schnorr · Draft 5 · Experimental, unnumbered.** This adapts
-[BIP 340](https://bips.dev/340/) for the `libp521/v5` profile.
+**P521-Schnorr · Draft 6 · Experimental, unnumbered.** This adapts
+[BIP 340](https://bips.dev/340/) for the `libp521/v6` profile.
 The [original draft](schnorr-v1.md) uses a different transcript.
 The profiles are incompatible, even when two values have the same length.
 
@@ -61,22 +61,30 @@ followed by $x$. Encode the tag as ASCII. Feed the following bytes to
 SHAKE256 and read exactly $L$ bytes to obtain $D(L,tag,x_1,\ldots,x_m)$.
 
 ```text
-F("libp521/v5") || F("SHAKE256") || F(tag) || U64(L) || F(x1) || ... || F(xm)
+F("libp521/v6") || F("SHAKE256") || F(tag) || U64(L) || F(x1) || ... || F(xm)
 ```
 
-For a full-width scalar, $H$ interprets a 66-byte result as an integer
-and reduces it modulo $n$. The output length is part of the hash input.
+For a full-width scalar, $H$ clears the high seven bits of the first
+byte (`buf[0] &= 1`). Use the remaining 521 bits as a big-endian
+integer in scalar arithmetic. In equations,
+
+$$
+H(tag,\ldots)=(\mathrm{int}(D(66,tag,\ldots))\bmod 2^{521})\bmod n.
+$$
+
+Since $2^{521}<2n$, at most one subtraction of $n$ is needed.
+Never retry the draw. The output length is part of the hash input.
 [Expansion and encodings](expansion.md) explains the choice of lengths.
 
 ```lean
 def frame (a : Bytes) := be 8 a.size ++ a
 
 def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v5") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  let header := frame (text "libp521/v6") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
   s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
 
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
-  num (derive s 66 label parts) % n
+  num (derive s 66 label parts) % 2^521 % n
 ```
 
 ### Public key generation
@@ -271,7 +279,7 @@ The theorem does not establish a concrete security level for SHAKE256.
 ## Reference implementation and tests
 
 Compare [Go](../../../schnorr/signature.go) with the [signature
-transcript](../../../testdata/compact131/shake256.txt). Flip only the
+transcript](../../../testdata/masked521/compact131/shake256.txt). Flip only the
 parity bit of $R$ and verify that the original message no longer passes.
 [The executable checks](../../../lean/CheckDrafts.lean) also flip the
 public key's sign and exercise malformed batches.

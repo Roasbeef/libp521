@@ -9,7 +9,7 @@ sources: [docs/wiki/specs/adaptor.md, lean/AdaptorGroup.lean, docs/wiki/sources/
 
 ## One packed nonce, two accepted responses
 
-Start with the [draft 5 protocol](../specs/packed.md#adaptor-signatures).
+Start with the [draft 6 protocol](../specs/packed.md#adaptor-signatures).
 Suppose you have a pre-signature $(C(R),s')$ for $T$ and a signature
 $(C(R),s)$ for the same key and message. After expanding the final signature, the same 66 bytes identify
 the same point and enter the same challenge. The two verifiers give

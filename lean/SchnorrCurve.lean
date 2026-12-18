@@ -155,21 +155,22 @@ theorem response_encoded (sp : Profile) (m : Bytes) (d k : Scalar)
 theorem sampled_response (sp : Profile) (req : Security.Nonce.Request)
     (draw : Security.Nonce.Draw) (d : Scalar) (hd : d ≠ 0)
     (represent : req.sk = be 66 d.val) :
-    let k : Scalar := draw.val
+    let k : Scalar := ↑(draw.val % 2^521 : Nat)
     let pk := pack (base d.val)
     let rx := pack (base k.val)
     let z := k + challenge sp pk req.m rx * d
     Security.Nonce.sampled sp req draw =
       if k = 0 then none else some (rx ++ be 66 z.val) := by
   dsimp only
-  let k : Scalar := draw.val
-  have scalar_val : k.val = draw.val % n := ZMod.val_natCast _ _
+  let k : Scalar := ↑(draw.val % 2^521 : Nat)
+  have scalar_val : k.val = draw.val % 2^521 % n := ZMod.val_natCast _ _
   have dval : num req.sk = d.val := by
     rw [represent, num_be _ _ (lt_trans d.val_lt (by decide))]
   unfold Security.Nonce.sampled Security.Nonce.Request.pk Security.Nonce.Request.secret
   rw [dval, ← scalar_val]
   by_cases zero : k = 0
-  · simp [show k.val = 0 by simp [zero], show (draw.val : Scalar) = 0 from zero, guard]
+  · rw [ite_eq_left zero]
+    simp [zero, guard]
   · have as_nat (a : Scalar) (h : a ≠ 0) : a.val ≠ 0 := fun h' =>
       h (ZMod.val_injective _ (by simpa using h'))
     have nonzero := as_nat k zero
@@ -180,7 +181,7 @@ theorem sampled_response (sp : Profile) (req : Security.Nonce.Request)
     have verified := (verify_iff _ _ _ _ _ (by simp [pack,be]) (by simp [pack,be]) (by simp [be])).mpr pass
     have wire := (response_encoded sp req.m d k hd zero).2.2
     simp only [guard, nonzero, Ne, not_false_eq_true, ite_true, Option.pure_def, Option.bind_eq_bind,
-      Option.bind_some, verified, show (draw.val : Scalar) ≠ 0 from zero, ite_false]
+      Option.bind_some, verified, show ((draw.val % 2^521 : Nat) : Scalar) ≠ 0 from zero, ite_false]
     rw [wire]
 
 theorem verify_valid (sp : Profile) (pk r : PackedPoint) (m : Bytes) (s : Scalar) :

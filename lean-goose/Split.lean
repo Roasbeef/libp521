@@ -7,6 +7,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.roasbeef.libp521.internal.curve
 open P521
 open github_com.roasbeef.libp521.bip32
+set_option exponentiation.threshold 2048
 set_option maxHeartbeats 5000000
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -43,14 +44,14 @@ theorem wp_split (pr : Profile) (sp : Spec.Profile) (purpose : GoString)
   ihave %fits := ownSliceCap_wf _ _ $$ cap
 
   -- Both slices come from one expansion. Only the first goes through
-  -- wide reduction, and neither conversion reads spare capacity.
+  -- masking and reduction, and neither conversion reads spare capacity.
   icases (ownSlice_split_all (W64 66) out (DFrac.own 1) bs (by word)).1 $$ bytes
     with ⟨left,right⟩
   have ln : (bs.take 66).length = 66 := by simp [len]
   have rn : (bs.drop 66).length = 64 := by simp [len]
   rw [show sint.nat (W64 66) = 66 by rfl, ite_eq_left (by word)]
   wp_apply convert66 _ _ (DFrac.own 1) ln $$ left as left
-  wp_apply wp_ReduceWide _ ln as %encoded %enc
+  wp_apply wp_MaskedScalar _ ln as %encoded %enc
   rw [ite_eq_left (by word)]
   wp_apply convert64 _ _ (DFrac.own 1) rn $$ right as right
   iapply HΦ

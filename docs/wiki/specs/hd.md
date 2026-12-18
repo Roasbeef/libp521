@@ -1,7 +1,7 @@
 # HD derivation over P-521
 
-**P521-HD · Draft 5 · Experimental, unnumbered.** This adapts
-[BIP 32](https://bips.dev/32/) for the `libp521/v5` profile.
+**P521-HD · Draft 6 · Experimental, unnumbered.** This adapts
+[BIP 32](https://bips.dev/32/) for the `libp521/v6` profile.
 The [original draft](hd-v1.md) uses a different transcript.
 The profiles are incompatible, even when two values have the same length.
 
@@ -61,39 +61,47 @@ followed by $x$. Encode the tag as ASCII. Feed the following bytes to
 SHAKE256 and read exactly $L$ bytes to obtain $D(L,tag,x_1,\ldots,x_m)$.
 
 ```text
-F("libp521/v5") || F("SHAKE256") || F(tag) || U64(L) || F(x1) || ... || F(xm)
+F("libp521/v6") || F("SHAKE256") || F(tag) || U64(L) || F(x1) || ... || F(xm)
 ```
 
-For a full-width scalar, $H$ interprets a 66-byte result as an integer
-and reduces it modulo $n$. The output length is part of the hash input.
+For a full-width scalar, $H$ clears the high seven bits of the first
+byte (`buf[0] &= 1`). Use the remaining 521 bits as a big-endian
+integer in scalar arithmetic. In equations,
+
+$$
+H(tag,\ldots)=(\mathrm{int}(D(66,tag,\ldots))\bmod 2^{521})\bmod n.
+$$
+
+Since $2^{521}<2n$, at most one subtraction of $n$ is needed.
+Never retry the draw. The output length is part of the hash input.
 [Expansion and encodings](expansion.md) explains the choice of lengths.
 
 ```lean
 def frame (a : Bytes) := be 8 a.size ++ a
 
 def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v5") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  let header := frame (text "libp521/v6") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
   s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
 
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
-  num (derive s 66 label parts) % n
+  num (derive s 66 label parts) % 2^521 % n
 ```
 
 ### Splitting the stream
 
 A single SHA-512 result is shorter than a P-521 secret. Here every
 derivation expands one framed transcript to 130 bytes. Split it at
-byte 66. Reduce only the left side. Keep the remaining 64 bytes intact,
-including any leading zeros. Do not issue a separate 66-byte request.
+byte 66. Apply the 521-bit rule only to the left side. Keep the
+remaining 64 bytes intact, including any leading zeros. Do not issue a separate 66-byte request.
 
 $$
-I=D(130,tag,\ldots),\qquad t=\mathrm{int}(I[0:66])\bmod n,\qquad c'=I[66:130].
+I=D(130,tag,\ldots),\qquad t=(\mathrm{int}(I[0:66])\bmod 2^{521})\bmod n,\qquad c'=I[66:130].
 $$
 
 ```lean
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
   let buf := derive s 130 label parts
-  (num (buf.extract 0 66) % n, buf.extract 66 130)
+  (num (buf.extract 0 66) % 2^521 % n, buf.extract 66 130)
 ```
 
 ### Master key generation
@@ -205,7 +213,7 @@ The root has depth, fingerprint and child index zero.
 
 | Offsets, end excluded | Bytes |
 |---|---|
-| 0–6 | ASCII `P521`, version `05`, profile `01` |
+| 0–6 | ASCII `P521`, version `06`, profile `01` |
 | 6–8 | Kind `00` private or `01` public, then one-byte depth |
 | 8–12 | Parent fingerprint |
 | 12–16 | Child index |
@@ -214,7 +222,7 @@ The root has depth, fingerprint and child index zero.
 
 ```lean
 def readNode (raw : Bytes) : Option (UInt8 × Nat × Bytes × Nat × Bytes × Bytes) := do
-  guard (raw.size = 146 ∧ raw.extract 0 6 = text "P521" ++ #[5,1])
+  guard (raw.size = 146 ∧ raw.extract 0 6 = text "P521" ++ #[6,1])
   let kind := raw[6]!
   let depth := raw[7]!.toNat
   let parent := raw.extract 8 12
@@ -231,14 +239,14 @@ def readNode (raw : Bytes) : Option (UInt8 × Nat × Bytes × Nat × Bytes × By
 def writeNode (kind : UInt8) (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) :
     Option Bytes := do
   guard (depth < 256 ∧ parent.size = 4 ∧ i < 2^32 ∧ chain.size = 64 ∧ key.size = 66)
-  let raw := text "P521" ++ #[5,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
+  let raw := text "P521" ++ #[6,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
   let _ ← readNode raw
   return raw
 ```
 
 ### Worked example
 
-In the [HD transcript](../../../testdata/short256/hd.txt), start with
+In the [HD transcript](../../../testdata/masked521/hd.txt), start with
 the seed `00` through `3f`. Derive `m/7'` privately and neuter it.
 Follow `42/17` from both parents and compare the keys and chain codes.
 [Go tests](../../../bip32/extendedkey_test.go) check both branches.

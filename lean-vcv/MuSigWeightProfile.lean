@@ -53,10 +53,12 @@ theorem programmed_weight (sp : Profile) (keys : List Bytes) (distinct : keys.No
   have eq := weight_injective sp keys distinct hit.choose_spec
   dsimp only [s,hash]
   rw [digest_unchanged,derive_eq]
-  change ((num ((withWeights sp keys w).expand (weightAddress sp keys i) 66) % n : Nat) : Scalar) = _
+  change ((num ((withWeights sp keys w).expand (weightAddress sp keys i) 66) % 2^521 % n : Nat) : Scalar) = _
   simp only [withWeights,dite_eq_left hit,eq,Array.extract_eq_empty_of_le (min_le_left 66 _),
     Array.append_empty,Array.extract_eq_self_of_le (show (be 66 (w i).val).size ≤ 66 by simp [be])]
-  rw [Triple.num_be _ _ (lt_trans (w i).val_lt (by decide)),Nat.mod_eq_of_lt (w i).val_lt,
+  rw [Triple.num_be _ _ (lt_trans (w i).val_lt (by decide)),
+    Nat.mod_eq_of_lt ((w i).val_lt.trans (by decide : n < 2^521)),
+    Nat.mod_eq_of_lt (w i).val_lt,
     ZMod.natCast_zmod_val]
 
 end

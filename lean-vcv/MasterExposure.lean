@@ -94,24 +94,21 @@ theorem master_gap (test : Option Secret → ProbComp Bool) :
     rw [success] at h
     simpa only [parents,map_eq_bind_pure_comp,bind_assoc,Function.comp_def,pure_bind,b] using h
 
-/-- The serialized constructor rejects exactly the multiples of the
-    group order. This includes one extra multiple in the final partial block
-    without assuming that the reduced scalar is uniform. -/
+/-- The serialized constructor rejects precisely when the low 521 bits
+    encode zero or the group order. -/
 theorem master_reject (seed : Bytes) (cc : Block 64)
     (length : 32 ≤ seed.size ∧ seed.size ≤ 64)
     (out : Wide → Option HD.Wire)
     (runs : ∀ x, ∃ sp, Triple.masterTrace sp seed (out x) ∧
       derive sp 130 "hd/master" [seed] = be 66 x.val ++ cc.val) :
     Pr{let x ← $ᵗ Wide}[out x = none] =
-      ((256^66 / n + 1 : Nat) : ℝ≥0∞) / (256^66 : Nat) := by
-  have reject : (fun x => out x = none) = fun x : Wide => x.val % n = 0 := by
+      2 / (2^521 : Nat) := by
+  have reject : (fun x => out x = none) = fun x : Wide => x.val % 2^521 % n = 0 := by
     funext x
     obtain ⟨sp,trace,answer⟩ := runs x
     rw [master_wire sp seed _ trace x cc (fun _ => answer),ite_eq_left length,
       reducedChallenge_eq]
-    by_cases h : (x.val : Scalar) = 0
-    · simp [root,h,← Nat.dvd_iff_mod_eq_zero,(ZMod.natCast_eq_zero_iff _ _).mp h]
-    · simp [root,h,← Nat.dvd_iff_mod_eq_zero,← ZMod.natCast_eq_zero_iff]
+    simp [root,← Nat.dvd_iff_mod_eq_zero,← ZMod.natCast_eq_zero_iff]
   rw [reject]
   exact wide_zero
 

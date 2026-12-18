@@ -1,17 +1,18 @@
-# Packed points and a 256-bit Schnorr challenge over P-521, draft 5
+# Packed points and a 256-bit Schnorr challenge over P-521, draft 6
 
-Draft 5 shortens the public challenge $e$ in all three signing protocols.
-It builds on draft 4, which combines the scalar map in [PR #12](https://github.com/Roasbeef/libp521/pull/12)
-and the point encoding in [PR #13](https://github.com/Roasbeef/libp521/pull/13).
-It updates the [HD](hd.md), [Schnorr](schnorr.md), [MuSig2](musig2.md)
-and [adaptor](adaptor.md) proposals together.
+Draft 6 keeps the [short challenge](https://github.com/Roasbeef/libp521/pull/16)
+and [compact signature](https://github.com/Roasbeef/libp521/pull/17)
+from draft 5. It takes the low 521 bits of each 66-byte scalar draw.
+This changes master keys, child derivation, nonces, key weights and
+nonce bindings. Keep the profile alongside the seed when backing up
+a wallet. Restoring a v5 seed with v6 produces a different tree.
 
 Why keep the sign? A P-521 x coordinate takes 521 of the 528 bits in
 66 bytes. We can distinguish $P$ from $-P$ without another byte.
 We can also use the same point in a derivation path, a signing roster
 and a verifier without first changing the sign of the secret.
 
-| Object | Draft 1 bytes | Draft 5 bytes |
+| Object | Draft 1 bytes | Draft 6 bytes |
 |---|---:|---:|
 | HD or individual MuSig2 public key | 67 | 66 |
 | Schnorr or aggregate verification key | 66 | 66 |
@@ -31,8 +32,9 @@ and a verifier without first changing the sign of the secret.
 | [`libp521/v3`](https://github.com/Roasbeef/libp521/tree/0bc5e768eda96d2da4974345478c156b64f9ab45) | packed | 98 | 162 | `03` |
 | [`libp521/v4`](../../../testdata/packed66/) | packed | 66 | 130 | `04` |
 | `libp521/v5` ([131-byte wire signatures](../../../testdata/compact131/), [132-byte expanded components](../../../testdata/short256/)) | packed | 66 | 130 | `05` |
+| `libp521/v6` ([131-byte wire signatures](../../../testdata/masked521/compact131/), [132-byte expanded components](../../../testdata/masked521/)) | packed | 66 | 130 | `06` |
 
-Only v5 draws a separate 32-byte Schnorr challenge. Earlier profiles
+Both v5 and v6 draw a separate 32-byte Schnorr challenge. Earlier profiles
 use the scalar draw width for the challenge too. Changing the domain
 also separates nonce generation. Reusing a nonce with two different
 challenges would expose the signing secret.
@@ -96,11 +98,12 @@ Use the framing and integer byte order of [draft 1](expansion-v1.md)
 with this exact input to SHAKE256. Each `F` prefixes a byte string
 with its length as a big-endian unsigned 64-bit integer.
 
-    F("libp521/v5") || F("SHAKE256") || F(tag) || U64(L) ||
+    F("libp521/v6") || F("SHAKE256") || F(tag) || U64(L) ||
     F(input1) || ... || F(inputN)
 
 Write $D(L,\ldots)$ for the resulting $L$ bytes and $H(\ldots)$ for
-the big-endian integer from $D(66,\ldots)$ reduced modulo $n$.
+the low 521 bits of the big-endian integer from $D(66,\ldots)$,
+interpreted in scalar arithmetic.
 All tags below are ASCII. Bind the profile out of band before creating
 keys or nonces. Even points have the same encoding as their old x-only
 keys, so length and prefix cannot identify the profile. Never auto-detect
@@ -114,37 +117,41 @@ For a 521-bit modulus and a 256-bit statistical target that gives
 $\lceil(521+256)/8\rceil=98$ bytes. Here we know more about the
 group order $n$. Write $d=2^{521}-n$. The gap is only 259 bits long.
 
+Draft 5 folded the seven high bits back into the scalar. Following
+[the mailing list discussion](https://delvingbitcoin.org/t/exploring-p-521-for-bitcoin-bip-32-schnorr-and-musig2/3723/4),
+we instead take exactly 521 bits. Our convention keeps the low bits.
+Each 521-bit value has 128 preimages among the 66-byte strings.
+An ideal uniform draw thus gives a uniform integer below $T=2^{521}$.
+
+In scalar arithmetic, $n$ and zero represent the same residue.
+The first $d=T-n$ residues have two preimages each in $[0,T)$.
+All others have one. The exact statistical distance from uniform
+on scalars is
+
 $$
-M=2^{528}=128n+r,\qquad r=128d<n.
+\delta=\frac{d(n-d)}{nT}\approx 2^{-262.49}.
 $$
 
-Count the preimages. The first $r$ residues have 129 each and all
-others have 128. For one fresh uniform draw, the total variation
-distance from uniform on scalars is
+[Lean](../../../lean-vcv/P521WideChallenge.lean) checks the distribution
+and the comparison to the 528-bit and 784-bit alternatives. The
+[security games](../verification/vcvio.md#packed-points) keep all
+66 bytes for later queries, including the discarded bits.
 
-$$
-\delta=\frac{r(n-r)}{nM}\approx 2^{-262.49}.
-$$
-
-The [Lean comparison](../../../lean-vcv/P521WideChallenge.lean)
-bounds this distance between $2^{-263}$ and $2^{-262}$. For 98 bytes
-it lies between $2^{-266}$ and $2^{-265}$. The [security games](../verification/vcvio.md#packed-points)
-count fresh replacements, preserving repeated answers.
-
-For $x=l+2^{521}h$ with $0\le l<2^{521}$ and $0\le h<128$, the
-[reducer](../../../internal/curve/expand.go) computes $l+hd<2n$.
-The [Goose proof](../../../lean-goose/Wide.lean) follows five
-multiply-adds and a single masked subtraction. All 528 input bits
-contribute. A serialized scalar still has to be below $n$, and
+The [Go implementation](../../../internal/curve/expand.go) masks the
+top limb. Since $T<2n$, a single conditional subtraction yields a
+canonical scalar, including zero when the retained bits equal $n$.
+[Goose](../../../lean-goose/Wide.lean) proves that step. This skips
+the five multiply-adds used to fold in the high bits. No extra draw
+occurs. Serialized scalars at or above $n$ still fail to parse, and
 randomized batch verification still samples by rejection.
 
 ```lean
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
-  num (derive s 66 label parts) % n
+  num (derive s 66 label parts) % 2^521 % n
 ```
 
-The mask and nonce each use 66 bytes. Use the mask directly and reduce
-the nonce modulo $n$. For the challenge, read the entire 32-byte output
+The mask and nonce each use 66 bytes. Keep every bit of the XOR mask.
+Apply the 521-bit rule only to the nonce draw. For the challenge, read the entire 32-byte output
 as an unsigned big-endian integer. Every value fits below $n$, including
 zero. The length in the [framed input](../../../lean-vcv/SchnorrRoute.lean)
 is 32, so truncating a 66-byte request gives a different challenge.
@@ -152,8 +159,7 @@ is 32, so truncating a 66-byte request gives a different challenge.
 ## HD derivation
 
 **MasterKeyGen** accepts a seed of 32 through 64 bytes. Expand
-`hd/master` on the seed to 130 bytes. Reduce the first 66 bytes modulo
-$n$ to obtain the master secret, reject zero and keep the last 64 as
+`hd/master` on the seed to 130 bytes. Apply the 521-bit rule to the first 66 bytes to obtain the master secret, reject zero and keep the last 64 as
 the chain code. Even the master changes because the domain changed.
 
 The 130-byte result fits in one [136-byte SHAKE256 output block](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.202.pdf#page=29).
@@ -162,7 +168,7 @@ The split is the same for every level of the tree.
 ```lean
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
   let buf := derive s 130 label parts
-  (num (buf.extract 0 66) % n, buf.extract 66 130)
+  (num (buf.extract 0 66) % 2^521 % n, buf.extract 66 130)
 ```
 
 **CKDpriv and CKDpub** use the same split. With parent chain code $c$
@@ -188,10 +194,10 @@ def child (s : Profile) (parent : Nat × Bytes) (i : Nat) : Nat × Bytes :=
 The [normal_child theorem](../../../lean/PackedProofs.lean) connects
 that tweak to the group equation. Use the first four bytes of
 $D(32,\text{hd/id},C(P))$ for the parent fingerprint. In the
-[provisional envelope](hd.md), use version `05`, profile `01` and
+[provisional envelope](hd.md), use version `06`, profile `01` and
 a final 66-byte field containing $S(d)$ for kind `00` or $C(P)$ for
 kind `01`. The kind is explicit. The private field needs no padding.
-The envelope remains a specification and [vector](../../../testdata/short256/hd.txt)
+The envelope remains a specification and [vector](../../../testdata/masked521/hd.txt)
 only.
 
 ## Final signature encoding
@@ -237,7 +243,7 @@ wire bytes would include a bit of the response in the challenge.
 
 Only final signatures use this layout. An adaptor pre-signature and a
 MuSig2 public nonce pair each remain 132 bytes. A partial signature
-still takes 66 bytes. The profile stays `libp521/v5`. Applications
+still takes 66 bytes. Packing does not change the hash input. Applications
 must agree on this encoding before exchanging signatures. The public
 parser rejects the old 132-byte form even for an identical transcript.
 
@@ -396,7 +402,7 @@ sG=R+eQ_0+eTG=R+eQ.
 $$
 
 Verify $C(R)\Vert S(s)$ under $Q$ before compact serialization. The public
-offset needs no extra signature bytes. The [mixed vector](../../../testdata/compact131/tweaked.txt)
+offset needs no extra signature bytes. The [mixed vector](../../../testdata/masked521/compact131/tweaked.txt)
 uses keys $3G,5G$, tweaks 7 and 11, and the message 1 encoded in 32
 bytes. Alice reserves early with test seed 12. Bob uses seed 13 and
 knows the message. Both seeds are 32-byte big-endian integers for
@@ -404,7 +410,7 @@ testing only. The correction is $18e\bmod n$.
 
 The [checked Lean model](../../../lean/MuSigExtensions.lean) and
 [scalar oracle](../../../lean/Packed.lean) independently generate the
-[vector](../../../testdata/compact131/tweaked.txt). Run `./lean/check.sh`
+[vector](../../../testdata/masked521/compact131/tweaked.txt). Run `./lean/check.sh`
 and `go test -count=1 -run TestSessionVectors .` to compare both with
 [the Go sessions](../../../protocols_test.go).
 
@@ -472,8 +478,8 @@ theorem extract (z t : Nat) (hz : z < n) (ht : t < n) :
 
 Run `./lean/check.sh`, `(cd lean && lake build Proofs)` and `go test ./...`.
 The [packed oracle](../../../lean/Packed.lean) computes successful
-transcripts. The [expanded vectors](../../../testdata/short256/) and
-[compact signatures](../../../testdata/compact131/) cover the HD
+transcripts. The [expanded vectors](../../../testdata/masked521/) and
+[compact signatures](../../../testdata/masked521/compact131/) cover the HD
 tree, Schnorr, all three nonce modes, additive tweaks and both adaptor
 parities. Go also tests invalid encodings and flipped parity. The [theorems](../../../lean/PackedProofs.lean)
 cover the codec and group equations. They do not prove the entire
@@ -487,7 +493,7 @@ use packed keys and nonces. The [x-only proofs](https://github.com/Roasbeef/libp
 at the draft 1 revision.
 
 The [HD exposure game](../verification/vcvio.md#which-paths-can-a-watcher-follow)
-lets a watcher reuse public children. The [HD vector](../../../testdata/short256/hd.txt)
+lets a watcher reuse public children. The [HD vector](../../../testdata/masked521/hd.txt)
 includes `m/7'` and follows `42/17` from the private and public sides.
 For private disclosures the first edge from the master must be hardened.
 Envelope metadata is outside the game.

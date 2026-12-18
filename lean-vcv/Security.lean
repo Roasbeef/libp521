@@ -682,6 +682,8 @@ run_cmd do
       ``P521.Spec.SchnorrCurve.packed_dlog,
       ``P521.Spec.SchnorrCurve.wire_valid,
       ``P521.Spec.SchnorrCurve.p521_euf_cma,
+      ``P521.Spec.Security.low521_uniform,
+      ``P521.Spec.Security.reducedChallenge_law,
       ``P521.Spec.Security.reduction_tv,
       ``P521.Spec.Security.draw_comparison,
       ``P521.Spec.Security.challenge_tv,

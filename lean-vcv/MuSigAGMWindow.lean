@@ -83,7 +83,7 @@ theorem weights_read (u : Replies p) (t s : Reads) (fresh : Fresh p t)
   have hit := preserve _ _ (install_fresh (locations p) u p.past
     (weight_injective _ _ fresh.distinct) i (fresh.weight i))
   simp only [Form.weights,hash,stable]
-  exact congrArg (fun bytes => ((num bytes % n : Nat) : Scalar)) (expand p.src hit)
+  exact congrArg (fun bytes => ((num bytes % 2^521 % n : Nat) : Scalar)) (expand p.src hit)
 
 theorem challenge_read (t s : Reads) (v : ChallengeDraw) (fresh : Fresh p t)
     (preserve : Keeps (probe p t v) s) :

@@ -30,11 +30,11 @@ structure Profile where
 def shake : Profile := ⟨"SHAKE256", shake256⟩
 
 def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v5") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  let header := frame (text "libp521/v6") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
   s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
 
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
-  num (derive s 66 label parts) % n
+  num (derive s 66 label parts) % 2^521 % n
 
 -- The challenge has its own output length in the transcript. For a
 -- 32-byte answer, reduction leaves the big-endian integer unchanged.
@@ -107,7 +107,7 @@ def schnorr (s : Profile) (d : Nat) (msg aux : Bytes) : Bytes :=
 
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
   let buf := derive s 130 label parts
-  (num (buf.extract 0 66) % n, buf.extract 66 130)
+  (num (buf.extract 0 66) % 2^521 % n, buf.extract 66 130)
 
 def child (s : Profile) (parent : Nat × Bytes) (i : Nat) : Nat × Bytes :=
   let hard := i ≥ 2^31

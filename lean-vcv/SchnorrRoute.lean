@@ -27,7 +27,7 @@ abbrev Raw (tail : Nat) := Draw × Fin (256^tail)
 abbrev World (tail : Nat) := unifSpec + (Typed + (Bytes →ₒ Raw tail))
 
 def header (id label : String) (width : Nat) : Bytes :=
-  frame (text "libp521/v5") ++ frame (text id) ++ frame (text label) ++ be 8 width
+  frame (text "libp521/v6") ++ frame (text id) ++ frame (text label) ++ be 8 width
 
 def nonceLabel (r : Option PackedPoint) :=
   if r.isSome then "schnorr/challenge" else "schnorr/ideal-zero"

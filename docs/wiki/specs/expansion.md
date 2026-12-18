@@ -1,4 +1,4 @@
-# Expansion and encodings, draft 5
+# Expansion and encodings, draft 6
 
 The [HD](hd.md), [Schnorr](schnorr.md) and [MuSig2](musig2.md)
 drafts use the same point encoding and length-bound hash input.
@@ -16,7 +16,7 @@ F(x) = U64(len(x)) || x. Text within quotes denotes ASCII without a NUL.
 For L output bytes, a purpose tag t and an ordered sequence of inputs,
 D(L,t,...) expands the following transcript.
 
-    F("libp521/v5") || F(profileID) || F(t) || U64(L) ||
+    F("libp521/v6") || F(profileID) || F(t) || U64(L) ||
     F(input1) || ... || F(inputN)
 
 Each length must fit its encoding. An empty field contributes eight zero
@@ -30,8 +30,11 @@ the requested size. Verifying the SHAKE256 implementation remains open.
 
 ## Which bytes become scalars?
 
-* For a secret nonce, a key weight or a nonce binding, interpret all
-  66 bytes as an unsigned integer and reduce modulo $n$.
+* For a secret nonce, a key weight or a nonce binding, clear the top
+  seven bits of the first byte of the 66-byte draw. Interpret the result
+  as a big-endian integer. To store the canonical scalar, subtract $n$
+  once if needed. Do not resample. Each protocol specifies when zero
+  causes failure.
 * For HD derivation request 130 bytes. Use the first 66 as above
   and the last 64 as the chain code.
 * For the Schnorr challenge read exactly 32 bytes. Every possible

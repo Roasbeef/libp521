@@ -36,7 +36,7 @@ func checkBatch(t *testing.T, items []BatchItem, r io.Reader, want bool) {
 
 // TestBatchLeanVectors mixes a single signer with the final MuSig2 output.
 func TestBatchLeanVectors(t *testing.T) {
-	data, err := os.ReadFile("../testdata/compact131/shake256.txt")
+	data, err := os.ReadFile("../testdata/masked521/compact131/shake256.txt")
 	if err != nil {
 		t.Fatal(err)
 	}

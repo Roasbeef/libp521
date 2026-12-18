@@ -65,10 +65,14 @@ func BenchmarkChallengeVerify(b *testing.B) {
 	}
 	k := profile.hashScalar("benchmark/wide-nonce", msg[:])
 	r := signingKey(k)
-	e := profile.hashScalar("schnorr/challenge", r[:], pk[:], msg[:])
+	// The wide control reduces all 528 bits under the same v6 framing.
+	wideChallenge := func(r [66]byte, m []byte) scalar {
+		buf := profile.Expand(wideSize, "schnorr/challenge", r[:], pk[:], m)
+		return reduceWide([wideSize]byte(buf))
+	}
+	e := wideChallenge(r, msg[:])
 	wide := signature(r, k.add(e.mul(d)))
 
-	// The wide control uses v5 framing with the original 66-byte challenge.
 	control := func(sig [132]byte, m []byte, full bool) bool {
 		p, ok := parsePacked(pk)
 		if !ok {
@@ -81,7 +85,7 @@ func BenchmarkChallengeVerify(b *testing.B) {
 		}
 		var c scalar
 		if full {
-			c = profile.hashScalar("schnorr/challenge", r[:], pk[:], m)
+			c = wideChallenge(r, m)
 		} else {
 			c = profile.challenge(r, pk, m)
 		}

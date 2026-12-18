@@ -74,8 +74,8 @@ theorem Replies.tape_eq {d : Forgery.Key} {seeds : Fin q → Seed} {u : Draws q}
     (h : Replies sp d seeds u) : tape sp d seeds = suppliedTape u := by
   funext i
   apply Prod.ext
-  · exact congrArg (fun bytes => ((num bytes % n : Nat) : Scalar)) (h i false)
-  · exact congrArg (fun bytes => ((num bytes % n : Nat) : Scalar)) (h i true)
+  · exact congrArg (fun bytes => ((num bytes % 2^521 % n : Nat) : Scalar)) (h i false)
+  · exact congrArg (fun bytes => ((num bytes % 2^521 % n : Nat) : Scalar)) (h i true)
 
 private theorem suffix (sp : Profile) (d : Forgery.Key) (uv : Tape q) (move : Log → Move)
     (k : Nat) (le : k ≤ q) (log : Log) (book : Book) :

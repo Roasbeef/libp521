@@ -16,6 +16,7 @@ noncomputable section
 
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
+set_option exponentiation.threshold 2048
 
 variable {tail : Nat} {σ : Type}
 
@@ -75,7 +76,7 @@ def release (book : Book) (h : Nat) (key m : Bytes) (z : Option Bytes) : Event �
 
 def early (tail : Nat) (id : String) (second : Bool) (fields : List Bytes) :
     OracleComp (Source tail) Nat :=
-  (fun b => num b % n) <$>
+  (fun b => num b % 2^521 % n) <$>
     prefixAt tail (Security.query id 66 (earlyLabel second) fields) ⟨66,by omega⟩
 
 def generate (tail : Nat) (id : String) (d : Nat) (seed : Bytes) :
@@ -149,7 +150,7 @@ theorem generate_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat) (se
   by_cases valid : 0 < d ∧ d < n ∧ seed.size = 32
   · have eq (label : String) (fields : List Bytes) :
         hash (streamProfile id stream) label fields =
-          num (SchnorrRoute.rawPrefix (stream (Security.query id 66 label fields)) 66) % n := rfl
+          num (SchnorrRoute.rawPrefix (stream (Security.query id 66 label fields)) 66) % 2^521 % n := rfl
     simp [generate,reserve,valid,guard,early,prefixAt,streamHandler,eq]
     split <;> rfl
   · simp [generate,reserve,valid,guard]

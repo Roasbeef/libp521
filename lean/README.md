@@ -7,7 +7,7 @@ calculate the successful examples.
 
 How do we know that deriving a public child gives us the same key as
 deriving the private child and then taking its public key? We can run both
-paths on a [test vector](../testdata/short256/hd.txt). In Lean, we can also state
+paths on a [test vector](../testdata/masked521/hd.txt). In Lean, we can also state
 what has to hold for *every* valid parent and tweak.
 
 [Lean 4](https://lean-lang.org/doc/reference/latest/Introduction/) is
@@ -41,12 +41,12 @@ code and index to derive a scalar called the *tweak*. Here’s the
 ```lean
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
   let buf := derive s 130 label parts
-  (num (buf.extract 0 66) % n, buf.extract 66 130)
+  (num (buf.extract 0 66) % 2^521 % n, buf.extract 66 130)
 ```
 
 Read `def` as a function definition. Its result type, `Nat × Bytes`,
-is a pair. The first 66 bytes give us a number we reduce modulo the
-group order $n$. The remaining 64 become the child chain code.
+is a pair. We take the low 521 bits of the first 66 bytes as a scalar
+modulo the group order $n$. The remaining 64 become the child chain code.
 A hardened child uses the parent secret in the input, so the server
 can't take that step.
 
@@ -140,9 +140,9 @@ Use a Git checkout containing [draft 1](https://github.com/Roasbeef/libp521/tree
 reads the historical source with `git archive` to check the old drafts.
 
 The [first command](check.sh) runs the executable specification, checks
-excerpts in the drafts, regenerates the [vectors](../testdata/short256/)
+excerpts in the drafts, regenerates the [vectors](../testdata/masked521/)
 and compares them and the generator certificate byte for byte with the
-checked-in files. Both generators also emit [compact final signatures](../testdata/compact131/)
+checked-in files. Both generators also emit [compact final signatures](../testdata/masked521/compact131/)
 with `--compact`. The extra pass keeps the original 132-byte representation
 available for testing the arithmetic and adaptor pre-signatures. The second uses Lake, Lean’s build tool, to check the
 [proof targets](lakefile.toml) with the pinned mathlib dependency.

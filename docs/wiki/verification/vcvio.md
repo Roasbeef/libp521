@@ -28,7 +28,7 @@ works with the expanded components.
 
 Start with a nonzero signing nonce $k$. In draft 1 the verifier saw
 only $x(kG)$. Both $k$ and $n-k$ produced that coordinate. In
-[draft 5](../specs/packed.md), the high bit of $C(kG)$ gives the
+[draft 6](../specs/packed.md), the high bit of $C(kG)$ gives the
 parity of $y$. Pick a commitment and ask how many scalars could have
 produced it. The left inverse in the
 [codec](../../../lean-vcv/P521Schnorr.lean) gives the answer.
@@ -39,15 +39,17 @@ $$
 $$
 
 This is a uniform scalar in the intermediate game. Zero maps to a
-separate identity symbol. The wire signer rejects zero and reduces
-66-byte draws. The [wire reduction](../../../lean-vcv/SchnorrEnd.lean)
+separate identity symbol. The wire signer rejects zero and uses
+the low 521 bits of a 66-byte nonce draw. The [wire reduction](../../../lean-vcv/SchnorrEnd.lean)
 accounts for both differences. With $h=q_H+q_S+1$, the commitment
 prediction term falls from $2q_S(q_S+h)/n$ to $q_S(q_S+h)/n$.
 
-How does the shorter draw affect the same bound? The [counting
-proof](../../../lean-vcv/P521WideChallenge.lean) starts with
-$M=256^{66}$ and $r=M\bmod n$. The first $r$ scalars each have one
-extra preimage. For $q_S$ signing requests and $q_H$ public probes,
+What does masking change? The [counting proof](../../../lean-vcv/P521WideChallenge.lean)
+shows that the low 521 bits are uniform. Each possible value comes
+from 128 raw replies. Set $M=2^{521}$ and $r=M-n$. Among these
+521-bit values the first $r$ residues have two preimages, the rest
+one. The oracle still stores the full reply for later probes.
+For $q_S$ signing requests and $q_H$ public probes,
 the [wire game](../../../lean-vcv/SchnorrEnd.lean) charges at most
 
 $$
@@ -232,8 +234,11 @@ rules it out as a guess at `hd/master`.
 
 The experiment returns a distinguishing bit. For a uniform $w$-byte
 seed, $32\le w\le64$, let $q$ budget potential master probes and $k$
-limit the supply of distinct first hardened children. Write $M=256^{66}$
-and $\rho=(M\bmod n)/M$. [`related_tree`](../../../lean-vcv/RelatedTree.lean)
+limit the supply of distinct first hardened children. Write $M=2^{521}$
+and $\rho=(M-n)/M$. In the [hardened step](../../../lean/HardenedExtraction.lean),
+each of the 128 possible high prefixes has $M-n$ extra values.
+The discarded fraction in the balanced simulation is therefore
+$128(M-n)/2^{528}=\rho$. The real derivation never resamples. [`related_tree`](../../../lean-vcv/RelatedTree.lean)
 bounds the difference in acceptance probabilities by
 
 $$
@@ -339,13 +344,13 @@ at nonce generation and no tweaks. The [new reduction](musig2-security.md)
 isolates one signer under additional restrictions.
 The [reservation game](#what-if-alice-publishes-first) allows later
 roster selection. One game covering both modes together as in the
-[mixed example](../specs/vectors.md#draft-5) remains open.
+[mixed example](../specs/vectors.md#draft-6) remains open.
 
 ## Replaying the x-only experiments
 
 The detailed examples below describe draft 1. Use the
 [matching sources](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a)
-for their names, encodings and bounds. For draft 5 see the
+for their names, encodings and bounds. For draft 6 see the
 [current experiment guide](../../../lean-vcv/README.md).
 
 Suppose the Schnorr signer reads 98 bytes from the XOF at address

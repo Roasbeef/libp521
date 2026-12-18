@@ -10,8 +10,8 @@ choices and questions for review.
 The [expansion draft](../specs/expansion.md) defines a common interface
 and the current profile. A 512-bit digest can't cover the full range of
 P-521 scalars. The original profile reduced 98 bytes modulo $n$.
-[Draft 5](../specs/packed.md#why-66-bytes) takes advantage of how
-close $n$ is to $2^{521}$ and reduces all 528 bits of a 66-byte draw. The choice
+[Draft 6](../specs/packed.md#why-66-bytes) takes advantage of how
+close $n$ is to $2^{521}$ and keeps the low 521 bits of a 66-byte draw. The choice
 between SHAKE256, HKDF-SHA512 and other primitives remains open.
 
 1. [Packed Schnorr](../specs/schnorr.md) defines the verifier shared by both signing schemes.

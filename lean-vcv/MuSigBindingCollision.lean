@@ -31,7 +31,7 @@ def run (next : Strategy) : Nat → Reads → ProbComp Reads
       let u ← $ᵗ ChallengeDraw
       run next k ((addr,u) :: t)
 
-def rate : ℝ≥0∞ := 129 / (256^66 : Nat)
+def rate : ℝ≥0∞ := 2 / (2^521 : Nat)
 
 private theorem hit (t : Reads) :
     Pr{let u ← $ᵗ ChallengeDraw}[reducedChallenge u ∈ t.map (reducedChallenge ∘ Prod.snd)] ≤
