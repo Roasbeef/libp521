@@ -1,6 +1,6 @@
 # X-only Schnorr over P-521, draft 1
 
-> **Draft 1.** The default Go implementation now follows the [packed points and 66-byte draws in draft 4](packed.md).
+> **Draft 1.** The default Go implementation now follows the [packed points and 256-bit challenge in draft 5](packed.md).
 
 | Proposal | P521-Schnorr |
 |---|---|

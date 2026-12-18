@@ -37,7 +37,7 @@ theorem packed_bytes {bs : Bytes} {x y : K} (width : bs.size = 66)
 theorem row_iff (sp : Profile) (pk m r s : Bytes) (width : r.size = 66)
     (row : Item) (key : packedPoint pk row.key) (nonce : packedPoint r row.nonce)
     (z : row.response = num s) (small : row.response < n)
-    (e : row.challenge = hash sp "schnorr/challenge" [r,pk,m]) :
+    (e : row.challenge = shortChallenge sp [r,pk,m]) :
     Triple.accepts sp pk m r s ↔ valid row := by
   have fits (x : K) : x.val < p := modulus_eq ▸ x.val_lt
   constructor

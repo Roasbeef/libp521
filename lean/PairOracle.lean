@@ -52,7 +52,7 @@ theorem pair_signature (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
   intro a b l w key q pk nonce a1 a2 b1 b2 u v c k records hd hk
   let r := base k
   let rx := pack r
-  let e := hash s "schnorr/challenge" [rx,pk,m]
+  let e := shortChallenge s [rx,pk,m]
   let share := fun (x y t : Nat) =>
     response ((x+c*y)%n) e t
   let total := (share a1 a2 (w*d%n) + share b1 b2 f)%n

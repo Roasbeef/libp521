@@ -71,7 +71,7 @@ func (s Profile) PreVerify(pk [66]byte, msg []byte, adaptor [66]byte,
 	}
 
 	e := s.challenge([66]byte(pre[:66]), pk, msg)
-	return mulBase(z).add(p.mul(e).neg()).equal(nonce)
+	return mulBase(z).add(p.mulChallenge(e).neg()).equal(nonce)
 }
 
 // Adapt adds the secret. A pre-signature verified for T = tG then yields

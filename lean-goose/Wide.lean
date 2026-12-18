@@ -188,5 +188,75 @@ theorem wp_ReduceWide (bs : List w8) (len : bs.length = 66) :
   rw [← h.2]
   exact bigBytes_eq xs h.1
 
+-- A 32-byte challenge fills four little-endian words. The other
+-- five words remain zero, so the full result fits below the order.
+private abbrev challengeSlice (l : Loc) := slice.mk l (W64 32) (W64 32)
+
+theorem wp_decodeChallenge (bs : List w8) (len : bs.length = 32) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
+      (App (Val (@! decodeChallenge)) (Val #(array.mk 32 bs)))
+    {{ (r : GoArray w64 9), RET #r; ⌜r.arr.length = 9 ∧ decodeWords r = wideValue bs % 2^256⌝ }} := by
+  wp_start
+  wp_auto
+  ihave input := slice_array buf_ptr 32 (array.mk 32 bs) (by simp [len]) $$ buf
+  ihave HI : (∃ (i : Nat),
+      "%Hi" ∷ ⌜i ≤ 4⌝ ∗
+      "i" ∷ i_ptr ↦ W64 i ∗
+      "lo" ∷ lo_ptr ↦ array.mk 9 (partialWide bs 24 i) ∗
+      "input" ∷ challengeSlice buf_ptr ↦* bs) $$ [i lo input]
+  · iexists 0
+    iframe
+    ipureintro
+    decide
+  wp_for HI
+  wp_if_destruct
+  · have lt : i < 4 := by word
+    have idx : sint.Z (W64 ↑i) = (i : Int) := by word
+    have range : 0 ≤ sint.Z (W64 ↑i) ∧ sint.Z (W64 ↑i) < 9 := by word
+    let k := W64 24 - W64 8 * W64 ↑i
+    have off : sint.nat k = 24-8*i := by unfold k; word
+    have bound : 0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z (W64 32) ∧ sint.Z (W64 32) ≤ 32 := by
+      unfold k
+      word
+    rw [ite_eq_left bound]
+    wp_auto
+    rw [show slice.mk (arrayIndexRef w8 (sint.Z k) buf_ptr) (W64 32-k) (W64 32-k) =
+      slice.slice (challengeSlice buf_ptr) w8 k (W64 32) by rfl]
+    wp_apply wp_readSuffix (challengeSlice buf_ptr) bs k _ ⟨bound.1,bound.2.1⟩ off
+      (by omega) $$ [$input] as input
+    rw [ite_eq_left range]
+    wp_apply writeWord lo_ptr _ _ _ range $$ lo as lo
+    rw [idx,Int.toNat_natCast,fillWide _ _ _ (by omega)]
+    wp_for_post
+    iframe
+    iexists (i+1)
+    rw [show W64 (i : Int) + W64 1 = W64 ((i+1 : Nat) : Int) by word]
+    iframe
+    ipureintro
+    omega
+  · have done : i = 4 := by word
+    subst i
+
+    iapply HΦ
+    ipureintro
+    have read := read_prefix bs 24 4 (by omega) (by decide)
+    rw [List.take_of_length_le (by omega)] at read
+    have x : wideValue bs = Limbs.valOf (readLimbs bs 24 4) := by
+      simpa only [show 24+8-8*4 = 0 by decide,List.take_zero,
+        show wideValue [] = 0 by rfl,Nat.mul_zero,Nat.add_zero] using read
+    have small := Limbs.bound (readLimbs bs 24 4)
+    rw [readLimbs_length] at small
+    have z (xs : List w64) : Limbs.valOf (xs ++ List.replicate 5 (zero_val w64)) =
+        Limbs.valOf xs := by
+      induction xs with
+      | nil => rfl
+      | cons w xs ih =>
+        change w.toNat + W * Limbs.valOf (xs ++ List.replicate 5 (zero_val w64)) =
+          w.toNat + W * Limbs.valOf xs
+        rw [ih]
+    refine ⟨by simp [partialWide,readLimbs_length],?_⟩
+    rw [x,Nat.mod_eq_of_lt (show Limbs.valOf (readLimbs bs 24 4) < 2^256 from small)]
+    exact z _
+
 end
 end Perennial

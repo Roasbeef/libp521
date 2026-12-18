@@ -24,7 +24,7 @@ def signLogged (id : String) (tail : Nat) (d : Scalar) (ask : WireSign) :
   let k := reducedChallenge nx.1
   let r := SchnorrCurve.encode (k • generator)
   let c ← askCell (tail := tail) (.inr (ask.2,r))
-  return ⟨mask,nonceAddress,pack (round d k (reducedChallenge c))⟩
+  return ⟨mask,nonceAddress,pack (round d k (first32 c))⟩
 
 theorem signLogged_erase (id : String) (tail : Nat) (d : Scalar) (ask : WireSign) :
     SignReceipt.answer <$> signLogged id tail d ask = signBody id tail d ask := by

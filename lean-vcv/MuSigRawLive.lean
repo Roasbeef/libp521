@@ -9,17 +9,36 @@ and the nonce binding coefficient still use the fixed profile.
 namespace P521.Spec.Security.MuSig.Live.RawChallenge
 
 open OracleComp OracleSpec SchnorrCurve FiatShamir AggregateFork
-open SchnorrRoute (Raw rawPrefix)
 open scoped ENNReal
+open SchnorrCurve.Short256 (E)
 noncomputable section
 
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
 
-local instance : UniformAnswerMeasure (Unit →ₒ Scalar) :=
+local instance : UniformAnswerMeasure (Unit →ₒ E) :=
   UniformAnswerMeasure.ofFiniteNonempty _
 
 variable {tail : Nat} {sp : Profile}
+
+def rawPrefix (v : Raw tail) (len : Nat) : Bytes :=
+  ((be 32 v.1.val ++ be 34 v.2.1.val) ++ be tail v.2.2.val).extract 0 len
+
+def noncePrefix (v : Raw tail) : Draw :=
+  wideIndex ⟨be 32 v.1.val ++ be 34 v.2.1.val, by simp [be]⟩
+
+private theorem firstBytes (a b : Bytes) (len : Nat) (h : a.size = len) :
+    (a ++ b).extract 0 len = a := by
+  rw [← h, Array.extract_append_left]
+  exact Array.extract_eq_self_of_le le_rfl
+
+theorem scalarPrefix (v : Raw tail) : rawPrefix v 66 = be 66 (noncePrefix v).val := by
+  rw [rawPrefix, firstBytes _ _ _ (by simp [be])]
+  exact (congrArg Subtype.val (wideBytes_index
+    ⟨be 32 v.1.val ++ be 34 v.2.1.val, by simp [be]⟩)).symm
+
+private theorem shortPrefix (v : Raw tail) : rawPrefix v 32 = be 32 v.1.val := by
+  rw [rawPrefix, Array.append_assoc, firstBytes _ _ _ (by simp [be])]
 
 /-- A prefix query does not change the requested length encoded in
     the input. Peers may also inspect the entire bounded response. -/
@@ -29,14 +48,16 @@ def prefixAt (tail : Nat) (x : Bytes) (len : Fin (66+tail+1)) :
     (liftM ((Source tail).query (.inr x)) : OracleComp (Source tail) _)
 
 theorem ask_prefix (id : String) (tail : Nat) (h : Cell) :
-    ask id tail h = (fun b => ((num b % n : Nat) : Scalar)) <$>
-      prefixAt tail (address id h) ⟨66,by omega⟩ := by
+    ask id tail h = (fun b => (⟨num b % 2^256, Nat.mod_lt _ (by decide)⟩ : E)) <$>
+      prefixAt tail (address id h) ⟨32,by omega⟩ := by
   rw [ask,prefixAt,Functor.map_map]
-  have eq : (fun v : Raw tail => reducedChallenge v.1) =
-      (fun b => ((num b % n : Nat) : Scalar)) ∘ (fun v => rawPrefix v 66) := by
+  have eq : (fun v : Raw tail => v.1) =
+      (fun b => (⟨num b % 2^256, Nat.mod_lt _ (by decide)⟩ : E)) ∘
+        (fun v : Raw tail => rawPrefix v 32) := by
     funext v
-    rw [Function.comp_apply,SchnorrRoute.scalarPrefix]
-    rfl
+    apply Fin.ext
+    simp only [Function.comp_apply,shortPrefix,Triple.num_be 32 _ v.1.isLt,
+      Nat.mod_eq_of_lt v.1.isLt]
   rw [eq]
   rfl
 
@@ -46,7 +67,7 @@ def view (id : String) (tail : Nat) : QueryImpl World (OracleComp (Source tail))
   toFun
   | .inl i => liftM ((Source tail).query (.inl i))
   | .inr (m,some k,some r) => ask id tail (m,k,r)
-  | .inr _ => pure (0 : Scalar)
+  | .inr _ => pure (0 : E)
 
 theorem signing_read (sp : Profile) (tail : Nat) (m : Bytes) (k r : PackedPoint) :
     simulateQ (view sp.id tail) (read sp k.val m r.val) = ask sp.id tail (m,k,r) := by
@@ -64,9 +85,9 @@ private theorem view_cost (id : String) (tail : Nat) {α : Type} (p : OracleComp
   apply cost.simulateQ_of_step
   · rintro (i | ⟨m,k,r⟩) hi
     · contradiction
-    · cases k <;> cases r <;> simp [view,ask,charge,SchnorrRoute.chargeRaw]
+    · cases k <;> cases r <;> simp [view,ask,charge,chargeRaw]
   · rintro (i | h) hi
-    · simp [view,charge,SchnorrRoute.chargeRaw]
+    · simp [view,charge,chargeRaw]
     · exact (hi rfl).elim
 
 variable {σ : Type}
@@ -88,7 +109,7 @@ def Peer.bounded (a : Peer sp tail σ) (q qOut : Nat) : Prop :=
     consume a challenge slot, even with an arbitrary payload. -/
 theorem other_domain (id label : String) (width : Nat) (parts : List Bytes)
     (short : (text label).size < 2^64) (fits : width < 2^64)
-    (away : label ≠ "schnorr/challenge" ∨ width ≠ 66) :
+    (away : label ≠ "schnorr/challenge" ∨ width ≠ 32) :
     route id (Security.query id width label parts) = none := by
   cases h : route id (Security.query id width label parts) with
   | none => rfl
@@ -106,7 +127,7 @@ inductive NonceSource where
 
 def nonceDraw (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (parts : List Bytes) :
     OracleComp (Source tail) Draw :=
-  (fun v : Raw tail => v.1) <$>
+  noncePrefix <$>
     (liftM ((Source tail).query (.inr (Security.query id 66 (label m j) parts))) :
       OracleComp (Source tail) _)
 
@@ -115,7 +136,7 @@ theorem nonce_cost (tail : Nat) (id : String) (m : Option Bytes) (j : Slot) (par
   have away := other_domain id (label m j) 66 parts
     (by cases m <;> cases j <;> simp only [label] <;> decide) (by decide)
     (.inl (by cases m <;> cases j <;> simp only [label] <;> decide))
-  simp [nonceDraw,charge,SchnorrRoute.chargeRaw,onCell,away]
+  simp [nonceDraw,charge,chargeRaw,onCell,away]
 
 -- Publishing before roster selection uses two additional addresses.
 -- Neither can be a roster-bound nonce, even for arbitrary input fields.
@@ -249,7 +270,7 @@ def historyOf (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Sc
     unused scope past c ∧
     x.forgery = (c.message,(some c.key,some c.nonce),⟨some c.keys,some c.key,c.s⟩) ∧
     (e,(x.roCache,x.queryLog)) ∈ support
-      ((Fork.roImpl Bytes Commitment Scalar x.target).run last)
+      ((Fork.roImpl Bytes Commitment E x.target).run last)
 
 private theorem recover (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Scope)
     (a : Peer sp tail σ) (steps : Nat) (x : Trace)
@@ -280,8 +301,8 @@ theorem raw_live_bound (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (s
     (a : Peer sp tail σ) (steps q qOut : Nat) (budget : a.bounded q qOut) :
     let p := submit nonce sp d scope a steps
     let queries := steps*(q+1)+qOut
-    let ε := Pr{let b ← game sp.id p}[b = true] - ↑(queries+1) * drawEpsilon
-    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    let ε := Pr{let b ← game sp.id p}[b = true]
+    ε * (ε / (queries + 1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let result ← replay (wrap (compile sp.id p)) queries}[success result ∧
         ∃ x y, result = some (x,y) ∧ historyOf nonce sp d scope a steps x ∧
           historyOf nonce sp d scope a steps y] := by
@@ -359,7 +380,6 @@ theorem view_fixed (id : String) (stream : Bytes → Raw tail) {α : Type}
       rcases i with i | ⟨m,k,r⟩
       · simp [streamHandler,view,fixed]
       cases k <;> cases r <;> simp [streamHandler,view,fixed,ask_prefix,prefixAt]
-      rw [challenge,hash,ZMod.natCast_mod]
       rfl
     rw [eq]
     exact bind_congr ih
@@ -377,7 +397,7 @@ def directStep (sp : Profile) (d : Nat) (cmd : Command) (st : State) : ProbComp 
 private theorem draw_fixed (stream : Bytes → Raw tail) (id : String)
     (m : Option Bytes) (j : Slot) (parts : List Bytes) :
     simulateQ (streamHandler stream) (nonceDraw tail id m j parts) =
-      pure (stream (Security.query id 66 (label m j) parts)).1 := by
+      pure (noncePrefix (stream (Security.query id 66 (label m j) parts))) := by
   simp [nonceDraw,streamHandler]
 
 theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
@@ -389,7 +409,7 @@ theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
   cases cmd with
   | probe m j parts =>
     simp only [respond,directStep,simulateQ_bind,draw_fixed,pure_bind,simulateQ_pure]
-    simp [sp,streamProfile,SchnorrRoute.scalarPrefix]
+    simp [sp,streamProfile,scalarPrefix]
   | finish h m pairs =>
     change simulateQ _ (simulateQ (view id tail) (execute run sp d (.finish h m pairs) st)) = _
     rw [view_fixed,execute_fixed]
@@ -400,10 +420,10 @@ theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
     | cons u more =>
       let s : Session := ⟨g,i,d,m,be 32 u.val⟩
       by_cases valid : s.valid
-      · have same := start_eq_sampled sp valid (stream (s.request id .first)).1
-          (stream (s.request id .second)).1
-          (by simp [sp,streamProfile,SchnorrRoute.scalarPrefix])
-          (by simp [sp,streamProfile,SchnorrRoute.scalarPrefix])
+      · have same := start_eq_sampled sp valid (noncePrefix (stream (s.request id .first)))
+          (noncePrefix (stream (s.request id .second)))
+          (by simp [sp,streamProfile,scalarPrefix])
+          (by simp [sp,streamProfile,scalarPrefix])
         dsimp only [s] at valid same
         simp only [respond,beginShared,directStep,step,hs,valid,ite_true,simulateQ_bind,
           draw_fixed,pure_bind,simulateQ_pure,directNonce,same]
@@ -496,8 +516,7 @@ def drawPeer (keys : ProbComp Forgery.Key) {q qOut : Nat}
   return (d,a)
 
 /-- Use the same key and private setup for the two paths. Apply
-    Jensen to the per-setup success probability after deducting the
-    wide reduction cost, with subtraction truncated at zero. -/
+    Jensen directly to the per-setup probability of success. -/
 theorem raw_averaged_bound (nonce : NonceSource) (sp : Profile) (scope : Scope)
     (steps q qOut : Nat) (keys : ProbComp Forgery.Key)
     (choose : Bytes → ProbComp (BoundedPeer sp tail q qOut σ)) :
@@ -505,26 +524,16 @@ theorem raw_averaged_bound (nonce : NonceSource) (sp : Profile) (scope : Scope)
     let queries := steps*(q+1)+qOut
     let p := fun x : Forgery.Key × BoundedPeer sp tail q qOut σ =>
       submit nonce sp x.1 scope x.2.val steps
-    let ε := (∫⁻ x, Pr{let b ← game sp.id (p x)}[b = true] ∂𝒟[drawPeer keys choose]) -
-      ↑(queries+1) * drawEpsilon
-    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    let ε := (∫⁻ x, Pr{let b ← game sp.id (p x)}[b = true] ∂𝒟[drawPeer keys choose])
+    ε * (ε / (queries + 1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       ∫⁻ x, Pr{let result ← replay (wrap (compile sp.id (p x))) queries}[success result ∧
         ∃ u v, result = some (u,v) ∧ historyOf nonce sp x.1 scope x.2.val steps u ∧
           historyOf nonce sp x.1 scope x.2.val steps v] ∂𝒟[drawPeer keys choose] := by
   let : MeasurableSpace (Forgery.Key × BoundedPeer sp tail q qOut σ) := ⊤
   intro queries p ε
-  let loss := ↑(queries+1) * drawEpsilon
-  let win := fun x => Pr{let b ← game sp.id (p x)}[b = true]
-  let acc := fun x => win x - loss
-  have le : ε ≤ ∫⁻ x, acc x ∂𝒟[drawPeer keys choose] := by
-    apply tsub_le_iff_right.mpr
-    have gap (x) : win x ≤ acc x + loss := tsub_le_iff_right.mp le_rfl
-    refine (lintegral_mono gap).trans ?_
-    rw [lintegral_add_left Measurable.of_discrete,lintegral_const]
-    exact add_le_add le_rfl (mul_le_of_le_one_right' (evalDist_apply_univ_le_one _))
-  refine (mul_le_mul' le (tsub_le_tsub_right (ENNReal.div_le_div_right le _) _)).trans ?_
+  let acc := fun x => Pr{let b ← game sp.id (p x)}[b = true]
   exact OracleComp.EvalDist.marginalized_jensen_forking_bound_of_discrete (drawPeer keys choose)
-    acc _ _ _ (fun _ => (tsub_le_self).trans (prEvent_le_one _))
+    acc _ _ _ (fun _ => prEvent_le_one _)
     (fun x => raw_live_bound nonce sp x.1 scope x.2.val steps q qOut x.2.property)
 
 end

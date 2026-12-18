@@ -56,11 +56,11 @@ theorem wp_expand (pr : Profile) (sp : Spec.Profile) (size : w64) (purpose : GoS
     as %third ⟨%e3,b3,c3,-⟩
   wp_apply wp_global_append64 third _ size $$ [$b3 $c3] as %start ⟨bytes,cap⟩
 
-  let header := Spec.frame (Spec.text "libp521/v4") ++ Spec.frame (Spec.text sp.id) ++
+  let header := Spec.frame (Spec.text "libp521/v5") ++ Spec.frame (Spec.text sp.id) ++
     Spec.frame (Spec.text label) ++ Spec.be 8 size.toNat
   let framed := fun (k : Nat) => ((fields.take k).map transcriptBytes).foldl
     (fun acc a => acc ++ Spec.frame a) header
-  let init := [] ++ (u64Le domain.len).reverse ++ (go!"libp521/v4") ++
+  let init := [] ++ (u64Le domain.len).reverse ++ (go!"libp521/v5") ++
     (u64Le idbuf.len).reverse ++ pr.id' ++ (u64Le tagbuf.len).reverse ++ purpose ++
     (u64Le size).reverse
   have initial : transcriptBytes init = header := by
@@ -71,7 +71,7 @@ theorem wp_expand (pr : Profile) (sp : Spec.Profile) (size : w64) (purpose : GoS
     unfold init
     rw [List.map_append, cat, be_word, e3, e2, e1, hid, htag]
     rw [show (List.map UInt8.ofBitVec []).toArray = #[] by rfl, Array.empty_append]
-    have magic : transcriptBytes (go!"libp521/v4") = Spec.text "libp521/v4" := by decide
+    have magic : transcriptBytes (go!"libp521/v5") = Spec.text "libp521/v5" := by decide
     unfold transcriptBytes at magic
     rw [magic]
 

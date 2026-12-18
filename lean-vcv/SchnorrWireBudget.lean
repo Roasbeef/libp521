@@ -3,7 +3,7 @@ import SchnorrFrontendSplice
 import SchnorrLogCoverage
 
 /-! A signing request reads the auxiliary mask, nonce and challenge.
-Only the latter two draws change distribution. The verifier adds at
+Only the nonce changes distribution. We conservatively count both nonce and challenge reads. The verifier adds at
 most one challenge read, and the logs travel with the result. -/
 namespace P521.Spec.SchnorrAdapter
 
@@ -69,7 +69,7 @@ theorem byteGame_lift_tv (id : String) (pk : PackedPoint) (tail : Nat) (d : Scal
       ((simulateQ (Roles Bytes (Raw tail)).romImpl (byteGame id pk tail d a)).run ∅)
       ((simulateQ (reweighted id pk tail) (byteGame id pk tail d a)).run ∅) ≤
         ↑(qH + 2*qS + 1) * drawEpsilon :=
-  liftRaw_run tail (reweightCell id pk) _ (byteGame_lift_budget id pk tail d a qS qH hS hH)
+  liftRaw_run tail (reweightCell id pk) _ (byteGame_lift_budget id pk tail d a qS qH hS hH) (fun t => !t.1)
 
 /-- Reduce the shared byte experiment to the memoized signer. Charging
 the union once avoids paying for the reweighting twice. -/

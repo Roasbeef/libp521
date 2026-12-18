@@ -13,11 +13,16 @@ def pack (q : J) : Bytes := be 66 (word q.x q.y)
 def pointBytesOf (k : Nat) : Bytes := pack (base k)
 
 def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v4") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  let header := frame (text "libp521/v5") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
   s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
 
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
   num (derive s 66 label parts) % n
+
+-- The challenge has its own output length in the transcript. For a
+-- 32-byte answer, reduction leaves the big-endian integer unchanged.
+def shortChallenge (s : Profile) (parts : List Bytes) :=
+  num (derive s 32 "schnorr/challenge" parts) % (2^256)
 
 def maskSecret (s : Profile) (d : Nat) (aux : Bytes) :=
   (be 66 d).zipWith (· ^^^ ·) (derive s 66 "schnorr/aux" [aux])
@@ -26,7 +31,7 @@ def schnorr (s : Profile) (d : Nat) (msg aux : Bytes) : Bytes :=
   let pk := pointBytesOf d
   let k := hash s "schnorr/nonce" [maskSecret s d aux,pk,msg]
   let r := pointBytesOf k
-  let e := hash s "schnorr/challenge" [r,pk,msg]
+  let e := shortChallenge s [r,pk,msg]
   r ++ be 66 (response k e d)
 
 -- The vector generator knows t. A signer who only knows T instead adds
@@ -35,7 +40,7 @@ def adaptor (s : Profile) (d t : Nat) (msg aux : Bytes) : Bytes × Bytes × Byte
   let pk := pointBytesOf d
   let k := hash s "schnorr/adaptor/nonce" [maskSecret s d aux,pk,pointBytesOf t,msg]
   let r := pointBytesOf ((k+t)%n)
-  let e := hash s "schnorr/challenge" [r,pk,msg]
+  let e := shortChallenge s [r,pk,msg]
   let z := response k e d
   let completed := (z+t)%n
   (r ++ be 66 z,r ++ be 66 completed,be 66 ((completed+n-z)%n))
@@ -75,7 +80,7 @@ def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
   let c := hash s "musig/binding" [pointBytesOf u,pointBytesOf v,pk,m]
   let r := base ((u+c*v)%n)
   let rx := pack r
-  let e := hash s "schnorr/challenge" [rx,pk,m]
+  let e := shortChallenge s [rx,pk,m]
   let share := fun (x y t : Nat) =>
     response ((x+c*y)%n) e t
   let s₁ := share a1 a2 (w*d%n)

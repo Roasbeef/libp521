@@ -1,6 +1,6 @@
 # Replaying the SHAKE256 examples
 
-## Draft 4
+## Draft 5
 
 Start with [one two-party signing round](packed.md#completing-the-signing-round).
 Alice reserves a nonce pair before she knows Bob's key. Bob generates
@@ -14,13 +14,13 @@ signers agree on every byte?
    work directly with scalars. [PackedVectors.lean](../../../lean/PackedVectors.lean)
    runs this second calculation with a total tweak of 18.
 3. [check.sh](../../../lean/check.sh) compares each output byte for byte
-   with [tweaked.txt](../../../testdata/packed66/tweaked.txt).
+   with [tweaked.txt](../../../testdata/short256/tweaked.txt).
 4. [`TestSessionVectors`](../../../protocols_test.go) runs two Go sessions,
    verifies the result and compares the aggregate key, both public nonce
    pairs, both partial signatures and the final signature with that file.
 
 Run both checks from the repository root. The Go test also runs on its
-own using the committed [fixtures](../../../testdata/packed66/).
+own using the committed [fixtures](../../../testdata/short256/).
 
 ```sh
 ./lean/check.sh

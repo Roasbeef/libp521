@@ -21,7 +21,7 @@ structure RoleState (tail : Nat) where
   privBytes : PrivateRaw tail
 
 def canonicalShadow {tail : Nat} (id : String) (pk : PackedPoint) (c : RawCache tail) : Shadow tail :=
-  ⟨c,⟨fun h => (c (address id pk h)).map (fun r => reducedChallenge r.1)⟩⟩
+  ⟨c,⟨fun h => (c (address id pk h)).map (fun r => first32 r.1)⟩⟩
 
 theorem canonical_law {tail : Nat} (id : String) (pk : PackedPoint) (c : RawCache tail) :
     (canonicalShadow id pk c).law id pk := fun _ => rfl
@@ -74,7 +74,7 @@ theorem rolePrivate_view_nonce {tail : Nat} (tag : Label) (s : PrivateRaw tail) 
   cases h : s tag with
   | none =>
     rw [QueryImpl.withCaching_run_none _ h]
-    simp only [liftRawImpl,QueryImpl.mk_apply,ite_true,Functor.map_map,
+    simp only [liftRawImpl,QueryImpl.mk_apply,ite_true,Bool.false_eq_true,ite_false,Functor.map_map,
       bind_pure_comp,Option.map_none,nonceView_add]
     let observer : Scalar → Scalar × NonceCache := fun k => (k,(nonceView s).cacheQuery tag k)
     have coupled := (reduce_liftRaw tail).map observer
@@ -112,7 +112,7 @@ def roleSign {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) (tag : L
   let (r,s') ← rolePrivate tag s
   let k := reducedChallenge r.1
   let (full,s'') ← rolePublic id pk (address id pk (challengeKey tag k)) s'
-  return (pack (round d k (reducedChallenge full.1)),s'')
+  return (pack (round d k (first32 full.1)),s'')
 
 theorem rolePublic_view {tail : Nat} (id : String) (pk : PackedPoint) (x : Bytes)
     (s : RoleState tail) :
@@ -124,11 +124,11 @@ theorem rolePublic_view {tail : Nat} (id : String) (pk : PackedPoint) (x : Bytes
     law.map (fun z => (z.1,(⟨z.2,nonceView s.privBytes⟩ : MemoSource tail)))
 
 theorem physical_completed {tail : Nat} (id : String) (pk : PackedPoint) (h : Hash) (c : RawCache tail) :
-    (fun z => ((reducedChallenge z.1.1,z.1),canonicalShadow id pk z.2)) <$>
+    (fun z => ((first32 z.1.1,z.1),canonicalShadow id pk z.2)) <$>
         (physicalRouter id pk (address id pk h)).run c =ᵈ
       completed id pk h (canonicalShadow id pk c) := by
   have a := (physical_canonical id pk (address id pk h) c).map
-    (fun z => ((reducedChallenge z.1.1,z.1),z.2))
+    (fun z => ((first32 z.1.1,z.1),z.2))
   simp only [liftedRouter,QueryImpl.mk_apply,StateT.run,routeHashOnly_encode,Functor.map_map] at a
   refine a.trans ?_
   apply map_fixed

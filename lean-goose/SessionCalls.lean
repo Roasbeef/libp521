@@ -175,6 +175,8 @@ theorem wp_session_submit (rejects : PreparationSound)
     (m : List w8) (ns : List PublicNonce) (xs received : List ShareBytes) (own : ShareBytes)
     (group : x.grouped (GF := GF)) (opened : x.initialized)
     (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 []) shake.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 []) shake.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     (convert132 : SliceArraySpec (GF := GF) 132) :
     let all := submitted st xs z
@@ -204,9 +206,9 @@ theorem wp_session_submit (rejects : PreparationSound)
   have alg : st.group'.suite' = x.ctx.group'.suite' := by rw [link.2]
   have id : transcriptBytes st.group'.suite'.id' = text shake.id := by rw [alg,suite]; rfl
   have expand : st.group'.suite'.expand' = functions crypto.sha3.SumSHAKE256 [] := by rw [alg,suite]
-  rw [← expand] at primitive
+  rw [← expand] at primitive expand32
   wp_apply wp_submit_collection l r ptr st z room m x.keys x.ws ns xs received own x.pair
-    kw weights count (by rw [plain]; exact ⟨rfl,by change 0 < n; decide⟩) shake id primitive convert66 convert132
+    kw weights count (by rw [plain]; exact ⟨rfl,by change 0 < n; decide⟩) shake id primitive expand32 convert32 convert66 convert132
     $$ [$ready $share $collect] as %done %err ⟨share,result⟩
   iapply HΦ
   iframe

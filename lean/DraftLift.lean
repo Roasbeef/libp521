@@ -112,6 +112,15 @@ theorem num_bound (bs : Bytes) : num bs < 256^bs.size := by
     have small := x.toNat_lt
     omega
 
+-- Reading a 32-byte challenge loses no high bits, including when the
+-- first byte is zero.
+theorem shortChallenge_exact (sp : Profile) (parts : List Bytes)
+    (len : (derive sp 32 "schnorr/challenge" parts).size = 32) :
+    shortChallenge sp parts = num (derive sp 32 "schnorr/challenge" parts) := by
+  have bound := num_bound (derive sp 32 "schnorr/challenge" parts)
+  rw [len] at bound
+  exact Nat.mod_eq_of_lt bound
+
 private theorem num_x (a : Nat) (h : a < 2^527) : num (be 66 a) = a :=
   Triple.num_be _ _ (lt_trans h (by decide))
 
@@ -147,7 +156,8 @@ end P521.Spec
 open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.liftX_recovers, ``P521.Spec.liftX_sound,
-    ``P521.Spec.unpack_pack,``P521.Spec.unpack_sound,``P521.Spec.num_bound] do
+    ``P521.Spec.unpack_pack,``P521.Spec.unpack_sound,``P521.Spec.num_bound,
+    ``P521.Spec.shortChallenge_exact] do
     let deps ← liftCoreM (collectAxioms name)
     let extra := deps.filter fun ax => !([``propext, ``Classical.choice, ``Quot.sound].contains ax)
     unless extra.isEmpty do

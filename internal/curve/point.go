@@ -170,6 +170,27 @@ func (p point) mul(k scalar) point {
 	return r
 }
 
+// mulChallenge processes exactly 64 windows of the public challenge.
+// A batch coefficient or MuSig2 key weight can make a product full
+// width again, so those products still use mul.
+func (p point) mulChallenge(k scalar) point {
+	var table [16]point
+	table[1] = p
+	for i := 1; i < 8; i++ {
+		table[2*i] = table[i].double()
+		table[2*i+1] = table[2*i].add(p)
+	}
+
+	r := infinity()
+	for i := 252; i >= 0; i -= 4 {
+		digit := (k[i/64] >> uint(i%64)) & 15
+		r = r.double().double().double().double()
+		r = r.add(lookup(&table, digit))
+	}
+
+	return r
+}
+
 // affine maps infinity to (0,0). Callers reject infinity before encoding.
 func (p point) affine() (field, field) {
 	inv := p.z.inverse()

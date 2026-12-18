@@ -247,5 +247,165 @@ theorem wp_point_mul (q : point) (a : Spec.Triple) (xs : List w64)
       ipureintro
       simpa [m] using hv
 
+-- The challenge loop starts at infinity, since all bits above
+-- the 64 four-bit windows vanish for inputs below 2^256.
+theorem wp_point_mulChallenge (q : point) (a : Spec.Triple) (xs : List w64)
+    (hq : PointEncodes q a) (hx : xs.length = 9) (hk : decodeWords (array.mk 9 xs) < 2^256) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
+      (App (Val (q @!! point.ty @!! go!"mulChallenge")) (Val #(array.mk 9 xs)))
+    {{ (r : point), RET #r; ⌜PointEncodes r (a.scanDigits (decodeWords (array.mk 9 xs)) 64)⌝ }} := by
+  wp_start
+  wp_auto
+  let init := List.replicate 16 (zero_val point)
+  rw [show zero_val (GoArray point 16) = array.mk 16 init by rfl]
+  rw [show sint.Z (W64 1) = 1 by rfl]
+  icases array_acc (V := point) table_ptr 1 _ 16 (array.mk 16 init)
+    (zero_val point) (by decide) (by rfl) $$ table with ⟨slot,back⟩
+  wp_auto
+  ispecialize back $$ slot
+  irename back => table
+
+  -- Each pass doubles row i and adds the input to fill the next pair.
+  ihave HI : (∃ (i : Nat) (t : List point),
+      "%Hi" ∷ ⌜1 ≤ i ∧ i ≤ 8 ∧ tableRows t a (2*i)⌝ ∗
+      "i" ∷ i_ptr ↦ W64 i ∗
+      "table" ∷ table_ptr ↦ array.mk 16 t) $$ [i table]
+  · iexists 1, init.set 1 q
+    iframe
+    ipureintro
+    refine ⟨by decide,by decide,rfl,⟨rfl,rfl,rfl⟩,?_⟩
+    intro j pos hj
+    rw [show j = 1 by omega,Spec.Triple.row]
+    exact hq
+  wp_for HI
+  obtain ⟨pos,hi,ht⟩ := Hi
+  wp_if_destruct
+  · have range : 0 ≤ sint.Z (W64 ↑i) ∧ sint.Z (W64 ↑i) < 16 := by word
+    have idx : sint.Z (W64 ↑i) = (i : Int) := by word
+    have inside : i < t.length := by rw [ht.1]; word
+    rw [ite_eq_left range,idx]
+    icases array_acc (V := point) table_ptr (i : Int) _ 16 (array.mk 16 t)
+      t[i] (by omega) (by rw [Int.toNat_natCast]; exact List.getElem?_eq_getElem inside)
+      $$ table with ⟨slot,back⟩
+    wp_auto
+    wp_method_call
+    wp_auto
+    ispecialize back $$ slot
+    simp only [Int.toNat_natCast,List.set_getElem_self]
+    have hirow := ht.2.2 i pos (by omega)
+    rw [List.getElem?_eq_getElem inside,Option.getD_some] at hirow
+    wp_apply wp_point_double _ _ hirow as %u %hu
+    have twice : sint.Z (W64 2 * W64 ↑i) = ((2*i : Nat) : Int) := by word
+    have even : 2*i < t.length := by rw [ht.1]; word
+    rw [twice,ite_eq_left (by word)]
+    icases array_acc (V := point) table_ptr ((2*i : Nat) : Int) _ 16 (array.mk 16 t)
+      t[2*i] (by omega) (by rw [Int.toNat_natCast]; exact List.getElem?_eq_getElem even)
+      $$ back with ⟨slot,back⟩
+    wp_auto
+    rw [twice,ite_eq_left (by word)]
+    wp_auto
+    wp_method_call
+    wp_auto
+    wp_apply wp_point_add _ _ _ _ hu hq as %v %hv
+    ispecialize back $$ slot
+    simp only [Int.toNat_natCast]
+    have odd : sint.Z (W64 2 * W64 ↑i + W64 1) = ((2*i+1 : Nat) : Int) := by word
+    rw [odd,ite_eq_left (by word)]
+    let t' := t.set (2*i) u
+    have more : 2*i+1 < t'.length := by unfold t'; rw [List.length_set,ht.1]; word
+    icases array_acc (V := point) table_ptr ((2*i+1 : Nat) : Int) _ 16 (array.mk 16 t')
+      t'[2*i+1] (by omega) (by rw [Int.toNat_natCast]; exact List.getElem?_eq_getElem more)
+      $$ back with ⟨slot,back⟩
+    wp_auto
+    ispecialize back $$ slot
+    simp only [Int.toNat_natCast]
+    wp_for_post
+    iframe
+    iexists (i+1), t'.set (2*i+1) v
+    rw [show W64 (i : Int) + W64 1 = W64 ((i+1 : Nat) : Int) by word]
+    iframe
+    ipureintro
+    refine ⟨by omega,by word,?_⟩
+    rw [show 2*(i+1) = 2*i+1+1 by omega]
+    have e : a.row (2*i) = (a.row i).twice := by
+      rw [Spec.Triple.row,ite_eq_right (by omega),ite_eq_right (by omega)]
+      simp
+    have o : a.row (2*i+1) = (a.row i).twice.sum a := by
+      rw [Spec.Triple.row,ite_eq_right (by omega),ite_eq_right (by omega)]
+      simp [show (2*i+1)/2 = i by omega,show (2*i+1)%2 = 1 by omega]
+    exact extend (extend ht (by omega) (by word) (e ▸ hu)) (by omega) (by word) (o ▸ hv)
+  · have done : i = 8 := by word
+    subst i
+    let m := decodeWords (array.mk 9 xs)
+    wp_apply wp_infinity
+    rw [← identityPoint.eq_def]
+
+    -- With j windows left, the accumulator represents the high bits
+    -- above bit 4j-1. The signed Go index reaches -4 when j is zero.
+    ihave HJ : (∃ (j : Nat) (v : point),
+        "%Hj" ∷ ⌜j ≤ 64 ∧ PointEncodes v (a.scanDigits (m/16^j) (64-j))⌝ ∗
+        "i" ∷ i_ptr ↦ W64 (4*(j : Int)-4) ∗
+        "r" ∷ r_ptr ↦ v) $$ [i r]
+    · iexists 64, identityPoint
+      iframe
+      ipureintro
+      refine ⟨by decide,?_⟩
+      have top : m / 16^64 = 0 := Nat.div_eq_of_lt (by
+        rw [show 16^64 = 2^256 by decide]
+        exact hk)
+      rw [top,show 64-64 = 0 by decide]
+      change PointEncodes identityPoint ⟨0,1,0⟩
+      exact id_encodes
+    wp_for HJ
+    obtain ⟨hj,hv⟩ := Hj
+    wp_if_destruct
+    · have pos : j > 0 := by word
+      obtain ⟨j,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : j ≠ 0)
+      rw [show W64 (4*↑(j+1 : Nat)-4) = W64 ↑(4*j : Nat) by word]
+      have wi : (W64 ↑(4*j : Nat)).toNat = 4*j := by word
+      obtain ⟨div,rem⟩ := word_position (W64 ↑(4*j : Nat)) (by omega)
+      rw [wi] at div rem
+      rw [div,ite_eq_left (by omega)]
+      wp_apply readWord _ _ _ (by omega) $$ k as k
+      have inside : 4*j/64 < xs.length := by omega
+      rw [Int.toNat_natCast,List.getElem?_eq_getElem inside,Option.getD_some,
+        BitVec.ushiftRight_eq',rem]
+      let digit := (xs[4*j/64] >>> (4*j%64)) &&& W64 15
+      have val : digit.toNat = m / 16^j % 16 :=
+        windowValue _ _ _ (List.getElem?_eq_getElem inside)
+      have small : digit.toNat < 16 := by omega
+
+      -- Shift by one hexadecimal digit, then add its multiple.
+      wp_method_call
+      wp_auto
+      wp_apply wp_point_double _ _ hv as %v1 %h1
+      wp_apply wp_point_double _ _ h1 as %v2 %h2
+      wp_apply wp_point_double _ _ h2 as %v3 %h3
+      wp_apply wp_point_double _ _ h3 as %v4 %h4
+      ihave pre : (isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
+          table_ptr ↦ array.mk 16 t) $$ [table]
+      · iframe
+        iexact Hpkg
+      wp_apply wp_lookup table_ptr t digit ht.1 (full_table ht) small $$ pre as table
+      have row := selected_row ht digit.toNat small
+      wp_method_call
+      wp_auto
+      wp_apply wp_point_add _ _ _ _ h4 row as %u %hu
+      wp_for_post
+      iframe
+      iexists j,u
+      rw [show W64 ↑(4*j : Nat) - W64 4 = W64 (4*(j : Int)-4) by word]
+      iframe
+      ipureintro
+      refine ⟨by omega,?_⟩
+      rw [show 64-j = 64-(j+1)+1 by omega,Spec.Triple.scanDigits,
+        Nat.div_div_eq_div_mul,← Nat.pow_succ,← val]
+      exact hu
+    · have zero : j = 0 := by word
+      subst j
+      iapply HΦ
+      ipureintro
+      simpa [m] using hv
+
 end
 end Perennial

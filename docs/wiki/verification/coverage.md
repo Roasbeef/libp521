@@ -4,7 +4,7 @@ The active bodies use [packed points](../specs/packed.md).
 The [draft 1 inventory](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/coverage.md)
 describes the earlier x-only protocols.
 
-This inventory covers the 151 named functions and methods in the library,
+This inventory covers the 153 named functions and methods in the library,
 including generated arithmetic. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
 outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean),
@@ -144,7 +144,7 @@ curve initialization.
 
 ### MuSig2 reservations and additive tweaks
 
-- [`wp_applyTweak`](../../../lean-goose/Group.lean) checks one step of `SigningGroup.ApplyTweak`, including canonical decoding, infinity rejection, point addition, unchanged weights and modular accumulation. It uses field equality and 66-byte slice conversion.
+- [`wp_applyTweak`](../../../lean-goose/Group.lean) checks one step of `SigningGroup.ApplyTweak`, including canonical decoding, infinity rejection, point addition, unchanged weights and modular accumulation. It uses field equality and fixed-width slice conversion.
 - [`combined_tweaked_signature`](../../../lean-goose/ShareWire.lean) relates the successful output to the checked shares and one correction. The existing full session trace covers the untweaked reader path.
 - [`wp_claim_spent`](../../../lean-goose/NonceGen.lean) rules out a second claim on a spent `Reservation` with exclusive flag ownership. The model's [`claim_once`](../../../lean/MuSigExtensions.lean) covers the state transition. The first Go claim and concurrent claims still need a full proof.
 - `SigningGroup.signOnce` is checked inside `wp_start_nonces`. The [reservation code](../../../internal/curve/reserve.go) and [public API](../../../schnorr/musig2/session.go) are translated. Full contracts for `Profile.Reserve`, `Reservation.Public`, `GenNonces`, `Nonces.PublicNonce`, `WithPreGeneratedNonce` and `WithTweaks` remain open.
@@ -153,7 +153,7 @@ curve initialization.
 
 - `partial` has [`wp_partial`](../../../lean-goose/Partial.lean) for canonical scalar inputs.
 - `SigningGroup.checkPartial` has [`wp_checkPartial`](../../../lean-goose/CheckPartial.lean) for an index present in both rosters, canonical scalars and packed points. Parsing depends on array equality and 66-byte slice conversion.
-- `SigningGroup.session` has [`wp_session`](../../../lean-goose/SigningRound.lean) for fixed-width nonce pairs, conditional on expansion, field equality and 66-byte slice conversion.
+- `SigningGroup.session` has [`wp_session`](../../../lean-goose/SigningRound.lean) for fixed-width nonce pairs, conditional on expansion, field equality and fixed-width slice conversion.
 - `SigningGroup.Combine` has [`wp_combine`](../../../lean-goose/Combine.lean) for aligned key and canonical weight lists and fixed-width inputs with a canonical accumulated tweak. The round and verifier require expansion, array equality and slice conversion.
 - [`wp_group`](../../../lean-goose/Group.lean) follows `Profile.Group` from duplicate detection through the original weights under array equality, expansion and slice conversion.
 - `SigningGroup.Start` has two conditional proofs. [`wp_start_rejected`](../../../lean-goose/Start.lean) covers invalid scalars, invalid indices and roster key mismatches under array equality and 66-byte slice conversion. [`wp_start_nonces`](../../../lean-goose/NonceGen.lean) covers both transcripts, compression failure and the returned nonce pair for matching signers under the expansion, equality and slice conversion premises. Its `NonceCalls` postcondition covers the first call with an in-range canonical weight, fixed-width pairs and exclusive flag ownership, plus rejection of later calls. Concurrent closure execution remains open. The [atomic exchange proofs](../../../lean-goose/NonceGuard.lean) cover the flag operation separately. They add no library bodies to the count.
@@ -207,6 +207,8 @@ curve initialization.
 
 - `signingKey` has [`wp_signingKey`](../../../lean-goose/EvenKey.lean) for nine limbs after curve initialization, with slice conversion and field equality.
 - `signature` has [`wp_signature`](../../../lean-goose/Signature.lean) for a 66-byte packed nonce and nine response words.
+- `decodeChallenge` has [`wp_decodeChallenge`](../../../lean-goose/Wide.lean) for the four little-endian limbs of the big-endian 32-byte digest.
+- `point.mulChallenge` has [`wp_point_mulChallenge`](../../../lean-goose/PointMul.lean) for a challenge below $2^{256}$. Weighted products still use the full-width path.
 - `Profile.challenge` has [`wp_challenge`](../../../lean-goose/Challenge.lean) conditional on expansion and slice conversion.
 - `Profile.Verify` has [`wp_verify`](../../../lean-goose/Verify.lean) conditional on array equality, slice conversion and expansion. The same file lifts `point.neg` to projective triples with `wp_negativeTriple`.
 - `Profile.Sign` has [`wp_profile_sign`](../../../lean-goose/Sign.lean) under expansion, array equality and slice conversion.

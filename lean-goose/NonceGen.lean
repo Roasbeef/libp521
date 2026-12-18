@@ -108,6 +108,8 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
     (matchKey : Packed (Triple.accumulate (wideValue bs) 105) key true)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
@@ -373,7 +375,7 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
         wp_method_call
         wp_auto
         wp_apply wp_session boundG ns pairs supplied (DFrac.own 1) assumptions.2.2 sp hid
-          primitive convert66 $$ [$rosterData $data] as %t %valid ⟨rosterData,-,%session⟩
+          primitive expand32 convert32 convert66 $$ [$rosterData $data] as %t %valid ⟨rosterData,-,%session⟩
       | wp_apply wp_bytes_to_string buf supplied (DFrac.own 1) $$ src as src
         iStructNamed group
         wp_apply wp_bytes_to_string g.message' m (DFrac.own 1) $$ original as original
@@ -388,7 +390,7 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
         wp_method_call
         wp_auto
         wp_apply wp_session g ns pairs m (DFrac.own 1) assumptions.2.2 sp hid
-          primitive convert66 $$ [$rosterData $original] as %t %valid ⟨rosterData,-,%session⟩
+          primitive expand32 convert32 convert66 $$ [$rosterData $original] as %t %valid ⟨rosterData,-,%session⟩
 
       -- Both branches now have a signing round for the supplied bytes.
       have lenEq : ns.len = g.keys'.len := by assumption

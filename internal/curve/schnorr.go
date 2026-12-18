@@ -1,13 +1,26 @@
 package curve
 
+import "encoding/binary"
+
 // signingKey encodes dG for a nonzero scalar without changing d.
 func signingKey(d scalar) [66]byte {
 	pk, _ := mulBase(d).packed()
 	return pk
 }
 
+// decodeChallenge reads a big-endian 256-bit challenge. All values fit
+// below n. The upper five limbs stay zero.
+func decodeChallenge(buf [32]byte) scalar {
+	var lo scalar
+	for i := 0; i < 4; i++ {
+		lo[i] = binary.BigEndian.Uint64(buf[24-8*i:])
+	}
+
+	return lo
+}
+
 func (s Profile) challenge(r, pk [66]byte, msg []byte) scalar {
-	return s.hashScalar("schnorr/challenge", r[:], pk[:], msg)
+	return decodeChallenge([32]byte(s.Expand(32, "schnorr/challenge", r[:], pk[:], msg)))
 }
 
 func signature(r [66]byte, z scalar) (sig [132]byte) {
@@ -58,7 +71,7 @@ func (s Profile) Verify(pk [66]byte, msg []byte, sig [132]byte) bool {
 		return false
 	}
 
-	q := mulBase(z).add(p.mul(s.challenge(r, pk, msg)).neg())
+	q := mulBase(z).add(p.mulChallenge(s.challenge(r, pk, msg)).neg())
 
 	// Comparing the canonical encoding also rejects noncanonical or
 	// off-curve R without a second square root.

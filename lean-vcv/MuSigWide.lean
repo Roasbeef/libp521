@@ -3,55 +3,52 @@ import VCVio.EvalDist.Inequalities
 import VCVio.OracleComp.Coercions.SubSpec.Measure
 
 /-!
-The live signer, player and verifier see only scalar answers here.
-Draw 66 bytes on each new challenge address and reduce modulo n.
-Switch to uniform scalar answers before replay, charging the whole
-first execution once. The transcript still uses the real signer.
+The live signer, player and verifier see only challenge answers here.
+The uniform 32-byte draw and the managed challenge have the same law.
+No reduction distance enters the replay bound.
 -/
 namespace P521.Spec.Security.MuSig.Live
 
 open OracleComp OracleSpec SchnorrCurve FiatShamir AggregateFork
 open scoped ENNReal
 open MeasureTheory
+open SchnorrCurve.Short256 (E)
 noncomputable section
 
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
 
-local instance : UniformAnswerMeasure (Unit →ₒ Scalar) :=
+local instance : UniformAnswerMeasure (Unit →ₒ E) :=
   UniformAnswerMeasure.ofFiniteNonempty _
-local instance : SampleableType Scalar := SampleableType.ofFintype _
-local instance : MeasurableSpace Scalar := ⊤
-local instance : MeasurableSingletonClass Scalar := ⟨fun _ => trivial⟩
+local instance : MeasurableSpace E := ⊤
+local instance : MeasurableSingletonClass E := ⟨fun _ => trivial⟩
 
-abbrev Table := Fork.SimState Bytes Commitment Scalar
-abbrev Coins := OracleComp (Fork.wrappedSpec Scalar)
+abbrev Table := Fork.SimState Bytes Commitment E
+abbrev Coins := OracleComp (Fork.wrappedSpec E)
 
-def wideDraw : Coins Scalar :=
-  liftComp (reducedChallenge <$> ($ᵗ ChallengeDraw)) (Fork.wrappedSpec Scalar)
+def wideDraw : Coins E :=
+  liftComp ($ᵗ E) (Fork.wrappedSpec E)
 
 theorem wide_distance :
-    measureETVDist wideDraw (Fork.wrappedChallengeQuery Scalar) = drawEpsilon := by
+    measureETVDist wideDraw (Fork.wrappedChallengeQuery E) = 0 := by
   unfold measureETVDist wideDraw Fork.wrappedChallengeQuery
-  rw [evalDist_liftComp_uniform,evalDist_liftM_query_uniform (spec := Fork.wrappedSpec Scalar) (.inr ())]
-  have dist := challenge_tv
-  rw [measureETVDist,SampleableType.evalDist_uniformSample] at dist
-  exact dist
+  rw [evalDist_liftComp_uniform,evalDist_liftM_query_uniform (spec := Fork.wrappedSpec E) (.inr ())]
+  simp [SampleableType.evalDist_uniformSample]
 
 /-- Keep both the cache and the order of first reads. Only a miss
     changes how the scalar is sampled. -/
-def wideOracle : QueryImpl (Bytes × Commitment →ₒ Scalar) (StateT Table Coins) :=
+def wideOracle : QueryImpl (Bytes × Commitment →ₒ E) (StateT Table Coins) :=
   ⟨fun t st => match st.1 t with
     | some e => pure (e,st)
     | none => (fun e => (e,st.1.cacheQuery t e,st.2 ++ [t])) <$> wideDraw⟩
 
-abbrev wideHandler := Fork.unifForward Bytes Commitment Scalar + wideOracle
+abbrev wideHandler := Fork.unifForward Bytes Commitment E + wideOracle
 
 private theorem wide_step (t : Bytes × Commitment) (st : Table) :
-    letI : MeasurableSpace (Scalar × Table) := ⊤
+    letI : MeasurableSpace (E × Table) := ⊤
     measureETVDist ((wideOracle t).run st)
-      ((Fork.roImpl Bytes Commitment Scalar t).run st) ≤ drawEpsilon := by
-  let : MeasurableSpace (Scalar × Table) := ⊤
+      ((Fork.roImpl Bytes Commitment E t).run st) ≤ 0 := by
+  let : MeasurableSpace (E × Table) := ⊤
   rcases st with ⟨cache,log⟩
   cases hit : cache t with
   | some e =>
@@ -69,13 +66,13 @@ def wideGame (p : Program sp pk) : Coins Bool :=
 
 theorem wide_gap (p : Program sp pk) (q : Nat) (budget : nmaHashQueryBound Bytes p q) :
     Pr{let b ← wideGame p}[b = true] ≤
-      Pr{let x ← main (wrap p)}[x.verified = true] + ↑(q+1) * drawEpsilon := by
+      Pr{let x ← main (wrap p)}[x.verified = true] := by
   have cost : nmaHashQueryBound Bytes (p >>= check) (q+1) := by
     apply nmaHashQueryBound_bind Bytes budget
     rintro (_ | c) <;> simp [check,nmaHashQueryBound]
   let : MeasurableSpace (Bool × Table) := ⊤
   have tv : measureETVDist ((simulateQ wideHandler (p >>= check)).run (∅,[]))
-      ((simulateQ handler (p >>= check)).run (∅,[])) ≤ ↑(q+1) * drawEpsilon := by
+      ((simulateQ handler (p >>= check)).run (∅,[])) ≤ ↑(q+1) * 0 := by
     unfold nmaHashQueryBound at cost
     refine OracleComp.ProgramLogic.Relational.measureETVDist_simulateQ_run_le_queryBoundP_mul
       wideHandler handler _ ?_ ?_
@@ -89,24 +86,25 @@ theorem wide_gap (p : Program sp pk) (q : Nat) (budget : nmaHashQueryBound Bytes
   have eq := congrArg (fun c : Coins Bool => Pr{let b ← c}[b = true]) (check_managed p)
   simp only [prEvent_map] at eq
   rw [wideGame,prEvent_map,← eq]
-  exact (prEvent_le_prEvent_add_measureETVDist _ _ (fun z => z.1 = true)
+  simp only [mul_zero] at tv
+  simpa only [add_zero] using (prEvent_le_prEvent_add_measureETVDist _ _ (fun z => z.1 = true)
     Measurable.of_discrete).trans (add_le_add le_rfl tv)
 
 
-/-- Transfer the success probability of the live wide-draw experiment
-    to the uniform fork. The fork itself still uses uniform scalars. -/
+/-- Transfer the success probability of the live draw experiment
+    to the fork. The historical theorem name is retained for the audit. -/
 theorem wide_live_bound (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : Scope)
     (a : Player sp) (steps q qOut : Nat) (budget : a.bounded q qOut) :
     let p := program nonce sp d scope a steps
     let queries := steps*(q+1)+qOut
-    let ε := Pr{let b ← wideGame p}[b = true] - ↑(queries+1) * drawEpsilon
-    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    let ε := Pr{let b ← wideGame p}[b = true]
+    ε * (ε / (queries + 1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let result ← replay (wrap p) queries}[success result ∧
         ∃ x y, result = some (x,y) ∧ recorded nonce sp d scope a steps x ∧
           recorded nonce sp d scope a steps y] := by
   intro p queries ε
   have le : ε ≤ Pr{let x ← main (wrap p)}[x.verified = true] :=
-    tsub_le_iff_right.mpr (wide_gap p queries (program_cost _ _ _ _ _ _ _ _ budget))
+    wide_gap p queries (program_cost _ _ _ _ _ _ _ _ budget)
   exact (mul_le_mul' le (tsub_le_tsub_right (ENNReal.div_le_div_right le _) _)).trans
     (live_bound nonce sp d scope a steps q qOut budget)
 
@@ -129,9 +127,8 @@ theorem averaged_bound (nonce : NonceAlgorithm) (sp : Profile) (scope : Scope)
     letI : MeasurableSpace (Forgery.Key × Bounded sp q qOut) := ⊤
     let queries := steps*(q+1)+qOut
     let p := fun x : Forgery.Key × Bounded sp q qOut => program nonce sp x.1 scope x.2.val steps
-    let ε := (∫⁻ x, Pr{let b ← wideGame (p x)}[b = true] ∂𝒟[setup keys choose]) -
-      ↑(queries+1) * drawEpsilon
-    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    let ε := (∫⁻ x, Pr{let b ← wideGame (p x)}[b = true] ∂𝒟[setup keys choose])
+    ε * (ε / (queries + 1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       ∫⁻ x, Pr{let result ← replay (wrap (p x)) queries}[success result ∧
         ∃ u v, result = some (u,v) ∧ recorded nonce sp x.1 scope x.2.val steps u ∧
           recorded nonce sp x.1 scope x.2.val steps v] ∂𝒟[setup keys choose] := by
@@ -139,12 +136,8 @@ theorem averaged_bound (nonce : NonceAlgorithm) (sp : Profile) (scope : Scope)
   intro queries p ε
   let acc := fun x => Pr{let t ← main (wrap (p x))}[t.verified = true]
   have le : ε ≤ ∫⁻ x, acc x ∂𝒟[setup keys choose] := by
-    apply tsub_le_iff_right.mpr
-    have gap := fun x => wide_gap (p x) queries
-      (program_cost nonce sp x.1 scope x.2.val steps q qOut x.2.property)
-    refine (lintegral_mono gap).trans ?_
-    rw [lintegral_add_left Measurable.of_discrete,lintegral_const]
-    exact add_le_add le_rfl (mul_le_of_le_one_right' (evalDist_apply_univ_le_one _))
+    exact lintegral_mono (fun x => wide_gap (p x) queries
+      (program_cost nonce sp x.1 scope x.2.val steps q qOut x.2.property))
   refine (mul_le_mul' le (tsub_le_tsub_right (ENNReal.div_le_div_right le _) _)).trans ?_
   exact OracleComp.EvalDist.marginalized_jensen_forking_bound_of_discrete (setup keys choose)
     acc _ _ _ (fun _ => prEvent_le_one _)

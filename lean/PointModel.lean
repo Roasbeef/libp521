@@ -2,6 +2,16 @@ import Spec
 
 namespace P521.Spec
 
+-- Even an abstract profile returning more than 32 bytes cannot make
+-- verification read a 65th window. A real 32-byte reply already fits.
+theorem shortChallenge_lt (sp : Profile) (parts : List Bytes) :
+    shortChallenge sp parts < 2^256 :=
+  Nat.mod_lt _ (by decide : 0 < 2^256)
+
+theorem shortChallenge_lt_n (sp : Profile) (parts : List Bytes) :
+    shortChallenge sp parts < n :=
+  Nat.lt_trans (shortChallenge_lt sp parts) (by decide)
+
 -- These are the three integers decoded from a projective Go point.
 structure Triple where
   x : Nat
@@ -100,8 +110,8 @@ def accepts (sp : Profile) (pk m r sBytes : Bytes) : Prop :=
   let y := rhs^(2^519)%p
   let key : Triple := ⟨x,if y%2 = parity then y else (p-y)%p,1⟩
   let s := num sBytes
-  let e := hash sp "schnorr/challenge" [r,pk,m]
-  let t := key.scanDigits e 130
+  let e := shortChallenge sp [r,pk,m]
+  let t := key.scanDigits e 64
   let nonce := (accumulate s 105).sum ⟨t.x,(p-t.y)%p,t.z⟩
   (x < p ∧ parity ≤ 1 ∧ y*y%p = rhs) ∧ s < n ∧
     nonce.z ≠ 0 ∧ pack ⟨nonce.x*nonce.z^(p-2)%p,nonce.y*nonce.z^(p-2)%p,1⟩ = r

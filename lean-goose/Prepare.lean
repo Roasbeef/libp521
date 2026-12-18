@@ -26,7 +26,7 @@ def prepareRow (sp : Spec.Profile) (pk msg sig : List w8) : Option BatchRow :=
   let z := wideValue (sig.drop 66)
   if z < n ∧ CanLift (x % 2^527) (x / 2^527) ∧ CanLift (r % 2^527) (r / 2^527) then
     some ⟨liftTriple (x % 2^527) (x / 2^527),liftTriple (r % 2^527) (r / 2^527),
-      z,Spec.hash sp "schnorr/challenge"
+      z,Spec.shortChallenge sp
       [transcriptBytes (sig.take 66),transcriptBytes pk,transcriptBytes msg]⟩
   else none
 
@@ -45,7 +45,8 @@ theorem wp_prepareEquation (pr : github_com.roasbeef.libp521.internal.curve.Prof
     (pk sig : List w8) (hp : pk.length = 66) (len : sig.length = 132)
     (msg : GoSlice) (m : List w8)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ curveReady (GF := GF) ∗ msg ↦* m }}
       (App (App (App (Val (pr @!! github_com.roasbeef.libp521.internal.curve.Profile.ty @!! go!"PrepareEquation"))
@@ -120,7 +121,7 @@ theorem wp_prepareEquation (pr : github_com.roasbeef.libp521.internal.curve.Prof
   wp_auto
   wp_method_call
   wp_auto
-  wp_apply wp_challenge pr sp _ pk ln hp msg m hid primitive convert66
+  wp_apply wp_challenge pr sp _ pk ln hp msg m hid expand32 convert32
     $$ [$message] as %e ⟨message,%he⟩
   iapply HΦ
   iframe
@@ -128,7 +129,7 @@ theorem wp_prepareEquation (pr : github_com.roasbeef.libp521.internal.curve.Prof
   simp only [prepareRow]
   rw [ite_eq_left ⟨goodZ,valid,nr⟩]
   exact ⟨trivial,hkey,hnonce,⟨zlen,by change decodeWords z < n; rw [zval]; exact goodZ⟩,
-    ⟨he.1,by change decodeWords e < n; rw [he.2]; exact Nat.mod_lt _ (by decide)⟩,zval,he.2⟩
+    ⟨he.1,by change decodeWords e < n; rw [he.2]; exact Spec.shortChallenge_lt_n _ _⟩,zval,he.2⟩
 
 end
 end Perennial

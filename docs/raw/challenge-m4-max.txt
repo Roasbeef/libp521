@@ -1,0 +1,42 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/internal/curve
+cpu: Apple M4 Max
+BenchmarkChallengeVerify/Wide         	     284	   1052040 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/Wide         	     286	   1013073 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/Wide         	     250	   1072422 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/Wide         	     300	    985119 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/Wide         	     290	    998115 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/Wide         	     273	   1081767 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/Wide         	     300	    985730 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/Wide         	     313	    976196 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/Wide         	     290	   1012752 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/Wide         	     295	    983327 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/Wide         	     297	    967669 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/Wide         	     291	   1065572 ns/op	     896 B/op	       8 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     268	   1061507 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     303	   1038613 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     265	   1128852 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     312	    956083 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     303	    971612 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     249	   1151551 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     298	    976655 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     313	    985554 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     266	   1018918 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     288	   1081659 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     297	    976548 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/ShortFullLoop         	     307	    978181 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     454	    610799 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     483	    688181 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     157	   1802145 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     526	    593372 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     474	    615917 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     498	    630098 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     487	    599177 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     433	    657730 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     446	    620010 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     435	    614181 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     493	    603289 ns/op	     816 B/op	       7 allocs/op
+BenchmarkChallengeVerify/Short                 	     448	    606361 ns/op	     816 B/op	       7 allocs/op
+PASS
+ok  	github.com/roasbeef/libp521/internal/curve	10.796s

@@ -8,6 +8,7 @@ experiment, including its handling of failed Finish calls.
 namespace P521.Spec.Security.MuSig.Live
 
 open OracleComp OracleSpec SchnorrCurve FiatShamir AggregateFork
+open SchnorrCurve.Short256 (E embed)
 noncomputable section
 
 set_option maxHeartbeats 2000000
@@ -18,33 +19,32 @@ set_option maxRecDepth 6000
 def fixed (sp : Profile) : QueryImpl World ProbComp :=
   QueryImpl.ofLift unifSpec ProbComp +
     (⟨fun t => pure (match t.2 with
-      | (some k,some r) => challenge sp k.val t.1 r.val
-      | _ => 0)⟩ : QueryImpl (Bytes × Commitment →ₒ Scalar) ProbComp)
+      | (some k,some r) => ⟨shortChallenge sp [r.val,k.val,t.1], Nat.mod_lt _ (by decide)⟩
+      | _ => 0)⟩ : QueryImpl (Bytes × Commitment →ₒ E) ProbComp)
 
 private theorem coins_fixed (sp : Profile) {α : Type} (p : ProbComp α) :
     simulateQ (fixed sp) (liftComp p World) = p := by
   rw [fixed,QueryImpl.simulateQ_add_liftComp_left,simulateQ_ofLift_eq_self]
 
 private theorem read_fixed (sp : Profile) (pk m rx : Bytes) :
-    simulateQ (fixed sp) (read sp pk m rx) = pure (challenge sp pk m rx) := by
+    simulateQ (fixed sp) (read sp pk m rx) = pure ⟨shortChallenge sp [rx,pk,m], Nat.mod_lt _ (by decide)⟩ := by
   unfold read
   split
   · rename_i k r hk hr
     rw [simulateQ_spec_query,fixed,QueryImpl.add_apply_inr]
-    change pure (challenge sp k.val m r.val) = _
+    change pure (⟨shortChallenge sp [r.val,k.val,m], Nat.mod_lt _ (by decide)⟩ : E) = _
     rw [SchnorrAdapter.decode_bytes hk,SchnorrAdapter.decode_bytes hr]
   · rw [simulateQ_pure]
 
 private theorem prepare_challenge {sp : Profile} {g : Roster} {m : Bytes}
     {pairs : List Bytes} {r : Round} (made : prepare sp g m pairs = some r) :
-    r.challenge = (challenge sp g.pk m (pack r.nonce)).val := by
+    r.challenge = shortChallenge sp [pack r.nonce,g.pk,m] := by
   unfold prepare at made
   obtain ⟨_,_,made⟩ := Option.bind_eq_some_iff.mp made
   obtain ⟨_,_,made⟩ := Option.bind_eq_some_iff.mp made
   obtain ⟨_,_,made⟩ := Option.bind_eq_some_iff.mp made
   obtain ⟨_,_,made⟩ := Option.bind_eq_some_iff.mp made
   rw [← Option.some.inj made]
-  simp [challenge,hash,ZMod.val_natCast]
 
 theorem finish_fixed (sp : Profile) (d : Nat) (t : Secrets) (m : Bytes) (pairs : List Bytes) :
     simulateQ (fixed sp) (finish sp d t m pairs) = pure (share sp t d m pairs) := by
@@ -55,7 +55,8 @@ theorem finish_fixed (sp : Profile) (d : Nat) (t : Secrets) (m : Bytes) (pairs :
         cases h : prepare sp t.group m pairs with
         | none => simp [simulateQ_pure]
         | some r =>
-          rw [simulateQ_bind,read_fixed,pure_bind,← prepare_challenge h]
+          rw [simulateQ_bind,read_fixed,pure_bind]
+          simp only [← prepare_challenge h]
           rfl
       · simp [finish,share,msg,pair,key,guard]
     · simp [finish,share,msg,pair,guard]
@@ -142,7 +143,7 @@ def check {pk : Bytes} : Option (Candidate sp pk) → OracleComp World Bool
   | none => pure false
   | some c => do
     let e ← OracleSpec.query (spec := World) (.inr (c.message,some c.key,some c.nonce))
-    return rSigma.verify (lift (some c.key)) (some c.nonce) e c.s
+    return rSigma.verify (lift (some c.key)) (some c.nonce) (embed e) c.s
 
 local instance : DecidableEq Point := Classical.decEq _
 

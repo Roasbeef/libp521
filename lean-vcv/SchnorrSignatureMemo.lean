@@ -5,6 +5,7 @@ import SchnorrPrivateRelabel
     memoizing the byte signature is exactly equivalent to memoizing
     the nonce and recomputing against the stable challenge table. -/
 namespace P521.Spec.SchnorrAdapter
+open SchnorrCurve.Short256
 
 open OracleComp OracleSpec SchnorrCurve SchnorrRoute
 
@@ -59,7 +60,7 @@ def memoStep {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) (tag : L
     return (sig,⟨z.2,s.memo.cacheQuery tag sig⟩)
 
 private theorem completed_scalar_cache {tail : Nat} (id : String) (pk : PackedPoint)
-    (h : Hash) (s : Shadow tail) (y : (Scalar × Raw tail) × Shadow tail)
+    (h : Hash) (s : Shadow tail) (y : (E × Raw tail) × Shadow tail)
     (hy : y ∈ support (completed id pk h s)) :
     y.2.scalar h = some y.1.1 ∧
       ∀ z, z ≠ h → y.2.scalar z = s.scalar z := by
@@ -84,8 +85,8 @@ private theorem completed_scalar_cache {tail : Nat} (id : String) (pk : PackedPo
     exact ⟨a,fun _ _ => rfl⟩
 
 private theorem completed_stable {tail : Nat} (id : String) (pk : PackedPoint)
-    (h : Hash) (s : Shadow tail) (y : (Scalar × Raw tail) × Shadow tail)
-    (hy : y ∈ support (completed id pk h s)) (t : Hash) (c : Scalar)
+    (h : Hash) (s : Shadow tail) (y : (E × Raw tail) × Shadow tail)
+    (hy : y ∈ support (completed id pk h s)) (t : Hash) (c : E)
     (hit : s.scalar t = some c) :
     y.2.scalar t = some c := by
   by_cases same : t = h
@@ -106,7 +107,7 @@ private theorem completed_stable {tail : Nat} (id : String) (pk : PackedPoint)
 
 private theorem update_answers {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     (tag : Label) (s : MemoSource tail) (law : s.law id pk) (k : Scalar)
-    (z : (Scalar × Raw tail) × Shadow tail) (hz : z ∈ support (completed id pk (challengeKey tag k) s.pubState)) :
+    (z : (E × Raw tail) × Shadow tail) (hz : z ∈ support (completed id pk (challengeKey tag k) s.pubState)) :
     (MemoSource.answers d ⟨z.2,s.privateNonce.cacheQuery tag k⟩) =
       (s.answers d).cacheQuery tag (pack (round d k z.1.1)) := by
   have ⟨h,other⟩ := completed_scalar_cache id pk _ s.pubState z hz
@@ -137,7 +138,7 @@ private theorem update_answers {tail : Nat} (id : String) (pk : PackedPoint) (d 
       simp [MemoSource.answers,ht,hc,same]
 
 private theorem completed_cached {tail : Nat} (id : String) (pk : PackedPoint)
-    (h : Hash) (s : Shadow tail) (law : s.law id pk) (c : Scalar) (hit : s.scalar h = some c) :
+    (h : Hash) (s : Shadow tail) (law : s.law id pk) (c : E) (hit : s.scalar h = some c) :
     ∃ x : Raw tail, completed id pk h s = pure ((c,x),s) := by
   have hv := law h
   rw [hit] at hv
@@ -246,7 +247,7 @@ def mixedTarget {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar) :
 private theorem router_keeps_scalar {tail : Nat} (id : String) (pk : PackedPoint) (x : Bytes)
     (s : Shadow tail) (z : Raw tail × Shadow tail)
     (hz : z ∈ support ((liftedRouter id pk x).run s))
-    (t : Hash) (c : Scalar) (hc : s.scalar t = some c) :
+    (t : Hash) (c : E) (hc : s.scalar t = some c) :
     z.2.scalar t = some c := by
   cases hr : routeHashOnly id pk x with
   | none =>

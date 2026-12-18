@@ -45,20 +45,20 @@ private theorem raw_limit (id : String) (pk : SchnorrCurve.PackedPoint) (tail : 
       | inl a => exact (local_coins _ sign).mono (Nat.zero_le _)
       | inr z =>
         change (liftM (TypedWorld.query (.inl (.inr (z.1.val,z.2)))) >>=
-          fun c : SchnorrCurve.Scalar => liftComp (Security.liftChallenge c) TypedWorld)
+          fun c : SchnorrCurve.Short256.E => liftComp (complete32 c) TypedWorld)
             |>.IsQueryBoundP (fun q => typedCharge sign q = true) (if sign then 0 else 1)
         rw [isQueryBoundP_query_bind_iff]
         constructor
         · cases sign <;> simp [typedCharge]
         · intro c
           cases sign
-          · change (liftComp (Security.liftChallenge c) TypedWorld).IsQueryBoundP
+          · change (liftComp (complete32 c) TypedWorld).IsQueryBoundP
               (fun t => typedCharge false t = true) 0
-            generalize Security.liftChallenge c = p
+            generalize complete32 c = p
             exact local_coins p false
-          · change (liftComp (Security.liftChallenge c) TypedWorld).IsQueryBoundP
+          · change (liftComp (complete32 c) TypedWorld).IsQueryBoundP
               (fun t => typedCharge true t = true) 0
-            generalize Security.liftChallenge c = p
+            generalize complete32 c = p
             exact local_coins p true
   · rw [isQueryBoundP_map_iff]
     exact local_coins _ sign
@@ -119,7 +119,7 @@ theorem adapter_budget (id : String) (tail : Nat) (a : WireAdversary tail)
     (hS : ∀ pk, (a pk).IsQueryBoundP (fun t => charge true t = true) qS)
     (hH : ∀ pk, (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
     ∀ pk, FiatShamir.signHashQueryBound (M := Bytes) (Commit := Option SchnorrCurve.PackedPoint)
-      (Chal := SchnorrCurve.Scalar) (S' := TypedSig)
+      (Chal := SchnorrCurve.Short256.E) (S' := TypedSig)
       (oa := (adversary id tail a).main pk) qS qH := by
   intro pk
   unfold adversary
@@ -204,7 +204,7 @@ theorem augmented_budget (id : String) (tail : Nat) (a : WireAdversary tail)
     (hS : ∀ pk, (a pk).IsQueryBoundP (fun t => charge true t = true) qS)
     (hH : ∀ pk, (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
     ∀ pk, FiatShamir.signHashQueryBound (M := Bytes) (Commit := Option SchnorrCurve.PackedPoint)
-      (Chal := SchnorrCurve.Scalar) (S' := TypedSig)
+      (Chal := SchnorrCurve.Short256.E) (S' := TypedSig)
       (oa := (augmentedAdversary id tail a).main pk) qS (qH + qS + 1) := by
   intro pk
   unfold augmentedAdversary

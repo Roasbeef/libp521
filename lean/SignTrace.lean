@@ -20,7 +20,7 @@ def signTrace (sp : Profile) (x : Nat) (m aux : Bytes) (out : Option Bytes) : Pr
       let k := signNonce sp x pk m aux
       if k = 0 then out = none else
         ∃ r, packedEncoding k r ∧
-          let e := hash sp "schnorr/challenge" [r,pk,m]
+          let e := shortChallenge sp [r,pk,m]
           let s := be 66 (response k e x)
           ((accepts sp pk m r s ∧ out = some (r ++ s)) ∨
             (¬accepts sp pk m r s ∧ out = none))

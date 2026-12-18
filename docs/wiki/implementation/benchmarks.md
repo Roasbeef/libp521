@@ -443,3 +443,33 @@ go test -run '^$' -bench '^BenchmarkHD$' -benchmem -cpu=1 -benchtime=200ms ./bip
 go test -run '^$' -bench '^BenchmarkNewContext$' -benchmem -cpu=1 -benchtime=200ms ./schnorr/musig2
 benchstat docs/raw/draw-v3-m4-max.txt docs/raw/draw-v4-m4-max.txt
 ```
+
+## Short challenge
+
+How much of verification time comes from hashing? In draft 5 we can
+compute the same short challenge and run it through either multiplication
+loop. The full loop handles the top bit and 130 four-bit windows.
+The short loop starts at infinity and handles 64 windows. Both still
+build a table for the public key and use the same generator table for $sG$.
+
+| Schnorr verification | Median | Spread reported by benchstat |
+|---|---:|---:|
+| 66-byte challenge, full loop | 1,005 µs | ±6% |
+| 32-byte challenge, full loop | 1,002 µs | ±8% |
+| 32-byte challenge, short loop | 615 µs | ±7% |
+
+The short loop took about 39% less time than the wide control on this
+Apple M4 Max with Go 1.27.3. The machine was under load. These are
+12 samples per variant of one verification with a 32-byte message.
+The [control](../../../internal/curve/challenge_test.go) uses v5 framing
+for both widths and separate nonce domains. It checks a valid signature
+and a changed message before timing. A batch or partial signature can
+multiply the challenge by a full-width weight, so this comparison only
+measures individual Schnorr verification.
+
+Replay the [samples](../../raw/challenge-m4-max.txt) from the repository root.
+
+```sh
+go test -run '^$' -bench '^BenchmarkChallengeVerify$' -cpu 1 -count=12 -benchtime=250ms -benchmem ./internal/curve > challenge.txt
+benchstat challenge.txt
+```

@@ -19,7 +19,7 @@ traces the impact on each signer and the shared challenge.
 
 ## Security proof gaps
 
-These results apply to [draft 4](specs/packed.md). The security games
+These results apply to [draft 5](specs/packed.md). The security games
 use an ideal source of random bytes with consistent answers to repeated
 requests. Each game specifies which hash calls use that source.
 The [walkthrough](verification/vcvio.md#packed-points) shows how to

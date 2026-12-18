@@ -15,7 +15,7 @@ def checkHD : Option Bool := do
   return watch == neuter normal &&
     readNode wire == some (1,2,fp,42,watch.2,pack pub) &&
     readNode priv == some (0,2,fp,42,normal.2,be 66 normal.1) &&
-    [1,2,3].all (fun v => (readNode (wire.set! 4 v)).isNone &&
+    [1,2,3,4].all (fun v => (readNode (wire.set! 4 v)).isNone &&
       (readNode (priv.set! 4 v)).isNone) && (readNode (wire.set! 6 2)).isNone &&
     (readNode (wire.set! 5 2)).isNone && (writeNode 1 256 fp 42 watch.2 (pack pub)).isNone &&
     (publicChild shake watch (2^31)).isNone && (master shake #[]).isNone &&
@@ -82,7 +82,7 @@ def checkAdaptor : Option Bool := do
   let malformedSig := sig.set! 0 (sig[0]! ||| 2)
   let wrong := (adapt pre (be 66 8)).getD #[]
   let a := 3
-  let zeroNonce := tp ++ be 66 (hash shake "schnorr/challenge" [tp,pk,m] * a % n)
+  let zeroNonce := tp ++ be 66 (shortChallenge shake [tp,pk,m] * a % n)
   let masked := (be 66 a).zipWith (· ^^^ ·) (derive shake 66 "schnorr/aux" [be 32 4])
   return verify shake pk m sig && extract pre sig tp == some (be 66 7) &&
     preVerify shake pk m tp pre && !verify shake pk m pre && !preVerify shake pk m tp sig &&

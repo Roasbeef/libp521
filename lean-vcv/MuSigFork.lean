@@ -1,5 +1,5 @@
 import MuSigForgery
-import P521Schnorr
+import ShortChallenge
 
 /-!
 The final Schnorr challenge commits to the aggregate key, nonce and
@@ -7,7 +7,7 @@ message. A challenger must allow the caller to choose the aggregate
 key after making queries. A fork for one fixed public key would miss
 this case.
 
-We use VCVio's managed oracle to sample a new scalar on each cache
+We use VCVio's managed oracle to sample a new 256-bit challenge on each cache
 miss. The fork returns both final signatures and a scalar for the
 aggregate key in those signatures. The individual signer keys are
 not part of the challenge address.
@@ -17,6 +17,7 @@ namespace P521.Spec.Security.MuSig.AggregateFork
 open OracleComp OracleSpec SchnorrCurve FiatShamir
 open scoped ENNReal
 
+open SchnorrCurve.Short256 (E embed)
 noncomputable section
 
 set_option maxHeartbeats 2500000
@@ -24,8 +25,22 @@ set_option maxRecDepth 6000
 
 local instance : DecidableEq Point := Classical.decEq _
 local instance : SampleableType Scalar := SampleableType.ofFintype _
-local instance : UniformAnswerMeasure (Unit →ₒ Scalar) :=
+local instance : UniformAnswerMeasure (Unit →ₒ E) :=
   UniformAnswerMeasure.ofFiniteNonempty _
+
+/-- Fix the coefficient and target before drawing the challenge. Multiplying
+    by a nonzero key coefficient preserves injectivity. The draw still has
+    only 2^256 possible values even though the product lives in ZMod n. -/
+theorem weighted_hit (a target : Scalar) (ha : a ≠ 0) :
+    Pr{let e ← $ᵗ E}[embed e * a = target] ≤ ((2 : ℝ≥0∞)^256)⁻¹ := by
+  by_cases h : ∃ c : E, embed c * a = target
+  · obtain ⟨c,rfl⟩ := h
+    refine (prEvent_mono _ _ (fun e => e = c) (fun e eq =>
+      Short256.inj (mul_right_cancel₀ ha eq))).trans ?_
+    rw [SampleableType.prEvent_uniformSample_eq_singleton]
+    exact Short256.challenge_cost.le
+  · have none : ∀ c : E, embed c * a ≠ target := not_exists.mp h
+    simp [none]
 
 abbrev Commitment := Option PackedPoint × Option PackedPoint
 abbrev Witness := Option PackedPoint × Scalar
@@ -42,15 +57,15 @@ def relation (_ : Unit) (w : Witness) := decide (w.2 • generator = lift w.1)
 /-- This packages the packed Schnorr check for Fork.runTrace.
     The key travels in the commitment so the fork fixes it before
     sampling the challenge. The response repeats it for extraction. -/
-def protocol : SigmaProtocol ProbComp Unit Witness Commitment Scalar Scalar Response relation where
+def protocol : SigmaProtocol ProbComp Unit Witness Commitment Scalar E Response relation where
   commit _ w := do
     let (r,k) ← rSigma.commit (lift w.1) w.2
     return ((w.1,r),k)
-  respond _ w k e := pure ⟨some [],w.1,k + e*w.2⟩
+  respond _ w k e := pure ⟨some [],w.1,k + embed e*w.2⟩
   verify _ c e z :=
-    (z.roster.isSome && decide (z.key = c.1)) && rSigma.verify (lift c.1) c.2 e z.s
+    (z.roster.isSome && decide (z.key = c.1)) && rSigma.verify (lift c.1) c.2 (embed e) z.s
   sim _ := Prod.mk <$> rSigma.sim 0 <*> rSigma.sim 0
-  extract e z f w := pure (z.key,(e-f)⁻¹ * (z.s-w.s))
+  extract e z f w := pure (z.key,(embed e - embed f)⁻¹ * (z.s-w.s))
 
 def keys : GenerableRelation Unit Witness relation where
   gen := do
@@ -62,10 +77,10 @@ def keys : GenerableRelation Unit Witness relation where
     obtain ⟨_,rfl⟩ := Prod.mk.inj (eq_of_mem_support_pure _ h)
     simp only [relation,decide_eq_true_eq,lift_encode]
 
-abbrev Trace := Fork.Trace Commitment Scalar Response Bytes
+abbrev Trace := Fork.Trace Commitment E Response Bytes
 abbrev Adversary := SignatureAlg.ManagedRoNmaAdversary (inROM protocol keys Bytes)
 abbrev main (a : Adversary) := Fork.runTrace protocol keys Bytes a ()
-abbrev select (q : Nat) := Fork.forkPoint Commitment Scalar Response Bytes q
+abbrev select (q : Nat) := Fork.forkPoint Commitment E Response Bytes q
 
 def accepts (c : Commitment) (e s : Scalar) : Prop :=
   s • generator = lift c.2 + e • lift c.1
@@ -116,7 +131,7 @@ theorem Candidate.wins_iff (c : Candidate sp pk) (scope : Scope)
   · rintro ⟨eq,fresh⟩
     exact ⟨c.member,g,made,check.mpr eq,fun t => fresh g t made⟩
 
-abbrev World := unifSpec + (Bytes × Commitment →ₒ Scalar)
+abbrev World := unifSpec + (Bytes × Commitment →ₒ E)
 abbrev Program (sp : Profile) (pk : Bytes) := OracleComp World (Option (Candidate sp pk))
 
 /-- Make the final verification read even if the program never
@@ -153,16 +168,16 @@ private theorem valid_output (p : Program sp pk) (x : Trace)
     obtain ⟨e,_,last⟩ := mem_support_bind_peel _ _ done
     exact ⟨t,ho,congrArg Prod.fst (eq_of_mem_support_pure _ last)⟩
 
-private def covered (st : Fork.SimState Bytes Commitment Scalar) : Prop :=
+private def covered (st : Fork.SimState Bytes Commitment E) : Prop :=
   ∀ t, (st.1 t).isSome → t ∈ st.2
 
 private theorem log_covers :
-    (Fork.unifForward Bytes Commitment Scalar + Fork.roImpl Bytes Commitment Scalar).PreservesInv
+    (Fork.unifForward Bytes Commitment E + Fork.roImpl Bytes Commitment E).PreservesInv
       covered := by
   rintro (n | t) ⟨cache,log⟩ inv z mem
   · have eq := (Fork.mem_support_unifForward_run_iff Bytes n _ z).mp mem
     exact eq.symm ▸ inv
-  · change z ∈ support ((Fork.roImpl Bytes Commitment Scalar t).run (cache,log)) at mem
+  · change z ∈ support ((Fork.roImpl Bytes Commitment E t).run (cache,log)) at mem
     cases h : cache t with
     | some e =>
       rw [Fork.roImpl_run_some Bytes t cache log e h] at mem
@@ -210,10 +225,10 @@ theorem selected_iff (p : Program sp pk) (q : Nat)
   refine lt_of_lt_of_le (List.findIdx_lt_length_of_exists ?_) props.2
   exact ⟨x.target,props.1,by simp⟩
 
-def logged (q : Nat) (x : Trace) (log : QueryLog (Fork.wrappedSpec Scalar)) : Prop :=
+def logged (q : Nat) (x : Trace) (log : QueryLog (Fork.wrappedSpec E)) : Prop :=
   ∀ i, select q x = some i →
-    ∃ e : Scalar, QueryLog.getQueryValue? log (.inr ()) i.val = some e ∧
-      x.roCache x.target = some e ∧ accepts x.target.2 e x.forgery.2.2.s
+    ∃ e : E, QueryLog.getQueryValue? log (.inr ()) i.val = some e ∧
+      x.roCache x.target = some e ∧ accepts x.target.2 (embed e) x.forgery.2.2.s
 
 private theorem trace_logged (a : Adversary) (q : Nat) {x : Trace} {log}
     (mem : (x,log) ∈ support (replayFirstRun (main a))) : logged q x log := by
@@ -235,24 +250,21 @@ def replay (a : Adversary) (q : Nat) :=
 def extract (x y : Trace) : Scalar :=
   let e := (x.roCache x.target).getD 0
   let f := (y.roCache y.target).getD 0
-  (e-f)⁻¹ * (x.forgery.2.2.s - y.forgery.2.2.s)
+  (embed e - embed f)⁻¹ * (x.forgery.2.2.s - y.forgery.2.2.s)
 
 def success (out : Option (Trace × Trace)) : Prop :=
   ∃ x y e f, out = some (x,y) ∧ x.target = y.target ∧
     x.roCache x.target = some e ∧ y.roCache y.target = some f ∧ e ≠ f ∧
-    accepts x.target.2 e x.forgery.2.2.s ∧ accepts y.target.2 f y.forgery.2.2.s ∧
+    accepts x.target.2 (embed e) x.forgery.2.2.s ∧ accepts y.target.2 (embed f) y.forgery.2.2.s ∧
     extract x y • generator = lift x.target.2.1
 
 theorem replay_bound (a : Adversary) (q : Nat) :
     let ε := Pr{let x ← main a}[(select q x).isSome]
-    ε * (ε / (q + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤ Pr{let out ← replay a q}[success out] := by
+    ε * (ε / (q + 1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤ Pr{let out ← replay a q}[success out] := by
   intro ε
   have bound := Fork.replayForkingBound protocol keys Bytes a q () (logged q)
     (trace_logged a q) (Fork.runTrace_forkPoint_CfReachable protocol keys Bytes a q ())
-  have size : challengeSpaceInv Scalar = (n : ℝ≥0∞)⁻¹ := by
-    unfold challengeSpaceInv
-    rw [ZMod.card]
-  rw [size] at bound
+  rw [Short256.challenge_cost] at bound
   refine bound.trans (prEvent_mono_of_support _ _ _ ?_)
   rintro _ mem ⟨x,y,i,l,r,rfl,hx,hy,ne,left,right⟩
   have same := Fork.runTrace_target_eq_of_mem_contextFork protocol keys Bytes a q ()
@@ -264,13 +276,13 @@ theorem replay_bound (a : Adversary) (q : Nat) :
   rw [← same] at hf
   unfold accepts at he hf
   rw [extract,ce,cf,Option.getD_some,Option.getD_some,mul_smul,sub_smul,he,hf,
-    add_sub_add_left_eq_sub,← sub_smul,inv_smul_smul₀ (sub_ne_zero.mpr diff)]
+    add_sub_add_left_eq_sub,← sub_smul,inv_smul_smul₀ (sub_ne_zero.mpr (Short256.inj.ne diff))]
 
 /-- On both sides of the fork the key comes from a real candidate
     of the program. Only the challenge address must agree. -/
 theorem candidate_bound (p : Program sp pk) (q : Nat) (budget : nmaHashQueryBound Bytes p q) :
     let ε := Pr{let x ← main (wrap p)}[x.verified = true]
-    ε * (ε / (q + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    ε * (ε / (q + 1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let out ← replay (wrap p) q}[success out ∧
         ∃ x y, out = some (x,y) ∧ represents p x ∧ represents p y] := by
   intro ε

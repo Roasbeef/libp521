@@ -31,7 +31,7 @@ theorem packed_parts (x y : K) :
 
 theorem accepts_of_eq (sp : Profile) (m : Bytes) (s : Nat) (hs : s < n)
     (x y u v : K) (hk : curve.Nonsingular x y) (hr : curve.Nonsingular u v)
-    (eq : s • generator - hash sp "schnorr/challenge"
+    (eq : s • generator - shortChallenge sp
       [pack ⟨u.val,v.val,1⟩,pack ⟨x.val,y.val,1⟩,m] •
       (Point.some x y hk : curve.Point) = .some u v hr) :
     accepts sp (pack ⟨x.val,y.val,1⟩) m (pack ⟨u.val,v.val,1⟩) (be 66 s) := by
@@ -45,7 +45,7 @@ theorem accepts_of_eq (sp : Profile) (m : Bytes) (s : Nat) (hs : s < n)
 theorem response_accepted (sp : Profile) (pk m r : Bytes) (d k : Nat)
     (hd : d < n) (dn : d ≠ 0) (hk : k < n) (kn : k ≠ 0)
     (key : packedEncoding d pk) (nonce : packedEncoding k r) :
-    let e := hash sp "schnorr/challenge" [r,pk,m]
+    let e := shortChallenge sp [r,pk,m]
     accepts sp pk m r (be 66 (response k e d)) := by
   obtain ⟨x,y,h,q,rfl⟩ := packed_correct _ _ hd dn key
   obtain ⟨u,v,j,t,rfl⟩ := packed_correct _ _ hk kn nonce

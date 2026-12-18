@@ -6,6 +6,7 @@ import SchnorrPhysical
     translation back to the split role world is the masked address
     and the scalar response. -/
 namespace P521.Spec.SchnorrAdapter
+open SchnorrCurve.Short256
 
 open OracleComp OracleSpec SchnorrCurve SchnorrRoute Security
 
@@ -49,7 +50,7 @@ def restoreRoles (id : String) (pk : PackedPoint) (d : Scalar) (tail : Nat) :
     let k := reducedChallenge nx.1
     let r := SchnorrCurve.encode (k • generator)
     let c ← liftM ((PrefixWorld tail).query (.inr (false,address id pk (tag.2,r))))
-    return pack (round d k (reducedChallenge c.1))
+    return pack (round d k (first32 c.1))
 
 private theorem compile_frontend_step (id : String) (pk : PackedPoint) (d : Scalar) (tail : Nat)
     (hd : d ≠ 0) (key : SchnorrCurve.encode (d • generator) = some pk)
@@ -99,7 +100,7 @@ theorem splice_frontend (id : String) (pk : PackedPoint) (d : Scalar) (tail : Na
   rw [translate_state _ _ target (compile_frontend_step id pk d tail hd key) p s]
   exact (translate_state _ _ target (fun _ _ => rfl) p s).symm
 
-/-- A private nonce or a routed public challenge uses a reweighted draw.
+/-- A private nonce uses a reweighted draw. A public challenge splits a uniform cell.
 All other public cells keep their original distribution. -/
 def reweightCell (id : String) (pk : PackedPoint) (t : Bool × Bytes) : Bool :=
   t.1 || (routeHashOnly id pk t.2).isSome
@@ -108,7 +109,7 @@ abbrev SplitCache (tail : Nat) := (TwoRoleOracle.Roles Bytes (Raw tail)).QueryCa
 
 def reweighted (id : String) (pk : PackedPoint) (tail : Nat) :
     QueryImpl (PrefixWorld tail) (StateT (SplitCache tail) ProbComp) :=
-  unifFwdImpl (TwoRoleOracle.Roles Bytes (Raw tail)) + (liftRawImpl tail (reweightCell id pk)).withCaching
+  unifFwdImpl (TwoRoleOracle.Roles Bytes (Raw tail)) + (liftRawImpl tail (reweightCell id pk) (fun t => !t.1)).withCaching
 
 private def projectRoles {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     (s : SplitCache tail) : RoleState tail :=
@@ -119,7 +120,7 @@ private theorem project_public {tail : Nat} (id : String) (pk : PackedPoint) (d 
     (x : Bytes) (s : SplitCache tail) :
     rolePublic id pk x (projectRoles id pk d s) =
       Prod.map _root_.id (projectRoles id pk d) <$>
-        ((liftRawImpl tail (reweightCell id pk)).withCaching (false,x)).run s := by
+        ((liftRawImpl tail (reweightCell id pk) (fun t => !t.1)).withCaching (false,x)).run s := by
   let u := projectRoles id pk d s
   have get : u.pubBytes x = s (false,x) := rfl
   unfold rolePublic physicalRouter
@@ -143,14 +144,14 @@ private theorem project_public {tail : Nat} (id : String) (pk : PackedPoint) (d 
           simp [QueryCache.cacheQuery_self]
         · simp [QueryCache.cacheQuery_of_ne,eq,u,projectRoles]
     simp only [Prod.map,id_eq,put,liftRawImpl,QueryImpl.mk_apply,
-      reweightCell,Bool.false_or]
+      reweightCell,Bool.false_or,Bool.not_false]
     rfl
 
 private theorem project_private {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
     (tag : Label) (s : SplitCache tail) :
     rolePrivate tag (projectRoles id pk d s) =
       Prod.map _root_.id (projectRoles id pk d) <$>
-        ((liftRawImpl tail (reweightCell id pk)).withCaching
+        ((liftRawImpl tail (reweightCell id pk) (fun t => !t.1)).withCaching
           (true,privateAddr id pk d.val tag)).run s := by
   let u := projectRoles id pk d s
   let f := privateAddr id pk d.val
@@ -178,7 +179,7 @@ private theorem project_private {tail : Nat} (id : String) (pk : PackedPoint) (d
           simp [QueryCache.cacheQuery_of_ne,eq,u,projectRoles,show
             privateAddr id pk d.val t ≠ f tag from ne]
     simp only [Prod.map,id_eq,put,liftRawImpl,QueryImpl.mk_apply,
-      reweightCell,Bool.true_or]
+      reweightCell,Bool.true_or,Bool.not_true, Bool.false_eq_true,ite_false]
     rfl
 
 private theorem project_step {tail : Nat} (id : String) (pk : PackedPoint) (d : Scalar)
@@ -223,7 +224,7 @@ def memoVerify {tail : Nat} (id : String) (pk : PackedPoint) (m : Msg) (sig : By
   match unpack sig with
   | some (some r,z) => do
     let e ← askFull (address id pk (m,some r))
-    return rSigma.verify (point pk) (some r) (reducedChallenge e.1) z
+    return proto.verify (point pk) (some r) (first32 e.1) z
   | _ => pure false
 
 def memoGame (id : String) (pk : PackedPoint) (tail : Nat) (a : WireAdversary tail) :

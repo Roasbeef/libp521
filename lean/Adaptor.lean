@@ -27,7 +27,7 @@ def preSign (s : Profile) (sk m aux tp : Bytes) : Option Bytes := do
   guard (k ≠ 0)
   let r := plus [base k,t]
   guard (r.z ≠ 0)
-  let e := hash s "schnorr/challenge" [pack r,pk,m]
+  let e := shortChallenge s [pack r,pk,m]
   let pre := pack r ++ be 66 (response k e d)
   guard (preVerify s pk m tp pre)
   return pre

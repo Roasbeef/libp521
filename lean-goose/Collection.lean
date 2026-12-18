@@ -103,6 +103,8 @@ theorem wp_submit_collection (l r ptr : Loc) (st : round) (z : ShareBytes)
     (tweakOk : CanonicalScalar st.group'.tweak')
     (sp : Spec.Profile) (hid : transcriptBytes st.group'.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) st.group'.suite'.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     (convert132 : SliceArraySpec (GF := GF) 132) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.schnorr.musig2 ∗
@@ -126,7 +128,7 @@ theorem wp_submit_collection (l r ptr : Loc) (st : round) (z : ShareBytes)
   icases round with ⟨session,state,#keys,#weights,pairs,items,msg,%facts⟩
   obtain ⟨nonces,roster,size,used,empty⟩ := facts
   wp_apply wp_collect_roster l r ptr st z room m keys ws ns xs received own pair
-    nonces roster kw weights count tweakOk sp hid primitive convert66 convert132
+    nonces roster kw weights count tweakOk sp hid primitive expand32 convert32 convert66 convert132
     $$ [$ready $session $state $share $keys $weights $pairs $items $msg]
     as %done %err ⟨session,share,_,_,pairs,items,msg,%next,result⟩
   iapply HΦ

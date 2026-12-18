@@ -40,12 +40,12 @@ theorem cell_disjoint (id : String) (key : PackedPoint) (c : Cell) :
     | none =>
       have neq := (domain_inj (by decide : (text "schnorr/ideal-zero").size < 2^64)
         (by decide : (text "schnorr/nonce").size < 2^64)
-        (by decide : 66 < 2^64) (by decide : 66 < 2^64) h).1
+        (by decide : 32 < 2^64) (by decide : 66 < 2^64) h).1
       contradiction
     | some b =>
       have neq := (domain_inj (by decide : (text "schnorr/challenge").size < 2^64)
         (by decide : (text "schnorr/nonce").size < 2^64)
-        (by decide : 66 < 2^64) (by decide : 66 < 2^64) h).1
+        (by decide : 32 < 2^64) (by decide : 66 < 2^64) h).1
       contradiction
 
 def compiled {tail : Nat} {α : Type} (id : String) (pk : PackedPoint)

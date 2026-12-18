@@ -32,7 +32,8 @@ theorem wp_adaptVerified (pr : github_com.roasbeef.libp521.internal.curve.Profil
     (hp : pk.length = 66) (len : pre.length = 132) (width : secret.length = 66)
     (msg : GoSlice) (m : List w8)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable scalar.ty scalar]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
@@ -155,7 +156,7 @@ theorem wp_adaptVerified (pr : github_com.roasbeef.libp521.internal.curve.Profil
   wp_auto
   wp_method_call
   wp_auto
-  wp_apply wp_verify pr sp pk sig.arr hp (by omega) msg m hid primitive convert66
+  wp_apply wp_verify pr sp pk sig.arr hp (by omega) msg m hid expand32 convert32 convert66
     $$ [$ready $message] as message
   cases verified : verifyTriple sp pk m sig.arr <;> wp_auto
   all_goals

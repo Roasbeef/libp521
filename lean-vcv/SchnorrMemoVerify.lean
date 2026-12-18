@@ -4,6 +4,7 @@ import SchnorrMemoLog
 /-! Verify a parsed wire forgery against the same challenge, or use the
 logged mask witness to sign a fresh message in the typed game. -/
 namespace P521.Spec.SchnorrAdapter
+open SchnorrCurve.Short256
 
 open OracleComp OracleSpec SchnorrCurve SchnorrRoute Security
 open scoped ENNReal
@@ -17,9 +18,9 @@ local instance : SampleableType Scalar := SampleableType.ofFintype _
 
 private theorem completed_scalar (id : String) (pk : PackedPoint) {tail : Nat}
     (t : Hash) (s : Shadow tail) (law : s.law id pk) :
-    (fun z => reducedChallenge z.1.2.1) <$> completed id pk t s =ᵈ
-      Prod.fst <$> ((Hash →ₒ Scalar).randomOracle t).run s.scalar := by
-  have same : (fun z => reducedChallenge z.1.2.1) <$> completed id pk t s =
+    (fun z => first32 z.1.2.1) <$> completed id pk t s =ᵈ
+      Prod.fst <$> ((Hash →ₒ E).randomOracle t).run s.scalar := by
+  have same : (fun z => first32 z.1.2.1) <$> completed id pk t s =
       (fun z => z.1.1) <$> completed id pk t s := by
     simp only [map_eq_bind_pure_comp]
     apply bind_congr_of_forall_mem_support
@@ -36,11 +37,11 @@ private theorem completed_scalar (id : String) (pk : PackedPoint) {tail : Nat}
 
 private theorem typed_verify (p : Point) (m : Bytes) (sig : TypedSig) (h : FullHash) :
     (simulateQ HashOracle.romImpl (P521Signature.verify p m sig)).run' h =
-      (fun z => rSigma.verify p sig.1 z.1 sig.2) <$>
+      (fun z => proto.verify p sig.1 z.1 sig.2) <$>
         (HashOracle.randomOracle (m,sig.1)).run h := by
   have check : P521Signature.verify p m sig = (do
       let c ← query (spec := Ambient) (.inr (m,sig.1))
-      return rSigma.verify p sig.1 c sig.2) := rfl
+      return proto.verify p sig.1 c sig.2) := rfl
   rw [check,StateT.run'_eq]
   simp only [simulateQ_bind,simulateQ_pure,HasQuery.query,simulateQ_spec_query,OracleSpec.romImpl,
     QueryImpl.add_apply_inr,StateT.run_bind,StateT.run_pure,map_bind,map_pure]
@@ -57,7 +58,7 @@ private theorem verify_same (id : String) (pk : PackedPoint) (d : Scalar) {tail 
   have key_point : d • generator = point pk := by rw [← lift_encode (d • generator),key]; rfl
   rw [typed_verify,key_point]
   have step := (completed_scalar id pk (m,some r) _ law).map
-    (fun c => rSigma.verify (point pk) (some r) c z)
+    (fun c => proto.verify (point pk) (some r) c z)
   change _ =ᵈ _ <$> (HashOracle.randomOracle (m.val,some r)).run h
   have e : (adapterView pk s h).pubState.scalar = restrictHash h := rfl
   rw [e,← restrictHash_run] at step
@@ -116,13 +117,13 @@ private theorem witness_end (id : String) (d : Scalar) {tail : Nat}
   let t := (fresh,SchnorrCurve.encode generator)
   have free := covered_fresh fresh cover (freshMessage_not_mem _)
   dsimp only [fresh] at free
-  have valid : ∀ c : Scalar, rSigma.verify (d • generator)
+  have valid : ∀ c : E, proto.verify (d • generator)
       (SchnorrCurve.encode generator) c (witnessResponse a c).2 = true :=
     fun c => witnessResponse_valid _ a c (maskWitness_sound id hit)
   have eq : typedEnd id d m sig s l = (do
       let c ← query (spec := Ambient) (.inr t)
       let c' ← query (spec := Ambient) (.inr t)
-      return rSigma.verify (d • generator) (SchnorrCurve.encode generator)
+      return proto.verify (d • generator) (SchnorrCurve.encode generator)
         c' (witnessResponse a c).2) := by
     simp only [typedEnd,finish,hit,witnessForge,logged_bind,logged_hash,logged_pure,
       bind_map_left,bind_assoc,pure_bind,List.append_nil,free,Bool.not_false,Bool.true_and,bind_pure]
