@@ -110,6 +110,12 @@ noncomputable def CheckBatchNonConst [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def multiScalarNonConst [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.multiScalarNonConst"
 
+noncomputable def Compact [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/internal/curve.Compact"
+
+noncomputable def ExpandSignature [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/internal/curve.ExpandSignature"
+
 noncomputable def ValidScalar [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.ValidScalar"
 
@@ -1468,6 +1474,82 @@ noncomputable def multiScalarNonConst.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore point.ty))) (Pair (Var "result") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad point.ty))) (Var "$res0")))))
+
+/-- Compact encodes the final signature from Sign or Combine. The packed
+    nonce starts with y000000x. Bit 1 carries the high bit of s, leaving
+    both 65-byte tails aligned and the point in the transcript unchanged.
+
+    go: compact.go:6:6 -/
+noncomputable def Compact.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "sig"
+  (Let "wire" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 131 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 131 go.byte)))) (Val #())))
+  (Let "$res0" (Var "wire")
+  (Seq (App (Val exceptionDo)
+  (Let "sig" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 132 go.byte)))) (Var "sig"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 131 go.byte)))) (Var "wire"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 131 go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (Var "wire")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 131 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 66))) (Val #(W64 131)))))
+  (Let "$a1" (Let "$s" (Var "sig")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 132 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 67))) (Val #(W64 132)))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (Var "wire")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 131 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66)))))
+  (Let "$a1" (Let "$s" (Var "sig")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 132 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66)))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 132 go.byte)))) (Pair (Var "sig") (Val #(W64 0)))) (App (Val (GoInstruction (GoOp GoOr go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 132 go.byte)))) (Pair (Var "sig") (Val #(W64 0))))) (App (Val (GoInstruction (GoOp GoShiftl go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 132 go.byte)))) (Pair (Var "sig") (Val #(W64 66))))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(1 : Int)))))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 131 go.byte)))) (Var "$res0"))))))
+
+/-- ExpandSignature restores the two 66-byte inputs to ValidSignature.
+    Clear only the response bit. Any nonzero reserved bit stays in the
+    packed nonce so that the field decoder rejects the encoding.
+
+    go: compact.go:17:6 -/
+noncomputable def ExpandSignature.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "wire"
+  (Let "sig" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 132 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 132 go.byte)))) (Val #())))
+  (Let "$res0" (Var "sig")
+  (Seq (App (Val exceptionDo)
+  (Let "wire" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 131 go.byte)))) (Var "wire"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoAnd go.byte))) (Pair (App (Val (GoInstruction (GoOp GoShiftr go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 131 go.byte)))) (Pair (Var "wire") (Val #(W64 0))))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(1 : Int))))) (Val #(W8 1))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 132 go.byte)))) (Var "sig"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 132 go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (Var "sig")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 132 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 67))) (Val #(W64 132)))))
+  (Let "$a1" (Let "$s" (Var "wire")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 131 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 66))) (Val #(W64 131)))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (Var "sig")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 132 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66)))))
+  (Let "$a1" (Let "$s" (Var "wire")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 131 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66)))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 131 go.byte)))) (Pair (Var "wire") (Val #(W64 0)))) (App (Val (GoInstruction (GoOp GoAnd go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 131 go.byte)))) (Pair (Var "wire") (Val #(W64 0))))) (Val #(W8 253))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 132 go.byte)))) (Pair (Var "sig") (Val #(W64 66)))) (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 132 go.byte)))) (Var "$res0"))))))
 
 /-- ValidScalar checks the canonical encoding. A signature share may be zero.
 
@@ -10161,6 +10243,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   mulBase_unfold : FuncUnfold mulBase [] mulBase.impl
   CheckBatchNonConst_unfold : FuncUnfold CheckBatchNonConst [] CheckBatchNonConst.impl
   multiScalarNonConst_unfold : FuncUnfold multiScalarNonConst [] multiScalarNonConst.impl
+  Compact_unfold : FuncUnfold Compact [] Compact.impl
+  ExpandSignature_unfold : FuncUnfold ExpandSignature [] ExpandSignature.impl
   ValidScalar_unfold : FuncUnfold ValidScalar [] ValidScalar.impl
   ValidPoint_unfold : FuncUnfold ValidPoint [] ValidPoint.impl
   Pack_unfold : FuncUnfold Pack [] Pack.impl
@@ -10220,6 +10304,8 @@ attribute [instance] Assumptions.Equation_instance
   Assumptions.mulBase_unfold
   Assumptions.CheckBatchNonConst_unfold
   Assumptions.multiScalarNonConst_unfold
+  Assumptions.Compact_unfold
+  Assumptions.ExpandSignature_unfold
   Assumptions.ValidScalar_unfold
   Assumptions.ValidPoint_unfold
   Assumptions.Pack_unfold

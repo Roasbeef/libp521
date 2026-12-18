@@ -22,12 +22,12 @@ func adaptorKeys(t *testing.T, v byte) (*p521.PrivateKey, *p521.PublicKey) {
 	return priv, pub
 }
 
-// TestAdaptorVectors replays testdata/short256/adaptor.txt, which the Lean draft
+// TestAdaptorVectors replays testdata/compact131/adaptor.txt, which the Lean draft
 // generates. Secret 3 pre-signs "libp521" with auxiliary integer 4 under
 // adaptor secrets 9 and 7. The nonce point R has even y for the first and
 // odd y for the second.
 func TestAdaptorVectors(t *testing.T) {
-	data, err := os.ReadFile("../testdata/short256/adaptor.txt")
+	data, err := os.ReadFile("../testdata/compact131/adaptor.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestAdaptorMisuse(t *testing.T) {
 	if _, err := pre.Extract(plain, adaptor); err == nil {
 		t.Fatal("extraction from an ordinary signature")
 	}
-	if bytes.Equal(plain.Serialize()[:66], pre.Serialize()[:66]) {
+	if bytes.Equal(plain.data[:66], pre.Serialize()[:66]) {
 		t.Fatal("pre-signature shares the signing nonce")
 	}
 

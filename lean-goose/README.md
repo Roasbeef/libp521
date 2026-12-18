@@ -136,6 +136,21 @@ high bits through the five multiply-adds in [reduceWide](../internal/curve/expan
 Masking those bits as if they were the spare bits of a point would
 change the answer.
 
+## The final signature on the wire
+
+[CompactSignature.lean](CompactSignature.lean) follows both copies in
+the Go codec. A 131-byte signature shares one header between the packed
+nonce and the response. When we unpack it, we remove just the response
+bit from the nonce header. A set bit in positions 2 through 6 therefore
+survives the copy, and the point decoder rejects it.
+
+[CompactWire.lean](CompactWire.lean) connects the copies to the
+[Lean codec](../lean/Compact.lean). Its `compact_expand` theorem shows
+that every accepted signature serializes to exactly the same bytes.
+The verifier still hashes the reconstructed 66-byte nonce point. The
+132-byte internal pair stays useful for arithmetic and for checking
+the MuSig2 combiner's cached result.
+
 ## Replay the proofs
 
 From the libp521 root with Go, Git and [elan](https://github.com/leanprover/elan)

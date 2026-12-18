@@ -1,3 +1,4 @@
+import Compact
 import Adaptor
 
 open P521 P521.Spec
@@ -27,9 +28,15 @@ def checkSchnorr : Option Bool := do
   let m := text "libp521"
   let pk ← publicX (be 66 3)
   let sig ← signChecked shake (be 66 3) m (be 32 4)
+  let wire ← Compact.encode sig
   let item := (pk,m,sig)
   let flipped := sig.set! 0 (sig[0]! ^^^ 128)
-  return sig == schnorr shake 3 m (be 32 4) && !verify shake pk #[] sig &&
+  return wire.size == 131 && Compact.verify shake pk m wire &&
+    Compact.decode wire == some sig && (Compact.decode sig).isNone &&
+    (Compact.decode (wire.extract 0 130)).isNone &&
+    (List.range 5).all (fun i =>
+      (Compact.decode (wire.set! 0 (wire[0]! ||| (4 <<< i.toUInt8)))).isNone) &&
+    sig == schnorr shake 3 m (be 32 4) && !verify shake pk #[] sig &&
     !verify shake pk m (sig.extract 0 66 ++ be 66 n) && (liftX (be 66 p) 0).isNone &&
     (unpack (be 66 p)).isNone && !verify shake pk m flipped &&
     !verify shake (pk.set! 0 (pk[0]! ^^^ 128)) m sig &&

@@ -15,8 +15,8 @@ and a verifier without first changing the sign of the secret.
 |---|---:|---:|
 | HD or individual MuSig2 public key | 67 | 66 |
 | Schnorr or aggregate verification key | 66 | 66 |
-| Schnorr signature | 132 | 132 |
-| Key and signature together | 198 | 198 |
+| Schnorr signature | 132 | 131 |
+| Key and signature together | 198 | 197 |
 | MuSig2 public nonce pair | 134 | 132 |
 | Partial signature | 66 | 66 |
 | Adaptor pre-signature | 133 | 132 |
@@ -30,7 +30,7 @@ and a verifier without first changing the sign of the secret.
 | [`libp521/v2`](https://github.com/Roasbeef/libp521/tree/1a7dd77c9eadc101af1a216560a207bde8a3181a) | x-only | 66 | 130 | `02` |
 | [`libp521/v3`](https://github.com/Roasbeef/libp521/tree/0bc5e768eda96d2da4974345478c156b64f9ab45) | packed | 98 | 162 | `03` |
 | [`libp521/v4`](../../../testdata/packed66/) | packed | 66 | 130 | `04` |
-| [`libp521/v5`](../../../testdata/short256/) | packed | 66 | 130 | `05` |
+| `libp521/v5` ([131-byte wire signatures](../../../testdata/compact131/), [132-byte expanded components](../../../testdata/short256/)) | packed | 66 | 130 | `05` |
 
 Only v5 draws a separate 32-byte Schnorr challenge. Earlier profiles
 use the scalar draw width for the challenge too. Changing the domain
@@ -194,6 +194,58 @@ kind `01`. The kind is explicit. The private field needs no padding.
 The envelope remains a specification and [vector](../../../testdata/short256/hd.txt)
 only.
 
+## Final signature encoding
+
+A 521-bit number needs 66 bytes. Only one bit in the first byte
+belongs to the number. For the nonce point $R$, we also store the
+parity of its y coordinate. So the first two bytes shown below,
+one from each half, hold just three bits of data between them.
+
+```text
+Expanded (132 bytes)
+  [y000000x][65 bytes of x][0000000s][65 bytes of s]
+       1    +      65      +    1    +      65       = 132
+
+On the wire (131 bytes)
+  [y00000sx][65 bytes of x]          [65 bytes of s]
+       1    +      65                +      65       = 131
+```
+
+Here `y` is the parity bit, `x` is bit 520 of the nonce x coordinate
+and `s` is bit 520 of the response. For example, the first bytes
+`0x81` and `0x01` become `0x83`. No other bytes move within either
+integer. The verification key keeps its own 66-byte encoding.
+
+**Serialize** starts with the canonical components $C(R)$ and $S(s)$.
+Set bit 1 of the first byte of $C(R)$ to the first byte of $S(s)$.
+Append bytes 1 through 65 of $S(s)$ to the resulting 66 bytes.
+
+**ParseSignature** requires exactly 131 bytes. Given the first byte
+`h`, reject if `h & 0x7c != 0`. Restore the two components using
+zero-based, half-open ranges.
+
+```text
+C(R) = (h & 0x81)       || wire[1:66]
+S(s) = ((h >> 1) & 1)   || wire[66:131]
+```
+
+Check that the point is finite and on the curve with $x<p$ and that
+$s<n$. Never reduce a wire value. The [Go decoder](../../../internal/curve/compact.go)
+clears only bit 1 and lets the packed point parser reject any reserved
+bits. Verification hashes the original $C(R)$. Hashing the first 66
+wire bytes would include a bit of the response in the challenge.
+
+Only final signatures use this layout. An adaptor pre-signature and a
+MuSig2 public nonce pair each remain 132 bytes. A partial signature
+still takes 66 bytes. The profile stays `libp521/v5`. Applications
+must agree on this encoding before exchanging signatures. The public
+parser rejects the old 132-byte form even for an identical transcript.
+
+[Compact.lean](../../../lean/Compact.lean) proves both round trips,
+uniqueness, verifier equivalence and completeness for accepted signatures.
+The [Schnorr security proof](../verification/vcvio.md#compact-signing-replies)
+also covers callers who choose later requests based on compact replies.
+
 ## Schnorr and batch verification
 
 **Sign** keeps the actual secret and nonce. For 32 auxiliary bytes
@@ -208,10 +260,13 @@ s &= (k+ed)\bmod n.
 \end{aligned}
 $$
 
-Reject zero $d$ or $k$. Self-verify before returning $C(R)\Vert S(s)$.
+Reject zero $d$ or $k$. Self-verify, then serialize the [compact pair](#final-signature-encoding).
 **Verify** parses canonical points and a scalar and checks $sG=R+eP$.
 The [Go verifier](../../../internal/curve/schnorr.go) reconstructs
 $sG-eP$ and compares its canonical encoding to the supplied bytes.
+
+The signer below returns the expanded pair. Apply [`Compact.encode`](../../../lean/Compact.lean)
+to produce the 131-byte final signature.
 
 ```lean
 def shortChallenge (s : Profile) (parts : List Bytes) :=
@@ -340,8 +395,8 @@ s=\left(\sum_i s_i+eT\right)\bmod n,\qquad
 sG=R+eQ_0+eTG=R+eQ.
 $$
 
-Verify $C(R)\Vert S(s)$ under $Q$ before returning it. The public
-offset needs no extra signature bytes. The [mixed vector](../../../testdata/short256/tweaked.txt)
+Verify $C(R)\Vert S(s)$ under $Q$ before compact serialization. The public
+offset needs no extra signature bytes. The [mixed vector](../../../testdata/compact131/tweaked.txt)
 uses keys $3G,5G$, tweaks 7 and 11, and the message 1 encoded in 32
 bytes. Alice reserves early with test seed 12. Bob uses seed 13 and
 knows the message. Both seeds are 32-byte big-endian integers for
@@ -349,7 +404,7 @@ testing only. The correction is $18e\bmod n$.
 
 The [checked Lean model](../../../lean/MuSigExtensions.lean) and
 [scalar oracle](../../../lean/Packed.lean) independently generate the
-[vector](../../../testdata/short256/tweaked.txt). Run `./lean/check.sh`
+[vector](../../../testdata/compact131/tweaked.txt). Run `./lean/check.sh`
 and `go test -count=1 -run TestSessionVectors .` to compare both with
 [the Go sessions](../../../protocols_test.go).
 
@@ -384,7 +439,8 @@ knows both scalars. The Go sessions exchange only commitments and shares.
 $(w,C(P),C(T),m)$ for the ordinary nonce derivation. For $T=tG$,
 use $R=kG+T$ with the same Schnorr challenge as the final signature.
 Reject zero $k$, infinity and $R=T$. Keep pre-signatures and signatures
-in distinct types. They now have the same wire length and shape.
+in distinct types. The former keeps the full 132-byte encoding.
+The final signature uses 131 bytes.
 
 $$
 s'=k+ed\bmod n,\quad s'G-eP=R-T,\quad
@@ -416,7 +472,8 @@ theorem extract (z t : Nat) (hz : z < n) (ht : t < n) :
 
 Run `./lean/check.sh`, `(cd lean && lake build Proofs)` and `go test ./...`.
 The [packed oracle](../../../lean/Packed.lean) computes successful
-transcripts. The [vectors](../../../testdata/short256/) cover the HD
+transcripts. The [expanded vectors](../../../testdata/short256/) and
+[compact signatures](../../../testdata/compact131/) cover the HD
 tree, Schnorr, all three nonce modes, additive tweaks and both adaptor
 parities. Go also tests invalid encodings and flipped parity. The [theorems](../../../lean/PackedProofs.lean)
 cover the codec and group equations. They do not prove the entire

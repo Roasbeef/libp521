@@ -7,7 +7,8 @@ fixed-size limbs for field, scalar and point arithmetic. The root
 module has no external Go dependencies or `math/big` dependency.
 The [packed draft](docs/wiki/specs/packed.md) puts the parity of y
 in the high bit of the first byte. A full verification key and signature
-still take 198 bytes together. Draft 5 keeps the [packed points](https://github.com/Roasbeef/libp521/pull/13)
+take **197 bytes together**. The [131-byte signature](docs/wiki/specs/packed.md#final-signature-encoding)
+puts the response’s high bit into a spare bit of the nonce point. Draft 5 keeps the [packed points](https://github.com/Roasbeef/libp521/pull/13)
 and [66-byte scalar draws](https://github.com/Roasbeef/libp521/pull/12)
 from draft 4. It uses a [256-bit challenge](docs/wiki/verification/vcvio.md#the-256-bit-challenge)
 for Schnorr, MuSig2 and adaptor signatures. The new domain also
@@ -26,9 +27,9 @@ verified.
 | Protocol | Implemented draft changes | Open design or proof question |
 |---|---|---|
 | [HD derivation](docs/wiki/specs/packed.md#hd-derivation), from BIP 32 | Expand 130 bytes and split them into a 66-byte tweak input and a 64-byte chain code. Preserve the parent point's parity for normal public derivation. Support private and public child paths, neutering and a provisional binary envelope specification. | Choose the final expansion primitive and text encoding. Prove the remaining Go refinement and broader related-key security. |
-| [Schnorr](docs/wiki/specs/packed.md#schnorr-and-batch-verification), from BIP 340 | Use 66-byte packed keys and 132-byte `(R,s)` signatures. Keep masked-secret nonce generation, a 32-byte challenge and randomized batch verification. | Review the new point encoding and close the concrete primitive and Go proof gaps. |
+| [Schnorr](docs/wiki/specs/packed.md#schnorr-and-batch-verification), from BIP 340 | Use 66-byte packed keys and 131-byte `(R,s)` signatures. Keep masked-secret nonce generation, a 32-byte challenge and randomized batch verification. | Review the new point encoding and close the concrete primitive and Go proof gaps. |
 | [MuSig2](docs/wiki/specs/packed.md#musig2), from BIP 327 | Keep both signs, support ordered additive key tweaks and exchange 132-byte public nonce pairs. A signer can [reserve a pair](docs/wiki/specs/packed.md#reserving-before-the-roster-is-known) before learning the other keys or the message. | [Prove unforgeability against malicious cosigners](docs/wiki/verification/musig-short.md), settle the freshness rule and review packed roster ordering. |
-| [Adaptor signatures](docs/wiki/specs/packed.md#adaptor-signatures) | Use a 132-byte pre-signature with a packed nonce and complete it to an ordinary 132-byte Schnorr signature. | Prove security against adaptive requests for signatures and pre-signatures. |
+| [Adaptor signatures](docs/wiki/specs/packed.md#adaptor-signatures) | Use a 132-byte pre-signature with a packed nonce and complete it to an ordinary 131-byte Schnorr signature. | Prove security against adaptive requests for signatures and pre-signatures. |
 
 A packed point and a full-width scalar draw both take 66 bytes. The point stores
 parity and requires six reserved bits to be zero. The [scalar reducer](internal/curve/expand.go)
@@ -58,13 +59,14 @@ Start with [one parity bit](lean/PackedBytes.lean), follow it through
 [security experiments](docs/wiki/verification/vcvio.md#packed-points).
 See [security proof gaps](docs/wiki/open-questions.md#security-proof-gaps)
 for the exact limits of each game. [Both Lean generators](docs/wiki/specs/vectors.md#draft-5)
-reproduce the [Go fixtures](testdata/short256/).
+reproduce the [expanded fixtures](testdata/short256/) and
+[compact final signatures](testdata/compact131/).
 The [original x-only proofs](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a) remain replayable at that revision.
 
 | Area | Established | Remaining boundary |
 |---|---|---|
 | Curve and Go bodies | Lean proves field, scalar and group identities. [Goose proofs](docs/wiki/verification/coverage.md) cover packing, parsing and the signing, batch, derivation and session paths. | Go array equality, slice conversion, SHAKE256 and caller I/O retain explicit premises. Compiler behavior and timing are outside the model. |
-| [Schnorr](lean-vcv/SchnorrEnd.lean) | A bounded, adaptive byte-level EUF-CMA experiment reduces a fresh-message forgery to P-521 discrete log in the ideal-XOF model. It accounts for nonce masking, injective commitments and wide-draw bias. | Concrete SHAKE256 security and a runtime bound for the reduction. |
+| [Schnorr](lean-vcv/CompactWire.lean) | A bounded, adaptive byte-level EUF-CMA experiment with compact replies reduces a fresh-message forgery to P-521 discrete log in the ideal-XOF model. It accounts for nonce masking, injective commitments and wide-draw bias. | Concrete SHAKE256 security and a runtime bound for the reduction. |
 | [HD](lean-vcv/TreeExposure.lean) | Adaptive paths below hardened children of one master have a bound for seed guesses, wide-draw bias and P-521 discrete-log recovery. | General related-key exposure across arbitrary trees and remaining implementation premises. |
 | [MuSig2](lean-vcv/MuSigRawLive.lean) | For untweaked sessions with a known roster, the peer can read from the [same byte table](docs/wiki/verification/vcvio.md#what-if-bob-guesses-a-nonce-input) as nonce generation, signing and verification. Lean bounds aggregate extraction for bounded XOF reads, including the average over setups, and [separates the freshness rules](lean-vcv/MuSigScope.lean). | [Malicious cosigners](https://github.com/Roasbeef/libp521/issues/3). Model early claims and tweaks, simulate the signer without its secret, unify the remaining XOF domains, bound roster collisions and isolate the honest signer's scalar. |
 | [Adaptors](lean/AdaptorGroup.lean) | [VCVio](lean-vcv/AdaptorPair.lean) reduces producing a verified pair with a common packed nonce to discrete log, without a signing oracle. [Goose](docs/wiki/verification/coverage.md#adaptorgo) checks the five internal operations and [seven public wrappers](docs/wiki/verification/coverage.md#presignaturego). | Connect the Go byte and projective results to the verifier equations and prove adaptive adaptor unforgeability. |

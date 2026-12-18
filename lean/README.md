@@ -122,6 +122,7 @@ Lean statements side by side.
 | How do nine 64-bit words multiply modulo $2^{521}-1$? | Follow `mac_eq`, `row_eq` and `field_product` in [Field.lean](Field.lean). [Proofs.lean](Proofs.lean) proves field primality and inversion. |
 | Why can we reduce scalars modulo $n$? | [Order.lean](Order.lean) certifies the generator calculation. [PrimeN.lean](PrimeN.lean) proves primality and [Group.lean](Group.lean) proves the exact order. [Cofactor.lean](Cofactor.lean) covers arbitrary curve points. |
 | Why does a Schnorr response verify? | Compare `schnorr_response` in [Group.lean](Group.lean) with the [encoded response](Response.lean) and the [Schnorr draft](../docs/wiki/specs/packed.md#schnorr-and-batch-verification). |
+| Can another 131-byte string encode the same signature? | [`Compact.unique`](Compact.lean) proves that two inputs decoding to the same nonce point bytes and response must be equal. `Compact.complete` proves that every signature accepted by the expanded verifier has a compact encoding. |
 | Why do 64 four-bit windows suffice for $eP$? | [`shortChallenge_exact`](DraftLift.lean) reads the whole 32-byte reply. [`shortChallenge_lt`](PointModel.lean) bounds $e$ and [`schnorr_nonce_correct`](PointBridge.lean) proves the shorter scan computes $sG-eP$. |
 | What does checking each MuSig2 share buy us? | Read [ShareCheck.lean](ShareCheck.lean) and [AggregateCheck.lean](AggregateCheck.lean) alongside the [MuSig2 draft](../docs/wiki/specs/packed.md#musig2). |
 
@@ -141,7 +142,9 @@ reads the historical source with `git archive` to check the old drafts.
 The [first command](check.sh) runs the executable specification, checks
 excerpts in the drafts, regenerates the [vectors](../testdata/short256/)
 and compares them and the generator certificate byte for byte with the
-checked-in files. The second uses Lake, Lean’s build tool, to check the
+checked-in files. Both generators also emit [compact final signatures](../testdata/compact131/)
+with `--compact`. The extra pass keeps the original 132-byte representation
+available for testing the arithmetic and adaptor pre-signatures. The second uses Lake, Lean’s build tool, to check the
 [proof targets](lakefile.toml) with the pinned mathlib dependency.
 
 Once the build finishes, try the zero-child example from the repository

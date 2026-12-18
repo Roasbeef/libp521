@@ -240,6 +240,8 @@ run_cmd do
       ``Perennial.wp_expand, ``Perennial.wp_bind_message,
       ``Perennial.frame_bytes, ``Perennial.wp_frame,
       ``Perennial.wp_private_bytes, ``Perennial.wp_public_bytes,
+      ``Perennial.wp_Compact, ``Perennial.wp_ExpandSignature,
+      ``Perennial.compactBytes_spec, ``Perennial.expandBytes_spec, ``Perennial.compact_expand,
       ``Perennial.wp_signature_bytes, ``Perennial.wp_chainCode_nil, ``Perennial.wp_chainCode,
       ``Perennial.wp_signedDigit, ``Perennial.wp_scalar_bit,
       ``Perennial.parameter_values, ``Perennial.wp_group_key, ``Perennial.wp_isInfinity, ``Perennial.wp_prime, ``Perennial.wp_order,

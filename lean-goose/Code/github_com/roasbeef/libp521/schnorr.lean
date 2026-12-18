@@ -56,7 +56,7 @@ attribute [irreducible] SignOption.ty
   #(66 : Int)
 
 @[reducible] noncomputable def SignatureSize [GooseExts] [GoGlobalContext] : val :=
-  #(132 : Int)
+  #(131 : Int)
 
 noncomputable def BatchVerify [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/schnorr.BatchVerify"
@@ -857,7 +857,8 @@ noncomputable def ParseSignature.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 132 go.byte)))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 131 go.byte)))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.ExpandSignature []))) (Val #())) (Var "$a0")))
   (Let "sig" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 132 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 132 go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -915,18 +916,24 @@ noncomputable def Signature.Serialize.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "s" (App (Val (GoInstruction (GoAlloc Signature.ty))) (Var "s"))
-  (Let "$r0" (Let "$s" (App (Val (GoInstruction (StructFieldRef Signature.ty go!"data"))) (Var "s"))
-  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 132 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 132)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 132 go.byte)))) (App (Val (GoInstruction (StructFieldRef Signature.ty go!"data"))) (Var "s")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Compact []))) (Val #())) (Var "$a0")))
+  (Let "wire" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 131 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 131 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (Var "wire")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 131 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 131)))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 131 go.byte)))) (Pair (Var "wire") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
 /-- IsEqual compares the complete signatures.
 
-    go: signature.go:51:21 -/
+    go: signature.go:52:21 -/
 noncomputable def Signature.IsEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "other"
@@ -944,7 +951,7 @@ noncomputable def Signature.IsEqual.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Verify checks the signature using the full public key.
 
-    go: signature.go:56:21 -/
+    go: signature.go:57:21 -/
 noncomputable def Signature.Verify.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "msg"
@@ -974,7 +981,7 @@ noncomputable def Signature.Verify.impl [GooseExts] [GoGlobalContext] : val :=
 /-- CustomNonce mixes auxiliary randomness into the deterministic transcript.
     These bytes never serve directly as the signing scalar.
 
-    go: signature.go:71:6 -/
+    go: signature.go:72:6 -/
 noncomputable def CustomNonce.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "aux"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc SignOption.ty))) (App (Val (GoInstruction (GoZeroVal SignOption.ty))) (Val #())))
@@ -997,7 +1004,7 @@ noncomputable def CustomNonce.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Sign signs the exact message bytes and checks the result before returning.
     Without CustomNonce the auxiliary input consists of 32 zero bytes.
 
-    go: signature.go:77:6 -/
+    go: signature.go:78:6 -/
 noncomputable def Sign.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "key"
   (Lam "msg"

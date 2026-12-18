@@ -29,7 +29,7 @@ func signer(t *testing.T, v byte) *p521.PrivateKey {
 }
 
 func TestOracle(t *testing.T) {
-	data, err := os.ReadFile("testdata/short256/shake256.txt")
+	data, err := os.ReadFile("testdata/compact131/shake256.txt")
 	check(t, err)
 	want := func(label string, b []byte) {
 		t.Helper()
@@ -240,7 +240,7 @@ func TestSessionVectors(t *testing.T) {
 func checkSessionVector(t *testing.T, name string, first, second byte,
 	opts ...musig2.SessionOption) {
 
-	data, err := os.ReadFile("testdata/short256/" + name + ".txt")
+	data, err := os.ReadFile("testdata/compact131/" + name + ".txt")
 	check(t, err)
 	var got bytes.Buffer
 	record := func(name string, b []byte) {
@@ -483,6 +483,21 @@ func TestParityBinding(t *testing.T) {
 	}
 }
 
+// compactEarlier changes only the wire encoding. The old transcript
+// must still fail verification after a successful parse.
+func compactEarlier(t *testing.T, sig []byte) []byte {
+	t.Helper()
+	if len(sig) != 132 {
+		t.Fatal("unexpected earlier signature length")
+	}
+	if _, err := schnorr.ParseSignature(sig); err == nil {
+		t.Fatal("accepted expanded signature")
+	}
+	wire := append([]byte(nil), sig[:66]...)
+	wire[0] |= sig[66] << 1
+	return append(wire, sig[67:]...)
+}
+
 // TestLegacyTranscript checks domain separation where the point bytes
 // themselves cannot identify a profile.
 func TestLegacyTranscript(t *testing.T) {
@@ -496,7 +511,7 @@ func TestLegacyTranscript(t *testing.T) {
 	}
 	pk, err := schnorr.ParsePubKey(records["public"])
 	check(t, err)
-	sig, err := schnorr.ParseSignature(records["signature"])
+	sig, err := schnorr.ParseSignature(compactEarlier(t, records["signature"]))
 	check(t, err)
 	if sig.Verify([]byte("libp521"), pk) {
 		t.Fatal("accepted v1 signature")
@@ -583,7 +598,7 @@ func checkEarlierProfile(t *testing.T, path string, xOnly bool) {
 	}
 	original, err := schnorr.ParsePubKey(legacy["public"])
 	check(t, err)
-	sig, err := schnorr.ParseSignature(legacy["signature"])
+	sig, err := schnorr.ParseSignature(compactEarlier(t, legacy["signature"]))
 	check(t, err)
 	if sig.Verify([]byte("libp521"), original) || sig.Verify([]byte("libp521"), pub) {
 		t.Fatal("earlier signature verified under v5")

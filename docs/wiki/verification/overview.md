@@ -1727,7 +1727,7 @@ go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime
 
 ### Coverage in draft 5
 
-The [current inventory](coverage.md) covers 153 named Go functions and
+The [current inventory](coverage.md) covers 155 named Go functions and
 methods across five packages. These include [five internal adaptor
 operations](coverage.md#adaptorgo) and [seven public wrappers](coverage.md#presignaturego).
 The [MuSig2 reservation and tweak entries](coverage.md#musig2-reservations-and-additive-tweaks)

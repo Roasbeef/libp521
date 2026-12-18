@@ -268,7 +268,8 @@ func (s *Session) CombineSig(p *PartialSignature) (bool, error) {
 		return false, errors.New("invalid partial signatures")
 	}
 
-	final, err := schnorr.ParseSignature(sig[:])
+	wire := curve.Compact(sig)
+	final, err := schnorr.ParseSignature(wire[:])
 	if err != nil {
 		return false, err
 	}

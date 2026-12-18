@@ -19,7 +19,9 @@ The exported packages handle key ownership, wire formats and call order.
 3. [schnorr.Sign](../../../schnorr/signature.go) accepts arbitrary message
    bytes. CustomNonce supplies 32 auxiliary bytes. The default is all
    zeros. SerializePubKey and ParsePubKey preserve the full point.
-   A signature carries a 66-byte packed nonce and a 66-byte scalar.
+   Serialize returns a [131-byte signature](../specs/packed.md#final-signature-encoding).
+   ParseSignature recovers the 66-byte packed nonce and 66-byte scalar.
+   It rejects the older expanded encoding.
 
 For several signatures, [BatchVerify](batch.md) takes the same typed
 keys and signatures and a caller-supplied source of randomness.

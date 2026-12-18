@@ -54,7 +54,7 @@ translate() {
 }
 translate goose Code
 translate proofgen GeneratedProof
-for name in Field Shake Spec ScalarBytes PackedBytes PointModel BucketModel SignTrace HDTrace PublicTrace RowModel WeightModel ShareModel RoundModel FinishModel Drafts BatchDraws BatchOutcome RoundInputs StartModel SessionModel; do
+for name in Field Shake Spec ScalarBytes PackedBytes PointModel BucketModel SignTrace HDTrace PublicTrace RowModel WeightModel ShareModel RoundModel FinishModel Drafts Compact BatchDraws BatchOutcome RoundInputs StartModel SessionModel; do
     lean -DwarningAsError=true --root="$root/lean" -o "$out/$name.olean" "$root/lean/$name.lean"
 done
 compile() {
@@ -72,8 +72,8 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         FieldMul FieldSquare Squares Inverse FieldSub \
         PointOps Element PointAdd ScalarOps PointChoose Lookup BuildRows PointMul \
         Montgomery ScalarMul Encode Decode DecodeValue Wide DecodeLoop ParseScalar PointEqual Lift \
-        SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode SignatureBytes \
-        KeyInit KeyMethods NodeKind PrivateNode Frame Expand BindMessage Partial Signature \
+        SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode CompactSignature SignatureBytes \
+        KeyInit KeyMethods NodeKind PrivateNode Frame Expand CompactWire BindMessage Partial Signature \
         HashScalar Split ParsePoint PackedPoint EvenKey XOnly Challenge ParseKeys KeyPair AddGenerator Verify VerifyPublic NodePublic Master \
         CustomNonce SessionRead SessionOptions PublicNonce SessionInit Consume NonceGuard Start CheckPartial SigningRound \
         Combine NonceGen SignFromStart ContextKeys PartialIO NewPrivateKey Sign PreVerify PreSign Adapt AdaptVerified Extract SignPublic SignWire SchnorrResult Prepare RowWire \
