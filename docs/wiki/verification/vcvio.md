@@ -1,7 +1,7 @@
 ---
 title: Reading the VCVio security proofs
 type: walkthrough
-updated: 2026-12-15
+updated: 2026-12-17
 sources: [lean-vcv/Security.lean, lean-vcv/lake-manifest.json]
 ---
 
@@ -42,6 +42,9 @@ This is a conservative budget. The proof charges each selected read
 at the nonce rate. The actual challenge replacement has distance zero.
 
 ## The 256-bit challenge
+
+[Does Schnorr need a full-width challenge?](schnorr-short.md)
+walks through the two guesses in the proof and derives the replay bound.
 
 Take a challenge address and ask the XOF for 66 bytes. The verifier
 only needs the first 32. What happens if a caller later asks for byte 33

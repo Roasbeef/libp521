@@ -17,6 +17,9 @@ bound on the result?
 32-byte challenges. It doesn't prove that a malicious cosigner who
 forges can be used to recover Alice's individual key.
 
+For the single-signer case, start with [the two guessing
+probabilities in the Schnorr proof](schnorr-short.md).
+
 ## Which scalar gets shorter?
 
 Write $a_i$ for Alice's key coefficient, $d_i$ for her secret and
