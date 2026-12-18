@@ -199,7 +199,7 @@ private theorem guarded {P : Prop} [Decidable P] {v : Unit}
   · exact h
   · simp [guard,h] at ok
 
--- Every signature that the v5 verifier accepts has one compact encoding.
+-- Every signature that the packed verifier accepts has one compact encoding.
 -- The compact verifier accepts that encoding under the same key and message.
 theorem complete (sp : Profile) (pk m full : Bytes)
     (ok : Spec.verify sp pk m full = true) :

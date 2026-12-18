@@ -18,9 +18,9 @@ def hdRecord (label : String) (parts : List Bytes) (node : Nat × Bytes)
   let pk := pointBytesOf node.1
   let id := Packed.derive shake 32 "hd/id" [pk]
   let envelope := fun (kind : UInt8) (key : Bytes) =>
-    text "P521" ++ #[5,1,kind,depth.toUInt8] ++ parent ++ be 4 index ++ node.2 ++ key
+    text "P521" ++ #[6,1,kind,depth.toUInt8] ++ parent ++ be 4 index ++ node.2 ++ key
   [(label ++ ".input",input), (label ++ ".stream",stream),
-   (label ++ ".scalar",be 66 (num (stream.extract 0 66) % n)),
+   (label ++ ".scalar",be 66 (num (stream.extract 0 66) % 2^521 % n)),
    (label ++ ".id",id), (label ++ ".private",envelope 0 (be 66 node.1)),
    (label ++ ".public",envelope 1 pk)]
 
@@ -28,7 +28,7 @@ def hdRecord (label : String) (parts : List Bytes) (node : Nat × Bytes)
 def adaptorRecords : List (String × Bytes) := Id.run do
   let m := text "libp521"
   let mut out := [("public",pointBytesOf 3)]
-  for (label,t) in [("even",9),("odd",7)] do
+  for (label,t) in [("even",7),("odd",9)] do
     let (pre,sig,secret) := adaptor shake 3 t m (be 32 4)
     out := out ++ [(label ++ ".adaptor",pointBytesOf t),(label ++ ".presignature",pre),
       (label ++ ".signature",sig),(label ++ ".secret",secret)]

@@ -67,15 +67,17 @@ theorem uniform_rejection (a : Coeff) (z : Scalar) (choose : Scalar → ProbComp
   rw [rejection_eq,SampleableType.prEvent_uniformSample_eq_singleton,ZMod.card]
   exact mul_le_of_le_one_left' (prEvent_le_one _)
 
-/-- A residue of a uniform 66-byte string has at most 129 preimages.
+/-- Each residue has at most two preimages among the low 521 bits.
     The quotient distinguishes any two members of the same fiber. -/
 theorem reduced_hit (b : Scalar) :
     Pr{let u ← $ᵗ ChallengeDraw}[reducedChallenge u = b] ≤
-      129 / (256^66 : Nat) := by
-  rw [SampleableType.prEvent_uniformSample,Fintype.card_fin]
+      2 / (2^521 : Nat) := by
+  rw [← prEvent_map ($ᵗ ChallengeDraw : ProbComp _) reducedChallenge (· = b),
+    reducedChallenge_law.prEvent_eq,prEvent_map,SampleableType.prEvent_uniformSample,
+    Fintype.card_fin]
   apply ENNReal.div_le_div_right
-  suffices (Finset.univ.filter fun u : ChallengeDraw => reducedChallenge u = b).card ≤
-      (Finset.range 129).card by
+  suffices (Finset.univ.filter fun u : Fin (2^521) => (u.val : Scalar) = b).card ≤
+      (Finset.range 2).card by
     rw [Finset.card_range] at this
     exact_mod_cast this
   refine Finset.card_le_card_of_injOn (fun u => u.val / n) ?_ ?_
@@ -84,7 +86,6 @@ theorem reduced_hit (b : Scalar) :
       (u.isLt.trans_le (by decide)))
   · intro u hu v hv h
     have same := (Finset.mem_filter.mp hu).2.trans (Finset.mem_filter.mp hv).2.symm
-    rw [reducedChallenge_eq,reducedChallenge_eq] at same
     have remainder := congrArg ZMod.val same
     rw [ZMod.val_natCast,ZMod.val_natCast] at remainder
     apply Fin.ext
@@ -93,7 +94,7 @@ theorem reduced_hit (b : Scalar) :
 
 theorem reduced_rejection (a : Coeff) (z : Scalar) (choose : Scalar → ProbComp Scalar) :
     Pr{let b ← reducedChallenge <$> ($ᵗ ChallengeDraw); let ea ← choose b}[
-      (Slot.once a z).plan ⟨b,ea⟩ = .reply none] ≤ 129 / (256^66 : Nat) := by
+      (Slot.once a z).plan ⟨b,ea⟩ = .reply none] ≤ 2 / (2^521 : Nat) := by
   rw [rejection_eq,prEvent_map]
   exact (mul_le_of_le_one_left' (prEvent_le_one _)).trans (reduced_hit _)
 
@@ -176,7 +177,7 @@ theorem uniform_loss (x : Scalar) (uv : Fin q → Scalar × Scalar) (i : Fin q)
 
 theorem reduced_loss (x : Scalar) (uv : Fin q → Scalar × Scalar) (i : Fin q)
     (a : Coeff) (p : Strategy) :
-    loss x uv i a p (reducedChallenge <$> ($ᵗ ChallengeDraw)) ≤ 129 / (256^66 : Nat) := by
+    loss x uv i a p (reducedChallenge <$> ($ᵗ ChallengeDraw)) ≤ 2 / (2^521 : Nat) := by
   apply (sibling_bound x uv i a p _).trans
   let z := a.share x (uv i)
   simpa only [prEvent_norm] using reduced_rejection a z (fun b => pure (p.weight z b))

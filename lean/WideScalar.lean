@@ -71,11 +71,15 @@ theorem residue_hits (m d : Nat) (hd : 0 < d) (test : Nat → Bool) :
     (by rw [split_hits, full, mod_hits _ (Nat.le_of_lt (Nat.mod_lt _ hd))])
 
 def wideHits (test : Nat → Bool) :=
-  hits (256^66) (fun x => test (num (be 66 x) % n))
+  hits (256^66) (fun x => test (num (be 66 x) % 2^521 % n))
 
+-- Every 521-bit string has 128 different high-bit prefixes.
 theorem wide_hits (test : Nat → Bool) :
-    wideHits test = 256^66/n * hits n test + hits (256^66%n) test := by
-  refine Eq.trans ?_ (residue_hits (256^66) n (by decide) test)
+    wideHits test = 128 * (2^521/n * hits n test + hits (2^521%n) test) := by
+  have eq := residue_hits (256^66) (2^521) (by decide) (fun x => test (x % n))
+  rw [show 256^66/2^521 = 128 by decide, show 256^66%2^521 = 0 by decide,
+      show hits 0 _ = 0 from rfl, Nat.add_zero, residue_hits _ n (by decide)] at eq
+  refine Eq.trans ?_ eq
   apply hits_congr
   intro x hx
   rw [num_be _ _ hx]
@@ -89,14 +93,10 @@ theorem wide_bias (test : Nat → Bool) :
     n * wideHits test ≤ 256^66 * hits n test + n * (256^66%n) ∧
     256^66 * hits n test ≤ n * wideHits test + n * (256^66%n) ∧
     (256^66%n) * 2^262 < 256^66 := by
-  have h := Nat.mul_le_mul_left n (hits_le (256^66%n) test)
-  have k := Nat.mul_le_mul_right (256^66%n) (hits_le n test)
-  rw [Nat.mul_comm (hits n test)] at k
-  have split : 256^66 * hits n test =
-      n * (256^66/n * hits n test) + (256^66%n) * hits n test := by
-    rw [← Nat.mul_assoc, ← Nat.add_mul, Nat.div_add_mod]
-  rw [wide_hits, Nat.mul_add, split]
-  exact ⟨Nat.add_le_add (Nat.le_add_right _ _) h,
-    (Nat.add_le_add (Nat.le_add_right _ _) k), by decide⟩
+  have h := hits_le (2^521%n) test
+  have k := hits_le n test
+  rw [wide_hits]
+  unfold n at *
+  omega
 
 end P521.Spec.Security

@@ -41,9 +41,9 @@ noncomputable def privateKey [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def NewMaster [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/bip32.NewMaster"
 
-/-- split squeezes 130 bytes in one call. The first 66 bytes give us
-    528 bits to reduce modulo the 521-bit group order. The last 64 bytes
-    become the chain code without any reduction.
+/-- split squeezes 130 bytes in one call. We reduce the low 521 bits
+    of the first 66 bytes modulo the group order. The last 64 bytes
+    become the chain code unchanged.
 
     Expand length-prefixes each input and commits to the output length.
     Two shorter calls would produce a different tree.
@@ -67,7 +67,7 @@ noncomputable def split.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) (go.GoType.ArrayType 66 go.byte)))) (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "stream"))
   (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66))))))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.ReduceWide []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.MaskedScalar []))) (Val #())) (Var "$a0")))
   (Let "scalar" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (Var "scalar"))

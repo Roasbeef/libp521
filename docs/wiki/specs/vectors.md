@@ -1,6 +1,6 @@
 # Replaying the SHAKE256 examples
 
-## Draft 5
+## Draft 6
 
 Start with [one two-party signing round](packed.md#completing-the-signing-round).
 Alice reserves a nonce pair before she knows Bob's key. Bob generates
@@ -14,18 +14,18 @@ signers agree on every byte?
    work directly with scalars. [PackedVectors.lean](../../../lean/PackedVectors.lean)
    runs this second calculation with a total tweak of 18.
 3. [check.sh](../../../lean/check.sh) compares each output byte for byte
-   with [tweaked.txt](../../../testdata/compact131/tweaked.txt).
+   with [tweaked.txt](../../../testdata/masked521/compact131/tweaked.txt).
 4. [`TestSessionVectors`](../../../protocols_test.go) runs two Go sessions,
    verifies the result and compares the aggregate key, both public nonce
    pairs, both partial signatures and the final signature with that file.
 
 Run both checks from the repository root. The Go test also runs on its
-own using the committed [compact fixtures](../../../testdata/compact131/).
-Here `session.txt` contains a final signature whose first byte is
+own using the committed [compact fixtures](../../../testdata/masked521/compact131/).
+Here `preprocess.txt` contains a final signature whose first byte is
 `0x02`. It splits into `0x00` for the packed point and `0x01` for the
-response. Compare the [expanded fixtures](../../../testdata/short256/).
+response. Compare the [expanded fixtures](../../../testdata/masked521/).
 The keys, nonce pairs, partial signatures and adaptor pre-signatures
-are identical. The HD tree uses the same v5 fixture in both builds.
+are identical. The HD tree uses the same v6 fixture in both builds.
 
 ```sh
 ./lean/check.sh
@@ -34,7 +34,7 @@ go test -count=1 -run '^TestSessionVectors$' -v .
 
 ### Derive two normal children
 
-The [HD transcript](../../../testdata/short256/hd.txt) starts with the
+The [HD transcript](../../../testdata/masked521/hd.txt) starts with the
 64 bytes from `00` through `3f` and visits `m`, `m/7'`, `m/7'/42` and
 `m/7'/42/17`. Each step records the framed input, stream, reduced
 scalar, identifier and both envelopes.

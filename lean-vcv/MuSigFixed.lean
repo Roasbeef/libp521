@@ -4,6 +4,8 @@ namespace P521.Spec.Security.MuSig
 
 open OracleSpec
 
+set_option exponentiation.threshold 2048
+
 /-- The nonce cache stores only 66-byte draws. The 32-byte challenge bypasses it. -/
 def Clean (sp : Profile) (c : Cache) : Prop :=
   ∀ xs, c (query sp.id 66 "musig/binding" xs) = none

@@ -80,9 +80,9 @@ theorem hardened_advantage (keys : ProbComp Secret) (cc : Bytes) (i : Nat)
     intro b hb equal
     exact (Classical.not_not.mp equal).trans hb
 
--- These are not ad hoc shaped responses. In the complete wide
--- residue blocks, drawing the exposed child and quotient independently
--- gives the same uniform prefix as direct sampling of the raw bytes.
+-- The quotient records the seven high bits of the raw reply. Sampling
+-- it independently of the exposed child gives a uniform index into
+-- the prefixes retained by expandBalanced.
 local instance : NeZero n := ⟨by decide⟩
 local instance : NeZero (256^66/n) := ⟨by decide⟩
 local instance : NeZero (n*(256^66/n)) := ⟨by decide⟩

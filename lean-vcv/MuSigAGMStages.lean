@@ -144,7 +144,7 @@ theorem raw_report (sp : Profile) (pk : Bytes) (a : Single.Strategy q)
         (weightsOf u) (tweakOffset sub.out.ctx.tweaks) (shortScalar v) := by
   have weights : Form.weights sp (a.submit pk log).out.ctx.keys = weightsOf u := by
     funext i
-    exact congrArg (fun bytes => ((num bytes % n : Nat) : Scalar)) (weight i)
+    exact congrArg (fun bytes => ((num bytes % 2^521 % n : Nat) : Scalar)) (weight i)
   have ch : challenge sp agg.val (a.submit pk log).out.message (a.submit pk log).out.nonce.val =
       shortScalar v := by
     refine (congrArg (fun bytes => ((num bytes % 2^256 : Nat) : Scalar)) chall).trans ?_

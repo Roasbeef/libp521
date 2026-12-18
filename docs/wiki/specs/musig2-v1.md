@@ -1,6 +1,6 @@
 # Two-round MuSig2 over P-521, draft 1
 
-> **Draft 1.** The default Go implementation now follows the [packed points and 256-bit challenge in draft 5](packed.md).
+> **Draft 1.** The default Go implementation now follows the [packed points and 256-bit challenge in draft 6](packed.md).
 
 | Proposal | P521-MuSig2 |
 |---|---|

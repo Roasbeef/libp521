@@ -19,30 +19,30 @@ done
 lean -DwarningAsError=true --run CheckExamples.lean "$out/v1"
 lean -DwarningAsError=true --run CheckDrafts.lean
 lean -DwarningAsError=true --run Vectors.lean > "$out/shake256.txt"
-cmp "$out/shake256.txt" ../testdata/short256/shake256.txt
+cmp "$out/shake256.txt" ../testdata/masked521/shake256.txt
 lean -DwarningAsError=true --run Vectors.lean tweaked > "$out/tweaked.txt"
-cmp "$out/tweaked.txt" ../testdata/short256/tweaked.txt
+cmp "$out/tweaked.txt" ../testdata/masked521/tweaked.txt
 lean -DwarningAsError=true --run Vectors.lean session > "$out/session.txt"
-cmp "$out/session.txt" ../testdata/short256/session.txt
+cmp "$out/session.txt" ../testdata/masked521/session.txt
 lean -DwarningAsError=true --run Vectors.lean preprocess > "$out/preprocess.txt"
-cmp "$out/preprocess.txt" ../testdata/short256/preprocess.txt
+cmp "$out/preprocess.txt" ../testdata/masked521/preprocess.txt
 lean -DwarningAsError=true --run Vectors.lean hd > "$out/hd.txt"
-cmp "$out/hd.txt" ../testdata/short256/hd.txt
+cmp "$out/hd.txt" ../testdata/masked521/hd.txt
 lean -DwarningAsError=true --run Vectors.lean adaptor > "$out/adaptor.txt"
-cmp "$out/adaptor.txt" ../testdata/short256/adaptor.txt
+cmp "$out/adaptor.txt" ../testdata/masked521/adaptor.txt
 lean -DwarningAsError=true --run GenerateOrder.lean > "$out/Order.lean"
 cmp "$out/Order.lean" Order.lean
 
 # Compare the independent, success-only oracle with the same packed fixtures.
 for mode in shake256 session preprocess hd adaptor tweaked; do
     lean -DwarningAsError=true --run PackedVectors.lean "$mode" > "$out/packed-$mode.txt"
-    cmp "$out/packed-$mode.txt" "../testdata/short256/$mode.txt"
+    cmp "$out/packed-$mode.txt" "../testdata/masked521/$mode.txt"
 done
 
 # Repack the final signatures only. Both generators must agree byte for byte.
 for mode in shake256 session preprocess adaptor tweaked; do
     for generator in Vectors PackedVectors; do
         lean -DwarningAsError=true --run "$generator.lean" "$mode" --compact > "$out/compact-$mode.txt"
-        cmp "$out/compact-$mode.txt" "../testdata/compact131/$mode.txt"
+        cmp "$out/compact-$mode.txt" "../testdata/masked521/compact131/$mode.txt"
     done
 done

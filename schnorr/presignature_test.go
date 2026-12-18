@@ -22,12 +22,12 @@ func adaptorKeys(t *testing.T, v byte) (*p521.PrivateKey, *p521.PublicKey) {
 	return priv, pub
 }
 
-// TestAdaptorVectors replays testdata/compact131/adaptor.txt, which the Lean draft
-// generates. Secret 3 pre-signs "libp521" with auxiliary integer 4 under
-// adaptor secrets 9 and 7. The nonce point R has even y for the first and
-// odd y for the second.
+// TestAdaptorVectors checks the compact signatures from the Lean draft.
+// Secret 3 pre-signs "libp521" with auxiliary integer 4 under adaptor
+// secrets 7 and 9. The nonce point R has even y for the first and odd y
+// for the second.
 func TestAdaptorVectors(t *testing.T) {
-	data, err := os.ReadFile("../testdata/compact131/adaptor.txt")
+	data, err := os.ReadFile("../testdata/masked521/compact131/adaptor.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestAdaptorVectors(t *testing.T) {
 
 	msg := []byte("libp521")
 	aux := [32]byte{31: 4}
-	for label, v := range map[string]byte{"even": 9, "odd": 7} {
+	for label, v := range map[string]byte{"even": 7, "odd": 9} {
 		secret, adaptor := adaptorKeys(t, v)
 		if !bytes.Equal(adaptor.SerializePacked(), values[label+".adaptor"]) {
 			t.Fatalf("%s adaptor point mismatch", label)

@@ -24,7 +24,7 @@ func frame(dst, data []byte) []byte {
 
 // Expand frames each input and binds the profile, purpose and output size.
 func (s Profile) Expand(size int, purpose string, parts ...[]byte) []byte {
-	buf := frame(nil, []byte("libp521/v5"))
+	buf := frame(nil, []byte("libp521/v6"))
 	buf = frame(buf, []byte(s.id))
 	buf = frame(buf, []byte(purpose))
 	buf = binary.BigEndian.AppendUint64(buf, uint64(size))
@@ -64,6 +64,18 @@ func reduceWide(buf [wideSize]byte) scalar {
 	return lo.add(fold)
 }
 
+// maskedScalar keeps the low 521 bits of a big-endian draw. Since
+// 2^521 < 2n, adding zero canonicalizes it with one masked subtraction.
+func maskedScalar(buf [wideSize]byte) scalar {
+	var lo scalar
+	for i := 0; i < 8; i++ {
+		lo[i] = binary.BigEndian.Uint64(buf[58-8*i:])
+	}
+	lo[8] = uint64(binary.BigEndian.Uint16(buf[:2])) & topMask
+
+	return lo.add(scalar{})
+}
+
 func (s Profile) hashScalar(purpose string, parts ...[]byte) scalar {
-	return reduceWide([wideSize]byte(s.Expand(wideSize, purpose, parts...)))
+	return maskedScalar([wideSize]byte(s.Expand(wideSize, purpose, parts...)))
 }

@@ -252,8 +252,7 @@ theorem round_sampled (sp : Profile) (s : Security.Nonce.Request)
   dsimp only
   rw [reducedChallenge_eq]
   rw [sampled_response sp s x d dne key]
-  let k : Scalar := x.val
-  change (if k = 0 then _ else _) = pack (round d k _)
+  generalize ((x.val % 2^521 : Nat) : Scalar) = k
   by_cases zero : k = 0
   · rw [ite_eq_left zero,zero,pack_round_zero]
   · rw [ite_eq_right zero]

@@ -60,7 +60,7 @@ func TestHD(t *testing.T) {
 
 // TestLeanVectors checks the four HD records in the original shared file.
 func TestLeanVectors(t *testing.T) {
-	data, err := os.ReadFile("../testdata/short256/shake256.txt")
+	data, err := os.ReadFile("../testdata/masked521/shake256.txt")
 	check(t, err)
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
 	if len(lines) != 12 {
@@ -102,7 +102,7 @@ func TestLeanVectors(t *testing.T) {
 // TestHDTranscript independently frames the four derivations and writes
 // the proposal's provisional envelope. No wallet export API is implied.
 func TestHDTranscript(t *testing.T) {
-	want, err := os.ReadFile("../testdata/short256/hd.txt")
+	want, err := os.ReadFile("../testdata/masked521/hd.txt")
 	check(t, err)
 
 	var got bytes.Buffer
@@ -153,7 +153,7 @@ func TestHDTranscript(t *testing.T) {
 		}
 		check(t, err)
 
-		input := frame(nil, []byte("libp521/v5"))
+		input := frame(nil, []byte("libp521/v6"))
 		input = frame(input, []byte("SHAKE256"))
 		input = frame(input, []byte(tag))
 		input = binary.BigEndian.AppendUint64(input, 130)
@@ -183,7 +183,7 @@ func TestHDTranscript(t *testing.T) {
 		for kind, key := range []*ExtendedKey{node, pub} {
 			var out [146]byte
 			copy(out[:4], "P521")
-			out[4], out[5] = 5, 1
+			out[4], out[5] = 6, 1
 			out[6], out[7] = byte(kind), byte(depth)
 			copy(out[8:12], parent[:])
 			copy(out[12:16], i)

@@ -76,49 +76,54 @@ private abbrev wideSlice (l : Loc) := slice.mk l (W64 66) (W64 66)
 
 variable [package_sem : github_com.roasbeef.libp521.internal.curve.Assumptions]
 
-theorem wp_reduceWide (bs : List w8) (len : bs.length = 66) :
+-- The two Go loops read the same low limbs. Only reduceWide folds
+-- the seven high bits back into the result.
+private theorem wp_draw (mask : Bool) (bs : List w8) (len : bs.length = 66) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
-      (App (Val (@! reduceWide)) (Val #(array.mk 66 bs)))
-    {{ (r : GoArray w64 9), RET #r; ⌜r.arr.length = 9 ∧ decodeWords r = wideValue bs % n⌝ }} := by
-  wp_start
-  wp_auto
-  ihave input := slice_array buf_ptr 66 (array.mk 66 bs) (by simp [len]) $$ buf
-  ihave HI : (∃ (i : Nat),
-      "%Hi" ∷ ⌜i ≤ 8⌝ ∗
-      "i" ∷ i_ptr ↦ W64 i ∗
-      "lo" ∷ lo_ptr ↦ array.mk 9 (partialWide bs 58 i) ∗
-      "input" ∷ wideSlice buf_ptr ↦* bs) $$ [i lo input]
-  · iexists 0
-    iframe
-    ipureintro
-    decide
-  wp_for HI
-  wp_if_destruct
-  · have lt : i < 8 := by word
-    have idx : sint.Z (W64 ↑i) = (i : Int) := by word
-    have range : 0 ≤ sint.Z (W64 ↑i) ∧ sint.Z (W64 ↑i) < 9 := by word
-    let k := W64 58 - W64 8 * W64 ↑i
-    have off : sint.nat k = 58-8*i := by unfold k; word
-    have bound : 0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z (W64 66) ∧ sint.Z (W64 66) ≤ 66 := by
-      unfold k
-      word
-    rw [ite_eq_left bound]
+      (App (if mask then Val (@! maskedScalar) else Val (@! reduceWide)) (Val #(array.mk 66 bs)))
+    {{ (r : GoArray w64 9), RET #r; ⌜r.arr.length = 9 ∧
+      decodeWords r = (if mask then wideValue bs % 2^521 else wideValue bs) % n⌝ }} := by
+  cases mask <;> simp only [Bool.false_eq_true, ite_false, ite_true]
+  all_goals
+    wp_start
     wp_auto
-    rw [show slice.mk (arrayIndexRef w8 (sint.Z k) buf_ptr) (W64 66-k) (W64 66-k) =
-      slice.slice (wideSlice buf_ptr) w8 k (W64 66) by rfl]
-    wp_apply wp_readSuffix (wideSlice buf_ptr) bs k _ ⟨bound.1,bound.2.1⟩ off
-      (by omega) $$ [$input] as input
-    rw [ite_eq_left range]
-    wp_apply writeWord lo_ptr _ _ _ range $$ lo as lo
-    rw [idx,Int.toNat_natCast,fillWide _ _ _ (by omega)]
-    wp_for_post
-    iframe
-    iexists (i+1)
-    rw [show W64 (i : Int) + W64 1 = W64 ((i+1 : Nat) : Int) by word]
-    iframe
-    ipureintro
-    omega
-  · have done : i = 8 := by word
+    ihave input := slice_array buf_ptr 66 (array.mk 66 bs) (by simp [len]) $$ buf
+    ihave HI : (∃ (i : Nat),
+        "%Hi" ∷ ⌜i ≤ 8⌝ ∗
+        "i" ∷ i_ptr ↦ W64 i ∗
+        "lo" ∷ lo_ptr ↦ array.mk 9 (partialWide bs 58 i) ∗
+        "input" ∷ wideSlice buf_ptr ↦* bs) $$ [i lo input]
+    · iexists 0
+      iframe
+      ipureintro
+      decide
+    wp_for HI
+    wp_if_destruct
+    · have lt : i < 8 := by word
+      have idx : sint.Z (W64 ↑i) = (i : Int) := by word
+      have range : 0 ≤ sint.Z (W64 ↑i) ∧ sint.Z (W64 ↑i) < 9 := by word
+      let k := W64 58 - W64 8 * W64 ↑i
+      have off : sint.nat k = 58-8*i := by unfold k; word
+      have bound : 0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z (W64 66) ∧ sint.Z (W64 66) ≤ 66 := by
+        unfold k
+        word
+      rw [ite_eq_left bound]
+      wp_auto
+      rw [show slice.mk (arrayIndexRef w8 (sint.Z k) buf_ptr) (W64 66-k) (W64 66-k) =
+        slice.slice (wideSlice buf_ptr) w8 k (W64 66) by rfl]
+      wp_apply wp_readSuffix (wideSlice buf_ptr) bs k _ ⟨bound.1,bound.2.1⟩ off
+        (by omega) $$ [$input] as input
+      rw [ite_eq_left range]
+      wp_apply writeWord lo_ptr _ _ _ range $$ lo as lo
+      rw [idx,Int.toNat_natCast,fillWide _ _ _ (by omega)]
+      wp_for_post
+      iframe
+      iexists (i+1)
+      rw [show W64 (i : Int) + W64 1 = W64 ((i+1 : Nat) : Int) by word]
+      iframe
+      ipureintro
+      omega
+    have done : i = 8 := by word
     subst i
     obtain ⟨a,b,rest,eq⟩ : ∃ a b rest, bs = a :: b :: rest := by
       match bs,len with | a::b::rest,_ => exact ⟨_,_,_,rfl⟩
@@ -132,7 +137,10 @@ theorem wp_reduceWide (bs : List w8) (len : bs.length = 66) :
         (W64 66 - W64 0) = front by rfl]
     wp_apply wp_global_read16 front a b $$ [$top] as top
     wp_apply writeWord lo_ptr (sint.Z (W64 8)) _ _ (by decide) $$ lo as lo
-    wp_apply wp_power521
+    let top := W64 (uint.Z (readShort a b))
+    let lows := (partialWide bs 58 8).set 8 (top &&& W64 511)
+    obtain ⟨size,small,low,value⟩ := wideSplit bs a b rest eq len
+  · wp_apply wp_power521
     wp_apply readWord gap_ptr (sint.Z (W64 0)) _ (by decide) $$ gap as gap
     wp_apply wp_mac as %u0 %w0 %step0
     wp_apply writeWord fold_ptr (sint.Z (W64 0)) _ _ (by decide) $$ fold as fold
@@ -150,11 +158,8 @@ theorem wp_reduceWide (bs : List w8) (len : bs.length = 66) :
     wp_apply writeWord fold_ptr (sint.Z (W64 4)) _ _ (by decide) $$ fold as fold
     wp_method_call
     wp_auto
-    let top := W64 (uint.Z (readShort a b))
     let h := top >>> W64 9
-    let lows := (partialWide bs 58 8).set 8 (top &&& W64 511)
     let product := [w0,w1,w2,w3,w4,zero_val w64,zero_val w64,zero_val w64,zero_val w64]
-    obtain ⟨size,small,low,value⟩ := wideSplit bs a b rest eq len
     have exactFold : Limbs.valOf product = h.toNat * Limbs.valOf words521 :=
       folded h _ _ _ _ _ u0 u1 u2 u3 u4 small step0 step1 step2 step3 step4
     have bound : Limbs.valOf lows + Limbs.valOf product < 2*n := by
@@ -171,6 +176,32 @@ theorem wp_reduceWide (bs : List w8) (len : bs.length = 66) :
     refine ⟨sum.1,sum.2.trans ?_⟩
     rw [exactFold,fold_shift]
     exact congrArg (· % n) value.symm
+  · wp_method_call
+    wp_auto
+    rw [show zero_val (GoArray w64 9) = array.mk 9 (List.replicate 9 (W64 0)) by rfl]
+    have zero : Limbs.valOf (List.replicate 9 (W64 0)) = 0 := by rfl
+    have bound : Limbs.valOf lows + Limbs.valOf (List.replicate 9 (W64 0)) < 2*n := by
+      change Limbs.valOf lows < 2^521 at low
+      rw [zero]
+      unfold n
+      omega
+    wp_apply wp_scalar_add _ _ size rfl bound as %sum
+    iapply HΦ
+    ipureintro
+    refine ⟨sum.1,sum.2.trans ?_⟩
+    rw [zero,Nat.add_zero,value,Nat.add_mul_mod_self_right,Nat.mod_eq_of_lt low]
+
+theorem wp_reduceWide (bs : List w8) (len : bs.length = 66) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
+      (App (Val (@! reduceWide)) (Val #(array.mk 66 bs)))
+    {{ (r : GoArray w64 9), RET #r; ⌜r.arr.length = 9 ∧ decodeWords r = wideValue bs % n⌝ }} := by
+  exact wp_draw false bs len
+
+theorem wp_maskedScalar (bs : List w8) (len : bs.length = 66) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
+      (App (Val (@! maskedScalar)) (Val #(array.mk 66 bs)))
+    {{ (r : GoArray w64 9), RET #r; ⌜r.arr.length = 9 ∧ decodeWords r = wideValue bs % 2^521 % n⌝ }} := by
+  exact wp_draw true bs len
 
 -- The public wrapper returns the canonical 66-byte residue.
 theorem wp_ReduceWide (bs : List w8) (len : bs.length = 66) :
@@ -181,6 +212,22 @@ theorem wp_ReduceWide (bs : List w8) (len : bs.length = 66) :
   wp_start
   wp_auto
   wp_apply wp_reduceWide bs len as %r %h
+  obtain ⟨xs⟩ := r
+  wp_apply wp_scalar_bytes xs h.1
+  iapply HΦ
+  ipureintro
+  rw [← h.2]
+  exact bigBytes_eq xs h.1
+
+-- The masked wrapper encodes the reduced low 521 bits.
+theorem wp_MaskedScalar (bs : List w8) (len : bs.length = 66) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
+      (App (Val (@! MaskedScalar)) (Val #(array.mk 66 bs)))
+    {{ (out : GoArray w8 66), RET #out;
+        ⌜(out.arr.map UInt8.ofBitVec).toArray = be 66 (wideValue bs % 2^521 % n)⌝ }} := by
+  wp_start
+  wp_auto
+  wp_apply wp_maskedScalar bs len as %r %h
   obtain ⟨xs⟩ := r
   wp_apply wp_scalar_bytes xs h.1
   iapply HΦ

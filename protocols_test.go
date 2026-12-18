@@ -29,7 +29,7 @@ func signer(t *testing.T, v byte) *p521.PrivateKey {
 }
 
 func TestOracle(t *testing.T) {
-	data, err := os.ReadFile("testdata/compact131/shake256.txt")
+	data, err := os.ReadFile("testdata/masked521/compact131/shake256.txt")
 	check(t, err)
 	want := func(label string, b []byte) {
 		t.Helper()
@@ -240,7 +240,7 @@ func TestSessionVectors(t *testing.T) {
 func checkSessionVector(t *testing.T, name string, first, second byte,
 	opts ...musig2.SessionOption) {
 
-	data, err := os.ReadFile("testdata/compact131/" + name + ".txt")
+	data, err := os.ReadFile("testdata/masked521/compact131/" + name + ".txt")
 	check(t, err)
 	var got bytes.Buffer
 	record := func(name string, b []byte) {
@@ -549,9 +549,9 @@ func TestZeroNoncePair(t *testing.T) {
 	}
 }
 
-// TestProfileSeparation checks that changing either draw width or point
-// encoding changes the signature challenge, wallet and aggregate key.
-// Use the original odd public point for v5 and also check each earlier
+// TestProfileSeparation checks that each profile change separates
+// the signature challenge, wallet and aggregate key.
+// Use the original odd public point for v6 and also check each earlier
 // signature with the exact public bytes that accompanied it.
 func TestProfileSeparation(t *testing.T) {
 	for _, profile := range []struct {
@@ -563,6 +563,7 @@ func TestProfileSeparation(t *testing.T) {
 		{"v2", "testdata/draw66/shake256.txt", true},
 		{"v3", "testdata/packed/shake256.txt", false},
 		{"v4", "testdata/packed66/shake256.txt", false},
+		{"v5", "testdata/short256/shake256.txt", false},
 	} {
 		t.Run(profile.name, func(t *testing.T) {
 			checkEarlierProfile(t, profile.path, profile.xOnly)
@@ -601,7 +602,7 @@ func checkEarlierProfile(t *testing.T, path string, xOnly bool) {
 	sig, err := schnorr.ParseSignature(compactEarlier(t, legacy["signature"]))
 	check(t, err)
 	if sig.Verify([]byte("libp521"), original) || sig.Verify([]byte("libp521"), pub) {
-		t.Fatal("earlier signature verified under v5")
+		t.Fatal("earlier signature verified under v6")
 	}
 
 	var seed [64]byte
@@ -616,7 +617,7 @@ func checkEarlierProfile(t *testing.T, path string, xOnly bool) {
 	if len(old) != 130 || bytes.Equal(priv.Serialize(), old[:66]) ||
 		bytes.Equal(root.ChainCode(), old[66:]) {
 
-		t.Fatal("expected a distinct v5 root and chain code")
+		t.Fatal("expected a distinct v6 root and chain code")
 	}
 
 	keys := []*p521.PublicKey{pub, signer(t, 5).PubKey()}
@@ -627,7 +628,7 @@ func checkEarlierProfile(t *testing.T, path string, xOnly bool) {
 	if len(legacy["aggregate"]) != 66 ||
 		bytes.Equal(schnorr.SerializePubKey(aggregate), legacy["aggregate"]) {
 
-		t.Fatal("expected a distinct v5 aggregate")
+		t.Fatal("expected a distinct v6 aggregate")
 	}
 }
 

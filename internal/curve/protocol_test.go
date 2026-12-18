@@ -30,6 +30,58 @@ func TestTranscript(t *testing.T) {
 	}
 }
 
+// TestMaskedScalar checks every discarded prefix at the subtraction
+// boundary and at both ends of the 521-bit range.
+func TestMaskedScalar(t *testing.T) {
+	n := order().bytes()
+	before, after := n, n
+	before[65]--
+	after[65]++
+	for _, low := range [][66]byte{
+		{}, {65: 1}, {0: 1}, before, n, after, prime().bytes(),
+	} {
+		want := reduceBits(low)
+		for high := 0; high < 128; high++ {
+			draw := low
+			draw[0] |= byte(high << 1)
+			if got := maskedScalar(draw); got != want {
+				t.Fatalf("maskedScalar(%x) = %x, want %x", draw, got, want)
+			}
+			if got := MaskedScalar(draw); got != want.bytes() || !ValidScalar(got) {
+				t.Fatalf("noncanonical or incorrect scalar for %x", draw)
+			}
+		}
+	}
+}
+
+// TestMaskedNonceZero keeps all auxiliary bytes in the XOR but drops
+// seven bits of the nonce draw. A zero nonce aborts without another draw.
+func TestMaskedNonceZero(t *testing.T) {
+	secret := scalar{3}.bytes()
+	masked := secret
+	masked[0] ^= 0xfe
+	calls := 0
+	s := Profile{"test", func(input []byte, size int) []byte {
+		calls++
+		if size != 66 || calls > 2 {
+			t.Fatalf("unexpected expansion %d of size %d", calls, size)
+		}
+		if calls == 1 {
+			aux := [66]byte{0xfe}
+			return aux[:]
+		}
+		if !bytes.Contains(input, masked[:]) {
+			t.Fatal("auxiliary XOR lost the high bits")
+		}
+		draw := order().bytes()
+		draw[0] |= 0xfe
+		return draw[:]
+	}}
+	if _, ok := s.Sign(secret, nil, [32]byte{}); ok || calls != 2 {
+		t.Fatal("zero nonce must abort signing after the first draw")
+	}
+}
+
 func TestSchnorr(t *testing.T) {
 	s := ShakeProfile()
 	for _, d := range []scalar{{1}, {3}, {1, 8: 257}} {

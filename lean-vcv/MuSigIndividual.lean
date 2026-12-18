@@ -90,8 +90,8 @@ theorem average_bound (keys : List Bytes) (distinct : keys.Nodup)
     _ _ _ (fun _ => prEvent_le_one _)
     (at_weights keys distinct sp d a count q qOut cost)
 
-/-- The weight sampler now reduces independent 66-byte inputs. The
-    statistical cost counts even the ignored second coordinate. -/
+/-- The weight sampler uses the low 521 bits of each independent 66-byte
+    input. The statistical cost counts even the ignored second coordinate. -/
 theorem reduced_average_bound (keys : List Bytes) (distinct : keys.Nodup)
     (sp : Profile) (d : Forgery.Key)
     (a : WeightFork.Weights keys.length → Opponent tail σ)

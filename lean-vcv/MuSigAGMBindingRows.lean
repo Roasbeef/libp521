@@ -56,7 +56,7 @@ def address (r : BindingRow sp) : Bytes :=
     [pack r.first,pack r.second,r.request.group.pk,r.request.msg]
 
 private theorem fields (r : BindingRow sp) :
-    r.round.binding = num (sp.expand r.address 66) % n ∧
+    r.round.binding = num (sp.expand r.address 66) % 2^521 % n ∧
     r.round.nonce = plus [r.first,times r.round.binding r.second] ∧
     r.round.challenge = shortChallenge sp
       [pack r.round.nonce,r.request.group.pk,r.request.msg] := by

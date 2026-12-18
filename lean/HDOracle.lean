@@ -3,14 +3,16 @@ import SecurityTranscript
 
 namespace P521.Spec.HDOracle
 
--- The first 66 bytes are reduced, not sampled uniformly in the scalar
--- field. Separate the *bytes* before reasoning about that bias.
+set_option exponentiation.threshold 2048
+
+-- Separate the 66-byte prefix from the chain code before masking
+-- the prefix to 521 bits and reducing modulo the group order.
 abbrev Block (k : Nat) := { b : Bytes // b.size = k }
 
 def packedParent (d : Nat) := pack (base d)
 
 def decode (b : Bytes) : Nat × Bytes :=
-  (num (b.extract 0 66) % n, b.extract 66 130)
+  (num (b.extract 0 66) % 2^521 % n, b.extract 66 130)
 
 theorem split_decode (s : Profile) (label : String) (parts : List Bytes) :
     split s label parts = decode (derive s 130 label parts) := rfl
@@ -19,15 +21,15 @@ theorem split_decode (s : Profile) (label : String) (parts : List Bytes) :
 -- rejection of a zero master or zero child), fixing any chain code leaves
 -- precisely the same set of admissible 66-byte prefixes. This is an exact
 -- counting statement for uniform 130-byte answers, not a claim about Keccak.
-abbrev Prefixes (ok : Nat → Prop) := { a : Block 66 // ok (num a.val % n) }
+abbrev Prefixes (ok : Nat → Prop) := { a : Block 66 // ok (num a.val % 2^521 % n) }
 abbrev Fiber (ok : Nat → Prop) (c : Block 64) :=
   { b : Block 130 // ok (decode b.val).1 ∧ (decode b.val).2 = c.val }
 
 private theorem decode_append (a : Block 66) (c : Block 64) :
-    decode (a.val ++ c.val) = (num a.val % n, c.val) := by
+    decode (a.val ++ c.val) = (num a.val % 2^521 % n, c.val) := by
   rcases a with ⟨a,ha⟩
   rcases c with ⟨c,hc⟩
-  change decode (a ++ c) = (num a % n,c)
+  change decode (a ++ c) = (num a % 2^521 % n,c)
   unfold decode
   rw [show 130 = a.size + c.size by omega,← ha,
       Array.extract_append_left,Array.extract_append_right]

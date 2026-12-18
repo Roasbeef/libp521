@@ -80,10 +80,9 @@ theorem extractLog_complete (pk : Bytes) (log : List Bytes) (m : Bytes)
 def expose (z : Nat) (cc : Bytes) : Option Node :=
   if z = 0 then none else some (z,cc)
 
--- Uniformly sampled full blocks of n reduced inputs contribute one
--- representative of each residue per quotient. The response can be
--- written with z = the child scalar, independently of the parent.
-def balancedPrefix (d z quotient : Nat) : Nat := n*quotient + (z+n-d)%n
+-- The high seven bits remain visible in the raw answer. For each of
+-- their 128 settings we use one representative of every scalar.
+def balancedPrefix (d z quotient : Nat) : Nat := 2^521*quotient + (z+n-d)%n
 
 theorem sub_add_mod (d z : Nat) (hd : d < n) (hz : z < n) :
     (d + (z+n-d)%n) % n = z := by
@@ -97,22 +96,22 @@ theorem add_sub_mod (d t : Nat) (hd : d < n) (ht : t < n) :
   · rw [Nat.mod_eq_sub_mod (Nat.le_of_not_gt h),Nat.mod_eq_of_lt (show d+t-n < n by omega),
       show d+t-n+n-d = t by omega,Nat.mod_eq_of_lt ht]
 
-theorem balancedPrefix_lt (d z quotient : Nat) (hq : quotient < 256^66/n) :
-    balancedPrefix d z quotient < 256^66 := by
-  unfold balancedPrefix
-  have ht := Nat.mod_lt (z+n-d) (show 0 < n by decide)
-  have step := Nat.mul_le_mul_left n (show quotient+1 ≤ 256^66/n by omega)
-  rw [Nat.mul_add,Nat.mul_one] at step
-  exact Nat.lt_of_lt_of_le (show n*quotient+(z+n-d)%n < n*(256^66/n) by omega)
-    (Nat.mul_div_le _ _)
+private theorem raw_lt (q r : Nat) (hq : q < 256^66/n) (hr : r < n) :
+    2^521*q + r < 256^66 := by
+  have step := Nat.mul_le_mul_left (2^521) (show q+1 ≤ 256^66/n from hq)
+  rw [Nat.mul_add,Nat.mul_one,show 2^521 * (256^66/n) = 256^66 by decide] at step
+  exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left (Nat.lt_trans hr (by decide : n < 2^521)) _) step
 
--- Each integer in the complete residue blocks has a unique pair
--- (child scalar, quotient). The parent only permutes the residues.
+theorem balancedPrefix_lt (d z quotient : Nat) (hq : quotient < 256^66/n) :
+    balancedPrefix d z quotient < 256^66 :=
+  raw_lt _ _ hq (Nat.mod_lt _ (by decide))
+
+-- Index the balanced subset densely, omitting the gap at the end
+-- of each block. The parent permutes the residues within each block.
 abbrev FullBlocks := Fin (n * (256^66/n))
 
 def balancedChoice (d : Nat) (z : Fin n) (q : Fin (256^66/n)) : FullBlocks :=
-  ⟨balancedPrefix d z.val q.val,by
-    unfold balancedPrefix
+  ⟨n*q.val + (z.val+n-d)%n,by
     have r := Nat.mod_lt (z.val+n-d) (show 0 < n by decide)
     have le := Nat.mul_le_mul_left n (show q.val+1 ≤ 256^66/n from q.isLt)
     rw [Nat.mul_add,Nat.mul_one] at le
@@ -138,36 +137,70 @@ theorem balanced_parts_choice (d : Nat) (hd : d < n) (z : Fin n) (q : Fin (256^6
     rw [Nat.mul_add_div (show 0 < n by decide),
       Nat.div_eq_of_lt (Nat.mod_lt _ (by decide)),Nat.add_zero]
 
--- The statistical cost of keeping only complete blocks is at most
--- (256^66 % n) / 256^66, for an arbitrary event of the entire prefix.
--- Unlike a scalar-only bound, the test may depend on every raw byte.
+-- Restore the seven high bits above the 521-bit residue. A raw
+-- observer can distinguish different high bits of the same scalar.
+def expandBalanced (i : Nat) : Nat := 2^521*(i/n) + i%n
+
+theorem expandBalanced_lt (i : FullBlocks) : expandBalanced i.val < 256^66 :=
+  raw_lt _ _ (balancedParts 0 i).2.isLt (Nat.mod_lt _ (by decide))
+
+theorem expandBalanced_injective : Function.Injective expandBalanced := by
+  have undo (i : Nat) :
+      n*(expandBalanced i / 2^521) + expandBalanced i % 2^521 = i := by
+    have small := Nat.lt_trans (Nat.mod_lt i (by decide : 0 < n)) (by decide : n < 2^521)
+    rw [expandBalanced,Nat.mul_add_div (by decide : 0 < 2^521),Nat.div_eq_of_lt small,
+      Nat.add_zero,Nat.mul_add_mod,Nat.mod_eq_of_lt small,Nat.div_add_mod]
+  intro i j eq
+  exact (undo i).symm.trans (by rw [eq,undo])
+
+@[simp] theorem expandBalanced_choice (d : Nat) (z : Fin n) (q : Fin (256^66/n)) :
+    expandBalanced (balancedChoice d z q).val = balancedPrefix d z.val q.val := by
+  have small := Nat.mod_lt (z.val+n-d) (by decide : 0 < n)
+  simp only [balancedChoice,expandBalanced,balancedPrefix,Nat.mul_add_div (by decide : 0 < n),
+    Nat.div_eq_of_lt small,Nat.add_zero,Nat.mul_add_mod,Nat.mod_mod]
+
+-- The omitted raw prefixes form 128 gaps of size 2^521 - n.
+-- Count both outcomes so the bound applies to every test of the full prefix.
 theorem balanced_prefix_bias (test : Nat → Bool) :
     let total := 256^66
     let cap := n*(total/n)
     let cut := total % n
-    cap * Security.hits total test ≤ total * Security.hits cap test + cap*cut ∧
-      total * Security.hits cap test ≤ cap * Security.hits total test + cap*cut ∧
+    cap * Security.hits total test ≤ total * Security.hits cap (test ∘ expandBalanced) + cap*cut ∧
+      total * Security.hits cap (test ∘ expandBalanced) ≤ cap * Security.hits total test + cap*cut ∧
       cut * 2^262 < total := by
   intro total cap cut
   have len : total = cap + cut := (Nat.div_add_mod total n).symm
-  have chops : Security.hits total test =
-      Security.hits cap test + Security.hits cut (fun i => test (cap + i)) := by
-    unfold Security.hits
-    conv => lhs; rw [len,List.range_add,List.countP_append,List.countP_map]
-    rfl
-  have count_le (k : Nat) (f : Nat → Bool) : Security.hits k f ≤ k := by
-    simpa [Security.hits] using (List.countP_le_length (p := f) (l := List.range k))
-  have h := Nat.mul_le_mul_left cap (count_le cut (fun i => test (cap + i)))
-  have k := Nat.mul_le_mul_right cut (count_le cap test)
-  have t : total * Security.hits cap test = cap * Security.hits cap test +
-      Security.hits cap test * cut := by
-    conv => lhs; rw [len,Nat.add_mul,Nat.mul_comm cut]
-  constructor
-  · rw [chops,t,Nat.mul_add]
+  let kept := (List.range cap).map expandBalanced
+  have distinct : kept.Nodup :=
+    List.Pairwise.map expandBalanced (fun _ _ ne eq => ne (expandBalanced_injective eq))
+      List.nodup_range
+  have subset : kept ⊆ List.range total := by
+    intro x mem
+    obtain ⟨i,h,rfl⟩ := List.mem_map.mp mem
+    exact List.mem_range.mpr (expandBalanced_lt ⟨i,List.mem_range.mp h⟩)
+  have le (f : Nat → Bool) : kept.countP f ≤ (List.range total).countP f := by
+    rw [List.countP_eq_length_filter,List.countP_eq_length_filter]
+    exact (distinct.sublist List.filter_sublist).length_le_of_subset (List.filter_subset f subset)
+  have gap : (List.range total).countP test ≤ kept.countP test + cut := by
+    have k := List.length_eq_countP_add_countP test (l := kept)
+    have a := List.length_eq_countP_add_countP test (l := List.range total)
+    rw [show kept.length = cap by simp [kept]] at k
+    rw [List.length_range] at a
+    have := le (fun x => ¬test x)
     omega
+  unfold Security.hits
+  rw [← List.countP_map]
+  have hits : kept.countP test ≤ cap := by
+    simpa only [kept,List.length_map,List.length_range] using
+      (List.countP_le_length (p := test) (l := kept))
   constructor
-  · rw [chops,t,Nat.mul_add]
-    omega
+  · have h := Nat.mul_le_mul_left cap gap
+    rw [Nat.mul_add] at h
+    exact Nat.le_trans h (Nat.add_le_add_right (Nat.mul_le_mul_right _ (by omega : cap ≤ total)) _)
+  constructor
+  · rw [show total * kept.countP test = cap * kept.countP test + kept.countP test * cut by
+      rw [Nat.mul_comm _ cut,← Nat.add_mul,← len]]
+    exact Nat.add_le_add (Nat.mul_le_mul_left cap (le test)) (Nat.mul_le_mul_right cut hits)
   · exact (Security.wide_bias test).2.2
 
 theorem balanced_decode (d z quotient : Nat) (c : Block 64)
@@ -185,9 +218,9 @@ theorem balanced_decode (d z quotient : Nat) (c : Block 64)
     (bs := c.val)
   rw [Array.extract_size,a] at readHead
   simp only [decode,readTail,readHead]
-  rw [
-      num_be _ _ (balancedPrefix_lt d z quotient hq),balancedPrefix,Nat.mul_add_mod,
-      Nat.mod_mod,sub_add_mod d z hd hz]
+  have small := Nat.lt_trans (Nat.mod_lt (z+n-d) (by decide : 0 < n)) (by decide : n < 2^521)
+  rw [num_be _ _ (balancedPrefix_lt d z quotient hq),balancedPrefix,Nat.mul_add_mod,
+    Nat.mod_eq_of_lt small,Nat.mod_mod,sub_add_mod d z hd hz]
 
 -- A canonical, coherent XOF replacement. The tail supplies all bytes
 -- after offset 130; callers can query any prefix length of the stream.
@@ -268,6 +301,7 @@ open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.HDOracle.hardened_queryScalar, ``P521.Spec.HDOracle.extractLog_sound,
       ``P521.Spec.HDOracle.balanced_choice_parts, ``P521.Spec.HDOracle.balanced_parts_choice,
+      ``P521.Spec.HDOracle.expandBalanced_injective, ``P521.Spec.HDOracle.expandBalanced_choice,
       ``P521.Spec.HDOracle.balanced_prefix_bias,
       ``P521.Spec.HDOracle.hardened_extract, ``P521.Spec.HDOracle.normal_recover_parent] do
     let deps ← liftCoreM (collectAxioms name)

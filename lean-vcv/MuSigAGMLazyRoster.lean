@@ -22,7 +22,7 @@ def readBytes (tail : Nat) (id : String) (width : Nat) (label : String) (parts :
 
 def readHash (tail : Nat) (id label : String) (parts : List Bytes) :
     OracleComp (Bytes →ₒ Raw tail) Nat :=
-  (fun b => num b % n) <$> readBytes tail id 66 label parts
+  (fun b => num b % 2^521 % n) <$> readBytes tail id 66 label parts
 
 def readChallenge (tail : Nat) (id : String) (parts : List Bytes) :
     OracleComp (Bytes →ₒ Raw tail) Nat :=

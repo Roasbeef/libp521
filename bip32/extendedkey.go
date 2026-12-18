@@ -20,15 +20,15 @@ type ExtendedKey struct {
 	chain [64]byte
 }
 
-// split squeezes 130 bytes in one call. The first 66 bytes give us
-// 528 bits to reduce modulo the 521-bit group order. The last 64 bytes
-// become the chain code without any reduction.
+// split squeezes 130 bytes in one call. We reduce the low 521 bits
+// of the first 66 bytes modulo the group order. The last 64 bytes
+// become the chain code unchanged.
 //
 // Expand length-prefixes each input and commits to the output length.
 // Two shorter calls would produce a different tree.
 func split(s curve.Profile, tag string, fields ...[]byte) ([66]byte, [64]byte) {
 	stream := s.Expand(66+64, tag, fields...)
-	scalar := curve.ReduceWide([66]byte(stream[:66]))
+	scalar := curve.MaskedScalar([66]byte(stream[:66]))
 
 	return scalar, [64]byte(stream[66:])
 }

@@ -51,7 +51,7 @@ abbrev Raw := Nat × Block 64
 abbrev Balanced := Fin n × Fin (256^66/n) × Block 64
 
 def encode (d : Secret) (x : Balanced) : Raw :=
-  ((balancedChoice d.val x.1 x.2.1).val, x.2.2)
+  (balancedPrefix d.val x.1.val x.2.1.val, x.2.2)
 
 def address (s : Profile) (d : Secret) (cc : Bytes) (i : Index) : Bytes :=
   query s "hd/hardened" [cc, be 66 d.val, be 4 i.val]
@@ -205,8 +205,9 @@ private theorem draw_gap (d : Secret) (test : Raw → Bool) :
   intro c
   let chain : Block 64 := ⟨be 64 c.val, by simp [be]⟩
   have h := prefix_gap (fun x => test (x, chain))
-  rw [← balanced_uniform d.val d.property.2 (fun x => test (x.val, chain) = true)] at h
-  exact h
+  rw [← balanced_uniform d.val d.property.2
+    (fun x => ((fun i => test (i, chain)) ∘ expandBalanced) x.val = true)] at h
+  simpa only [Function.comp_apply,expandBalanced_choice,encode] using h
 
 def tape {α : Type} (draw : ProbComp α) : Nat → ProbComp (List α)
   | 0 => pure []

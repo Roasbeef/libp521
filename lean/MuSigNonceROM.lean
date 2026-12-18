@@ -78,10 +78,10 @@ private def fromNonces (g : Roster) (i : Nat) (m : Option Bytes) (a b : Nat) :
   return ⟨a,b,pack (base a) ++ pack (base b),m,g,i⟩
 
 def sampled (s : Session) (x y : Draw) : Option Secrets :=
-  fromNonces s.group s.index s.message (x.val % n) (y.val % n)
+  fromNonces s.group s.index s.message (x.val % 2^521 % n) (y.val % 2^521 % n)
 
 theorem sampled_success (s : Session) (x y : Draw) :
-    (sampled s x y).isSome = true ↔ y.val % n ≠ 0 ∧ x.val % n ≠ 0 := by
+    (sampled s x y).isSome = true ↔ y.val % 2^521 % n ≠ 0 ∧ x.val % 2^521 % n ≠ 0 := by
   unfold sampled fromNonces guard
   split
   · rename_i good
@@ -106,7 +106,7 @@ theorem start_eq_sampled (sp : Profile) (hs : s.valid) (x y : Draw)
     (second : sp.expand (s.request sp.id .second) 66 = be 66 y.val) :
     start sp s.group s.index s.secret s.message s.fresh = sampled s x y := by
   have nonce (j : Slot) (z : Draw) (answer : sp.expand (s.request sp.id j) 66 = be 66 z.val) :
-      hash sp (label s.message j) s.fields = z.val % n := by
+      hash sp (label s.message j) s.fields = z.val % 2^521 % n := by
     unfold hash
     rw [derive_eq, ← Session.request, answer, Triple.num_be _ _ z.isLt]
   have a := nonce .first x first

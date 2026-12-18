@@ -29,7 +29,7 @@ local instance : MeasurableSpace ChallengeDraw := ⊤
 theorem reducedChallenge_surj : Function.Surjective reducedChallenge := by
   intro c
   refine ⟨⟨c.val,c.val_lt.trans (by decide)⟩,?_⟩
-  rw [reducedChallenge_eq]
+  rw [reducedChallenge_eq,Nat.mod_eq_of_lt (c.val_lt.trans (by decide : n < 2^521))]
   exact ZMod.natCast_zmod_val c
 
 def liftChallenge (c : ZMod n) : ProbComp ChallengeDraw :=
@@ -42,7 +42,7 @@ theorem liftChallenge_sound (c : ZMod n) (u : ChallengeDraw)
 def uniformLift : ProbComp ChallengeDraw := ($ᵗ ZMod n) >>= liftChallenge
 
 def drawEpsilon : ℝ≥0∞ :=
-  ((256^66 % n * (n - 256^66 % n) : ℕ) : ℝ≥0∞) / (n * (256^66 : ℕ))
+  ((2^521 % n * (n - 2^521 % n) : ℕ) : ℝ≥0∞) / (n * (2^521 : ℕ))
 
 theorem uniformLift_tv :
     measureETVDist ($ᵗ ChallengeDraw) uniformLift = drawEpsilon := by

@@ -34,7 +34,7 @@ theorem Request.recover (s : Request) (sp : Profile) (h : (s.mask sp).size = 66)
 -- A raw caller need not submit a parsed tuple. The first field of a
 -- nonce input has a public offset and, for a 66-byte aux mask, fixed size.
 def nonceOffset (sp : Profile) : Nat :=
-  (frame (text "libp521/v5") ++ frame (text sp.id) ++
+  (frame (text "libp521/v6") ++ frame (text sp.id) ++
     frame (text "schnorr/nonce") ++ be 8 66 ++ be 8 66).size
 
 def candidate (sp : Profile) (aux raw : Bytes) : Nat :=
@@ -49,7 +49,7 @@ theorem Request.candidate_of_hit (s : Request) (sp : Profile) (raw : Bytes)
     (hit : raw = s.address sp) :
     candidate sp s.aux raw = s.secret := by
   subst raw
-  let hdr := frame (text "libp521/v5") ++ frame (text sp.id) ++
+  let hdr := frame (text "libp521/v6") ++ frame (text sp.id) ++
     frame (text "schnorr/nonce") ++ be 8 66 ++ be 8 66
   have bytes : s.address sp = hdr ++ (s.masked sp ++ (frame s.pk ++ frame s.m)) := by
     change query sp.id 66 "schnorr/nonce" [s.masked sp,s.pk,s.m] = _

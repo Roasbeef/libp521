@@ -52,7 +52,7 @@ $$
 
 ## What Goose generates
 
-Start at [`mac.impl` in the generated curve package](Code/github_com/roasbeef/libp521/internal/curve.lean#L2345).
+Start at [`mac.impl` in the generated curve package](Code/github_com/roasbeef/libp521/internal/curve.lean#L2499).
 The first few lines introduce the four arguments. Look for `GoLoad`
 to see the reads of `a` and `b`, then `FuncResolve` for the call to
 `bits.Mul64`. The following `Fst` and `Snd` select the two return values.
@@ -130,11 +130,16 @@ only bit 527. If a reserved bit is set, the field decoder still sees it
 and rejects the input. [Verify.lean](Verify.lean) compares all 66 bytes
 of the reconstructed nonce, including parity.
 
-The very same width appears in [scalar reduction](Wide.lean). This time
-the first byte has eight bits of entropy. The proof follows all seven
-high bits through the five multiply-adds in [reduceWide](../internal/curve/expand.go).
-Masking those bits as if they were the spare bits of a point would
-change the answer.
+The v6 profile also reads 66 bytes for each scalar draw. Both
+[`hashScalar`](HashScalar.lean) and the [HD split](Split.lean) keep
+the low 521 bits. Since $2^{521} < 2n$, adding zero with `scalar.add`
+reduces the result modulo the group order $n$ in one conditional
+subtraction.
+
+[Wide.lean](Wide.lean) proves both operations on the same input.
+For example, if the input encodes $2^{521}$, `maskedScalar` returns
+zero. The general-purpose [`reduceWide`](../internal/curve/expand.go)
+keeps all 528 bits and returns $2^{521}-n$.
 
 ## The final signature on the wire
 
@@ -190,7 +195,7 @@ relates the scalar returned by Go to the [Lean specification](../lean/Spec.lean)
 for the packed nonce, packed public key and message in that order.
 What lets the verifier stop after just 64 four-bit windows?
 
-1. [The decoder](Wide.lean#L195) reads four words from the 32-byte
+1. [The decoder](Wide.lean#L242) reads four words from the 32-byte
    expansion. Its other five words stay zero.
 2. [The verifier](Verify.lean) uses the bound $e < 2^{256}$ to call
    [the short multiplication loop](PointMul.lean#L252). Its initial

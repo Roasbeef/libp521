@@ -1,9 +1,9 @@
 # Ideal-oracle proofs for libp521
 
-[Draft 5](../docs/wiki/specs/packed.md) uses 66 bytes for both a packed
+[Draft 6](../docs/wiki/specs/packed.md) uses 66 bytes for both a packed
 point and a full-width scalar draw. A packed point includes the parity of its y
-coordinate. A scalar draw uses all 528 bits as an integer, which we
-reduce modulo the group order $n$. The [public challenge](ChallengePrefix.lean)
+coordinate. We keep the low 521 bits of a scalar draw and interpret them
+modulo the group order $n$. The [public challenge](ChallengePrefix.lean)
 uses 32 bytes and fits directly into the scalar field.
 
 The [VCVio walkthrough](../docs/wiki/verification/vcvio.md#packed-points)
@@ -145,7 +145,7 @@ the same XOF output keeps the address fixed. Changing the requested
 length **inside the [protocol framing](../lean/SecurityTranscript.lean)**
 changes the input bytes and therefore the address.
 
-In `libp521/v5` the mask and nonce requests specify 66 bytes, while
+In `libp521/v6` the mask and nonce requests specify 66 bytes, while
 the challenge requests 32 bytes. Each request includes a framed label.
 [`encodeCell_inj`](SchnorrRoute.lean#L128) separates `schnorr/aux` from
 `schnorr/challenge`, and [`cell_disjoint`](SchnorrLogCoverage.lean#L31)
@@ -165,8 +165,8 @@ For a nonzero signing key, the logged probes and masks then suffice to
 recover a candidate scalar that matches the packed public key.
 The proof can count that outcome alongside a successful forgery.
 
-Another step replaces a fresh 66-byte draw reduced modulo $n$ with a
-uniform scalar. When $n$ doesn't divide $256^{66}$, some scalars have
+Another step replaces the low 521 bits of a fresh draw, taken modulo $n$,
+with a uniform scalar. Since $n$ does not divide $2^{521}$, some scalars have
 one more preimage than others. For a small example, reduce a uniform
 three-bit number modulo 3. The eight inputs give us
 
@@ -178,7 +178,7 @@ three-bit number modulo 3. The eight inputs give us
 
 A test that asks “did I get 2?” succeeds with probability $1/4$
 instead of $1/3$. The gap is $1/12$. For the P-521 draw, the
-[one-draw proof](P521WideChallenge.lean#L49) computes the largest
+[one-draw proof](P521WideChallenge.lean#L79) computes the largest
 such gap over all tests. Replaying a cached answer adds no new draw.
 
 What would a successful forger give us? Given a point $P=dG$, the
@@ -273,9 +273,9 @@ The typed game samples keys and nonces over the full field, including
 zero. Challenges are uniform in `Fin (2^256)`. [SchnorrEnd](SchnorrEnd.lean) accounts
 for the difference between these draws and the wire game.
 
-For $M = 256^{66}$ and $r = M \bmod n$, the [total variation
-distance](P521WideChallenge.lean#L49) from a uniform scalar is
-$r(n-r)/(nM)$. [`draw_comparison`](P521WideChallenge.lean#L39) places
+For $M = 2^{521}$ and $r = M \bmod n$, the [total variation
+distance](P521WideChallenge.lean#L79) from a uniform scalar is
+$r(n-r)/(nM)$. [`draw_comparison`](P521WideChallenge.lean#L56) places
 the gap between $2^{-263}$ and $2^{-262}$ for each fresh 66-byte draw.
 For the 98-byte draw in draft 3, the gap lies between $2^{-266}$ and
 $2^{-265}$. Repeated reads of the same address reuse the first draw.
@@ -287,9 +287,9 @@ $2^{-265}$. Repeated reads of the same address reuse the first draw.
   fixed profile ID when lengths fit unsigned 64-bit fields. This is
   about the inputs to `expand`, not collision freedom of its outputs.
 * [WideScalar](../lean/WideScalar.lean): the 66-byte encoding and the
-  integers below `M = 256^66` are in bijection. `wide_hits` counts the
-  full periods plus the remainder for any Boolean event after reduction
-  modulo the actual order `n`. `wide_bias` bounds the probability gap
+  integers below `M = 256^66` are in bijection. `wide_hits` counts all
+  128 possible high prefixes for each low 521-bit value, then counts
+  the preimages of each residue modulo `n`. `wide_bias` bounds the probability gap
   from uniform by `(M % n)/M < 2^-262` per fresh uniform draw. It does
   not treat a repeated query as independent.
 * [SchnorrOracle](SchnorrOracle.lean): for a valid signing input, with a
