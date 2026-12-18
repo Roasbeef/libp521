@@ -142,13 +142,7 @@ Let $p$ be the probability of a fresh-message forgery in the byte
 game. Write $[x]_+=\max(0,x)$. The [adjustment](../../../lean-vcv/SchnorrEnd.lean#L106)
 in the theorem is
 
-$$
-\epsilon =
-\left[
-\frac{n-1}{n}\left[p-(q_H+2q_S+1)\delta\right]_+
--\frac{q_S(q_S+h)}{n}
-\right]_+.
-$$
+$\displaystyle \epsilon = \left[ \frac{n-1}{n}\left[p-(q_H+2q_S+1)\delta\right] _ {+} -\frac{q_S(q_S+h)}{n} \right] _ {+}.$
 
 * The wire game samples a nonzero key. The typed game samples from
   all $n$ scalars, giving the factor $(n-1)/n$.
