@@ -1,7 +1,7 @@
 ---
 title: Adaptor signature security, work in progress
 type: verification
-updated: 2026-12-14
+updated: 2026-12-15
 sources: [docs/wiki/specs/adaptor.md, lean/AdaptorGroup.lean, docs/wiki/sources/references.md]
 ---
 
@@ -43,9 +43,45 @@ The player receives no signing or pre-signing oracle. The identity has
 no wire encoding and cannot win. The theorem bounds the player's success
 by the success of a discrete-log solver using the same player.
 
-**Why require the same nonce?** With two different nonces the two
-challenges may also differ. Subtraction no longer cancels those terms.
-This leaves the adaptive forgery and witness-extractability games open.
+## What if the player can request signatures?
+
+In [the adaptive game](../../../lean-vcv/AdaptorAdaptive.lean), the
+experiment samples a nonzero signing key. The player sees the packed
+public key and can ask for ordinary signatures or pre-signatures with
+chosen messages, auxiliary bytes and adaptor inputs. The player chooses
+one challenge message and auxiliary input before seeing the random
+adaptor point and the result of pre-signing. Both APIs remain available
+afterwards. Even a failed ordinary request for the challenge message
+costs freshness.
+
+```lean
+import Security
+open P521.Spec.Security.AdaptorAdaptive
+#print play
+#print Trial.completes
+#check extract_fails_iff
+#check Trial.residual
+#check completion_bound
+```
+
+Try changing only the nonce in the player's final answer. Suppose
+the answer still verifies. The two challenges can now differ, so
+subtraction need not cancel the public key term. `extract_fails_iff`
+proves that for two accepted inputs the executable extractor fails
+exactly when the packed nonces differ.
+
+Write $C$ for a fresh, verified completion after successful issuance
+and $F$ for failure of `extract` on that pair. The solver samples the
+signing key, so it can answer both APIs using the real algorithms.
+It receives $T$ without its scalar. `completion_bound` proves
+
+$$
+\Pr[C]\leq\Pr[\mathrm{DLog\ solver\ succeeds}]+\Pr[C\land F].
+$$
+
+We have no small bound on the last term. The theorem also leaves
+pre-signature forgery and adversary-chosen challenge points open.
+
 The [five internal Goose contracts](coverage.md#adaptorgo) and
 [seven public contracts](coverage.md#presignaturego) follow the Go
 implementation through parsing, verification, completion and extraction.

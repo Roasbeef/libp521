@@ -15,33 +15,66 @@ noncomputable section
 set_option maxHeartbeats 1800000
 set_option maxRecDepth 6000
 
-private theorem lift_step_budget (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
+private theorem lift_step_budget (countAux : Bool) (id : String)
+    (pk : PackedPoint) (d : Scalar) {tail : Nat}
     (q : (Wire tail).Domain) (s : State tail) :
     (simulateQ (compilePrefix id pk tail) ((handleLogged id tail d pk q).run s)).IsQueryBoundP
-      (fun t => chargeRaw (tail := tail) (reweightCell id pk) t = true)
-      ((if charge false q then 1 else 0) + (if charge true q then 2 else 0)) := by
+      (fun t => chargeRaw (tail := tail) (fun x => countAux || reweightCell id pk x) t = true)
+      ((if charge false q then 1 else 0) + (if charge true q then (if countAux then 3 else 2) else 0)) := by
   rcases q with ((i | ⟨x,w⟩) | ask)
   · simp [handleLogged,handleBody,compilePrefix,charge,chargeRaw]
-  · simp [handleLogged,handleBody,StateT.run,compilePrefix,charge,chargeRaw]
-  · simp [handleLogged,signLogged,StateT.run,askCell,askPrivate,compilePrefix,charge,chargeRaw,
-      reweightCell,routeHashOnly,route_encode]
+  · cases countAux <;> simp [handleLogged,handleBody,StateT.run,compilePrefix,charge,chargeRaw]
+  · cases countAux <;> simp [handleLogged,signLogged,StateT.run,askCell,askPrivate,
+      compilePrefix,charge,chargeRaw,reweightCell,routeHashOnly,route_encode]
 
-private theorem lift_run_budget (id : String) (pk : PackedPoint) (d : Scalar) {tail : Nat}
+private theorem lift_run_budget (countAux : Bool) (id : String)
+    (pk : PackedPoint) (d : Scalar) {tail : Nat}
     {α : Type} (p : OracleComp (Wire tail) α) (s : State tail) (qS qH : ℕ)
     (hS : p.IsQueryBoundP (fun t => charge true t = true) qS)
     (hH : p.IsQueryBoundP (fun t => charge false t = true) qH) :
     (simulateQ (compilePrefix id pk tail) ((simulateQ (handleLogged id tail d pk) p).run s))
-      |>.IsQueryBoundP (fun t => chargeRaw (tail := tail) (reweightCell id pk) t = true) (qH + 2*qS) := by
+      |>.IsQueryBoundP
+        (fun t => chargeRaw (tail := tail) (fun x => countAux || reweightCell id pk x) t = true)
+        (qH + (if countAux then 3 else 2)*qS) := by
   induction p using OracleComp.inductionOn generalizing s qS qH with
   | pure a => simp
   | query_bind q k ih =>
     rw [isQueryBoundP_query_bind_iff] at hS hH
     rw [simulateQ_query_bind,StateT.run_bind,simulateQ_bind]
-    refine isQueryBoundP_bind_le (lift_step_budget id pk d q s)
+    refine isQueryBoundP_bind_le (lift_step_budget countAux id pk d q s)
       (fun z _ => ih z.1 z.2 _ _ (hS.2 z.1) (hH.2 z.1)) ?_
     have hs := hS.1
     have hh := hH.1
-    rcases q with ((i | x) | t) <;> simp [charge] at hs hh ⊢ <;> omega
+    cases countAux <;> rcases q with ((i | x) | t) <;> simp [charge] at hs hh ⊢ <;> omega
+
+private theorem byteGame_cost (countAux : Bool) (id : String)
+    (pk : PackedPoint) (tail : Nat) (d : Scalar)
+    (a : WireAdversary tail) (qS qH : ℕ)
+    (hS : (a pk).IsQueryBoundP (fun t => charge true t = true) qS)
+    (hH : (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
+    (byteGame id pk tail d a).IsQueryBoundP
+      (fun t => chargeRaw (tail := tail) (fun x => countAux || reweightCell id pk x) t = true)
+      (qH + (if countAux then 3 else 2)*qS + 1) := by
+  unfold byteGame frontendGame
+  rw [simulateQ_bind]
+  refine isQueryBoundP_bind (lift_run_budget countAux id pk d _ _ qS qH hS hH) ?_
+  rintro ⟨⟨m,sig⟩,s⟩ _
+  simp only [simulateQ_bind,simulateQ_pure]
+  refine isQueryBoundP_bind_le (n := 1) (m := 0) ?_ (fun _ _ => isQueryBoundP_pure _ _ _) le_rfl
+  unfold verifyBody
+  split
+  · cases countAux <;> simp [askCell,compilePrefix,chargeRaw]
+  · simp
+
+/-- Count every prefix read, including auxiliary masks and cache hits.
+    The adversary's local random choices are outside this budget. -/
+theorem byteGame_read_budget (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
+    (a : WireAdversary tail) (qS qH : ℕ)
+    (hS : (a pk).IsQueryBoundP (fun t => charge true t = true) qS)
+    (hH : (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
+    (byteGame id pk tail d a).IsQueryBoundP
+      (fun t => chargeRaw (tail := tail) (fun _ : Bool × Bytes => true) t = true) (qH + 3*qS + 1) := by
+  simpa using byteGame_cost true id pk tail d a qS qH hS hH
 
 theorem byteGame_lift_budget (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
     (a : WireAdversary tail) (qS qH : ℕ)
@@ -49,16 +82,7 @@ theorem byteGame_lift_budget (id : String) (pk : PackedPoint) (tail : Nat) (d : 
     (hH : (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
     (byteGame id pk tail d a).IsQueryBoundP
       (fun t => chargeRaw (tail := tail) (reweightCell id pk) t = true) (qH + 2*qS + 1) := by
-  unfold byteGame frontendGame
-  rw [simulateQ_bind]
-  refine isQueryBoundP_bind (lift_run_budget id pk d _ _ qS qH hS hH) ?_
-  rintro ⟨⟨m,sig⟩,s⟩ _
-  simp only [simulateQ_bind,simulateQ_pure]
-  refine isQueryBoundP_bind_le (n := 1) (m := 0) ?_ (fun _ _ => isQueryBoundP_pure _ _ _) le_rfl
-  unfold verifyBody
-  split
-  · simp [askCell,compilePrefix,chargeRaw]
-  · simp
+  simpa using byteGame_cost false id pk tail d a qS qH hS hH
 
 theorem byteGame_lift_tv (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
     (a : WireAdversary tail) (qS qH : ℕ)

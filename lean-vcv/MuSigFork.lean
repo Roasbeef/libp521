@@ -51,6 +51,8 @@ structure Response where
   roster : Option (List Bytes)
   key : Option PackedPoint
   s : Scalar
+  -- Keep the public offsets with the roster, outside the challenge.
+  tweaks : List Bytes
 
 def relation (_ : Unit) (w : Witness) := decide (w.2 • generator = lift w.1)
 
@@ -61,7 +63,7 @@ def protocol : SigmaProtocol ProbComp Unit Witness Commitment Scalar E Response 
   commit _ w := do
     let (r,k) ← rSigma.commit (lift w.1) w.2
     return ((w.1,r),k)
-  respond _ w k e := pure ⟨some [],w.1,k + embed e*w.2⟩
+  respond _ w k e := pure ⟨some [],w.1,k + embed e*w.2,[]⟩
   verify _ c e z :=
     (z.roster.isSome && decide (z.key = c.1)) && rSigma.verify (lift c.1) c.2 (embed e) z.s
   sim _ := Prod.mk <$> rSigma.sim 0 <*> rSigma.sim 0
@@ -139,15 +141,15 @@ abbrev Program (sp : Profile) (pk : Bytes) := OracleComp World (Option (Candidat
 def wrap (p : Program sp pk) : Adversary where
   main _ := do
     match ← p with
-    | none => return ((#[],(none,none),⟨none,none,0⟩),∅)
+    | none => return ((#[],(none,none),⟨none,none,0,[]⟩),∅)
     | some c =>
       let t : Commitment := (some c.key,some c.nonce)
       let _ ← OracleSpec.query (spec := World) (.inr (c.message,t))
-      return ((c.message,t,⟨some c.keys,some c.key,c.s⟩),∅)
+      return ((c.message,t,⟨some c.keys,some c.key,c.s,[]⟩),∅)
 
 def represents (p : Program sp pk) (x : Trace) : Prop :=
   ∃ c : Candidate sp pk, some c ∈ support p ∧
-    x.forgery = (c.message,(some c.key,some c.nonce),⟨some c.keys,some c.key,c.s⟩)
+    x.forgery = (c.message,(some c.key,some c.nonce),⟨some c.keys,some c.key,c.s,[]⟩)
 
 private theorem valid_output (p : Program sp pk) (x : Trace)
     (mem : x ∈ support (main (wrap p))) (valid : x.verified = true) : represents p x := by

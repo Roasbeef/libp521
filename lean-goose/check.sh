@@ -79,7 +79,7 @@ for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product 
         Combine NonceGen SignFromStart ContextKeys PartialIO NewPrivateKey Sign PreVerify PreSign Adapt AdaptVerified Extract SignPublic SignWire SchnorrResult Prepare RowWire \
         ChildIndex Derive HDWire MasterWire PublicWire ChildCalls CombineSig MultiScalar Scan WeightedRows PublicBatch WeightWire Group NewSession SearchCode Search Register NewContext Roster ShareRoster SignRoster CollectRoster \
         ContextRoster OpenRound PendingRegister PendingSign PendingNonce ShareWire RoundWire CheckedRound CachedSignature FinishWire Collection BatchOrder BatchReturn OriginalRound Admission StartWire SessionWire SessionCalls AbortedRound \
-        PreSignatureBytes PrePublic AdaptPublic AdaptCheckedPublic Audit; do
+        PreSignatureBytes PrePublic AdaptPublic AdaptCheckedPublic Reservation Audit; do
     compile "$name"
 done
 echo "Verified the snapshots, models, Go proofs and axiom audit."

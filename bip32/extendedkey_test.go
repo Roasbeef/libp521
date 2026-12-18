@@ -99,7 +99,7 @@ func TestLeanVectors(t *testing.T) {
 	}
 }
 
-// TestHDTranscript independently frames the three derivations and writes
+// TestHDTranscript independently frames the four derivations and writes
 // the proposal's provisional envelope. No wallet export API is implied.
 func TestHDTranscript(t *testing.T) {
 	want, err := os.ReadFile("../testdata/short256/hd.txt")
@@ -119,9 +119,9 @@ func TestHDTranscript(t *testing.T) {
 		seed[i] = byte(i)
 	}
 
-	var node *ExtendedKey
+	var node, watch *ExtendedKey
 	var parent [4]byte
-	for depth, index := range []uint32{0, HardenedKeyStart + 7, 42} {
+	for depth, index := range []uint32{0, HardenedKeyStart + 7, 42, 17} {
 		var tag string
 		var fields [][]byte
 		i := binary.BigEndian.AppendUint32(nil, index)
@@ -136,12 +136,19 @@ func TestHDTranscript(t *testing.T) {
 			fields = [][]byte{node.chain[:], node.key[1:], i}
 			node, err = node.Derive(index)
 
-		case 2:
+		case 2, 3:
+			// Keep the watch-only branch independent after m/7'.
+			// In particular, derive 17 from the public result of 42.
+			if depth == 2 {
+				watch, err = node.Neuter()
+				check(t, err)
+			}
+
 			tag = "hd/normal"
-			pub, e := node.Neuter()
-			check(t, e)
-			packed := curve.Pack(pub.key)
-			fields = [][]byte{node.chain[:], packed[:], i}
+			packed := curve.Pack(watch.key)
+			fields = [][]byte{watch.chain[:], packed[:], i}
+			watch, err = watch.Derive(index)
+			check(t, err)
 			node, err = node.Derive(index)
 		}
 		check(t, err)
@@ -163,6 +170,10 @@ func TestHDTranscript(t *testing.T) {
 		pub, err := node.Neuter()
 		check(t, err)
 		packed := curve.Pack(pub.key)
+		if watch != nil && (watch.key != pub.key || watch.chain != pub.chain) {
+			t.Fatalf("watch-only derivation differs at depth %d", depth)
+		}
+
 		id := curve.ShakeProfile().Expand(32, "hd/id", packed[:])
 		record(tag+".input", input)
 		record(tag+".stream", stream)

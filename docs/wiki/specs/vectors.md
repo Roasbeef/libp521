@@ -32,6 +32,23 @@ are identical. The HD tree uses the same v5 fixture in both builds.
 go test -count=1 -run '^TestSessionVectors$' -v .
 ```
 
+### Derive two normal children
+
+The [HD transcript](../../../testdata/short256/hd.txt) starts with the
+64 bytes from `00` through `3f` and visits `m`, `m/7'`, `m/7'/42` and
+`m/7'/42/17`. Each step records the framed input, stream, reduced
+scalar, identifier and both envelopes.
+
+[`TestHDTranscript`](../../../bip32/extendedkey_test.go) neuters the
+hardened child once. It derives 17 directly from the watcher's child 42
+and checks the packed key and chain code against the private branch.
+[`watch_path`](../../../lean-vcv/RelatedTree.lean) proves agreement for
+arbitrary normal paths, including the first failing index.
+
+```sh
+go test -count=1 -run '^TestHDTranscript$' -v ./bip32
+```
+
 ## Draft 1
 
 Use the [original checkout](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a)

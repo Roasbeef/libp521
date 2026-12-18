@@ -92,7 +92,7 @@ that re-encoding any successful decode reproduces the entire input.
 
 ## Domain separation
 
-Use the framing and integer byte order of [draft 1](expansion.md)
+Use the framing and integer byte order of [draft 1](expansion-v1.md)
 with this exact input to SHAKE256. Each `F` prefixes a byte string
 with its length as a big-endian unsigned 64-bit integer.
 
@@ -108,7 +108,7 @@ a profile, retry under an older one or reuse a nonce across versions.
 
 ## Why 66 bytes?
 
-[Draft 1](expansion.md) followed the generic sizing rule in
+[Draft 1](expansion-v1.md) followed the generic sizing rule in
 [RFC 9380, section 5](https://www.rfc-editor.org/rfc/rfc9380.html#section-5).
 For a 521-bit modulus and a 256-bit statistical target that gives
 $\lceil(521+256)/8\rceil=98$ bytes. Here we know more about the
@@ -486,15 +486,24 @@ and the adaptor functions. The [VCVio experiments](../verification/vcvio.md#pack
 use packed keys and nonces. The [x-only proofs](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a) can be replayed
 at the draft 1 revision.
 
-The HD exposure game models the disclosed parent key and chain code.
-It does not model metadata leakage from the envelope.
+The [HD exposure game](../verification/vcvio.md#which-paths-can-a-watcher-follow)
+lets a watcher reuse public children. The [HD vector](../../../testdata/short256/hd.txt)
+includes `m/7'` and follows `42/17` from the private and public sides.
+For private disclosures the first edge from the master must be hardened.
+Envelope metadata is outside the game.
 
-The MuSig2 live game assumes an untweaked roster known at nonce
-generation. The [new tag proofs](../../../lean-vcv/MuSigRawLive.lean)
-separate early requests from the existing nonce and challenge addresses.
-Adaptive selection of rosters and tweaks after publication and a reduction
-for malicious cosigners remain open. [Matched adaptor pairs](../verification/adaptor-security.md) have a discrete-log bound.
-Adaptive adaptor security and the
-external framing of signatures and pre-signatures remain open.
+In the [reservation game](../verification/vcvio.md#what-if-alice-publishes-first)
+a peer can choose the roster and tweaks after publication. Only a released
+share spends freshness for the final key and message. A failed signing
+attempt still consumes that session. The replay result recovers the
+aggregate scalar. [Isolating one signer](../verification/musig2-security.md)
+currently requires a designated final roster and separate weight inputs.
+The public reduction covers zero signing requests. Extending it to the
+live signing game remains open.
+
+The [adaptor game](../verification/adaptor-security.md#what-if-the-player-can-request-signatures)
+allows adaptive requests. Its discrete-log bound requires the final
+signature to retain the challenge nonce. Different nonces and external
+framing of signatures and pre-signatures remain open.
 See [security proof gaps](../open-questions.md#security-proof-gaps)
 for the outstanding work and issue links.

@@ -14,7 +14,7 @@
 
 A signer pre-signs a message under an adaptor point $T=tG$. Whoever
 knows $t$ completes the pre-signature into an ordinary
-[P521-Schnorr](schnorr.md) signature, which the unchanged `Verify`
+[P521-Schnorr](schnorr-v1.md) signature, which the unchanged `Verify`
 accepts. Anyone who sees both the pre-signature and the completed
 signature can extract $t$. The adaptor point occupies 67 bytes, the
 pre-signature 133 bytes and the completed signature 132 bytes.
@@ -46,7 +46,7 @@ The Go [schnorr package](../../../schnorr/presignature.go) exposes these as
 `PreSign`, `PreSignature.Verify`, `PreSignature.Adapt`,
 `PreSignature.AdaptVerified` and `PreSignature.Extract`. The definitions below share
 [Adaptor.lean](../../../lean/Adaptor.lean) with the notation of the
-[Schnorr draft](schnorr.md#specification).
+[Schnorr draft](schnorr-v1.md#specification).
 
 ## Specification
 
@@ -63,13 +63,13 @@ The public key is the 66-byte x-only key of P521-Schnorr. The adaptor
 point keeps its parity, since $T$ and $-T$ have different secrets.
 Reject an adaptor point or carried nonce with an unknown prefix, a
 coordinate not below p or no square root, as the
-[shared lift](schnorr.md#curve-and-byte-strings) does. Infinity has no
+[shared lift](schnorr-v1.md#curve-and-byte-strings) does. Infinity has no
 encoding. Reject a response not below n.
 
 ### Pre-signing
 
 **`PreSign(sk, m, T)` → pre.** The inputs are those of
-[`Sign`](schnorr.md#default-signing-algorithm) plus the 67-byte
+[`Sign`](schnorr-v1.md#default-signing-algorithm) plus the 67-byte
 adaptor point.
 
 1. Compute $pk$, $d$ and the masked secret $u=S(d)\oplus
@@ -239,7 +239,7 @@ $R$ has odd y.
 
 [adaptor.txt](../../../testdata/adaptor.txt) uses sk = S(3),
 auxiliary integer 4 in 32 bytes and the message `libp521`, as in the
-[Schnorr example](schnorr.md#worked-example). It pre-signs under
+[Schnorr example](schnorr-v1.md#worked-example). It pre-signs under
 $T=5G$ and $T=7G$. The first carried nonce point has even y and the
 second odd y, so the pre-signatures start with 02 and 03. Each record
 lists the adaptor point, the pre-signature, the completed signature
@@ -295,7 +295,7 @@ Unforgeability and the other security properties are open. See the
 * Should the adaptor point be x-only? It would save one byte and force
   the secret holder to normalize $t$, which a PTLC route may not allow.
 * Should a pre-signature carry a packed parity bit instead of a prefix
-  byte, as the [x-only question](schnorr.md#do-we-still-want-x-only-keys-and-nonces)
+  byte, as the [x-only question](schnorr-v1.md#do-we-still-want-x-only-keys-and-nonces)
   asks for signatures?
 
 ## Reference implementation and tests
