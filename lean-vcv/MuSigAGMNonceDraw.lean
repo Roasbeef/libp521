@@ -26,7 +26,7 @@ structure PublicReads (sp tp : Profile) : Prop where
   digest : ∀ xs, derive sp 64 "musig/list" xs = derive tp 64 "musig/list" xs
   weight : ∀ xs, hash sp "musig/weight" xs = hash tp "musig/weight" xs
   binding : ∀ xs, hash sp "musig/binding" xs = hash tp "musig/binding" xs
-  challenge : ∀ xs, hash sp "schnorr/challenge" xs = hash tp "schnorr/challenge" xs
+  challenge : ∀ xs, shortChallenge sp xs = shortChallenge tp xs
 
 /-- Domain separation suffices even for malformed payloads. -/
 theorem public_of_private (d : Forgery.Key) (seeds : Fin q → Seed) (id : sp.id = tp.id)
@@ -43,7 +43,7 @@ theorem public_of_private (d : Forgery.Key) (seeds : Fin q → Seed) (id : sp.id
   · exact fun xs => eq _ _ xs (by decide) (by decide) (by intro b; cases b <;> decide)
   all_goals
     intro xs
-    unfold hash
+    simp only [hash,shortChallenge]
     rw [eq _ _ xs (by decide) (by decide) (by intro b; cases b <;> decide)]
 
 theorem PublicReads.build_eq (h : PublicReads sp tp) (ctx : Context) :

@@ -27,7 +27,7 @@ abbrev Raw (tail : Nat) := Draw × Fin (256^tail)
 abbrev World (tail : Nat) := unifSpec + (Typed + (Bytes →ₒ Raw tail))
 
 def header (id label : String) (width : Nat) : Bytes :=
-  frame (text "libp521/v4") ++ frame (text id) ++ frame (text label) ++ be 8 width
+  frame (text "libp521/v5") ++ frame (text id) ++ frame (text label) ++ be 8 width
 
 def nonceLabel (r : Option PackedPoint) :=
   if r.isSome then "schnorr/challenge" else "schnorr/ideal-zero"
@@ -36,7 +36,7 @@ def nonceBytes (r : Option PackedPoint) : Bytes := r.elim #[] Subtype.val
 
 def encodeCell (id : String) (pk : PackedPoint) : Cell → Bytes
   | .inl a => query id 66 "schnorr/aux" [a.val]
-  | .inr (m,r) => query id 66 (nonceLabel r) [nonceBytes r,pk.val,m.val]
+  | .inr (m,r) => query id 32 (nonceLabel r) [nonceBytes r,pk.val,m.val]
 
 private theorem aux_eq (id : String) (pk : PackedPoint) (a : Aux) :
     encodeCell id pk (.inl a) = (header id "schnorr/aux" 66 ++ be 8 32) ++ a.val := by
@@ -44,7 +44,7 @@ private theorem aux_eq (id : String) (pk : PackedPoint) (a : Aux) :
 
 private theorem challenge_eq (id : String) (pk : PackedPoint) (m : Msg) (r : Option PackedPoint) :
     encodeCell id pk (.inr (m,r)) =
-      ((header id (nonceLabel r) 66 ++ frame (nonceBytes r)) ++ frame pk.val ++ be 8 m.val.size) ++
+      ((header id (nonceLabel r) 32 ++ frame (nonceBytes r)) ++ frame pk.val ++ be 8 m.val.size) ++
         m.val := by
   simp [encodeCell, Security.query, derive, frame, header, Array.append_assoc]
 
@@ -58,7 +58,7 @@ private def guessAux (id : String) (raw : Bytes) : Option Cell :=
   .inl <$> checkAux (raw.extract (header id "schnorr/aux" 66 ++ be 8 32).size raw.size)
 
 private def rhead (id : String) : Bytes :=
-  header id "schnorr/challenge" 66 ++ be 8 66
+  header id "schnorr/challenge" 32 ++ be 8 66
 
 private def guessNonce (id : String) (raw : Bytes) : Option Cell := do
   let r ← decodePoint (raw.extract (rhead id).size ((rhead id).size + 66))
@@ -66,7 +66,7 @@ private def guessNonce (id : String) (raw : Bytes) : Option Cell := do
   return .inr (m,some r)
 
 private def guessZero (id : String) (raw : Bytes) : Option Cell := do
-  let m ← checkMsg (raw.extract ((header id "schnorr/ideal-zero" 66).size + 8 + 8 + 66 + 8) raw.size)
+  let m ← checkMsg (raw.extract ((header id "schnorr/ideal-zero" 32).size + 8 + 8 + 66 + 8) raw.size)
   return .inr (m,none)
 
 private def confirmed (id : String) (pk : PackedPoint) (raw : Bytes) (candidate : Option Cell) :
@@ -109,11 +109,11 @@ private theorem guessNonce_ok (id : String) (pk : PackedPoint) (m : Msg) (r : Pa
 
 private theorem guessZero_ok (id : String) (pk : PackedPoint) (m : Msg) :
     guessZero id (encodeCell id pk (.inr (m,none))) = some (.inr (m,none)) := by
-  let head := header id "schnorr/ideal-zero" 66 ++ frame #[] ++ frame pk.val ++ be 8 m.val.size
+  let head := header id "schnorr/ideal-zero" 32 ++ frame #[] ++ frame pk.val ++ be 8 m.val.size
   have enc : encodeCell id pk (.inr (m,none)) = head ++ m.val := by
     rw [challenge_eq]
     rfl
-  have sz : (header id "schnorr/ideal-zero" 66).size + 8 + 8 + 66 + 8 = head.size := by
+  have sz : (header id "schnorr/ideal-zero" 32).size + 8 + 8 + 66 + 8 = head.size := by
     simp [head, frame, be, Array.size_append, pk.property.1]
   simp only [guessZero, enc, sz, suffix, checkMsg, m.property, dite_true, Option.pure_def, Option.bind_eq_bind,
     Option.bind_some]
@@ -147,18 +147,18 @@ theorem encodeCell_inj (id : String) (pk : PackedPoint) : Function.Injective (en
       exact Option.some.inj same
     | inr mr =>
       have w := (domain_inj (by decide : (text "schnorr/aux").size < 2^64) (label mr.2)
-        (by decide : 66 < 2^64) (by decide : 66 < 2^64) e).1
+        (by decide : 66 < 2^64) (by decide : 32 < 2^64) e).1
       cases tag : mr.2 <;> simp [tag,nonceLabel] at w
   | inr ar =>
     cases b with
     | inl b =>
       have w := (domain_inj (label ar.2) (by decide : (text "schnorr/aux").size < 2^64)
-        (by decide : 66 < 2^64) (by decide : 66 < 2^64) e).1
+        (by decide : 32 < 2^64) (by decide : 66 < 2^64) e).1
       cases tag : ar.2 <;> simp [tag,nonceLabel] at w
     | inr br =>
       have same := role_codes_distinct ar.2 br.2
-        (domain_inj (label ar.2) (label br.2) (by decide : 66 < 2^64)
-          (by decide : 66 < 2^64) e).1
+        (domain_inj (label ar.2) (label br.2) (by decide : 32 < 2^64)
+          (by decide : 32 < 2^64) e).1
       rcases ar with ⟨a,ar⟩
       rcases br with ⟨b,br⟩
       cases ar <;> cases br

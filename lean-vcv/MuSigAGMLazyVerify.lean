@@ -41,7 +41,7 @@ theorem eligible_fixed (stream : Bytes → Raw tail) (id : String) (pk : Bytes)
 def check (tail : Nat) (id : String) (pk : Bytes) (log : Log) (out : Output) :
     OracleComp (Bytes →ₒ Raw tail) Bool := do
   let some k ← eligibleQ tail id pk log out | return false
-  let e ← readHash tail id "schnorr/challenge" [out.nonce.val,k.val,out.message]
+  let e ← readChallenge tail id [out.nonce.val,k.val,out.message]
   return rSigma.verify (lift (some k)) (some out.nonce) (e : Scalar) out.response
 
 local instance : DecidableEq Point := Classical.decEq _
@@ -54,7 +54,7 @@ theorem check_fixed (stream : Bytes → Raw tail) (id : String) (pk : Bytes) (lo
   cases eligible (streamProfile id stream) pk log out with
   | none => rw [simulateQ_pure]
   | some k =>
-    rw [simulateQ_bind,readHash_fixed,pure_bind,simulateQ_pure]
+    rw [simulateQ_bind,readChallenge_fixed,pure_bind,simulateQ_pure]
     congr 1
     apply Bool.eq_iff_iff.mpr
     rw [verify_valid]

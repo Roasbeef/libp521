@@ -51,7 +51,7 @@ theorem equation_some (sp : Profile) (pk m r s : Bytes)
     (hr : r.size = 66) (hs : s.size = 66) (key nonce : J)
     (a : unpack pk = some key) (b : unpack r = some nonce) (small : num s < n) :
     equation sp pk m (r ++ s) =
-      some ⟨key,nonce,num s,hash sp "schnorr/challenge" [r,pk,m]⟩ := by
+      some ⟨key,nonce,num s,shortChallenge sp [r,pk,m]⟩ := by
   obtain ⟨size,left,right⟩ := split_sig r s hr hs
   simp only [equation,size,left,right,a,b,small,guard_true,pure_bind]
   rfl
@@ -96,7 +96,7 @@ private theorem prepared_iff (sp : Profile) (pk m r s : Bytes)
   obtain ⟨nonceBytes,u,v,j,rfl⟩ := unpack_sound _ _ b
   let q : curve.Point := .some x y h
   let t : curve.Point := .some u v j
-  let e := hash sp "schnorr/challenge" [r,pk,m]
+  let e := shortChallenge sp [r,pk,m]
   let z := num s • generator - e • q
   have k : Batch.packedPoint pk q := by
     rw [← keyBytes]
@@ -108,7 +108,7 @@ private theorem prepared_iff (sp : Profile) (pk m r s : Bytes)
     Batch.valid,← sub_eq_iff_eq_add,verify,prep]
   let diff := plus [base (num s),times (n-e) (affinePoint q)]
   change (diff.z != 0 && diff.y%2 == v.val%2 && diff.x == u.val) = true ↔ z = t
-  have eq : diff = affinePoint z := difference _ _ _ small (Nat.mod_lt _ prime_n.pos)
+  have eq : diff = affinePoint z := difference _ _ _ small (shortChallenge_lt_n sp [r,pk,m])
   rw [eq]
   cases z with
   | zero => simp [affinePoint,t]

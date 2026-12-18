@@ -26,7 +26,7 @@ def verifierReads (sp : Profile) (out : Output) (agg : PackedPoint) : List Step 
     let x := weightAddress sp keys i
     Step.read x (sp.expand x 66)
   let x := address sp.id (out.message,agg,out.nonce)
-  .read digest (sp.expand digest 64) :: weights ++ [.read x (sp.expand x 66)]
+  .read digest (sp.expand digest 64) :: weights ++ [.read x (sp.expand x 32)]
 
 theorem verifier_log (sp : Profile) (out : Output) (agg : PackedPoint) (past : List Step) :
     publicLog (past ++ verifierReads sp out agg) = publicLog past := by

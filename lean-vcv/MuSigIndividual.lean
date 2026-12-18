@@ -16,6 +16,7 @@ namespace P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay
 
 open OracleComp OracleSpec SchnorrCurve AggregateFork MeasureTheory
 open SchnorrRoute (Raw)
+open SchnorrCurve.Short256 (E)
 open FiatShamir
 open scoped ENNReal
 noncomputable section
@@ -26,7 +27,7 @@ set_option exponentiation.threshold 2048
 
 variable {tail : Nat} {σ : Type}
 
-local instance : UniformAnswerMeasure (Unit →ₒ Scalar) :=
+local instance : UniformAnswerMeasure (Unit →ₒ E) :=
   UniformAnswerMeasure.ofFiniteNonempty _
 local instance : SampleableType Scalar := SampleableType.ofFintype _
 
@@ -46,15 +47,15 @@ def attemptAt (keys : List Bytes) (sp : Profile) (d : Forgery.Key)
 def aggregateAt (keys : List Bytes) (sp : Profile) (d : Forgery.Key)
     (a : WeightFork.Weights keys.length → Opponent tail σ) (count q qOut : Nat) : WeightFork.Adversary keys.length :=
   fun w => simulateQ (QueryImpl.ofLift unifSpec ProbComp +
-    uniformSampleImpl (spec := (Unit →ₒ Scalar)))
+    uniformSampleImpl (spec := (Unit →ₒ E)))
     (readLog <$> forks (withWeights sp keys w) d (focus keys (a w)) count q qOut)
 
 private theorem at_weights (keys : List Bytes) (distinct : keys.Nodup)
     (sp : Profile) (d : Forgery.Key) (a : WeightFork.Weights keys.length → Opponent tail σ)
     (count q qOut : Nat) (cost : ∀ w, (a w).bounded sp.id q qOut) (w : WeightFork.Weights keys.length) :
     let Q := count*(q+1)+qOut
-    let ε := Pr{let b ← attemptAt keys sp d a count w}[b = true] - ↑(Q+1)*drawEpsilon
-    ε * (ε / (Q+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    let ε := Pr{let b ← attemptAt keys sp d a count w}[b = true]
+    ε * (ε / (Q+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let z ← aggregateAt keys sp d a count q qOut w}[WeightFork.wins (points keys) w z] := by
   intro Q ε
   apply le_trans _ ((Fork.simulateQ_uniformImpl_evalDistEq
@@ -76,28 +77,17 @@ theorem average_bound (keys : List Bytes) (distinct : keys.Nodup)
     (a : WeightFork.Weights keys.length → Opponent tail σ)
     (count q qOut : Nat) (cost : ∀ w, (a w).bounded sp.id q qOut) :
     let Q := count*(q+1)+qOut
-    let ε := Pr{let b ← WeightFork.draw keys.length >>= attemptAt keys sp d a count}[b = true] -
-      ↑(Q+1)*drawEpsilon
-    ε * (ε / (Q+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    let ε := Pr{let b ← WeightFork.draw keys.length >>= attemptAt keys sp d a count}[b = true]
+    ε * (ε / (Q+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let w ← WeightFork.draw keys.length
          let z ← aggregateAt keys sp d a count q qOut w}[WeightFork.wins (points keys) w z] := by
   let : MeasurableSpace (WeightFork.Weights keys.length) := ⊤
   intro Q ε
-  let draw := WeightFork.draw keys.length
-  let win := fun w => Pr{let b ← attemptAt keys sp d a count w}[b = true]
-  let loss := ↑(Q+1)*drawEpsilon
-  let acc := fun w => win w - loss
-  have le : ε ≤ ∫⁻ w, acc w ∂𝒟[draw] := by
-    apply tsub_le_iff_right.mpr
-    rw [prEvent_bind_eq_lintegral_of_discrete]
-    have gap (w) : win w ≤ acc w + loss := tsub_le_iff_right.mp le_rfl
-    refine (lintegral_mono gap).trans ?_
-    rw [lintegral_add_left Measurable.of_discrete,lintegral_const]
-    exact add_le_add le_rfl (mul_le_of_le_one_right' (evalDist_apply_univ_le_one _))
-  refine (mul_le_mul' le (tsub_le_tsub_right (ENNReal.div_le_div_right le _) _)).trans ?_
-  rw [prEvent_bind_of_discrete]
-  exact OracleComp.EvalDist.marginalized_jensen_forking_bound_of_discrete draw acc _ _ _
-    (fun _ => (tsub_le_self).trans (prEvent_le_one _))
+  unfold ε
+  rw [prEvent_bind_eq_lintegral_of_discrete,prEvent_bind_of_discrete]
+  exact OracleComp.EvalDist.marginalized_jensen_forking_bound_of_discrete
+    (WeightFork.draw keys.length) (fun w => Pr{let b ← attemptAt keys sp d a count w}[b = true])
+    _ _ _ (fun _ => prEvent_le_one _)
     (at_weights keys distinct sp d a count q qOut cost)
 
 /-- The weight sampler now reduces independent 66-byte inputs. The
@@ -108,15 +98,14 @@ theorem reduced_average_bound (keys : List Bytes) (distinct : keys.Nodup)
     (count q qOut : Nat) (cost : ∀ w, (a w).bounded sp.id q qOut) :
     let Q := count*(q+1)+qOut
     let ε := Pr{let b ← WeightFork.reducedDraw keys.length >>= attemptAt keys sp d a count}[b = true] -
-      ↑keys.length*drawEpsilon - ↑(Q+1)*drawEpsilon
-    ε * (ε / (Q+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+      ↑keys.length*drawEpsilon
+    ε * (ε / (Q+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let w ← WeightFork.draw keys.length
          let z ← aggregateAt keys sp d a count q qOut w}[WeightFork.wins (points keys) w z] := by
   intro Q ε
   have h := tsub_le_iff_right.mpr
     (WeightFork.reduced_bound (attemptAt keys sp d a count) (· = true))
-  have cut := tsub_le_tsub_right h (↑(Q+1)*drawEpsilon)
-  exact (mul_le_mul' cut (tsub_le_tsub_right (ENNReal.div_le_div_right cut _) _)).trans
+  exact (mul_le_mul' h (tsub_le_tsub_right (ENNReal.div_le_div_right h _) _)).trans
       (average_bound keys distinct sp d a count q qOut cost)
 
 theorem slot_point (keys : List Bytes) (d : Forgery.Key) (j : Fin keys.length)
@@ -134,9 +123,8 @@ theorem individual_bound (keys : List Bytes) (distinct : keys.Nodup)
     (a : WeightFork.Weights keys.length → Opponent tail σ)
     (count q qOut : Nat) (cost : ∀ w, (a w).bounded sp.id q qOut) :
     let Q := count*(q+1)+qOut
-    let ε := Pr{let b ← WeightFork.draw keys.length >>= attemptAt keys sp d a count}[b = true] -
-      ↑(Q+1)*drawEpsilon
-    (ε * (ε / (Q+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹))^2 ≤
+    let ε := Pr{let b ← WeightFork.draw keys.length >>= attemptAt keys sp d a count}[b = true]
+    (ε * (ε / (Q+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹))^2 ≤
       Pr{let x ← WeightFork.solve j (aggregateAt keys sp d a count q qOut)}[x = d.val] +
         (↑(n-1) : ℝ≥0∞)⁻¹ := by
   have pk := slot_point keys d j slot
@@ -152,8 +140,8 @@ theorem reduced_individual_bound (keys : List Bytes) (distinct : keys.Nodup)
     (count q qOut : Nat) (cost : ∀ w, (a w).bounded sp.id q qOut) :
     let Q := count*(q+1)+qOut
     let ε := Pr{let b ← WeightFork.reducedDraw keys.length >>= attemptAt keys sp d a count}[b = true] -
-      ↑keys.length*drawEpsilon - ↑(Q+1)*drawEpsilon
-    (ε * (ε / (Q+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹))^2 ≤
+      ↑keys.length*drawEpsilon
+    (ε * (ε / (Q+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹))^2 ≤
       Pr{let x ← WeightFork.solve j (aggregateAt keys sp d a count q qOut)}[x = d.val] +
         (↑(n-1) : ℝ≥0∞)⁻¹ := by
   have pk := slot_point keys d j slot
@@ -173,8 +161,8 @@ theorem affine_bound (keys : List Bytes) (distinct : keys.Nodup)
     (count q qOut : Nat) (cost : ∀ w, (a w).bounded sp.id q qOut) :
     let Q := count*(q+1)+qOut
     let ε := Pr{let b ← WeightFork.reducedDraw keys.length >>= attemptAt keys sp d a count}[b = true] -
-      ↑keys.length*drawEpsilon - ↑(Q+1)*drawEpsilon
-    ε * (ε / (Q+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+      ↑keys.length*drawEpsilon
+    ε * (ε / (Q+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let x ← AffineFork.solve α β (aggregateAt keys sp d a count q qOut)}[x = d.val] +
         (n : ℝ≥0∞)⁻¹ := by
   have h := AffineFork.bound (points keys) j α β rep (aggregateAt keys sp d a count q qOut)

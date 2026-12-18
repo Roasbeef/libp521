@@ -43,7 +43,7 @@ def RoundResult (sp : Spec.Profile) (g : SigningGroup) (m : List w8)
       ok = true ∧ out.b'.arr.length = 9 ∧ decodeWords out.b' = b ∧
       transcriptBytes out.r'.arr = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
       out.e'.arr.length = 9 ∧
-      decodeWords out.e' = Spec.hash sp "schnorr/challenge"
+      decodeWords out.e' = Spec.shortChallenge sp
         [transcriptBytes out.r'.arr,transcriptBytes g.pk'.arr,transcriptBytes m]
 
 variable [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -82,6 +82,8 @@ theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
     (width : ∀ pair ∈ xs, pair.First'.arr.length = 66 ∧ pair.Second'.arr.length = 66)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
        ns ↦*{dq} xs ∗ g.message' ↦* m }}
@@ -309,7 +311,7 @@ theorem wp_session (g : SigningGroup) (ns : GoSlice) (xs : List PublicNonce)
     have size := congrArg Array.size enc
     simpa [pack,be] using size
   wp_apply wp_challenge g.suite' sp r.arr g.pk'.arr rsize
-    (by omega) g.message' m hid primitive convert66 $$ [$msg] as %e ⟨msg,%he⟩
+    (by omega) g.message' m hid expand32 convert32 $$ [$msg] as %e ⟨msg,%he⟩
   iapply HΦ
   iframe
   ipureintro

@@ -34,8 +34,8 @@ theorem prepare_exact (sp : Profile) (pk m r s : Bytes) (width : r.size = 66)
     obtain ⟨key,hk⟩ := (liftable_iff pk).mp good.2.1
     obtain ⟨nonce,hr⟩ := (liftable_iff r).mp good.2.2
     exact ⟨key,nonce,packed_represents pk key hk,packed_represents r nonce hr,
-      good.1,Nat.mod_lt _ prime_n.pos,row_iff sp pk m r s width
-        ⟨key,nonce,num s,hash sp "schnorr/challenge" [r,pk,m],weight⟩ hk hr rfl good.1 rfl⟩
+      good.1,shortChallenge_lt_n sp [r,pk,m],row_iff sp pk m r s width
+        ⟨key,nonce,num s,shortChallenge sp [r,pk,m],weight⟩ hk hr rfl good.1 rfl⟩
   · rw [ite_eq_right good]
     exact prepare_rejects sp pk m r s good
 

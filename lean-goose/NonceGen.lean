@@ -106,6 +106,8 @@ theorem wp_sign_once (g : SigningGroup) (i : w64) (d k1 k2 : scalar)
     (cd : CanonicalScalar d) (c1 : CanonicalScalar k1) (c2 : CanonicalScalar k2)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
@@ -186,7 +188,7 @@ theorem wp_sign_once (g : SigningGroup) (i : w64) (d k1 k2 : scalar)
     wp_method_call
     wp_auto
     wp_apply wp_session boundG ns pairs supplied (DFrac.own 1) assumptions.2.2 sp hid
-      primitive convert66 $$ [$rosterData $data] as %t %valid ⟨rosterData,-,%session⟩
+      primitive expand32 convert32 convert66 $$ [$rosterData $data] as %t %valid ⟨rosterData,-,%session⟩
   | wp_apply wp_bytes_to_string buf supplied (DFrac.own 1) $$ src as src
     iStructNamed g
     wp_apply wp_bytes_to_string g.message' m (DFrac.own 1) $$ original as original
@@ -201,7 +203,7 @@ theorem wp_sign_once (g : SigningGroup) (i : w64) (d k1 k2 : scalar)
     wp_method_call
     wp_auto
     wp_apply wp_session g ns pairs m (DFrac.own 1) assumptions.2.2 sp hid
-      primitive convert66 $$ [$rosterData $original] as %t %valid ⟨rosterData,-,%session⟩
+      primitive expand32 convert32 convert66 $$ [$rosterData $original] as %t %valid ⟨rosterData,-,%session⟩
 
   all_goals
     -- Both branches now have a signing round for the supplied bytes.
@@ -267,6 +269,8 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
     (matchKey : Packed (Triple.accumulate (wideValue bs) 105) key true)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
@@ -473,7 +477,7 @@ theorem wp_start_nonces (g : SigningGroup) (i : w64) (bs : List w8)
         exact Nat.mod_lt _ (by decide)
       have cd : CanonicalScalar (array.mk 9 ds) := ⟨size,by rw [value]; exact small⟩
       wp_apply wp_sign_once g i _ _ _ ⟨a,b⟩ _ roster dq m pk (by omega)
-        lo hi slot cd c1 c2 sp hid primitive convert66 $$ [$ready $atomic] as %f ⟨%live,calls⟩
+        lo hi slot cd c1 c2 sp hid primitive expand32 convert32 convert66 $$ [$ready $atomic] as %f ⟨%live,calls⟩
       iapply HΦ
       iframe
       isplitr

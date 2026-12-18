@@ -1,6 +1,7 @@
-# Packed points and 66-byte scalar draws over P-521, draft 4
+# Packed points and a 256-bit Schnorr challenge over P-521, draft 5
 
-Draft 4 combines the scalar map in [PR #12](https://github.com/Roasbeef/libp521/pull/12)
+Draft 5 shortens the public challenge $e$ in all three signing protocols.
+It builds on draft 4, which combines the scalar map in [PR #12](https://github.com/Roasbeef/libp521/pull/12)
 and the point encoding in [PR #13](https://github.com/Roasbeef/libp521/pull/13).
 It updates the [HD](hd.md), [Schnorr](schnorr.md), [MuSig2](musig2.md)
 and [adaptor](adaptor.md) proposals together.
@@ -10,7 +11,7 @@ Why keep the sign? A P-521 x coordinate takes 521 of the 528 bits in
 We can also use the same point in a derivation path, a signing roster
 and a verifier without first changing the sign of the secret.
 
-| Object | Draft 1 bytes | Draft 4 bytes |
+| Object | Draft 1 bytes | Draft 5 bytes |
 |---|---:|---:|
 | HD or individual MuSig2 public key | 67 | 66 |
 | Schnorr or aggregate verification key | 66 | 66 |
@@ -29,6 +30,12 @@ and a verifier without first changing the sign of the secret.
 | [`libp521/v2`](https://github.com/Roasbeef/libp521/tree/1a7dd77c9eadc101af1a216560a207bde8a3181a) | x-only | 66 | 130 | `02` |
 | [`libp521/v3`](https://github.com/Roasbeef/libp521/tree/0bc5e768eda96d2da4974345478c156b64f9ab45) | packed | 98 | 162 | `03` |
 | [`libp521/v4`](../../../testdata/packed66/) | packed | 66 | 130 | `04` |
+| [`libp521/v5`](../../../testdata/short256/) | packed | 66 | 130 | `05` |
+
+Only v5 draws a separate 32-byte Schnorr challenge. Earlier profiles
+use the scalar draw width for the challenge too. Changing the domain
+also separates nonce generation. Reusing a nonce with two different
+challenges would expose the signing secret.
 
 The domain enters every hash. The same seed derives a different wallet
 in each row. The [Go regression test](../../../protocols_test.go)
@@ -85,11 +92,11 @@ that re-encoding any successful decode reproduces the entire input.
 
 ## Domain separation
 
-Use the framing and integer byte order of [draft 1](expansion.md)
+Use the framing and integer byte order of [draft 1](expansion-v1.md)
 with this exact input to SHAKE256. Each `F` prefixes a byte string
 with its length as a big-endian unsigned 64-bit integer.
 
-    F("libp521/v4") || F("SHAKE256") || F(tag) || U64(L) ||
+    F("libp521/v5") || F("SHAKE256") || F(tag) || U64(L) ||
     F(input1) || ... || F(inputN)
 
 Write $D(L,\ldots)$ for the resulting $L$ bytes and $H(\ldots)$ for
@@ -101,7 +108,7 @@ a profile, retry under an older one or reuse a nonce across versions.
 
 ## Why 66 bytes?
 
-[Draft 1](expansion.md) followed the generic sizing rule in
+[Draft 1](expansion-v1.md) followed the generic sizing rule in
 [RFC 9380, section 5](https://www.rfc-editor.org/rfc/rfc9380.html#section-5).
 For a 521-bit modulus and a 256-bit statistical target that gives
 $\lceil(521+256)/8\rceil=98$ bytes. Here we know more about the
@@ -136,9 +143,11 @@ def hash (s : Profile) (label : String) (parts : List Bytes) :=
   num (derive s 66 label parts) % n
 ```
 
-The mask, nonce and challenge now have the same output width. The
-[framed tags](../../../lean-vcv/SchnorrRoute.lean) distinguish them.
-Use the mask bytes directly. Only scalar draws go through the reducer.
+The mask and nonce each use 66 bytes. Use the mask directly and reduce
+the nonce modulo $n$. For the challenge, read the entire 32-byte output
+as an unsigned big-endian integer. Every value fits below $n$, including
+zero. The length in the [framed input](../../../lean-vcv/SchnorrRoute.lean)
+is 32, so truncating a 66-byte request gives a different challenge.
 
 ## HD derivation
 
@@ -179,10 +188,10 @@ def child (s : Profile) (parent : Nat × Bytes) (i : Nat) : Nat × Bytes :=
 The [normal_child theorem](../../../lean/PackedProofs.lean) connects
 that tweak to the group equation. Use the first four bytes of
 $D(32,\text{hd/id},C(P))$ for the parent fingerprint. In the
-[provisional envelope](hd.md), use version `04`, profile `01` and
+[provisional envelope](hd.md), use version `05`, profile `01` and
 a final 66-byte field containing $S(d)$ for kind `00` or $C(P)$ for
 kind `01`. The kind is explicit. The private field needs no padding.
-The envelope remains a specification and [vector](../../../testdata/packed66/hd.txt)
+The envelope remains a specification and [vector](../../../testdata/short256/hd.txt)
 only.
 
 ## Schnorr and batch verification
@@ -194,7 +203,7 @@ $$
 \begin{aligned}
 P &= dG, \quad w=S(d)\oplus D(66,\text{schnorr/aux},\mathrm{aux}),\\
 k &= H(\text{schnorr/nonce},w,C(P),m), \quad R=kG,\\
-e &= H(\text{schnorr/challenge},C(R),C(P),m),\\
+e &= \mathrm{int}_{\mathrm{be}}(D(32,\text{schnorr/challenge},C(R),C(P),m)),\\
 s &= (k+ed)\bmod n.
 \end{aligned}
 $$
@@ -205,11 +214,14 @@ The [Go verifier](../../../internal/curve/schnorr.go) reconstructs
 $sG-eP$ and compares its canonical encoding to the supplied bytes.
 
 ```lean
+def shortChallenge (s : Profile) (parts : List Bytes) :=
+  num (derive s 32 "schnorr/challenge" parts) % (2^256)
+
 def schnorr (s : Profile) (d : Nat) (msg aux : Bytes) : Bytes :=
   let pk := pointBytesOf d
   let k := hash s "schnorr/nonce" [maskSecret s d aux,pk,msg]
   let r := pointBytesOf k
-  let e := hash s "schnorr/challenge" [r,pk,msg]
+  let e := shortChallenge s [r,pk,msg]
   r ++ be 66 (response k e d)
 ```
 
@@ -308,7 +320,9 @@ b=H(\text{musig/binding},C(U),C(V),C(Q),m),\quad R=U+bV.
 $$
 
 Reject infinity for $U,V,R$. Use the Schnorr challenge with $Q$ as
-the public key. The weights and nonce scalars keep their original signs.
+the public key. The [short challenge](../verification/musig-short.md) only affects $e$.
+The weights $a_i$, binding factor $b$ and nonces remain full-width.
+So does the product $ea_i \bmod n$ in a partial verification.
 
 **Sign and PartialSigVerify** use the original individual keys and
 weights. The final key $Q$ already enters both $b$ and $e$.
@@ -327,7 +341,7 @@ sG=R+eQ_0+eTG=R+eQ.
 $$
 
 Verify $C(R)\Vert S(s)$ under $Q$ before returning it. The public
-offset needs no extra signature bytes. The [mixed vector](../../../testdata/packed66/tweaked.txt)
+offset needs no extra signature bytes. The [mixed vector](../../../testdata/short256/tweaked.txt)
 uses keys $3G,5G$, tweaks 7 and 11, and the message 1 encoded in 32
 bytes. Alice reserves early with test seed 12. Bob uses seed 13 and
 knows the message. Both seeds are 32-byte big-endian integers for
@@ -335,7 +349,7 @@ testing only. The correction is $18e\bmod n$.
 
 The [checked Lean model](../../../lean/MuSigExtensions.lean) and
 [scalar oracle](../../../lean/Packed.lean) independently generate the
-[vector](../../../testdata/packed66/tweaked.txt). Run `./lean/check.sh`
+[vector](../../../testdata/short256/tweaked.txt). Run `./lean/check.sh`
 and `go test -count=1 -run TestSessionVectors .` to compare both with
 [the Go sessions](../../../protocols_test.go).
 
@@ -402,7 +416,7 @@ theorem extract (z t : Nat) (hz : z < n) (ht : t < n) :
 
 Run `./lean/check.sh`, `(cd lean && lake build Proofs)` and `go test ./...`.
 The [packed oracle](../../../lean/Packed.lean) computes successful
-transcripts. The [vectors](../../../testdata/packed66/) cover the HD
+transcripts. The [vectors](../../../testdata/short256/) cover the HD
 tree, Schnorr, all three nonce modes, additive tweaks and both adaptor
 parities. Go also tests invalid encodings and flipped parity. The [theorems](../../../lean/PackedProofs.lean)
 cover the codec and group equations. They do not prove the entire
@@ -416,7 +430,7 @@ use packed keys and nonces. The [x-only proofs](https://github.com/Roasbeef/libp
 at the draft 1 revision.
 
 The [HD exposure game](../verification/vcvio.md#which-paths-can-a-watcher-follow)
-lets a watcher reuse public children. The [HD vector](../../../testdata/packed66/hd.txt)
+lets a watcher reuse public children. The [HD vector](../../../testdata/short256/hd.txt)
 includes `m/7'` and follows `42/17` from the private and public sides.
 For private disclosures the first edge from the master must be hardened.
 Envelope metadata is outside the game.

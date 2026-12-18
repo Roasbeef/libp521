@@ -88,7 +88,7 @@ theorem round_accepted (sp : Profile) (m : Bytes) (xs : List Participant)
     let b := hash sp "musig/binding" [aa,cc,pk,m]
     let r := a.sum (c.scanDigits b 130)
     let rx := pack ⟨r.x*r.z^(p-2)%p,r.y*r.z^(p-2)%p,1⟩
-    let e := hash sp "schnorr/challenge" [rx,pk,m]
+    let e := shortChallenge sp [rx,pk,m]
     q.z ≠ 0 → packedBytes a aa → packedBytes c cc → r.z ≠ 0 →
     (∀ s ∈ xs, s.checked b e) →
     (∃ x y : K, ∃ h : curve.Nonsingular x y, (xs.map Participant.u).sum = .some x y h ∧

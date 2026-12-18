@@ -266,7 +266,7 @@ theorem oracle_signature (sp : Profile) (d : Nat) (m aux : Bytes)
       schnorr sp d m aux = r ++ s ∧ Triple.accepts sp pk m r s := by
   intro pk mask masked k nonzero
   let r := pack (base k)
-  let e := hash sp "schnorr/challenge" [r,pk,m]
+  let e := shortChallenge sp [r,pk,m]
   have bound : k < n := Nat.mod_lt _ prime_n.pos
   refine ⟨r,be 66 (response k e d),by simp [r,pack,be],by simp [be],rfl,?_⟩
   exact Triple.response_accepted sp pk m r d k small nz bound nonzero

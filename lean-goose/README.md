@@ -172,9 +172,23 @@ program.
 
 Consider [the Schnorr challenge](Challenge.lean#L14). The theorem
 relates the scalar returned by Go to the [Lean specification](../lean/Spec.lean)
-for the nonce, public key and message in that order. Read the arguments
-above the first pair of braces. They include a contract for the expansion
-function and a rule for converting a slice to a 66-byte array. A proof
+for the packed nonce, packed public key and message in that order.
+What lets the verifier stop after just 64 four-bit windows?
+
+1. [The decoder](Wide.lean#L195) reads four words from the 32-byte
+   expansion. Its other five words stay zero.
+2. [The verifier](Verify.lean) uses the bound $e < 2^{256}$ to call
+   [the short multiplication loop](PointMul.lean#L252). Its initial
+   accumulator is the point at infinity, since $e / 16^{64}$ rounds
+   down to zero.
+3. The [MuSig2 partial check](CheckPartial.lean) multiplies $e$ by
+   a key coefficient first. That product can span the full scalar
+   field, so the proof still uses the full multiplication loop there.
+
+Read the arguments above the first pair of braces in `wp_challenge`.
+They include a contract for the 32-byte expansion and a rule for
+converting a slice to a 32-byte array. The verifier separately uses
+the 66-byte conversion for packed points and responses. A proof
 can pass the axiom audit while still requiring those hypotheses. The
 [coverage table](../docs/wiki/verification/coverage.md) lists the
 premises for individual Go bodies.

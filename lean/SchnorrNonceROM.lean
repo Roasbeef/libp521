@@ -44,7 +44,7 @@ def sampled (sp : Profile) (s : Request) (x : Draw) : Option Bytes := do
   guard (k ≠ 0)
   let r := base k
   let rx := pack r
-  let e := hash sp "schnorr/challenge" [rx, s.pk, s.m]
+  let e := shortChallenge sp [rx, s.pk, s.m]
   let sig := rx ++ be 66 (response k e s.secret)
   guard (verify sp s.pk s.m sig)
   return sig
@@ -60,19 +60,10 @@ theorem same_address (hs : ∀ b ∈ s.fields sp, b.size < 2^64)
   simp only [Request.fields, List.cons.injEq, and_true] at parts
   exact parts.2
 
-private theorem challenge_eq (ht : IsNonceTable sp table) (xs : List Bytes) :
-    hash (cached sp table) "schnorr/challenge" xs = hash sp "schnorr/challenge" xs := by
-  have miss : table (query sp.id 66 "schnorr/challenge" xs) = none := by
-    apply Classical.byContradiction
-    intro h
-    obtain ⟨ys, eq⟩ := ht _ h
-    have labels := (domain_inj (by decide : (text "schnorr/challenge").size < 2^64)
-      (by decide : (text "schnorr/nonce").size < 2^64)
-      (by decide : 66 < 2^64) (by decide : 66 < 2^64) eq).1
-    contradiction
-  unfold hash
-  rw [derive_eq, derive_eq]
-  simp only [cached, miss]
+-- The cache can only supply 66-byte replies. Every 32-byte challenge
+-- goes straight to the underlying profile, even on a cache hit.
+private theorem challenge_eq (xs : List Bytes) :
+    shortChallenge (cached sp table) xs = shortChallenge sp xs := rfl
 
 theorem sign_cached (hs : s.valid) (ht : IsNonceTable sp table)
     {x : Draw} (hx : table (s.address sp) = some x) :
@@ -97,10 +88,10 @@ theorem sign_cached (hs : s.valid) (ht : IsNonceTable sp table)
     unfold Request.address at hx
     simp only [cached, hx, Triple.num_be _ _ x.isLt]
   have verify_eq (pk m sig : Bytes) : verify (cached sp table) pk m sig = verify sp pk m sig := by
-    simp only [verify, equation, challenge_eq ht]
+    simp only [verify, equation, challenge_eq]
   unfold Request.fields Request.pk Request.secret at nonce
   simp only [signChecked, hs.1, guard, hs.2, eq_self, ite_true, Option.pure_def, Option.bind_eq_bind,
-    Option.bind_some, schnorr, Request.pk, Request.secret, aux, nonce, verify_eq, challenge_eq ht,
+    Option.bind_some, schnorr, Request.pk, Request.secret, aux, nonce, verify_eq, challenge_eq,
     sampled]
   rfl
 

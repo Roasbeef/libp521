@@ -42,12 +42,12 @@ private theorem verifier_eq {tp sp : Profile} (d : Forgery.Key) (seeds : Fin q �
     (away : ∀ x w, (∀ i c, x ≠ NonceTape.address sp.id d (seeds i) c) →
       tp.expand x w = sp.expand x w) (out : Output) (agg : PackedPoint) :
     Shared.verifierReads tp out agg = Shared.verifierReads sp out agg := by
-  have raw (label : String) (short : (text label).size < 2^64)
+  have raw (w : Nat) (fits : w < 2^64) (label : String) (short : (text label).size < 2^64)
       (diff : ∀ c, label ≠ earlyLabel c) (xs : List Bytes) :
-      tp.expand (query sp.id 66 label xs) 66 = sp.expand (query sp.id 66 label xs) 66 := by
+      tp.expand (query sp.id w label xs) w = sp.expand (query sp.id w label xs) w := by
     apply away
     intro i c eq
-    exact diff c (domain_inj short (by cases c <;> decide) (by decide) (by decide) eq).1
+    exact diff c (domain_inj short (by cases c <;> decide) fits (by decide) eq).1
   have digest (keys : List Bytes) : Triple.keyDigest tp keys = Triple.keyDigest sp keys :=
     pub.digest _
   have list (keys : List Bytes) : tp.expand (Shared.digestAddress sp.id keys) 64 =
@@ -55,8 +55,8 @@ private theorem verifier_eq {tp sp : Profile} (d : Forgery.Key) (seeds : Fin q �
     have h := digest keys
     rw [Triple.keyDigest,Triple.keyDigest,derive_eq,derive_eq,same] at h
     exact h
-  have weight := raw "musig/weight" (by decide) (by intro c; cases c <;> decide)
-  have challenge := raw "schnorr/challenge" (by decide) (by intro c; cases c <;> decide)
+  have weight := raw 66 (by decide) "musig/weight" (by decide) (by intro c; cases c <;> decide)
+  have challenge := raw 32 (by decide) "schnorr/challenge" (by decide) (by intro c; cases c <;> decide)
   simp only [Shared.verifierReads,weightAddress,address,same,digest,list,weight,challenge]
 
 theorem early_match (id : String) (d : Forgery.Key) (seeds : Fin q → Seed)

@@ -70,6 +70,8 @@ private theorem wp_claim_core (l : Loc) (present : l ≠ Loc.null) (g : SigningG
     (roster : List (GoArray w8 66)) (dq : DFrac) (m : List w8)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [DecidableEq PublicNonce] [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
@@ -199,7 +201,7 @@ private theorem wp_claim_core (l : Loc) (present : l ≠ Loc.null) (g : SigningG
   wp_auto
   have cd : CanonicalScalar d := ⟨size,by rw [value]; exact small⟩
   wp_apply wp_sign_once g i d k1 k2 own early roster dq m key (by omega)
-    lo hi slot cd c1 c2 sp hid primitive convert66 $$ [$ready $atomic] as %f ⟨%live,calls⟩
+    lo hi slot cd c1 c2 sp hid primitive expand32 convert32 convert66 $$ [$ready $atomic] as %f ⟨%live,calls⟩
   iapply HΦ
   iframe items
   iright
@@ -219,6 +221,8 @@ theorem wp_claim_first (l : Loc) (present : l ≠ Loc.null) (g : SigningGroup)
     (roster : List (GoArray w8 66)) (dq : DFrac) (m : List w8)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [DecidableEq PublicNonce] [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
@@ -249,7 +253,7 @@ theorem wp_claim_first (l : Loc) (present : l ≠ Loc.null) (g : SigningGroup)
     simp only [Bool.false_eq_true,ite_false,spent]
     iframe
   wp_apply wp_claim_core l present g i bs early len key own k1 k2 c1 c2 roster dq m sp hid
-    primitive convert66 gate iprop(False) spent take $$ [$ready $atomic $items flag data]
+    primitive expand32 convert32 convert66 gate iprop(False) spent take $$ [$ready $atomic $items flag data]
     as %out %f %ok ⟨items,result⟩
   · dsimp [gate]; iframe
   icases result with (⟨%bad,-⟩ | ⟨flag,res⟩)
@@ -267,6 +271,8 @@ theorem wp_claim_shared (l : Loc) (present : l ≠ Loc.null) (g : SigningGroup)
     (roster : List (GoArray w8 66)) (dq : DFrac) (m : List w8)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [DecidableEq PublicNonce] [go.IsStrictlyComparable PublicNonce.ty PublicNonce]
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
@@ -292,7 +298,7 @@ theorem wp_claim_shared (l : Loc) (present : l ≠ Loc.null) (g : SigningGroup)
     · iframe
     itrivial
   wp_apply wp_claim_core l present g i bs early len key own k1 k2 c1 c2 roster dq m sp hid
-    primitive convert66 gate iprop(True) iprop(True) take $$ [$ready $atomic $items $access]
+    primitive expand32 convert32 convert66 gate iprop(True) iprop(True) take $$ [$ready $atomic $items $access]
     as %out %f %ok ⟨items,result⟩
   iapply HΦ
   iframe items

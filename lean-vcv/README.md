@@ -1,9 +1,10 @@
 # Ideal-oracle proofs for libp521
 
-[Draft 4](../docs/wiki/specs/packed.md) uses 66 bytes for both a packed
-point and a scalar draw. A packed point includes the parity of its y
+[Draft 5](../docs/wiki/specs/packed.md) uses 66 bytes for both a packed
+point and a full-width scalar draw. A packed point includes the parity of its y
 coordinate. A scalar draw uses all 528 bits as an integer, which we
-reduce modulo the group order $n$.
+reduce modulo the group order $n$. The [public challenge](ChallengePrefix.lean)
+uses 32 bytes and fits directly into the scalar field.
 
 The [VCVio walkthrough](../docs/wiki/verification/vcvio.md#packed-points)
 shows how the parity bit changes the commitment bound. To compare the
@@ -121,8 +122,8 @@ the same XOF output keeps the address fixed. Changing the requested
 length **inside the [protocol framing](../lean/SecurityTranscript.lean)**
 changes the input bytes and therefore the address.
 
-In `libp521/v4` the mask, nonce and challenge requests all specify 66
-bytes. How can we tell them apart? Each request includes a framed label.
+In `libp521/v5` the mask and nonce requests specify 66 bytes, while
+the challenge requests 32 bytes. Each request includes a framed label.
 [`encodeCell_inj`](SchnorrRoute.lean#L128) separates `schnorr/aux` from
 `schnorr/challenge`, and [`cell_disjoint`](SchnorrLogCoverage.lean#L31)
 separates both from `schnorr/nonce`. A raw probe can still repeat any
@@ -220,7 +221,7 @@ cache misses at both nonce addresses.
 
 The [codec](P521Schnorr.lean) maps a finite commitment to its x
 coordinate and y parity. The typed game has a separate identity symbol.
-The [Schnorr proof](NormalizedSchnorr.lean) uses this left inverse to
+The [Schnorr proof](ShortChallenge.lean) uses this left inverse to
 recover the original point from its encoding.
 
 * `complete` verifies the original response. `sound` extracts from
@@ -235,9 +236,9 @@ recover the original point from its encoding.
   generator is bijective, and at most `qS` sign and `qH` hash queries,
   set `e = max(0, Adv - qS (qS + qH) / N)`. The reduction solves the
   discrete-log relation with probability at least
-  `e max(0, e/(qH+1) - 1/N)`. This is a reduction, not a hardness proof.
+  `e max(0, e/(qH+1) - 2^-256)`. This is a reduction, not a hardness proof.
 
-[P521Schnorr.lean](P521Schnorr.lean) instantiates the reduction with
+[ShortChallenge.lean](ShortChallenge.lean) instantiates the reduction with
 the verified P-521 group, its generator and full public keys.
 It translates recovery of the original scalar to ordinary
 discrete-log recovery. [SchnorrCurve](../lean/SchnorrCurve.lean) relates
@@ -245,8 +246,8 @@ the byte verifier to the group equation, shows that an accepted signature
 parses into valid points and a canonical scalar, and equates the checked
 signature from a wide draw to the packed signer’s response (or rejection on
 zero). Identity is a reserved typed value, not a wire key or nonce.
-The typed security theorem still samples keys, nonces and challenges over
-the full field, including zero. [SchnorrEnd](SchnorrEnd.lean) accounts
+The typed game samples keys and nonces over the full field, including
+zero. Challenges are uniform in `Fin (2^256)`. [SchnorrEnd](SchnorrEnd.lean) accounts
 for the difference between these draws and the wire game.
 
 For $M = 256^{66}$ and $r = M \bmod n$, the [total variation
@@ -408,10 +409,9 @@ different-nonce case for two accepted inputs.
   to their command histories and cache states. [MuSigProfile](MuSigProfile.lean)
   recovers the earlier reply-only game under the fixed profile and
   identifies the verifier Boolean under the managed oracle.
-* [MuSigWide](MuSigWide.lean) proves `Live.wide_live_bound`. The live
-  game returns reduced scalar challenges. For at most L reads, the
-  cost of switching to uniform scalars before replay is bounded by
-  L times the one-draw distance. `Live.averaged_bound` averages over
+* [MuSigWide](MuSigWide.lean) proves `Live.wide_live_bound`. The [32-byte
+  challenge](../docs/wiki/verification/musig-short.md) has exactly the
+  managed oracle's distribution. `Live.averaged_bound` averages over
   keys and player choices with a common query budget. The signer
   still uses its secret.
 * [MuSigRaw](MuSigRaw.lean) routes a framed challenge using both
@@ -558,7 +558,7 @@ requested length, and keeps repeats within each role.
 selected fresh wide cells over an adaptive run, without changing the
 tail law or reweighting replays as independent draws.
 [SchnorrChallengeCoupling](SchnorrChallengeCoupling.lean) equates the
-reweighted public table with a uniform scalar challenge cache plus
+public table with a uniform 32-byte challenge cache plus
 prefix completion, and proves an eager lookup after signing replays
 the already sampled challenge.
 [SchnorrTypedAdapter](SchnorrTypedAdapter.lean) gives a public-key-only
@@ -585,7 +585,7 @@ table onto the scalar challenge cache and the remaining bytes.
 distribution for the joint result and logs, including verification.
 For a matching nonzero signing key, [`byteGame_le_memo`](SchnorrWireBudget.lean)
 bounds shared-table success by forgery or witness recovery in the
-memoized game plus `(qH + 2*qS + 1) * drawEpsilon`. This counts a
+memoized game plus `(qH + 2*qS + 1) * drawEpsilon`. This conservatively counts a
 nonce and a challenge per signing call, up to one selected cell per
 probe and one possible final challenge.
 

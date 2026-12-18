@@ -12,6 +12,7 @@ namespace P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay.PublicF
 
 open OracleComp OracleSpec SchnorrCurve AggregateFork MeasureTheory DiffieHellman
 open SchnorrRoute (Raw)
+open SchnorrCurve.Short256 (E)
 open scoped ENNReal
 noncomputable section
 
@@ -19,7 +20,7 @@ set_option maxHeartbeats 2500000
 set_option maxRecDepth 6000
 set_option exponentiation.threshold 2048
 
-local instance : UniformAnswerMeasure (Unit →ₒ Scalar) :=
+local instance : UniformAnswerMeasure (Unit →ₒ E) :=
   UniformAnswerMeasure.ofFiniteNonempty _
 local instance : SampleableType Scalar := SampleableType.ofFintype _
 
@@ -58,7 +59,7 @@ def submission (sp : Profile) (p : Plan tail pk) (w : WeightFork.Weights p.keys.
 
 def aggregate (sp : Profile) (p : Plan tail pk) (qOut : Nat) :
     WeightFork.Adversary p.keys.length := fun w =>
-  simulateQ (QueryImpl.ofLift unifSpec ProbComp + uniformSampleImpl (spec := (Unit →ₒ Scalar)))
+  simulateQ (QueryImpl.ofLift unifSpec ProbComp + uniformSampleImpl (spec := (Unit →ₒ E)))
     (readLog <$> replay (wrap (compile sp.id (submission sp p w))) qOut)
 
 private theorem attempt_eq (sp : Profile) (d : Forgery.Key) (p : Plan tail (pack (base d.val.val))) :
@@ -98,9 +99,8 @@ private theorem per_key (sp : Profile) (choose : Choose tail) (maxKeys qOut : Na
     (size : ∀ pk, (choose pk).keys.length ≤ maxKeys)
     (budget : ∀ pk w, ((choose pk).output w).IsQueryBoundP (charge sp.id tail) qOut)
     (x : Scalar) :
-    let ε := Pr{let b ← play sp choose (x • generator)}[b = true] -
-      (↑maxKeys*drawEpsilon + ↑(qOut+1)*drawEpsilon)
-    (ε * (ε / (qOut+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹))^2 ≤
+    let ε := Pr{let b ← play sp choose (x • generator)}[b = true] - ↑maxKeys*drawEpsilon
+    (ε * (ε / (qOut+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹))^2 ≤
       Pr{let y ← solver sp choose qOut generator (x • generator)}[y = x] +
         (↑(n-1) : ℝ≥0∞)⁻¹ := by
   by_cases nz : x = 0
@@ -113,14 +113,13 @@ private theorem per_key (sp : Profile) (choose : Choose tail) (maxKeys qOut : Na
     (cost (p := p) (budget _))
   rw [attempt_eq, aggregate_eq] at h
   simp only [zero_mul,zero_add] at h
-  simp only [play, solver, generator_raw _ nz, ← tsub_tsub]
+  simp only [play, solver, generator_raw _ nz]
   have le : (p.keys.length : ℝ≥0∞)*drawEpsilon ≤ ↑maxKeys*drawEpsilon :=
     mul_le_mul' (Nat.cast_le.mpr (size _)) le_rfl
   refine le_trans ?_ h
   apply pow_le_pow_left₀ (by positivity)
-  have dec := tsub_le_tsub_right (tsub_le_tsub_left le
-    (Pr{let b ← WeightFork.reducedDraw p.keys.length >>= attempt sp p}[b = true]))
-    (↑(qOut+1)*drawEpsilon)
+  have dec := tsub_le_tsub_left le
+    (Pr{let b ← WeightFork.reducedDraw p.keys.length >>= attempt sp p}[b = true])
   exact mul_le_mul' dec (tsub_le_tsub_right (ENNReal.div_le_div_right dec _) _)
 
 /-- The roster may depend on the packed key. Average over VCVio's
@@ -128,18 +127,17 @@ private theorem per_key (sp : Profile) (choose : Choose tail) (maxKeys qOut : Na
 theorem dlog_bound (sp : Profile) (choose : Choose tail) (maxKeys qOut : Nat)
     (size : ∀ pk, (choose pk).keys.length ≤ maxKeys)
     (budget : ∀ pk w, ((choose pk).output w).IsQueryBoundP (charge sp.id tail) qOut) :
-    let ε := Pr{let b ← game sp choose}[b = true] -
-      (↑maxKeys*drawEpsilon + ↑(qOut+1)*drawEpsilon)
-    (ε * (ε / (qOut+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹))^2 ≤
+    let ε := Pr{let b ← game sp choose}[b = true] - ↑maxKeys*drawEpsilon
+    (ε * (ε / (qOut+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹))^2 ≤
       Pr{let b ← dlogExperiment generator (solver sp choose qOut)}[b = true] +
         (↑(n-1) : ℝ≥0∞)⁻¹ := by
   let : MeasurableSpace Scalar := ⊤
   intro ε
   let draw : ProbComp Scalar := $ᵗ Scalar
   let win := fun x : Scalar => Pr{let b ← play sp choose (x • generator)}[b = true]
-  let loss := ↑maxKeys*drawEpsilon + ↑(qOut+1)*drawEpsilon
+  let loss := ↑maxKeys*drawEpsilon
   let acc := fun x => win x - loss
-  let fork := fun x => acc x * (acc x / (qOut+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹)
+  let fork := fun x => acc x * (acc x / (qOut+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹)
   let solved := fun x : Scalar =>
     Pr{let y ← solver sp choose qOut generator (x • generator)}[y = x]
   have avg : ε ≤ ∫⁻ x, acc x ∂𝒟[draw] := by
@@ -149,7 +147,7 @@ theorem dlog_bound (sp : Profile) (choose : Choose tail) (maxKeys qOut : Nat)
     refine (lintegral_mono gap).trans ?_
     rw [lintegral_add_left Measurable.of_discrete,lintegral_const]
     exact add_le_add le_rfl (mul_le_of_le_one_right' (evalDist_apply_univ_le_one _))
-  have first : ε * (ε / (qOut+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤ ∫⁻ x, fork x ∂𝒟[draw] := by
+  have first : ε * (ε / (qOut+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤ ∫⁻ x, fork x ∂𝒟[draw] := by
     refine (mul_le_mul' avg (tsub_le_tsub_right (ENNReal.div_le_div_right avg _) _)).trans ?_
     exact OracleComp.EvalDist.marginalized_jensen_forking_bound_of_discrete draw acc fork _ _
       (fun _ => (tsub_le_self).trans (prEvent_le_one _)) (fun _ => le_rfl)

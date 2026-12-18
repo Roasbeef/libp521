@@ -56,10 +56,10 @@ def signCore (d : Scalar) (m : Bytes) :
 theorem fs_sign_core (d : Scalar) (m : Bytes) :
     P521Signature.sign (d • generator) d m =
       signCore d m := by
-  simp only [FiatShamir, P521.PackedSchnorr.sigma, signCore, round,
+  simp only [FiatShamir, P521.Short.sigma, signCore, round,
     liftM_bind, liftM_pure, bind_assoc, pure_bind, codec]
   have routeHash (r : Option PackedPoint) :
-      (HasQuery.query (spec := HashOracle) (m,r) : OracleComp (unifSpec + HashOracle) Scalar) =
+      (HasQuery.query (spec := HashOracle) (m,r) : OracleComp (unifSpec + HashOracle) SchnorrCurve.Short256.E) =
         query (spec := unifSpec + HashOracle) (.inr (m,r)) := rfl
   simp only [routeHash]
   rfl

@@ -78,7 +78,7 @@ private theorem two_pairs (sp : Profile) (g : Roster) (m : Bytes) (a c b d : Nat
     let v := (c+d)%n
     let t := hash sp "musig/binding" [pack (base u),pack (base v),g.pk,m]
     let r := base ((u+t*v)%n)
-    let e := hash sp "schnorr/challenge" [pack r,g.pk,m]
+    let e := shortChallenge sp [pack r,g.pk,m]
     pairs.eraseDups = pairs → u ≠ 0 → v ≠ 0 → (u+t*v)%n ≠ 0 →
       prepare sp g m pairs = some ⟨[(base a,base c),(base b,base d)],t,r,e⟩ := by
   intro pairs u v t r e distinct nu nv nr
@@ -102,7 +102,7 @@ private theorem two_pairs (sp : Profile) (g : Roster) (m : Bytes) (a c b d : Nat
   change (do
     let q := plus [base u,times t (base v)]
     guard (q.z ≠ 0)
-    return (⟨ps,t,q,hash sp "schnorr/challenge" [pack q,g.pk,m]⟩ : Round) : Option Round) = _
+    return (⟨ps,t,q,shortChallenge sp [pack q,g.pk,m]⟩ : Round) : Option Round) = _
   simp [sum,final,guard,e,ps]
 
 private theorem reduced_response (k e d : Nat) :
@@ -194,7 +194,7 @@ theorem pair_records (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
     unfold nonce
     split <;> exact Nat.mod_lt _ prime_n.pos
   let r := base k
-  let e := hash s "schnorr/challenge" [pack r,pk,m]
+  let e := shortChallenge s [pack r,pk,m]
   let round : Round := ⟨[(base a1,base a2),(base b1,base b2)],c,r,e⟩
   have prep : prepare s g m pairs = some round := two_pairs s g m a1 a2 b1 b2 rfl
     (small _ _ _ _) (small _ _ _ _) (small _ _ _ _) (small _ _ _ _)

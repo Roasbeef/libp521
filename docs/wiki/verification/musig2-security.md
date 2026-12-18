@@ -121,8 +121,8 @@ and $\delta$ the [one-draw distance](../specs/packed.md#why-66-bytes),
 write
 
 $$
-\varepsilon=\max(0,p-k\delta-(Q_c+1)\delta),\qquad
-F=\varepsilon\max\left(0,\frac{\varepsilon}{Q_c+1}-\frac1n\right).
+\varepsilon=\max(0,p-k\delta),\qquad
+F=\varepsilon\max\left(0,\frac{\varepsilon}{Q_c+1}-2^{-256}\right).
 $$
 
 The live bound is $F^2\leq\Pr[\mathrm{isolate}\ x]+1/(n-1)$.
@@ -296,10 +296,11 @@ open P521.Spec.Security.MuSig.AGM
 ```
 
 Write $\rho=129/256^{66}$ for the largest probability of any one
-residue. The bound for this experiment is
+binding residue. The [challenge bound](musig-short.md) uses $2^{-256}$
+per fixed target. For this experiment we get
 
 $$
-\frac{qm+1}{n}+k\delta+pq\rho+(q\ell+1)\rho+rq\rho.
+\frac{qm+1}{n}+k\delta+pq\rho+(q\ell+1)2^{-256}+rq\rho.
 $$
 
 The terms pay for the weights, their reduction, intervening reads,
@@ -319,7 +320,7 @@ $\Pr[W\land D]$ yet.
 ## What happens when Bob probes the shared oracle?
 
 Suppose Bob asks for the first 16 bytes of the final challenge
-before sending his last message. When the verifier asks for 66
+before sending his last message. When the verifier asks for 32
 bytes, the first 16 must agree. Sampling an independent challenge
 at verification would change Bob's experiment.
 
@@ -355,7 +356,7 @@ signer's internal hash calls.
 Start with the 16-byte probe above. The first time anyone asks for
 that address, VCVio samples a 66-byte prefix and a suffix of
 `tail` bytes. Bob gets the first 16 bytes. The verifier later gets
-the first 66 bytes of the **same** answer. A read past the configured
+the first 32 bytes of the **same** answer. A read past the configured
 length stops at the end of the answer. The width Bob asks for doesn't
 change the address.
 

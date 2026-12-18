@@ -13,6 +13,7 @@ namespace P521.Spec.Security.MuSig.Live
 
 open OracleComp OracleSpec SchnorrCurve FiatShamir AggregateFork
 open scoped ENNReal
+open SchnorrCurve.Short256 (E)
 noncomputable section
 
 set_option maxHeartbeats 2000000
@@ -59,10 +60,10 @@ def Player.bounded {sp : Profile} (a : Player sp) (q qOut : Nat) : Prop :=
 
 /-- Use the same typed address as the verifier. The fallback retains
     the old behavior on a round whose coordinates fail to decode. -/
-def read (sp : Profile) (pk m rx : Bytes) : OracleComp World Scalar :=
+def read (sp : Profile) (pk m rx : Bytes) : OracleComp World E :=
   match SchnorrAdapter.decode pk, SchnorrAdapter.decode rx with
   | some key, some r => OracleSpec.query (spec := World) (.inr (m,some key,some r))
-  | _, _ => pure (challenge sp pk m rx)
+  | _, _ => pure ⟨shortChallenge sp [rx,pk,m], Nat.mod_lt _ (by decide)⟩
 
 /-- Only the final challenge changes. The draft still computes the
     aggregate commitments, binding coefficient and packed nonce. -/
@@ -212,7 +213,7 @@ theorem parse_candidate (c : Candidate sp pk) (fresh : unused scope log c) :
       rfl
     · grind
 
-abbrev handler := Fork.unifForward Bytes Commitment Scalar + Fork.roImpl Bytes Commitment Scalar
+abbrev handler := Fork.unifForward Bytes Commitment E + Fork.roImpl Bytes Commitment E
 
 /-- Require one continuous execution of the managed oracle, starting
     with an empty table and ending at this trace's cache and query log.
@@ -226,7 +227,7 @@ def recorded (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (scope : 
     unused scope past c ∧
     x.forgery = (c.message,(some c.key,some c.nonce),⟨some c.keys,some c.key,c.s,[]⟩) ∧
     (e,(x.roCache,x.queryLog)) ∈ support
-      ((Fork.roImpl Bytes Commitment Scalar x.target).run next)
+      ((Fork.roImpl Bytes Commitment E x.target).run next)
 
 private theorem recorded_of_verified (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key)
     (scope : Scope) (a : Player sp) (steps : Nat) (x : Trace)
@@ -253,7 +254,7 @@ private theorem recorded_of_verified (nonce : NonceAlgorithm) (sp : Profile) (d 
     obtain ⟨bytes,free⟩ := parse_exact parsed
     exact ⟨past,c,st,next,e,hp,bytes.symm ▸ ho,free,rfl,he⟩
 
-local instance : UniformAnswerMeasure (Unit →ₒ Scalar) :=
+local instance : UniformAnswerMeasure (Unit →ₒ E) :=
   UniformAnswerMeasure.ofFiniteNonempty _
 
 /-- The signer still runs with the real key. This yields an
@@ -263,7 +264,7 @@ theorem live_bound (nonce : NonceAlgorithm) (sp : Profile) (d : Forgery.Key) (sc
     let p := program nonce sp d scope a steps
     let queries := steps*(q+1)+qOut
     let ε := Pr{let x ← main (wrap p)}[x.verified = true]
-    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    ε * (ε / (queries + 1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let result ← replay (wrap p) queries}[success result ∧
         ∃ x y, result = some (x,y) ∧ recorded nonce sp d scope a steps x ∧
           recorded nonce sp d scope a steps y] := by

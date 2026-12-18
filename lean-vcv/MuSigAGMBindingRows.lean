@@ -58,7 +58,7 @@ def address (r : BindingRow sp) : Bytes :=
 private theorem fields (r : BindingRow sp) :
     r.round.binding = num (sp.expand r.address 66) % n ∧
     r.round.nonce = plus [r.first,times r.round.binding r.second] ∧
-    r.round.challenge = hash sp "schnorr/challenge"
+    r.round.challenge = shortChallenge sp
       [pack r.round.nonce,r.request.group.pk,r.request.msg] := by
   have h := r.prepared
   unfold prepare at h

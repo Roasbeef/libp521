@@ -24,7 +24,7 @@ func frame(dst, data []byte) []byte {
 
 // Expand frames each input and binds the profile, purpose and output size.
 func (s Profile) Expand(size int, purpose string, parts ...[]byte) []byte {
-	buf := frame(nil, []byte("libp521/v4"))
+	buf := frame(nil, []byte("libp521/v5"))
 	buf = frame(buf, []byte(s.id))
 	buf = frame(buf, []byte(purpose))
 	buf = binary.BigEndian.AppendUint64(buf, uint64(size))

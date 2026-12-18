@@ -105,7 +105,7 @@ if err != nil {
 ```
 
 A claim with the wrong signing key consumes the reservation. Copies of
-the handle share that state. The [two-party test](../specs/vectors.md#draft-4)
+the handle share that state. The [two-party test](../specs/vectors.md#draft-5)
 combines an early reservation with a peer who knows the message.
 
 ### Finishing the round

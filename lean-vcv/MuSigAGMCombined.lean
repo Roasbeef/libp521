@@ -35,7 +35,7 @@ def plan (d : Forgery.Key) (uv : Tape q) : Plan q m l tail :=
 
 def budget : ℝ≥0∞ :=
   ((↑(q*m) + 1) * (n : ℝ≥0∞)⁻¹ + ↑a.maxKeys * drawEpsilon) +
-    (a.pre * (q * rate) + (↑(q*l) * rate + rate + a.post * (q * rate)))
+    (a.pre * (q * rate) + (↑(q*l) * shortRate + shortRate + a.post * (q * rate)))
 
 theorem price_le (d : Forgery.Key) (uv : Tape q) :
     price (plan a d uv) a.pre a.post ≤ budget a := by

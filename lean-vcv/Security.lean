@@ -23,6 +23,7 @@ import PrimitiveBoundary
 import RelatedTree
 import SchnorrCost
 import AdaptorPair
+import ShortChallenge
 import SchnorrEnd
 import SchnorrMemoEager
 import SchnorrMemoLog
@@ -84,6 +85,7 @@ open Lean Elab Command in
 run_cmd do
   for name in [
       ``P521.Spec.Security.MuSig.AGM.BindingRow.prepared,
+      ``P521.Spec.Security.MuSig.AGM.short_hit,
       ``P521.Spec.Security.MuSig.AGM.BindingRow.weight_eq,
       ``P521.Spec.Security.MuSig.AGM.BindingRow.binding_eq,
       ``P521.Spec.Security.MuSig.AGM.BindingRow.weighted_eq,
@@ -175,6 +177,7 @@ run_cmd do
       ``P521.Spec.Security.MuSig.AGM.Lazy.replay,
       ``P521.Spec.Security.MuSig.AGM.Lazy.readBytes_fixed,
       ``P521.Spec.Security.MuSig.AGM.Lazy.readHash_fixed,
+      ``P521.Spec.Security.MuSig.AGM.Lazy.readChallenge_fixed,
       ``P521.Spec.Security.MuSig.AGM.Lazy.build_fixed,
       ``P521.Spec.Security.MuSig.AGM.Lazy.prepare_fixed,
       ``P521.Spec.Security.MuSig.AGM.Lazy.algebraic_bound,
@@ -409,6 +412,10 @@ run_cmd do
       ``P521.Spec.SchnorrAdapter.typed_average,
       ``P521.Spec.SchnorrAdapter.wire_to_typed,
       ``P521.Spec.SchnorrAdapter.wire_euf_cma,
+      ``P521.Spec.SchnorrCurve.Short256.p521_short_cma,
+      ``P521.Spec.SchnorrRoute.first32_prefix,
+      ``P521.Spec.SchnorrRoute.uniform32_exact,
+      ``P521.Spec.Security.MuSig.AggregateFork.weighted_hit,
       ``P521.Spec.SchnorrAdapter.restrictHash_run,
       ``P521.Spec.SchnorrAdapter.eager_coins,
       ``P521.Spec.SchnorrAdapter.eager_hash,

@@ -45,7 +45,7 @@ def signBody (id : String) (tail : Nat) (d : Scalar) (ask : WireSign) :
   let k := reducedChallenge nx.1
   let r := SchnorrCurve.encode (k • generator)
   let c ← askCell (tail := tail) (.inr (ask.2,r))
-  return pack (round d k (reducedChallenge c))
+  return pack (round d k (first32 c))
 
 -- Fixed tables let us check the executable wire algorithm, independent
 -- of how that table is later sampled. The extra query at the ideal-zero
@@ -131,15 +131,12 @@ theorem signBody_wire (id : String) (pk : PackedPoint) {tail : Nat} (stream : By
     | some r =>
       have rv : r.val = Spec.pack (base k.val) := by
         simpa only [hr,Option.map_some,Option.some.injEq] using br
-      have hash_eq : reducedChallenge (stream (encodeCell id pk (.inr (ask.2,some r)))).1 =
-          challenge sp (Spec.pack (base d.val)) req.m (Spec.pack (base k.val)) := by
-        rw [← bp,← rv]
-        change ((num (be 66 _)%n : Nat) : Scalar) =
-          ((hash sp "schnorr/challenge" [r.val,pk.val,ask.2.val] : Nat) : Scalar)
-        unfold hash
-        rw [derive_eq]
-        change _ = ((num (rawPrefix (stream (encodeCell id pk (.inr (ask.2,some r)))) 66)%n : Nat) : Scalar)
-        rw [scalarPrefix]
+      have hash_eq : first32 (stream (encodeCell id pk (.inr (ask.2,some r)))).1 =
+          (⟨shortChallenge sp [Spec.pack (base k.val),Spec.pack (base d.val),req.m],
+            shortChallenge_lt sp _⟩ : SchnorrCurve.Short256.E) := by
+        apply Fin.ext
+        simp only [← bp,← rv,shortChallenge,derive_eq]
+        exact (first32_prefix (stream (encodeCell id pk (.inr (ask.2,some r))))).symm
       rw [hash_eq]
 
 def handleBody (id : String) (tail : Nat) (d : Scalar)

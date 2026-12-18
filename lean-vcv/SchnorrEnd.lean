@@ -7,6 +7,7 @@ query budgets apply to every packed public key. The signing key itself
 is uniform over the nonzero scalars.
 -/
 namespace P521.Spec.SchnorrAdapter
+open SchnorrCurve.Short256
 open OracleComp OracleSpec SchnorrRoute SchnorrCurve Security TwoRoleOracle DiffieHellman
 open scoped ENNReal
 noncomputable section
@@ -43,7 +44,7 @@ def typedWin (id : String) (tail : Nat) (a : WireAdversary tail) (d : Scalar) :=
 open scoped Classical in
 theorem typed_average (id : String) (tail : Nat) (a : WireAdversary tail) :
     SignatureAlg.unforgeableAdvantage
-      (FiatShamir.runtime (Commit := Option PackedPoint) (Chal := Scalar) Bytes)
+      (FiatShamir.runtime (Commit := Option PackedPoint) (Chal := E) Bytes)
       (augmentedAdversary id tail a) =
     Pr{let b ← ($ᵗ Scalar) >>= typedWin id tail a}[b = true] := by
   rw [SignatureAlg.unforgeableAdvantage,FiatShamir.runtime_eq_runtimeWithCache_empty,
@@ -77,7 +78,7 @@ theorem wire_to_typed (id : String) (tail : Nat) (a : WireAdversary tail) (qS qH
     (hH : ∀ pk, (a pk).IsQueryBoundP (fun t => charge false t = true) qH) :
     (Fintype.card WireKey : ℝ≥0∞) * wireAdvantage id tail a ≤
       (Fintype.card Scalar : ℝ≥0∞) * SignatureAlg.unforgeableAdvantage
-        (FiatShamir.runtime (Commit := Option PackedPoint) (Chal := Scalar) Bytes)
+        (FiatShamir.runtime (Commit := Option PackedPoint) (Chal := E) Bytes)
         (augmentedAdversary id tail a) + Fintype.card WireKey * wideLoss qS qH := by
   rw [typed_average]
   apply average (Function.Embedding.subtype (fun d : Scalar => d ≠ 0))
@@ -112,9 +113,9 @@ theorem wire_euf_cma (id : String) (tail : Nat) (a : WireAdversary tail) (qS qH 
     let h := qH + qS + 1
     let eps := adjusted (wireAdvantage id tail a) (wideLoss qS qH) -
       ((qS : ℝ≥0∞) * (qS + (h : ℝ≥0∞)) * (n : ℝ≥0∞)⁻¹)
-    eps * (eps / (h + 1 : ℝ≥0∞) - FiatShamir.challengeSpaceInv Scalar) ≤
+    eps * (eps / (h + 1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let x ← dlogExperiment generator (asDLog (FiatShamir.cmaReduction
-        rSigma keyGen Bytes (P521.PackedSchnorr.simulator Scalar generator codec)
+        proto keyGen Bytes (P521.Short.simulator generator codec embed)
         (augmentedAdversary id tail a) h))}[x = true] := by
   intro h eps
   have bound := wire_to_typed id tail a qS qH hS hH
@@ -123,12 +124,12 @@ theorem wire_euf_cma (id : String) (tail : Nat) (a : WireAdversary tail) (qS qH 
   rw [size,ZMod.card] at bound
   have lower : adjusted (wireAdvantage id tail a) (wideLoss qS qH) ≤
       SignatureAlg.unforgeableAdvantage
-        (FiatShamir.runtime (Commit := Option PackedPoint) (Chal := Scalar) Bytes)
+        (FiatShamir.runtime (Commit := Option PackedPoint) (Chal := E) Bytes)
         (augmentedAdversary id tail a) := by
     unfold adjusted
     rw [ENNReal.div_le_iff (by exact_mod_cast (by decide : n ≠ 0)) (by simp),mul_comm _ (n : ℝ≥0∞)]
     exact tsub_le_iff_right.mpr bound
-  refine le_trans ?_ (p521_euf_cma (augmentedAdversary id tail a) qS h
+  refine le_trans ?_ (p521_short_cma (augmentedAdversary id tail a) qS h
     (augmented_budget id tail a qS qH hS hH))
   dsimp only [eps]
   gcongr

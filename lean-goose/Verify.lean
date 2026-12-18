@@ -28,9 +28,9 @@ def verifyTriple (sp : Spec.Profile) (pk m sig : List w8) : Bool :=
   let s := wideValue (sig.drop 66)
   if CanLift (wideValue pk % 2^527) (wideValue pk / 2^527) ∧ s < n then
     let key := liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)
-    let e := Spec.hash sp "schnorr/challenge"
+    let e := Spec.shortChallenge sp
       [transcriptBytes r,transcriptBytes pk,transcriptBytes m]
-    nonceMatches ((Triple.accumulate s 105).sum (negativeTriple (key.scanDigits e 130))) r
+    nonceMatches ((Triple.accumulate s 105).sum (negativeTriple (key.scanDigits e 64))) r
   else false
 
 -- The mathematical verifier takes the same two byte strings that
@@ -80,7 +80,8 @@ theorem wp_verify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp 
     (pk sig : List w8) (hp : pk.length = 66) (len : sig.length = 132)
     (msg : GoSlice) (m : List w8)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)] :
     {{ curveReady (GF := GF) ∗ msg ↦* m }}
@@ -139,28 +140,28 @@ theorem wp_verify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp 
   wp_method_call
   wp_auto
   -- The two multiplication routines use different window sizes. Both
-  -- consume canonical scalars after the challenge reduction.
-  wp_apply wp_challenge pr sp _ pk ln hp msg m hid primitive convert66
+  -- consume canonical scalars. The challenge has only 256 bits.
+  wp_apply wp_challenge pr sp _ pk ln hp msg m hid expand32 convert32
     $$ [$message] as %e ⟨message,%he⟩
-  have small : decodeWords e < 2^521 := by
+  have small : decodeWords e < 2^256 := by
     rw [he.2]
-    exact Nat.lt_trans (Nat.mod_lt _ (by decide : 0 < n)) (by decide)
+    exact Spec.shortChallenge_lt _ _
   obtain ⟨ew⟩ := e
   wp_method_call
   wp_auto
-  wp_apply wp_point_mul key _ ew hkey he.1 small as %u %hu
+  wp_apply wp_point_mulChallenge key _ ew hkey he.1 small as %u %hu
   wp_apply wp_negativeTriple u _ hu as %v %hv
   obtain ⟨zw⟩ := z
   wp_apply wp_mulBase_ready zw zlen $$ ready as %t %ht
   wp_apply wp_point_add t v _ _ ht hv as %q %hq
   wp_method_call
   wp_auto
-  let challengeValue := Spec.hash sp "schnorr/challenge"
+  let challengeValue := Spec.shortChallenge sp
     [transcriptBytes (sig.take 66),transcriptBytes pk,transcriptBytes m]
   let model := (Triple.accumulate (wideValue (sig.drop 66)) 105).sum
-    (negativeTriple ((liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)).scanDigits challengeValue 130))
+    (negativeTriple ((liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)).scanDigits challengeValue 64))
   rw [show (Triple.accumulate (wideValue (sig.drop 66)) 105).sum
-    (negativeTriple ((liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)).scanDigits challengeValue 130)) = model by rfl]
+    (negativeTriple ((liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)).scanDigits challengeValue 64)) = model by rfl]
   rw [zval, he.2] at hq
   change PointEncodes q model at hq
   wp_apply wp_packed q model hq convert66 as %got %finite %enc

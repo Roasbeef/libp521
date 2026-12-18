@@ -10,6 +10,7 @@ namespace P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay
 
 open OracleComp OracleSpec SchnorrCurve AggregateFork
 open SchnorrRoute (Raw)
+open SchnorrCurve.Short256 (E)
 open scoped ENNReal
 noncomputable section
 
@@ -19,7 +20,7 @@ set_option exponentiation.threshold 2048
 
 variable {tail : Nat} {σ : Type}
 
-local instance : UniformAnswerMeasure (Unit →ₒ Scalar) :=
+local instance : UniformAnswerMeasure (Unit →ₒ E) :=
   UniformAnswerMeasure.ofFiniteNonempty _
 local instance : SampleableType Scalar := SampleableType.ofFintype _
 
@@ -123,14 +124,13 @@ theorem marginal_focused_bound (sp : Profile) (d : Forgery.Key) (a : Opponent ta
     (count q qOut : Nat) (cost : a.bounded sp.id q qOut)
     (s : Finset (List Bytes)) (nonempty : s.Nonempty) :
     let Q := count*(q+1)+qOut
-    let ε := (accepted sp d a count - outside sp d a count s) / s.card - ↑(Q+1)*drawEpsilon
-    ∃ keys ∈ s, ε * (ε / (Q+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    let ε := (accepted sp d a count - outside sp d a count s) / s.card
+    ∃ keys ∈ s, ε * (ε / (Q+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let z ← readLog <$> forks sp d (focus keys a) count q qOut}[
         (z.1-z.2) • generator = weightedKeys sp keys] := by
   intro Q ε
   obtain ⟨keys,mem,h⟩ := exists_focus sp d a count s nonempty
-  have le := tsub_le_tsub_right h (↑(Q+1)*drawEpsilon)
-  exact ⟨keys,mem,(mul_le_mul' le (tsub_le_tsub_right (ENNReal.div_le_div_right le _) _)).trans
+  exact ⟨keys,mem,(mul_le_mul' h (tsub_le_tsub_right (ENNReal.div_le_div_right h _) _)).trans
     (focused_bound keys sp d a count q qOut cost)⟩
 
 /-- The one-sided change in focused win probability when independent
@@ -151,8 +151,8 @@ theorem marginal_individual_bound (sp : Profile) (d : Forgery.Key) (a : Opponent
     let Q := count*(q+1)+qOut
     ∃ keys ∈ s, ∃ j : Fin keys.length, keys[j] = pack (base d.val.val) ∧
       let ε := (accepted sp d a count - outside sp d a count s) / s.card -
-        programmingLoss sp d a count keys - ↑keys.length*drawEpsilon - ↑(Q+1)*drawEpsilon
-      (ε * (ε / (Q+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹))^2 ≤
+        programmingLoss sp d a count keys - ↑keys.length*drawEpsilon
+      (ε * (ε / (Q+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹))^2 ≤
         Pr{let x ← WeightFork.solve j (aggregateAt keys sp d (fun _ => a) count q qOut)}[
           x = d.val] + (↑(n-1) : ℝ≥0∞)⁻¹ := by
   intro Q
@@ -163,8 +163,7 @@ theorem marginal_individual_bound (sp : Profile) (d : Forgery.Key) (a : Opponent
   have cut := tsub_le_tsub_right h (programmingLoss sp d a count keys)
   unfold programmingLoss at cut
   have transfer := cut.trans tsub_tsub_le
-  have le := tsub_le_tsub_right (tsub_le_tsub_right transfer (↑keys.length*drawEpsilon))
-    (↑(Q+1)*drawEpsilon)
+  have le := tsub_le_tsub_right transfer (↑keys.length*drawEpsilon)
   exact (pow_le_pow_left₀ (by positivity)
     (mul_le_mul' le (tsub_le_tsub_right (ENNReal.div_le_div_right le _) _)) 2).trans
       (reduced_individual_bound keys distinct sp d j slot (fun _ => a) count q qOut

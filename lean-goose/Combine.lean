@@ -14,7 +14,7 @@ set_option exponentiation.threshold 2048
 variable [GooseExts]
 
 -- Recover the bounds required by checkPartial directly from the
--- session result. Both scalars are hash outputs reduced modulo n.
+-- session result. The binding is reduced modulo n. The challenge already fits.
 theorem round_canonical {sp : Spec.Profile} {g : SigningGroup} {m : List w8}
     {sums : Option (Triple × Triple)} {t : round} (h : RoundResult sp g m sums t true) :
     CanonicalScalar t.b' ∧ CanonicalScalar t.e' ∧ t.r'.arr.length = 66 := by
@@ -33,7 +33,7 @@ theorem round_canonical {sp : Spec.Profile} {g : SigningGroup} {m : List w8}
     · rw [bv]
       exact Nat.mod_lt _ (by decide)
     · rw [ev]
-      exact Nat.mod_lt _ (by decide)
+      exact Spec.shortChallenge_lt_n _ _
     · have size := congrArg Array.size rx
       simpa [transcriptBytes,pack,be] using size
 
@@ -107,6 +107,8 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
     (weights : ∀ w ∈ ws, CanonicalScalar w) (count : ws.length = keys.length)
     (sp : Spec.Profile) (hid : transcriptBytes g.suite'.id' = Spec.text sp.id)
     (primitive : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) g.suite'.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
     (tweakOk : CanonicalScalar g.tweak') (rosterDQ : DFrac := dq) :
@@ -125,7 +127,7 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
   wp_auto
   wp_method_call
   wp_auto
-  wp_apply wp_session g pairs ns m dq width sp hid primitive convert66
+  wp_apply wp_session g pairs ns m dq width sp hid primitive expand32 convert32 convert66
     $$ [$nonceData $msg] as %t %valid ⟨nonceData,msg,%session⟩
   ihave %ks := ownSlice_len _ _ _ $$ roster
   ihave %ps := ownSlice_len _ _ _ $$ nonceData
@@ -302,7 +304,7 @@ theorem wp_combine (g : SigningGroup) (pairs buf : GoSlice) (m : List w8)
   wp_method_call
   wp_auto
   wp_apply wp_verify g.suite' sp g.pk'.arr sig.arr (by omega) (by omega)
-    g.message' m hid primitive convert66 $$ [$ready $msg] as msg
+    g.message' m hid expand32 convert32 convert66 $$ [$ready $msg] as msg
   have wire : transcriptBytes sig.arr = transcriptBytes t.r'.arr ++ be 66
       (response (sharesTotal shares) (decodeWords t.e') (decodeWords g.tweak')) := by
     rw [← total]

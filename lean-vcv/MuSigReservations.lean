@@ -10,6 +10,7 @@ namespace P521.Spec.Security.MuSig.Live.RawChallenge.Reservations
 
 open OracleComp OracleSpec SchnorrCurve FiatShamir AggregateFork
 open SchnorrRoute (Raw)
+open SchnorrCurve.Short256 (E embed)
 open scoped ENNReal
 noncomputable section
 
@@ -134,7 +135,7 @@ def checkOutput (tail : Nat) (sp : Profile) (pk : Bytes) (log : Log) (out : Outp
   | none => pure false
   | some k => do
     let e ← ask sp.id tail (out.message,k,out.nonce)
-    return rSigma.verify (lift (some k)) (some out.nonce) e out.response
+    return rSigma.verify (lift (some k)) (some out.nonce) (embed e) out.response
 
 def trial (sp : Profile) (d : Forgery.Key) (a : Opponent tail σ) (count : Nat) :
     OracleComp (Source tail) Bool := do
@@ -251,7 +252,7 @@ theorem trial_fixed (id : String) (stream : Bytes → Raw tail) (d : Forgery.Key
 
 private theorem early_cost (tail : Nat) (id : String) (second : Bool) (fields : List Bytes) :
     (early tail id second fields).IsQueryBoundP (charge id tail) 0 := by
-  simp [early,prefixAt,charge,SchnorrRoute.chargeRaw,onCell,early_route]
+  simp [early,prefixAt,charge,chargeRaw,onCell,early_route]
 
 private theorem generate_cost (tail : Nat) (id : String) (d : Nat) (seed : Bytes) :
     (generate tail id d seed).IsQueryBoundP (charge id tail) 0 := by
@@ -276,7 +277,7 @@ private theorem step_cost (tail : Nat) (sp : Profile) (d : Nat) (book : Book) (c
         apply isQueryBoundP_bind (m := 0) (n := 0)
         · change ((fun x => x) <$> (liftM ((Source tail).query (.inl i)) :
             OracleComp (Source tail) _)).IsQueryBoundP (charge sp.id tail) 0
-          simp [charge,SchnorrRoute.chargeRaw]
+          simp [charge,chargeRaw]
         exact fun u _ => ih u
     simp only [step]
     apply isQueryBoundP_bind (m := 1) (coins _)
@@ -295,7 +296,7 @@ private theorem step_cost (tail : Nat) (sp : Profile) (d : Nat) (book : Book) (c
         · rw [simulateQ_bind]
           apply isQueryBoundP_bind (n := 1) (m := 0)
           · unfold read
-            split <;> simp [view,ask,charge,SchnorrRoute.chargeRaw]
+            split <;> simp [view,ask,charge,chargeRaw]
           · simp
       · simp
     · simp
@@ -326,19 +327,17 @@ theorem trial_cost (sp : Profile) (d : Forgery.Key) (a : Opponent tail σ)
   apply isQueryBoundP_bind (cost.2 log mem)
   intro out _
   unfold checkOutput
-  split <;> simp [ask,charge,SchnorrRoute.chargeRaw]
+  split <;> simp [ask,charge,chargeRaw]
 
-/-- Replacing reduced challenges with uniform scalars costs at most
-    one draw error per challenge query, including final verification.
-    This bound covers the joint distribution of the win bit and cache. -/
+/-- Every 32-byte challenge fits below the order. The shared byte
+    oracle supplies it directly, preserving the rest of the cache. -/
 theorem challenge_gap (sp : Profile) (d : Forgery.Key) (a : Opponent tail σ)
-    (count q qOut : Nat) (cost : a.bounded sp.id q qOut) :
+    (count : Nat) :
     letI : MeasurableSpace (Bool × Store tail) := ⊤
     let p := trial sp d a count
     measureETVDist ((simulateQ (Bytes →ₒ Raw tail).romImpl p).run ∅)
-      ((simulateQ (byteHandler sp.id tail) p).run ∅)
-      ≤ ↑(count*(q+1)+(qOut+1)) * drawEpsilon :=
-  SchnorrRoute.liftRaw_run tail (onCell sp.id) _ (trial_cost _ _ _ _ _ _ cost)
+      ((simulateQ (byteHandler tail) p).run ∅) = 0 := by
+  simp [byteHandler,measureETVDist]
 
 def releasedHandles : Log → List Nat
   | [] => []
@@ -435,9 +434,9 @@ belong to the challenge address.
 -/
 namespace Replay
 
-local instance : UniformAnswerMeasure (Unit →ₒ Scalar) :=
+local instance : UniformAnswerMeasure (Unit →ₒ E) :=
   UniformAnswerMeasure.ofFiniteNonempty _
-local instance : SampleableType Scalar := SampleableType.ofFintype _
+-- Use the same Fin sampler as the shared replay table.
 
 structure Submission where
   out : Output
@@ -476,14 +475,14 @@ private def check : Option Submission → OracleComp World Bool
   | none => pure false
   | some c => do
     let e ← OracleSpec.query (spec := World) (.inr (c.out.message,some c.key,some c.out.nonce))
-    return rSigma.verify (lift (some c.key)) (some c.out.nonce) e c.out.response
+    return rSigma.verify (lift (some c.key)) (some c.out.nonce) (embed e) c.out.response
 
 private def verifyBytes (id : String) (tail : Nat) :
     Option Submission → OracleComp (Source tail) Bool
   | none => pure false
   | some c => do
     let e ← ask id tail (c.out.message,c.key,c.out.nonce)
-    return rSigma.verify (lift (some c.key)) (some c.out.nonce) e c.out.response
+    return rSigma.verify (lift (some c.key)) (some c.out.nonce) (embed e) c.out.response
 
 private theorem submit_check (sp : Profile) (d : Forgery.Key) (a : Opponent tail σ) (count : Nat) :
     (submit sp d a count >>= verifyBytes sp.id tail) = trial sp d a count := by
@@ -495,16 +494,16 @@ private theorem submit_check (sp : Profile) (d : Forgery.Key) (a : Opponent tail
   unfold checkOutput
   split <;> rename_i h <;> rw [h] <;> rfl
 
-private def covered (st : Fork.SimState Bytes Commitment Scalar) : Prop :=
+private def covered (st : Fork.SimState Bytes Commitment E) : Prop :=
   ∀ t, (st.1 t).isSome → t ∈ st.2
 
 private theorem log_covers :
-    (Fork.unifForward Bytes Commitment Scalar + Fork.roImpl Bytes Commitment Scalar).PreservesInv
+    (Fork.unifForward Bytes Commitment E + Fork.roImpl Bytes Commitment E).PreservesInv
       covered := by
   rintro (n | t) ⟨cache,log⟩ inv z mem
   · have eq := (Fork.mem_support_unifForward_run_iff Bytes n _ z).mp mem
     exact eq.symm ▸ inv
-  · change z ∈ support ((Fork.roImpl Bytes Commitment Scalar t).run (cache,log)) at mem
+  · change z ∈ support ((Fork.roImpl Bytes Commitment E t).run (cache,log)) at mem
     cases h : cache t with
     | some e =>
       rw [Fork.roImpl_run_some Bytes t cache log e h] at mem
@@ -584,14 +583,14 @@ open ReplayTable
 private theorem final_read (id : String) (c : Option Submission)
     (s : Store tail) (t : Table) (ok : Aligned id s t) :
     Prod.fst <$> ReplayTable.play (check c) t =ᵈ
-      Prod.fst <$> (simulateQ (byteHandler id tail) (verifyBytes id tail c)).run s := by
+      Prod.fst <$> (simulateQ (byteHandler tail) (verifyBytes id tail c)).run s := by
   cases c with
   | none => simp [check,verifyBytes,play_pure]
   | some c =>
     let h : Cell := (c.out.message,c.key,c.out.nonce)
     have eq := ok h
     rw [check,play_bind,verifyBytes,simulateQ_bind,StateT.run_bind,ask,simulateQ_map,
-      StateT.run_map,bind_map_left,simulateQ_spec_query,byteHandler,QueryImpl.add_apply_inr]
+      StateT.run_map,bind_map_left,simulateQ_spec_query,byteHandler,OracleSpec.romImpl,QueryImpl.add_apply_inr]
     cases hs : s (address id h) with
     | some v =>
       rw [hs] at eq
@@ -601,13 +600,14 @@ private theorem final_read (id : String) (c : Option Submission)
       rw [hs] at eq
       erw [play_miss h t eq,QueryImpl.withCaching_run_none _ hs]
       simp only [map_bind,bind_map_left,play_pure,map_pure,simulateQ_pure,StateT.run_pure,
-        bind_assoc,SchnorrRoute.liftRawImpl,QueryImpl.mk_apply,onCell,
-        route_address,Option.isSome_some,ite_true,SchnorrAdapter.liftRaw_factored]
+        uniformSampleImpl_apply]
+      refine EvalDistEq.trans ?_ ((SchnorrRoute.publicRaw_exact tail).bind_left _)
+      simp only [SchnorrAdapter.liftRaw_factored,bind_assoc]
       apply EvalDistEq.bind_right
       intro e
       symm
       refine (OracleComp.EvalDistEq.bind_congr_of_support _
-        (g := fun _ => pure (rSigma.verify (lift (some c.key)) (some c.out.nonce) e c.out.response)) ?_).trans
+        (g := fun _ => pure (rSigma.verify (lift (some c.key)) (some c.out.nonce) (embed e) c.out.response)) ?_).trans
         (OracleComp.EvalDistEq.bind_const _ _)
       intro v hv
       rw [SchnorrAdapter.liftWithTail_support tail e v hv]
@@ -616,8 +616,8 @@ private theorem joint (id : String) (p : BytesProgram tail)
     (s : Store tail) (t : Table) (ok : Aligned id s t) :
     (ReplayTable.play ((simulateQ (adapter id tail) p).run s) t >>=
       fun z => Prod.fst <$> ReplayTable.play (check z.1.1) z.2) =ᵈ
-    ((simulateQ (byteHandler id tail) p).run s >>=
-      fun z => Prod.fst <$> (simulateQ (byteHandler id tail) (verifyBytes id tail z.1)).run z.2) := by
+    ((simulateQ (byteHandler tail) p).run s >>=
+      fun z => Prod.fst <$> (simulateQ (byteHandler tail) (verifyBytes id tail z.1)).run z.2) := by
   induction p using OracleComp.inductionOn generalizing s t with
   | pure x =>
     simp only [simulateQ_pure,StateT.run_pure,play_pure,pure_bind]
@@ -628,7 +628,7 @@ private theorem joint (id : String) (p : BytesProgram tail)
 
 private theorem compiled_check (id : String) (p : BytesProgram tail) :
     (fun x => x.verified) <$> main (wrap (compile id p)) =ᵈ
-      Prod.fst <$> (simulateQ (byteHandler id tail) (p >>= verifyBytes id tail)).run ∅ := by
+      Prod.fst <$> (simulateQ (byteHandler tail) (p >>= verifyBytes id tail)).run ∅ := by
   rw [← check_managed]
   refine (Fork.simulateQ_uniformImpl_evalDistEq _).symm.trans ?_
   rw [simulateQ_map]
@@ -651,7 +651,7 @@ def historyOf (sp : Profile) (d : Forgery.Key) (a : Opponent tail σ)
     x.forgery = (out.message,(some key,some out.nonce),
       ⟨some out.ctx.keys,some key,out.response,out.ctx.tweaks⟩) ∧
     (e,(x.roCache,x.queryLog)) ∈ support
-      ((Fork.roImpl Bytes Commitment Scalar x.target).run last)
+      ((Fork.roImpl Bytes Commitment E x.target).run last)
 
 private theorem recover (sp : Profile) (d : Forgery.Key) (a : Opponent tail σ)
     (count : Nat) (x : Trace)
@@ -687,8 +687,8 @@ theorem aggregate_bound (sp : Profile) (d : Forgery.Key) (a : Opponent tail σ)
     (count q qOut : Nat) (cost : a.bounded sp.id q qOut) :
     let queries := count*(q+1)+qOut
     let adv := wrap (compile sp.id (submit sp d a count))
-    let ε := Pr{let z ← (simulateQ (Bytes →ₒ Raw tail).romImpl (trial sp d a count)).run ∅}[z.1 = true] - ↑(queries+1) * drawEpsilon
-    ε * (ε / (queries + 1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    let ε := Pr{let z ← (simulateQ (Bytes →ₒ Raw tail).romImpl (trial sp d a count)).run ∅}[z.1 = true]
+    ε * (ε / (queries + 1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let result ← replay adv queries}[success result ∧
         ∃ x y, result = some (x,y) ∧ historyOf sp d a count x ∧ historyOf sp d a count y] := by
   intro queries adv ε
@@ -698,12 +698,7 @@ theorem aggregate_bound (sp : Profile) (d : Forgery.Key) (a : Opponent tail σ)
   have eq := compiled.prEvent_eq (· = true)
   simp only [prEvent_map] at eq
   have le : ε ≤ Pr{let x ← main adv}[x.verified = true] := by
-    apply tsub_le_iff_right.mpr
-    have gap := challenge_gap sp d a count q qOut cost
-    rw [← Nat.add_assoc] at gap
-    exact (prEvent_le_prEvent_add_measureETVDist _
-      ((simulateQ (byteHandler sp.id tail) (trial sp d a count)).run ∅)
-      (fun z => z.1 = true) Measurable.of_discrete).trans (add_le_add eq.symm.le gap)
+    exact eq.symm.le
   have budget : nmaHashQueryBound Bytes (compile sp.id (submit sp d a count)) queries := by
     rw [compile,nmaHashQueryBound,isQueryBoundP_map_iff]
     exact adapter_cost sp.id _ queries (submit_cost sp d a count q qOut cost) ∅

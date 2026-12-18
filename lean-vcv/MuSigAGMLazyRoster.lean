@@ -24,6 +24,10 @@ def readHash (tail : Nat) (id label : String) (parts : List Bytes) :
     OracleComp (Bytes →ₒ Raw tail) Nat :=
   (fun b => num b % n) <$> readBytes tail id 66 label parts
 
+def readChallenge (tail : Nat) (id : String) (parts : List Bytes) :
+    OracleComp (Bytes →ₒ Raw tail) Nat :=
+  (fun b => num b % (2^256)) <$> readBytes tail id 32 "schnorr/challenge" parts
+
 theorem readBytes_fixed (stream : Bytes → Raw tail) (id : String) (width : Nat)
     (label : String) (parts : List Bytes) :
     simulateQ (fixed stream) (readBytes tail id width label parts) =
@@ -35,6 +39,12 @@ theorem readHash_fixed (stream : Bytes → Raw tail) (id label : String) (parts 
     simulateQ (fixed stream) (readHash tail id label parts) =
       pure (hash (streamProfile id stream) label parts) := by
   rw [readHash,simulateQ_map,readBytes_fixed,map_pure]
+  rfl
+
+theorem readChallenge_fixed (stream : Bytes → Raw tail) (id : String) (parts : List Bytes) :
+    simulateQ (fixed stream) (readChallenge tail id parts) =
+      pure (shortChallenge (streamProfile id stream) parts) := by
+  rw [readChallenge,simulateQ_map,readBytes_fixed,map_pure]
   rfl
 
 /-- The second key has weight one without an oracle read. -/
@@ -110,7 +120,7 @@ def prepare (tail : Nat) (id : String) (group : Roster) (msg : Bytes) (ps : List
       let b ← readHash tail id "musig/binding" [pack u,pack v,group.pk,msg]
       let t := plus [u,times b v]
       if t.z ≠ 0 then
-        let e ← readHash tail id "schnorr/challenge" [pack t,group.pk,msg]
+        let e ← readChallenge tail id [pack t,group.pk,msg]
         return some ⟨pairs,b,t,e⟩
       else return none
     else return none
@@ -138,7 +148,7 @@ theorem prepare_fixed (stream : Bytes → Raw tail) (id : String) (group : Roste
         rw [guard,ite_eq_left finite,pure_bind,simulateQ_bind,readHash_fixed,pure_bind]
         split
         · rename_i ok
-          rw [guard,ite_eq_left ok,pure_bind,simulateQ_bind,readHash_fixed,pure_bind,simulateQ_pure]
+          rw [guard,ite_eq_left ok,pure_bind,simulateQ_bind,readChallenge_fixed,pure_bind,simulateQ_pure]
           rfl
         · rename_i bad
           rw [guard,ite_eq_right bad,simulateQ_pure]

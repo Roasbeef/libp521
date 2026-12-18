@@ -4,6 +4,7 @@ import SchnorrDynamicLog
 /-! The byte-side EUF-CMA experiment before choosing the shared,
     split, or reweighted oracle runtime. -/
 namespace P521.Spec.SchnorrAdapter
+open SchnorrCurve.Short256
 
 open OracleComp OracleSpec SchnorrRoute SchnorrCurve Security
 
@@ -17,7 +18,7 @@ def verifyBody {tail : Nat} (pk : PackedPoint) (m : Msg) (sig : Bytes) :
   match unpack sig with
   | some (some r,z) => do
     let e ← askCell (.inr (m,some r))
-    return rSigma.verify (point pk) (some r) (reducedChallenge e) z
+    return proto.verify (point pk) (some r) (first32 e) z
   | _ => pure false
 
 theorem verifyBody_wire (id : String) (pk : PackedPoint) {tail : Nat} (stream : Bytes → Raw tail)
@@ -43,16 +44,18 @@ theorem verifyBody_wire (id : String) (pk : PackedPoint) {tail : Nat} (stream : 
     | none => contradiction
     | some r =>
       have wire : r.val ++ be 66 z.val = sig := Option.some.inj enc
-      have scalar : reducedChallenge (stream (encodeCell id pk (.inr (m,some r)))).1 =
+      have scalar : embed (first32 (stream (encodeCell id pk (.inr (m,some r)))).1) =
           challenge (profile id stream) pk.val m.val r.val := by
-        change _ = ((hash (profile id stream) "schnorr/challenge" [r.val,pk.val,m.val] : Nat) : Scalar)
-        unfold hash
+        unfold challenge shortChallenge embed
         rw [derive_eq]
-        change _ = ((num (rawPrefix (stream (encodeCell id pk (.inr (m,some r)))) 66)%n : Nat) : Scalar)
-        rw [scalarPrefix]
-        rfl
+        exact congrArg (fun v : Nat => (v : Scalar))
+          (first32_prefix (stream (encodeCell id pk (.inr (m,some r))))).symm
       simp only [simulateQ_bind,simulateQ_pure,askCell,HasQuery.query,simulateQ_spec_query,fixedWorld,
-        pure_bind,scalar,← wire_valid,wire]
+        pure_bind,proto,P521.Short.sigma,scalar]
+      rw [← wire]
+      congr 1
+      rw [Bool.eq_iff_iff,decide_eq_true_eq,verify_valid]
+      rfl
 
 def frontendGame (id : String) (pk : PackedPoint) (tail : Nat) (d : Scalar)
     (a : WireAdversary tail) : OracleComp (Frontend tail) (Bool × DynamicLog) := do

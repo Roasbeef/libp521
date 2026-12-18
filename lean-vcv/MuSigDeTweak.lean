@@ -9,6 +9,7 @@ namespace P521.Spec.Security.MuSig.Live.RawChallenge.Reservations.Replay
 
 open OracleComp OracleSpec SchnorrCurve FiatShamir AggregateFork
 open SchnorrRoute (Raw)
+open SchnorrCurve.Short256 (E)
 open scoped ENNReal
 noncomputable section
 
@@ -17,7 +18,7 @@ set_option maxRecDepth 6000
 
 variable {tail : Nat} {σ : Type}
 
-local instance : UniformAnswerMeasure (Unit →ₒ Scalar) :=
+local instance : UniformAnswerMeasure (Unit →ₒ E) :=
   UniformAnswerMeasure.ofFiniteNonempty _
 local instance : SampleableType Scalar := SampleableType.ofFintype _
 
@@ -64,8 +65,8 @@ def removed (sp : Profile) (pk : Bytes) (z : Scalar) (x : Trace) : Prop :=
 theorem both_rosters (sp : Profile) (d : Forgery.Key) (a : Opponent tail σ)
     (count q qOut : Nat) (cost : a.bounded sp.id q qOut) :
     let Q := count*(q+1)+qOut
-    let ε := accepted sp d a count - ↑(Q+1)*drawEpsilon
-    ε * (ε / (Q+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    let ε := accepted sp d a count
+    ε * (ε / (Q+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let result ← forks sp d a count q qOut}[success result ∧
         ∃ x y, result = some (x,y) ∧ removed sp (pack (base d.val.val)) (extract x y) x ∧
           removed sp (pack (base d.val.val)) (extract x y) y] := by
@@ -114,8 +115,8 @@ def readLog : Option (Trace × Trace) → Scalar × Scalar
 theorem focused_bound (keys : List Bytes) (sp : Profile) (d : Forgery.Key)
     (a : Opponent tail σ) (count q qOut : Nat) (cost : a.bounded sp.id q qOut) :
     let Q := count*(q+1)+qOut
-    let ε := accepted sp d (focus keys a) count - ↑(Q+1)*drawEpsilon
-    ε * (ε / (Q+1 : ℝ≥0∞) - (n : ℝ≥0∞)⁻¹) ≤
+    let ε := accepted sp d (focus keys a) count
+    ε * (ε / (Q+1 : ℝ≥0∞) - ((2 : ℝ≥0∞)^256)⁻¹) ≤
       Pr{let z ← readLog <$> forks sp d (focus keys a) count q qOut}[
         (z.1-z.2) • generator = weightedKeys sp keys] := by
   intro Q ε

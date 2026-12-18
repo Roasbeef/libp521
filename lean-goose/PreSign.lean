@@ -27,7 +27,7 @@ def preSignResult (sp : Spec.Profile) (secret msg aux adaptor : List w8)
         if q.z = 0 then fail else
         ∃ r : GoArray w8 66, transcriptBytes r.arr =
             pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
-          let e := Spec.hash sp "schnorr/challenge"
+          let e := Spec.shortChallenge sp
             [transcriptBytes r.arr,transcriptBytes pk.arr,transcriptBytes msg]
           let z := response k e x
           ∃ sig : GoArray w8 132, transcriptBytes sig.arr = transcriptBytes r.arr ++ be 66 z ∧
@@ -44,6 +44,8 @@ theorem wp_preSign (pr : github_com.roasbeef.libp521.internal.curve.Profile)
     (aw : adaptor.length = 66) (msg : GoSlice) (m : List w8)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
     (expand66 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     [go.IsStrictlyComparable scalar.ty scalar] :
     {{ curveReady (GF := GF) ∗ msg ↦* m }}
@@ -298,9 +300,9 @@ theorem wp_preSign (pr : github_com.roasbeef.libp521.internal.curve.Profile)
   have ac : CanonicalScalar k := ⟨hk.1,by change Limbs.valOf k.arr < n; rw [knVal]; exact kn⟩
   wp_method_call
   wp_auto
-  wp_apply wp_challenge pr sp r.arr pk.arr rl pl msg m hid expand66 convert66
+  wp_apply wp_challenge pr sp r.arr pk.arr rl pl msg m hid expand32 convert32
     $$ [$message] as %e ⟨message,%he⟩
-  have elt : decodeWords e < n := by rw [he.2]; exact Nat.mod_lt _ (by decide)
+  have elt : decodeWords e < n := by rw [he.2]; exact Spec.shortChallenge_lt_n _ _
   wp_apply wp_scalar_mul e.arr d.arr he.1 canon.1 elt canon.2 as %ed %hed
   have bound : Limbs.valOf k.arr + Limbs.valOf ed.arr < 2*n := by
     have aSmall : Limbs.valOf k.arr < n := ac.2
@@ -317,7 +319,7 @@ theorem wp_preSign (pr : github_com.roasbeef.libp521.internal.curve.Profile)
   ihave %sl := array_len _ _ _ _ $$ pre
   wp_method_call
   wp_auto
-  wp_apply wp_preVerify pr sp pk.arr adaptor sig.arr pl aw (by omega) msg m hid expand66 convert66
+  wp_apply wp_preVerify pr sp pk.arr adaptor sig.arr pl aw (by omega) msg m hid expand32 convert32 convert66
     $$ [$ready $message] as message
   have prod : decodeWords ed = decodeWords e * decodeWords d % n := hed.2
   have total : decodeWords (array.mk 9 z) = (decodeWords k + decodeWords ed) % n := sum.2

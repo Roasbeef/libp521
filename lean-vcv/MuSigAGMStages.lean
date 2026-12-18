@@ -85,19 +85,19 @@ def after (keys : Fin k → Form q) (w : Weights k) (r : Round q l)
     (past : Reads) (post : Nat) : ProbComp Prop := do
   let u ← $ᵗ ChallengeDraw
   let t ← Binding.run (r.next u) post past
-  return Explained (r.nonce.signature keys w r.tweak (reducedChallenge u))
+  return Explained (r.nonce.signature keys w r.tweak (shortScalar u))
     (Available r.table past t)
 
 private theorem after_bound (keys : Fin k → Form q) (w : Weights k) (r : Round q l)
     (past : Reads) (post : Nat) (j : Fin l) (ok : Consistent r.table)
     (indep : ¬ Dependent (Form.weighted keys w) r.table) :
     Pr{let win ← after keys w r past post}[win = True] ≤
-      ↑(q*l) * rate + rate + post * (q * rate) := by
+      ↑(q*l) * shortRate + shortRate + post * (q * rate) := by
   unfold after
   refine le_trans ?_ (add_le_add (challenge_menu_bound r.nonce keys w r.tweak r.table ok indep) le_rfl)
   refine prEvent_bind_le_prEvent_add_of_support (m := ProbComp) _ _ _ (fun x : Prop => x = True) ?_
   intro u _ safe
-  let f := r.nonce.signature keys w r.tweak (reducedChallenge u)
+  let f := r.nonce.signature keys w r.tweak (shortScalar u)
   simp only [← map_eq_pure_bind,prEvent_map,eq_iff_iff,iff_true]
   refine le_trans ?_ (Late.newHit_bound f past (r.next u) post)
   apply prEvent_mono
@@ -136,17 +136,21 @@ theorem raw_report (sp : Profile) (pk : Bytes) (a : Single.Strategy q)
     (weight : ∀ i, sp.expand (weightAddress sp (a.submit pk log).out.ctx.keys i) 66 =
       (wideBytes (u i)).val)
     (chall : sp.expand (address sp.id
-      ((a.submit pk log).out.message,agg,(a.submit pk log).out.nonce)) 66 = (wideBytes v).val) :
+      ((a.submit pk log).out.message,agg,(a.submit pk log).out.nonce)) 32 =
+      be 32 (SchnorrRoute.first32 v).val) :
     let sub := a.submit pk log
     (Single.report sp pk a log).1 =
       sub.nonce.signature (Function.update sub.keys sub.slot Form.honest)
-        (weightsOf u) (tweakOffset sub.out.ctx.tweaks) (reducedChallenge v) := by
+        (weightsOf u) (tweakOffset sub.out.ctx.tweaks) (shortScalar v) := by
   have weights : Form.weights sp (a.submit pk log).out.ctx.keys = weightsOf u := by
     funext i
     exact congrArg (fun bytes => ((num bytes % n : Nat) : Scalar)) (weight i)
   have ch : challenge sp agg.val (a.submit pk log).out.message (a.submit pk log).out.nonce.val =
-      reducedChallenge v :=
-    congrArg (fun bytes => ((num bytes % n : Nat) : Scalar)) chall
+      shortScalar v := by
+    refine (congrArg (fun bytes => ((num bytes % 2^256 : Nat) : Scalar)) chall).trans ?_
+    rw [Triple.num_be _ _ (SchnorrRoute.first32 v).isLt,
+      Nat.mod_eq_of_lt (SchnorrRoute.first32 v).isLt]
+    rfl
   simp only [Single.report,valid,Option.map_some,Option.getD_some,weights,ch]
 
 /-- The roster representations precede the weights. The second menu,
@@ -159,7 +163,7 @@ theorem staged_bound (keys : Fin k → Form q) (j : Fin k) (honest : keys j = Fo
     Pr{let win ← rawWeights k >>= fun u =>
         between keys (weightsOf u) table past (next u) (choose u) pre post}[win = True] ≤
       ((↑(q*m) + 1) * (n : ℝ≥0∞)⁻¹ + ↑k * drawEpsilon) +
-        (pre * (q * rate) + (↑(q*l) * rate + rate + post * (q * rate))) := by
+        (pre * (q * rate) + (↑(q*l) * shortRate + shortRate + post * (q * rate))) := by
   have initial := weight_menu_bound keys j honest table ok
   rw [reducedDraw,prEvent_map] at initial
   refine le_trans ?_ (add_le_add initial le_rfl)

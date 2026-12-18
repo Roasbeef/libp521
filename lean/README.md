@@ -7,7 +7,7 @@ calculate the successful examples.
 
 How do we know that deriving a public child gives us the same key as
 deriving the private child and then taking its public key? We can run both
-paths on a [test vector](../testdata/packed66/hd.txt). In Lean, we can also state
+paths on a [test vector](../testdata/short256/hd.txt). In Lean, we can also state
 what has to hold for *every* valid parent and tweak.
 
 [Lean 4](https://lean-lang.org/doc/reference/latest/Introduction/) is
@@ -16,7 +16,7 @@ a programming language and a proof assistant. We use it to write
 [vector generator](Vectors.lean) runs that code on fixed inputs and
 writes out the bytes that our Go tests compare against. The proofs
 refer to those same Lean definitions. For a two-party example, follow
-[one MuSig2 session](../docs/wiki/specs/vectors.md#draft-4) from the
+[one MuSig2 session](../docs/wiki/specs/vectors.md) from the
 nonce pairs to the final signature in Lean and Go.
 
 How does Lean check an argument? Lean treats a mathematical claim
@@ -122,6 +122,7 @@ Lean statements side by side.
 | How do nine 64-bit words multiply modulo $2^{521}-1$? | Follow `mac_eq`, `row_eq` and `field_product` in [Field.lean](Field.lean). [Proofs.lean](Proofs.lean) proves field primality and inversion. |
 | Why can we reduce scalars modulo $n$? | [Order.lean](Order.lean) certifies the generator calculation. [PrimeN.lean](PrimeN.lean) proves primality and [Group.lean](Group.lean) proves the exact order. [Cofactor.lean](Cofactor.lean) covers arbitrary curve points. |
 | Why does a Schnorr response verify? | Compare `schnorr_response` in [Group.lean](Group.lean) with the [encoded response](Response.lean) and the [Schnorr draft](../docs/wiki/specs/packed.md#schnorr-and-batch-verification). |
+| Why do 64 four-bit windows suffice for $eP$? | [`shortChallenge_exact`](DraftLift.lean) reads the whole 32-byte reply. [`shortChallenge_lt`](PointModel.lean) bounds $e$ and [`schnorr_nonce_correct`](PointBridge.lean) proves the shorter scan computes $sG-eP$. |
 | What does checking each MuSig2 share buy us? | Read [ShareCheck.lean](ShareCheck.lean) and [AggregateCheck.lean](AggregateCheck.lean) alongside the [MuSig2 draft](../docs/wiki/specs/packed.md#musig2). |
 
 ## Try it locally
@@ -138,7 +139,7 @@ Use a Git checkout containing [draft 1](https://github.com/Roasbeef/libp521/tree
 reads the historical source with `git archive` to check the old drafts.
 
 The [first command](check.sh) runs the executable specification, checks
-excerpts in the drafts, regenerates the [vectors](../testdata/packed66/)
+excerpts in the drafts, regenerates the [vectors](../testdata/short256/)
 and compares them and the generator certificate byte for byte with the
 checked-in files. The second uses Lake, Lean’s build tool, to check the
 [proof targets](lakefile.toml) with the pinned mathlib dependency.

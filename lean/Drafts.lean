@@ -84,7 +84,7 @@ def fingerprint (s : Profile) (key : Bytes) :=
   (derive s 32 "hd/id" [key]).extract 0 4
 
 def readNode (raw : Bytes) : Option (UInt8 × Nat × Bytes × Nat × Bytes × Bytes) := do
-  guard (raw.size = 146 ∧ raw.extract 0 6 = text "P521" ++ #[4,1])
+  guard (raw.size = 146 ∧ raw.extract 0 6 = text "P521" ++ #[5,1])
   let kind := raw[6]!
   let depth := raw[7]!.toNat
   let parent := raw.extract 8 12
@@ -101,7 +101,7 @@ def readNode (raw : Bytes) : Option (UInt8 × Nat × Bytes × Nat × Bytes × By
 def writeNode (kind : UInt8) (depth : Nat) (parent : Bytes) (i : Nat) (chain key : Bytes) :
     Option Bytes := do
   guard (depth < 256 ∧ parent.size = 4 ∧ i < 2^32 ∧ chain.size = 64 ∧ key.size = 66)
-  let raw := text "P521" ++ #[4,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
+  let raw := text "P521" ++ #[5,1,kind,depth.toUInt8] ++ parent ++ be 4 i ++ chain ++ key
   let _ ← readNode raw
   return raw
 
@@ -122,7 +122,7 @@ def equation (profile : Profile) (pk m sig : Bytes) : Option Equation := do
   let nonce ← unpack rx
   let s := num (sig.extract 66 132)
   guard (s < n)
-  return ⟨key,nonce,s,hash profile "schnorr/challenge" [rx,pk,m]⟩
+  return ⟨key,nonce,s,shortChallenge profile [rx,pk,m]⟩
 
 def verify (s : Profile) (pk m sig : Bytes) : Bool :=
   match equation s pk m sig with
@@ -222,7 +222,7 @@ def prepare (s : Profile) (g : Roster) (m : Bytes) (raw : List Bytes) :
   let b := hash s "musig/binding" [pack u,pack v,g.pk,m]
   let t := plus [u,times b v]
   guard (t.z ≠ 0)
-  let e := hash s "schnorr/challenge" [pack t,g.pk,m]
+  let e := shortChallenge s [pack t,g.pk,m]
   return ⟨pairs,b,t,e⟩
 
 def checkShare (g : Roster) (r : Round) (i : Nat) (raw : Bytes) : Option Nat := do

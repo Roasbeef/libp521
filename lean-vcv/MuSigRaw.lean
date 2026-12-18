@@ -1,5 +1,6 @@
 import MuSigWide
 import SchnorrChallengeCoupling
+import WideScalar
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 
 /-!
@@ -10,11 +11,16 @@ framing before treating any byte string as a challenge address.
 namespace P521.Spec.Security.MuSig.Live.RawChallenge
 
 open OracleComp OracleSpec SchnorrCurve FiatShamir AggregateFork
-open SchnorrRoute (Raw)
+open SchnorrCurve.Short256 (E)
 noncomputable section
 
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
+
+-- Share the 66-byte cell with the reservation and algebraic games.
+-- Only the first 32 bytes enter the challenge.
+open SchnorrRoute (Raw first32)
+open SchnorrAdapter (liftWithTail)
 
 abbrev Cell := Bytes × PackedPoint × PackedPoint
 abbrev Source (tail : Nat) := unifSpec + (Bytes →ₒ Raw tail)
@@ -23,12 +29,12 @@ abbrev Store (tail : Nat) := (Bytes →ₒ Raw tail).QueryCache
 def tag (h : Cell) : Bytes × Commitment := (h.1,some h.2.1,some h.2.2)
 
 def address (id : String) (h : Cell) : Bytes :=
-  Security.query id 66 "schnorr/challenge" [h.2.2.val,h.2.1.val,h.1]
+  Security.query id 32 "schnorr/challenge" [h.2.2.val,h.2.1.val,h.1]
 
 private def skip (b : Bytes) (n : Nat) := b.extract n b.size
 
 private def guess (id : String) (x : Bytes) : Option Cell := do
-  let rs := skip x ((SchnorrRoute.header id "schnorr/challenge" 66).size + 8)
+  let rs := skip x ((SchnorrRoute.header id "schnorr/challenge" 32).size + 8)
   let r ← SchnorrAdapter.decode (rs.extract 0 66)
   let ks := skip rs (66 + 8)
   let k ← SchnorrAdapter.decode (ks.extract 0 66)
@@ -55,7 +61,7 @@ private theorem skip_field (a : PackedPoint) (b c : Bytes) :
 
 theorem route_address (id : String) (h : Cell) : route id (address id h) = some h := by
   rcases h with ⟨m,k,r⟩
-  let top := SchnorrRoute.header id "schnorr/challenge" 66
+  let top := SchnorrRoute.header id "schnorr/challenge" 32
   have enc : address id (m,k,r) =
       (top ++ be 8 r.val.size) ++ (r.val ++ (be 8 k.val.size ++
         (k.val ++ (be 8 m.size ++ m)))) := by
@@ -76,15 +82,15 @@ theorem address_injective (id : String) : Function.Injective (address id) :=
 
 variable {tail : Nat}
 
-/-- On a cache miss, a canonical challenge gets one scalar from the
+/-- On a cache miss, a canonical challenge gets one 256-bit draw from the
     managed oracle. Complete it to a byte string once, including the
-    suffix beyond the 66 bytes used by the protocol. -/
+    suffix beyond the 32 bytes used by the protocol. -/
 def fill (id : String) (tail : Nat) (x : Bytes) : OracleComp World (Raw tail) :=
   match route id x with
   | none => liftComp ($ᵗ Raw tail : ProbComp _) World
   | some h => do
     let e ← OracleSpec.query (spec := World) (.inr (tag h))
-    liftComp (SchnorrAdapter.liftWithTail tail e) World
+    liftComp (liftWithTail tail e) World
 
 def adapter (id : String) (tail : Nat) :
     QueryImpl (Source tail) (StateT (Store tail) (OracleComp World)) where
@@ -99,8 +105,12 @@ def adapter (id : String) (tail : Nat) :
 
 def onCell (id : String) (x : Bytes) := (route id x).isSome
 
+def chargeRaw {tail : Nat} (on : Bytes → Bool) : (Source tail).Domain → Bool
+  | .inl _ => false
+  | .inr d => on d
+
 abbrev charge (id : String) (tail : Nat) (t : (Source tail).Domain) :=
-  SchnorrRoute.chargeRaw (tail := tail) (onCell id) t = true
+  chargeRaw (tail := tail) (onCell id) t = true
 
 theorem adapter_cost (id : String) {α : Type} (p : OracleComp (Source tail) α)
     (q : Nat) (cost : p.IsQueryBoundP (charge id tail) q) (s : Store tail) :
@@ -108,7 +118,7 @@ theorem adapter_cost (id : String) {α : Type} (p : OracleComp (Source tail) α)
   unfold nmaHashQueryBound
   apply cost.simulateQ_run_StateT_of_step
   rintro (i|x) st
-  · simp [adapter,StateT.run,charge,SchnorrRoute.chargeRaw]
+  · simp [adapter,StateT.run,charge,chargeRaw]
   · simp only [adapter,QueryImpl.mk_apply,StateT.run]
     cases hs : st x with
     | some v => simp
@@ -119,18 +129,18 @@ theorem adapter_cost (id : String) {α : Type} (p : OracleComp (Source tail) α)
         simp only [fill,h]
         exact (nmaHashQueryBound_liftComp_zero Bytes _).mono (Nat.zero_le _)
       | some cell =>
-        simp only [fill,h,charge,SchnorrRoute.chargeRaw,onCell,Option.isSome_some,ite_true]
+        simp only [fill,h,charge,chargeRaw,onCell,Option.isSome_some,ite_true]
         apply nmaHashQueryBound_bind Bytes (Q₁ := 1) (Q₂ := 0)
         · simp [nmaHashQueryBound]
         · intro e
-          change nmaHashQueryBound Bytes (liftComp (SchnorrAdapter.liftWithTail tail e) World) 0
-          generalize SchnorrAdapter.liftWithTail tail e = coins
+          change nmaHashQueryBound Bytes (liftComp (liftWithTail tail e) World) 0
+          generalize liftWithTail tail e = coins
           exact nmaHashQueryBound_liftComp_zero Bytes coins
 
 /-- Every cached challenge is recoverable from the corresponding
     byte string, including when the first request came from a peer. -/
 def Aligned (id : String) (s : Store tail) (t : Table) : Prop :=
-  ∀ h, t.1 (tag h) = (s (address id h)).map (fun v => reducedChallenge v.1)
+  ∀ h, t.1 (tag h) = (s (address id h)).map (fun v => first32 v.1)
 
 theorem Aligned.other {id : String} {s : Store tail} {t : Table} (ok : Aligned id s t)
     {x : Bytes} (off : route id x = none) (v : Raw tail) :
@@ -143,7 +153,7 @@ theorem Aligned.other {id : String} {s : Store tail} {t : Table} (ok : Aligned i
   rw [QueryCache.cacheQuery_of_ne _ _ ne,ok]
 
 theorem Aligned.put {id : String} {s : Store tail} {t : Table} (ok : Aligned id s t)
-    (h : Cell) (e : Scalar) (v : Raw tail) (eq : reducedChallenge v.1 = e) :
+    (h : Cell) (e : E) (v : Raw tail) (eq : first32 v.1 = e) :
     Aligned id (s.cacheQuery (address id h) v) (t.1.cacheQuery (tag h) e,t.2 ++ [tag h]) := by
   intro j
   by_cases same : j = h

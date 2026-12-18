@@ -130,7 +130,7 @@ theorem generator_raw (d : Scalar) (hd : d ≠ 0) :
   rfl
 
 def challenge (sp : Profile) (pk m r : Bytes) : Scalar :=
-  (hash sp "schnorr/challenge" [r,pk,m] : Nat)
+  (shortChallenge sp [r,pk,m] : Nat)
 
 -- The field response serializes to the same bytes as the integer calculation.
 theorem response_encoded (sp : Profile) (m : Bytes) (d k : Scalar)
@@ -144,7 +144,7 @@ theorem response_encoded (sp : Profile) (m : Bytes) (d k : Scalar)
     (encode P).map Subtype.val = some pk ∧
     (encode R).map Subtype.val = some rx ∧
     be 66 z.val = be 66 (response k.val
-      (hash sp "schnorr/challenge" [rx,pk,m]) d.val) := by
+      (shortChallenge sp [rx,pk,m]) d.val) := by
   dsimp only
   refine ⟨by rw [encode_bytes,generator_raw d hd],
     by rw [encode_bytes,generator_raw k hk],?_⟩
@@ -186,7 +186,7 @@ theorem sampled_response (sp : Profile) (req : Security.Nonce.Request)
 theorem verify_valid (sp : Profile) (pk r : PackedPoint) (m : Bytes) (s : Scalar) :
     verify sp pk.val m (r.val ++ be 66 s.val) = true ↔
       s • generator = point r + challenge sp pk.val m r.val • point pk := by
-  let row : Batch.Item := ⟨point pk, point r, s.val, hash sp "schnorr/challenge" [r.val,pk.val,m], 1⟩
+  let row : Batch.Item := ⟨point pk, point r, s.val, shortChallenge sp [r.val,pk.val,m], 1⟩
   have val : num (be 66 s.val) = s.val := num_be _ _ (lt_trans s.val_lt (by decide))
   rw [verify_iff sp _ _ _ _ pk.property.1 r.property.1 (by simp [be])]
   have rowEq := Batch.row_iff sp pk.val m r.val (be 66 s.val) r.property.1
@@ -218,8 +218,8 @@ theorem verify_parsed (sp : Profile) (pk m r s : Bytes)
 -- cannot hide different valid commitments or messages.
 theorem challenge_address_inj {id : String} {pk pk' r r' : PackedPoint} {m m' : Bytes}
     (hm : m.size < 2^64) (hm' : m'.size < 2^64)
-    (eq : Security.query id 66 "schnorr/challenge" [r.val,pk.val,m] =
-      Security.query id 66 "schnorr/challenge" [r'.val,pk'.val,m']) :
+    (eq : Security.query id 32 "schnorr/challenge" [r.val,pk.val,m] =
+      Security.query id 32 "schnorr/challenge" [r'.val,pk'.val,m']) :
     r = r' ∧ pk = pk' ∧ m = m' := by
   have width (r : PackedPoint) : r.val.size < 2^64 := by rw [r.property.1]; decide
   have valid (r pk : PackedPoint) (m : Bytes) (hm : m.size < 2^64) :
@@ -231,7 +231,7 @@ theorem challenge_address_inj {id : String} {pk pk' r r' : PackedPoint} {m m' : 
   obtain ⟨_,_,same⟩ := Security.query_inj
     (by decide : (text "schnorr/challenge").size < 2^64)
     (by decide : (text "schnorr/challenge").size < 2^64)
-    (by decide : 66 < 2^64) (by decide : 66 < 2^64)
+    (by decide : 32 < 2^64) (by decide : 32 < 2^64)
     (valid r pk m hm) (valid r' pk' m' hm') eq
   simpa [Subtype.ext_iff] using same
 

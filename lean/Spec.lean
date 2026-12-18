@@ -30,11 +30,16 @@ structure Profile where
 def shake : Profile := ⟨"SHAKE256", shake256⟩
 
 def derive (s : Profile) (size : Nat) (label : String) (parts : List Bytes) : Bytes :=
-  let header := frame (text "libp521/v4") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
+  let header := frame (text "libp521/v5") ++ frame (text s.id) ++ frame (text label) ++ be 8 size
   s.expand (parts.foldl (fun acc a => acc ++ frame a) header) size
 
 def hash (s : Profile) (label : String) (parts : List Bytes) :=
   num (derive s 66 label parts) % n
+
+-- The challenge has its own output length in the transcript. For a
+-- 32-byte answer, reduction leaves the big-endian integer unchanged.
+def shortChallenge (s : Profile) (parts : List Bytes) :=
+  num (derive s 32 "schnorr/challenge" parts) % (2^256)
 
 -- The executable oracle uses Jacobian coordinates and mixed addition.
 structure J where
@@ -97,7 +102,7 @@ def schnorr (s : Profile) (d : Nat) (msg aux : Bytes) : Bytes :=
   let masked := (be 66 d).zipWith (· ^^^ ·) mask
   let k := hash s "schnorr/nonce" [masked,pk,msg]
   let rx := pack (base k)
-  let e := hash s "schnorr/challenge" [rx,pk,msg]
+  let e := shortChallenge s [rx,pk,msg]
   rx ++ be 66 (response k e d)
 
 def split (s : Profile) (label : String) (parts : List Bytes) : Nat × Bytes :=
@@ -138,7 +143,7 @@ def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
   let c := hash s "musig/binding" [pack (base u),pack (base v),pk,m]
   let r := base ((u+c*v)%n)
   let rx := pack r
-  let e := hash s "schnorr/challenge" [rx,pk,m]
+  let e := shortChallenge s [rx,pk,m]
   let share := fun (x y t : Nat) =>
     response ((x+c*y)%n) e t
   let s₁ := share a1 a2 (w*d%n)

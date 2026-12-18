@@ -40,7 +40,7 @@ def aligned (t : Reads) : Prop :=
 
 def price (pre post : Nat) : ℝ≥0∞ :=
   ((↑(q*m) + 1) * (n : ℝ≥0∞)⁻¹ + ↑p.roster.encoded.length * drawEpsilon) +
-    (pre * (q * rate) + (↑(q*l) * rate + rate + post * (q * rate)))
+    (pre * (q * rate) + (↑(q*l) * shortRate + shortRate + post * (q * rate)))
 
 /-- A charge at the last cut uses only first reads after the challenge.
     The starting table for this interval includes the challenge itself. -/
@@ -52,7 +52,7 @@ private theorem last_bound (u : Replies p) (t : Reads) (post : Nat)
     (cover : ∀ v s, Keeps (probe p t v) s → event s →
       Menu.Explained (row p t u v) (Menu.Available (p.choose t).table (probe p t v) s)) :
     Pr{let s ← finish p t post}[event s] ≤
-      ↑(q*l) * rate + rate + post * (q * rate) := by
+      ↑(q*l) * shortRate + shortRate + post * (q * rate) := by
   let c := p.choose t
   unfold finish
   refine le_trans ?_ (add_le_add (Menu.challenge_menu_bound c.nonce p.roster.keys

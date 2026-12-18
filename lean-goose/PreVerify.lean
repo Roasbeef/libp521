@@ -15,7 +15,7 @@ set_option maxRecDepth 6500
 -- Comparing against a finite R - T excludes the zero nonce.
 def preCheck (key nonce : Triple) (z e : Nat) : Bool :=
   if nonce.z = 0 then false else
-    let lhs := (Triple.accumulate z 105).sum (negativeTriple (key.scanDigits e 130))
+    let lhs := (Triple.accumulate z 105).sum (negativeTriple (key.scanDigits e 64))
     decide (Triple.mul lhs.x nonce.z = Triple.mul nonce.x lhs.z ∧
       Triple.mul lhs.y nonce.z = Triple.mul nonce.y lhs.z)
 
@@ -29,7 +29,7 @@ def preVerifyTriple (sp : Spec.Profile) (pk m adaptor pre : List w8) : Bool :=
     let key := liftTriple (x % 2^527) (x / 2^527)
     let t := liftTriple (y % 2^527) (y / 2^527)
     let commitment := liftTriple (r % 2^527) (r / 2^527)
-    let e := Spec.hash sp "schnorr/challenge"
+    let e := Spec.shortChallenge sp
       [transcriptBytes (pre.take 66),transcriptBytes pk,transcriptBytes m]
     preCheck key (commitment.sum (negativeTriple t)) z e
   else false
@@ -43,7 +43,7 @@ variable [go.IsStrictlyComparable field.ty field]
 -- Abstract the comparison so that the WP step does not reduce the
 -- fixed-base multiplication while matching the return value.
 private theorem wp_preCheck (a b : point) (key nonce : Triple) (z e : Nat)
-    (ha : PointEncodes a ((Triple.accumulate z 105).sum (negativeTriple (key.scanDigits e 130))))
+    (ha : PointEncodes a ((Triple.accumulate z 105).sum (negativeTriple (key.scanDigits e 64))))
     (hb : PointEncodes b nonce) (finite : nonce.z ≠ 0) (result : Bool)
     (eq : result = preCheck key nonce z e) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
@@ -56,7 +56,8 @@ theorem wp_preVerify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (
     (pk adaptor pre : List w8) (hp : pk.length = 66) (ha : adaptor.length = 66)
     (len : pre.length = 132) (msg : GoSlice) (m : List w8)
     (hid : transcriptBytes pr.id' = Spec.text sp.id)
-    (primitive : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) pr.expand' sp.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ curveReady (GF := GF) ∗ msg ↦* m }}
       (App (App (App (App (Val (pr @!! github_com.roasbeef.libp521.internal.curve.Profile.ty @!! go!"PreVerify"))
@@ -163,16 +164,16 @@ theorem wp_preVerify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (
   wp_method_call
   wp_auto
   -- The two multiplication routines use different window sizes. Both
-  -- consume canonical scalars after the challenge reduction.
-  wp_apply wp_challenge pr sp _ pk ln hp msg m hid primitive convert66
+  -- consume canonical scalars. The challenge has only 256 bits.
+  wp_apply wp_challenge pr sp _ pk ln hp msg m hid expand32 convert32
     $$ [$message] as %e ⟨message,%he⟩
-  have small : decodeWords e < 2^521 := by
+  have small : decodeWords e < 2^256 := by
     rw [he.2]
-    exact Nat.lt_trans (Nat.mod_lt _ (by decide : 0 < n)) (by decide)
+    exact Spec.shortChallenge_lt _ _
   obtain ⟨ew⟩ := e
   wp_method_call
   wp_auto
-  wp_apply wp_point_mul key _ ew hkey he.1 small as %u %hu
+  wp_apply wp_point_mulChallenge key _ ew hkey he.1 small as %u %hu
   wp_apply wp_negativeTriple u _ hu as %v %hv
   obtain ⟨zw⟩ := z
   wp_apply wp_mulBase_ready zw zlen $$ ready as %t %ht
@@ -182,7 +183,7 @@ theorem wp_preVerify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (
   have eq : result = preCheck (liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527))
       ((liftTriple (wideValue (pre.take 66) % 2^527) (wideValue (pre.take 66) / 2^527)).sum
         (negativeTriple (liftTriple (wideValue adaptor % 2^527) (wideValue adaptor / 2^527))))
-      (wideValue (pre.drop 66)) (Spec.hash sp "schnorr/challenge"
+      (wideValue (pre.drop 66)) (Spec.shortChallenge sp
         [transcriptBytes (pre.take 66),transcriptBytes pk,transcriptBytes m]) := by
     simp only [result,preVerifyTriple]
     rw [ite_eq_left ⟨valid,validT,validR,goodZ⟩]

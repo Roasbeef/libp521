@@ -88,10 +88,15 @@ theorem weights_read (u : Replies p) (t s : Reads) (fresh : Fresh p t)
 theorem challenge_read (t s : Reads) (v : ChallengeDraw) (fresh : Fresh p t)
     (preserve : Keeps (probe p t v) s) :
     let c := p.choose t
-    challenge (profile p.src s) c.agg.val c.msg c.point.val = reducedChallenge v := by
+    challenge (profile p.src s) c.agg.val c.msg c.point.val = shortScalar v := by
   have hit := preserve _ _ (install_fresh (fun _ : Fin 1 => (p.choose t).addr p.src.id)
     (fun _ => v) t (fun _ _ _ => Subsingleton.elim _ _) 0 fresh.challenge)
-  exact congrArg (fun bytes => ((num bytes % n : Nat) : Scalar)) (expand p.src hit)
+  let x := (p.choose t).addr p.src.id
+  change get x s = some v at hit
+  change ((num (SchnorrRoute.rawPrefix (((get x s).getD (p.src.rest x).1,
+    (p.src.rest x).2) : SchnorrRoute.Raw tail) 32) % 2^256 : Nat) : Scalar) = shortScalar v
+  rw [SchnorrRoute.first32_prefix,hit,Option.getD_some]
+  rfl
 
 def Matches (t : Reads) (sub : Single.Submission q) : Prop :=
   let c := p.choose t
@@ -100,7 +105,7 @@ def Matches (t : Reads) (sub : Single.Submission q) : Prop :=
 
 def row (t : Reads) (u : Replies p) (v : ChallengeDraw) :=
   let c := p.choose t
-  c.nonce.signature p.roster.keys (Menu.weightsOf u) c.offset (reducedChallenge v)
+  c.nonce.signature p.roster.keys (Menu.weightsOf u) c.offset (shortScalar v)
 
 /-- The designated addresses give the actual verification row, even
     if either reply has since been read again. -/
@@ -115,7 +120,7 @@ theorem report_eq (t s : Reads) (u : Replies p) (v : ChallengeDraw)
   have weights := weights_read p u t s fresh keep
   have ch := challenge_read p t s v fresh later
   let applyKeys := fun r : Target q => (p.choose t).nonce.signature r.keys
-    (Form.weights (profile p.src s) r.encoded) (p.choose t).offset (reducedChallenge v)
+    (Form.weights (profile p.src s) r.encoded) (p.choose t).offset (shortScalar v)
   simp only [Single.report,valid,Option.map_some,Option.getD_some,nonce,msg,point,off,ch]
   exact (congrArg applyKeys h).trans (by simp only [applyKeys,weights,row])
 

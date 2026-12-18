@@ -3,6 +3,7 @@ import SchnorrMemoEager
 /-! The typed signer logs only cache misses. The wire adapter records every
 signing request, so freshness against its list implies CMA freshness. -/
 namespace P521.Spec.SchnorrAdapter
+open SchnorrCurve.Short256
 
 open OracleComp OracleSpec SchnorrCurve SchnorrRoute Security
 
@@ -111,7 +112,7 @@ theorem logged_coins (d : Scalar) {α : Type} (p : ProbComp α) :
 
 theorem logged_hash (d : Scalar) (m : Bytes) (r : Option PackedPoint) :
     logged d (typedHash m r) =
-      (fun c => (c,[])) <$> (query (spec := Ambient) (.inr (m,r)) : OracleComp Ambient Scalar) :=
+      (fun c => (c,[])) <$> (query (spec := Ambient) (.inr (m,r)) : OracleComp Ambient E) :=
   logged_left d (.inr (m,r))
 
 private theorem logged_raw (d : Scalar) (id : String) (pk : PackedPoint) (tail : Nat) (x : Bytes)

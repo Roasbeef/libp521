@@ -1,6 +1,7 @@
 import MuSigAffine
 import MuSigWeightDraw
-import MuSigOMDLReplay
+import MuSigFork
+import ChallengePrefix
 
 /-!
 After elimination, one residual with nonzero slope determines the only
@@ -36,12 +37,29 @@ theorem affine_uniform_bound (a b : Option (Fin q) → Scalar) (nz : ∃ i, b i 
   refine affine_bound a b nz _ fun x => ?_
   rw [prEvent_uniformSample_eq_singleton,ZMod.card]
 
+/-- Keep the full cell for later probes. Only its first 32 bytes enter
+    the verification equation. -/
+def shortScalar (u : ChallengeDraw) : Scalar :=
+  Short256.embed (SchnorrRoute.first32 u)
+
+abbrev shortRate : ℝ≥0∞ := ((2 : ℝ≥0∞)^256)⁻¹
+
+open SchnorrRoute in
+theorem short_hit (x : Scalar) :
+    Pr{let u ← $ᵗ ChallengeDraw}[shortScalar u = x] ≤ shortRate := by
+  rw [← uniform32_exact.prEvent_eq,uniform32]
+  refine le_trans ?_ (AggregateFork.weighted_hit 1 x one_ne_zero)
+  apply prEvent_bind_le_prEvent_of_support
+  intro e _ miss
+  simp only [mul_one] at miss
+  simp [complete32,shortScalar,first32,miss]
+
 theorem affine_reduced_bound (a b : Option (Fin q) → Scalar) (nz : ∃ i, b i ≠ 0) :
-    Pr{let e ← reducedChallenge <$> ($ᵗ ChallengeDraw)}[∀ i, a i + e * b i = 0] ≤
-      129 / (256^66 : Nat) := by
+    Pr{let e ← shortScalar <$> ($ᵗ ChallengeDraw)}[∀ i, a i + e * b i = 0] ≤
+      shortRate := by
   refine affine_bound a b nz _ fun x => ?_
   rw [prEvent_map]
-  exact OMDL.Replay.reduced_hit x
+  exact short_hit x
 
 variable (a b : Weights k → Option (Fin q) → Scalar) (β : Weights k) (j : Fin k)
     (honest : β j = 1) (pivot : ∀ w, b w none = AffineFork.coeff β w)
@@ -70,11 +88,11 @@ theorem weighted_uniform_bound :
   weighted_bound a b β j honest pivot _ fun w => affine_uniform_bound (a w) (b w)
 
 theorem weighted_reduced_bound :
-    Pr{let w ← reducedDraw k; let e ← reducedChallenge <$> ($ᵗ ChallengeDraw)}[
+    Pr{let w ← reducedDraw k; let e ← shortScalar <$> ($ᵗ ChallengeDraw)}[
       ∀ i, a w i + e * b w i = 0] ≤
-      (n : ℝ≥0∞)⁻¹ + 129 / (256^66 : Nat) + ↑k * drawEpsilon := by
+      (n : ℝ≥0∞)⁻¹ + shortRate + ↑k * drawEpsilon := by
   have gap := WeightFork.reduced_bound (k := k)
-    (fun w => (fun e => (w,e)) <$> (reducedChallenge <$> ($ᵗ ChallengeDraw)))
+    (fun w => (fun e => (w,e)) <$> (shortScalar <$> ($ᵗ ChallengeDraw)))
     (fun z => ∀ i, a z.1 i + z.2 * b z.1 i = 0)
   simp only [monad_norm,Function.comp_def] at gap ⊢
   refine gap.trans (add_le_add ?_ le_rfl)

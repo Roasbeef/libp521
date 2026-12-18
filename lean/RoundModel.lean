@@ -13,7 +13,7 @@ def roundTrace (sp : Profile) (pk m : Bytes) (a c : Triple)
     b = hash sp "musig/binding" [aa,cc,pk,m] ∧
     let q := a.sum (c.scanDigits b 130)
     q.z ≠ 0 ∧ rx = pack ⟨q.x*q.z^(p-2)%p,q.y*q.z^(p-2)%p,1⟩ ∧
-      e = hash sp "schnorr/challenge" [rx,pk,m]
+      e = shortChallenge sp [rx,pk,m]
 
 -- The index in the ordered roster determines the weight used in the share equation.
 structure RawSigner where

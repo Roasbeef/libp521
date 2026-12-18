@@ -27,14 +27,14 @@ private def root (nonce key : Form q) (menu : Fin m → Coeff)
   b ≠ 0 ∧ residual nonce row (some ij.1) + e * b = 0
 
 private theorem roots_bound (nonce key : Form q) (menu : Fin m → Coeff) :
-    Pr{let u ← $ᵗ ChallengeDraw}[∃ ij, root nonce key menu ij (reducedChallenge u)] ≤
-      ↑(q*m) * rate := by
+    Pr{let u ← $ᵗ ChallengeDraw}[∃ ij, root nonce key menu ij (shortScalar u)] ≤
+      ↑(q*m) * shortRate := by
   have card : Fintype.card (Fin q × Fin m) = q*m := by simp
   conv_rhs => rw [← card]
   refine prEvent_exists_le_card_mul _ (fun ij u => root nonce key menu ij
-    (reducedChallenge u)) fun ij => ?_
+    (shortScalar u)) fun ij => ?_
   let row := fun _ : Fin q => menu ij.2
-  refine le_trans ?_ (OMDL.Replay.reduced_hit
+  refine le_trans ?_ (short_hit
     (-residual nonce row (some ij.1) / residual key row (some ij.1)))
   apply prEvent_mono
   rintro u ⟨nz,eq⟩
@@ -79,16 +79,16 @@ theorem challenge_menu_bound (nonce : Form q) (keys : Fin k → Form q)
     (unique : ∀ i j, (menu i).b = (menu j).b → (menu i).ea = (menu j).ea)
     (indep : ¬ Dependent (Form.weighted keys w) menu) :
     Pr{let u ← $ᵗ ChallengeDraw}[
-      Dependent (nonce.signature keys w t (reducedChallenge u)) menu] ≤
-        ↑(q*m) * rate + rate := by
+      Dependent (nonce.signature keys w t (shortScalar u)) menu] ≤
+        ↑(q*m) * shortRate + shortRate := by
   let key := Form.weighted keys w
   let fits := fun p : Fin q → Fin m => Fits nonce (menu ∘ p) ∧ Fits key (menu ∘ p)
   suffices target : ∃ c : Scalar, ∀ e, Dependent (nonce.signature keys w t e) menu →
       (∃ ij, root nonce key menu ij e) ∨ e = c by
     obtain ⟨c,h⟩ := target
-    refine le_trans ?_ (add_le_add (roots_bound nonce key menu) (OMDL.Replay.reduced_hit c))
+    refine le_trans ?_ (add_le_add (roots_bound nonce key menu) (short_hit c))
     refine le_trans ?_ (prEvent_or_le _ _ _)
-    exact prEvent_mono _ _ _ fun u => h (reducedChallenge u)
+    exact prEvent_mono _ _ _ fun u => h (shortScalar u)
   by_cases existsFit : ∃ p, fits p
   · obtain ⟨r,nr,kr⟩ := existsFit
     have nz : residual key (menu ∘ r) none ≠ 0 := by

@@ -4,6 +4,7 @@ import SchnorrEager
 /-! Project the eager adapter's raw cache, typed hash cache and signing
 cache onto the memoized experiment at each wire query. -/
 namespace P521.Spec.SchnorrAdapter
+open SchnorrCurve.Short256
 
 open OracleComp OracleSpec SchnorrCurve SchnorrRoute Security
 
@@ -33,7 +34,7 @@ private theorem restrictSign_put (pk : PackedPoint) (s : SignCache) (t : Label) 
       fun h => eq (Prod.ext (Subtype.ext (congrArg Prod.fst h)) (congrArg (fun z => z.2.2) h))
     simp [restrictSign,eq,ne]
 
-private theorem restrictHash_put (h : FullHash) (t : Hash) (c : Scalar) :
+private theorem restrictHash_put (h : FullHash) (t : Hash) (c : E) :
     restrictHash (h.cacheQuery (t.1.val,t.2) c) =
       (restrictHash h).cacheQuery t c := by
   apply QueryCache.ext
@@ -46,7 +47,7 @@ private theorem restrictHash_put (h : FullHash) (t : Hash) (c : Scalar) :
 
 theorem restrictHash_run (h : FullHash) (t : Hash) :
     (fun z => (z.1,restrictHash z.2)) <$> (HashOracle.randomOracle (t.1.val,t.2)).run h =
-      ((Hash →ₒ Scalar).randomOracle t).run (restrictHash h) := by
+      ((Hash →ₒ E).randomOracle t).run (restrictHash h) := by
   rw [randomOracle.run_eq,randomOracle.run_eq,
     show restrictHash h t = h (t.1.val,t.2) from rfl]
   cases h (t.1.val,t.2) <;> simp only [map_bind,map_pure,restrictHash_put]
@@ -151,7 +152,7 @@ private theorem eager_fill (id : String) (pk : PackedPoint) (d : Scalar) {tail :
     have addr := routeHashOnly_sound hr
     subst x
     simp only [logsOnly,adapterView,completed]
-    have cache : restrictHash h t = (s.raw (address id pk t)).map (fun x => reducedChallenge x.1) :=
+    have cache : restrictHash h t = (s.raw (address id pk t)).map (fun x => first32 x.1) :=
       law t
     cases hx : s.raw (address id pk t) with
     | some r =>
@@ -202,7 +203,7 @@ private theorem eager_miss (id : String) (pk : PackedPoint) (d : Scalar) {tail :
   apply bind_congr
   intro k
   have comp := eager_complete id pk d (challengeKey t k) s h
-  have e := congrArg (fun p => (fun z : ((Scalar × Raw tail) × State tail) × MemoTarget tail =>
+  have e := congrArg (fun p => (fun z : ((E × Raw tail) × State tail) × MemoTarget tail =>
       let sig := pack (round d k z.1.1.1)
       ((sig,z.1.2),MemoTarget.mk z.2.pubState (z.2.memo.cacheQuery t sig))) <$> p) comp
   simp only [map_bind,map_pure,Functor.map_map,adapterView] at e

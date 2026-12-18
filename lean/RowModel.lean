@@ -33,7 +33,7 @@ def packedTriple (bs : Bytes) : Triple :=
 -- and the two lift checks can prevent a row from being prepared.
 def prepare (sp : Profile) (pk m r s : Bytes) : Option RawRow :=
   if num s < n ∧ liftable pk ∧ liftable r then
-    some ⟨packedTriple pk,packedTriple r,num s,hash sp "schnorr/challenge" [r,pk,m]⟩
+    some ⟨packedTriple pk,packedTriple r,num s,shortChallenge sp [r,pk,m]⟩
   else none
 
 end P521.Spec.Batch

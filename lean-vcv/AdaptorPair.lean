@@ -55,8 +55,8 @@ theorem pre_equation (sp : Profile) (pk r : PackedPoint) (m : Bytes) (z : Scalar
     rw [negate_point,sub_eq_add_neg]
     simpa only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,add_zero]
       using plus_correct [point r,-t]
-  have diff := difference z.val (hash sp "schnorr/challenge" [r.val,pk.val,m]) (point pk)
-    z.val_lt (Nat.mod_lt _ prime_n.pos)
+  have diff := difference z.val (shortChallenge sp [r.val,pk.val,m]) (point pk)
+    z.val_lt (shortChallenge_lt_n sp _)
   simp only [preVerify,prep,target,sum,diff,Bool.and_eq_true,beq_iff_eq,bne_iff_ne] at ok
   obtain ⟨⟨⟨nz,hz⟩,hx⟩,hy⟩ := ok
   constructor

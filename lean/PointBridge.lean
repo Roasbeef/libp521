@@ -261,8 +261,8 @@ theorem publicKey_correct (k : Nat) (small : k < n) (nonzero : k ≠ 0) :
 -- Both scalar multiplications use the window sizes in Profile.Verify.
 -- The final addition in scanDigits reduces y before natural subtraction.
 theorem schnorr_nonce_correct (key : Triple) {q : curve.Point}
-    (hkey : represents key.coords q) (s e : Nat) (hs : s < n) (he : e < n) :
-    let t := key.scanDigits e 130
+    (hkey : represents key.coords q) (s e : Nat) (hs : s < n) (he : e < 2^256) :
+    let t := key.scanDigits e 64
     let r := (accumulate s 105).sum ⟨t.x,(p-t.y)%p,t.z⟩
     represents r.coords (s • generator - e • q) := by
   intro t r
@@ -277,7 +277,7 @@ theorem schnorr_nonce_correct (key : Triple) {q : curve.Point}
   rw [sub_eq_add_neg]
   apply sum_correct _ _ (mulBase_correct s (Nat.lt_trans hs (by decide)))
   simp only [coords,neg]
-  exact negate_coordinates (mul_correct key hkey e (Nat.lt_trans he (by decide)))
+  exact negate_coordinates (scanDigits_correct key hkey e 64 (Nat.lt_trans he (by decide)))
 
 open WeierstrassCurve.Affine in
 -- Keep the comparison byte-for-byte, as in the final Go return.
@@ -314,7 +314,7 @@ theorem accepts_correct (sp : Profile) (pk m r sBytes : Bytes) :
     let x := num pk % 2^527
     let bit := num pk / 2^527
     let s := num sBytes
-    let e := hash sp "schnorr/challenge" [r,pk,m]
+    let e := shortChallenge sp [r,pk,m]
     accepts sp pk m r sBytes ↔
       x < p ∧ s < n ∧
       ∃ y : K, ∃ h : curve.Nonsingular x y, y.val%2 = bit ∧
@@ -325,7 +325,7 @@ theorem accepts_correct (sp : Profile) (pk m r sBytes : Bytes) :
   let rhs := (((x*x%p + p - 3)%p*x)%p + coeffB)%p
   let root := rhs^(2^519)%p
   let key : Triple := ⟨x,if root%2 = bit then root else (p-root)%p,1⟩
-  let t := key.scanDigits e 130
+  let t := key.scanDigits e 64
   let neg : Triple := ⟨t.x,(p-t.y)%p,t.z⟩
   have lift : ((x < p ∧ bit ≤ 1 ∧ root*root%p = rhs) ↔
       ∃ v : K, x < p ∧ curve.Nonsingular x v ∧ v.val%2 = bit) ∧
@@ -343,7 +343,7 @@ theorem accepts_correct (sp : Profile) (pk m r sBytes : Bytes) :
       simp only [coords,eq,xyz,scale,one_mul,ZMod.natCast_zmod_val]
       change (⟨(x : K),y,((1 : Nat) : K)⟩ : XYZ K) = _
       rw [Nat.cast_one]
-    exact schnorr_nonce_correct key rep s e hs (Nat.mod_lt _ (by decide : 0 < n))
+    exact schnorr_nonce_correct key rep s e hs (shortChallenge_lt sp [r,pk,m])
   have matchNonce (a b : Triple) (q : curve.Point) (h : represents (a.sum b).coords q) :
       let t := a.sum b
       (t.z ≠ 0 ∧ pack ⟨t.x*t.z^(p-2)%p,t.y*t.z^(p-2)%p,1⟩ = r) ↔

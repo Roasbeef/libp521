@@ -69,8 +69,9 @@ variable [go.IsStrictlyComparable field.ty field]
 variable [go.IsStrictlyComparable (go.ArrayType 66 go.byte) (GoArray w8 66)]
 
 theorem wp_batch_one (items : GoSlice) (rand : GoInterface) (x : BatchInput)
-    (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
+      Spec.shake.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66) :
     {{ schnorrReady (GF := GF) ∗ items ↦* [x.item] ∗ itemData x }}
       (App (App (Val (@! BatchVerify)) (Val #items)) (Val #rand))
@@ -111,7 +112,7 @@ theorem wp_batch_one (items : GoSlice) (rand : GoInterface) (x : BatchInput)
     iframe
   rw [ite_eq_right nilSig]
   wp_apply wp_public_verify _ _ x.tag x.key x.sig x.keyLen x.sigLen _ x.msg
-    primitive convert66 $$ [$ready $key $sig $msg] as ⟨key,sig,msg⟩
+    expand32 convert32 convert66 $$ [$ready $key $sig $msg] as ⟨key,sig,msg⟩
   simp only [itemMissing,nilKey,nilSig,_root_.false_or,_root_.or_false,decide_eq_true_eq]
   iapply HΦ
   iunfold itemData
@@ -162,8 +163,9 @@ variable [go.IsStrictlyComparable scalar.ty scalar]
 
 theorem wp_batch_many (items : GoSlice) (xs : List BatchInput)
     (lo : 2 ≤ xs.length) (hi : xs.length < 2^62)
-    (primitive : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
-      Spec.shake.expand (W64 66))
+    (expand32 : ExpansionSpec (GF := GF) (functions crypto.sha3.SumSHAKE256 [])
+      Spec.shake.expand (W64 32))
+    (convert32 : SliceArraySpec (GF := GF) 32)
     (convert66 : SliceArraySpec (GF := GF) 66)
     (rand : GoInterface) (Pre : List w8 → Nat → Prop) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (start : List w8)
@@ -294,7 +296,7 @@ theorem wp_batch_many (items : GoSlice) (xs : List BatchInput)
     wp_auto
     wp_apply wp_prepareEquation (internal.curve.Profile.mk (go!"SHAKE256")
       (functions crypto.sha3.SumSHAKE256 [])) Spec.shake x.packedKey x.sig x.packedKeyLen x.sigLen
-      x.item.Message' x.msg rfl primitive convert66 $$ [$curve $msg] as %e %ok ⟨msg,%he⟩
+      x.item.Message' x.msg rfl expand32 convert32 convert66 $$ [$curve $msg] as %e %ok ⟨msg,%he⟩
     ispecialize restore $$ %x [key data msg]
     · iunfold itemData
       rw [ite_eq_right noKey,ite_eq_right noSig]

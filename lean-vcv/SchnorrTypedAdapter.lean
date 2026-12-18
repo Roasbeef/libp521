@@ -1,4 +1,4 @@
-import SchnorrRoute
+import ChallengePrefix
 import P521Schnorr
 import SchnorrUniform
 
@@ -10,6 +10,8 @@ cache remembers the first typed response for a public mask/key/message.
 A zero-nonce response maps to failure and the failure is cached too.
 -/
 namespace P521.Spec.SchnorrAdapter
+
+open SchnorrCurve.Short256
 
 open OracleComp OracleSpec
 open SchnorrCurve SchnorrRoute Security
@@ -25,7 +27,7 @@ abbrev WireSign := Aux × Msg
 abbrev WireProbe (tail : Nat) := Bytes × Fin (66+tail+1)
 abbrev Wire (tail : Nat) := (unifSpec + (WireProbe tail →ₒ Bytes)) + (WireSign →ₒ Option Bytes)
 abbrev TypedSig := Option PackedPoint × Scalar
-abbrev HashOracle := (Bytes × Option PackedPoint) →ₒ Scalar
+abbrev HashOracle := (Bytes × Option PackedPoint) →ₒ E
 abbrev TypedWorld := (unifSpec + HashOracle) + (Bytes →ₒ TypedSig)
 abbrev SignKey := Bytes × Bytes × Msg
 abbrev SignCache := (SignKey →ₒ Option Bytes).QueryCache
@@ -121,7 +123,7 @@ theorem unpack_exact (sig : Bytes) (y : TypedSig) (h : unpack sig = some y) :
 def typedSign (m : Bytes) : OracleComp TypedWorld TypedSig :=
   query (spec := TypedWorld) (.inr m)
 
-def typedHash (m : Bytes) (r : Option PackedPoint) : OracleComp TypedWorld Scalar :=
+def typedHash (m : Bytes) (r : Option PackedPoint) : OracleComp TypedWorld E :=
   query (spec := TypedWorld) (.inl (.inr (m,r)))
 
 structure State (tail : Nat) where
@@ -139,7 +141,7 @@ a new scalar draw. The tail used for longer probes is independent. -/
 def drawPrefix (id : String) (pk : PackedPoint) (x : Bytes) :
     OracleComp TypedWorld ChallengeDraw :=
   match route id pk x with
-  | some (.inr (m,r)) => typedHash m.val r >>= fun c => liftComp (liftChallenge c) TypedWorld
+  | some (.inr (m,r)) => typedHash m.val r >>= fun c => liftComp (complete32 c) TypedWorld
   | _ => liftComp ($ᵗ ChallengeDraw : ProbComp ChallengeDraw) TypedWorld
 
 def rawDraw (id : String) (pk : PackedPoint) (tail : Nat) (x : Bytes) :
@@ -201,7 +203,7 @@ theorem rawDraw_aux (id : String) (pk : PackedPoint) (tail : Nat) (a : Aux) :
 theorem rawDraw_challenge (id : String) (pk : PackedPoint) (tail : Nat) (h : Hash) :
     rawDraw id pk tail (encodeCell id pk (.inr h)) = (do
       let c ← typedHash h.1.val h.2
-      let u ← liftComp (liftChallenge c) TypedWorld
+      let u ← liftComp (complete32 c) TypedWorld
       let rest ← liftComp ($ᵗ Fin (256^tail) : ProbComp _) TypedWorld
       return (u,rest)) := by
   simp [rawDraw,drawPrefix,route_encode,bind_assoc,bind_pure_comp]
@@ -231,14 +233,14 @@ theorem runSign_miss (id : String) (pk : PackedPoint) (tail : Nat) (ask : WireSi
       return (pack response,{next with signed := c})) := by
   simp only [runSign,StateT.run,readAux_hit _ _ _ _ _ _ seenMask,pure_bind,newSign]
 
-def round (d k e : Scalar) : TypedSig :=
-  (SchnorrCurve.encode (k • generator), k + e * d)
+def round (d k : Scalar) (e : E) : TypedSig :=
+  (SchnorrCurve.encode (k • generator), k + embed e * d)
 
-theorem pack_round_zero (d e : Scalar) : pack (round d 0 e) = none := by
+theorem pack_round_zero (d : Scalar) (e : E) : pack (round d 0 e) = none := by
   rfl
 
 /-- This is exactly the bytes from the specification once the
-wide nonce and challenge have been supplied. In particular the
+wide nonce and short challenge have been supplied. In particular the
 zero branch does not produce a serializable signature. -/
 theorem round_sampled (sp : Profile) (s : Security.Nonce.Request)
     (x : ChallengeDraw) (d : Scalar) (dne : d ≠ 0)
@@ -246,7 +248,7 @@ theorem round_sampled (sp : Profile) (s : Security.Nonce.Request)
     let k := reducedChallenge x
     let pk := Spec.pack (base d.val)
     let rx := Spec.pack (base k.val)
-    Security.Nonce.sampled sp s x = pack (round d k (challenge sp pk s.m rx)) := by
+    Security.Nonce.sampled sp s x = pack (round d k ⟨shortChallenge sp [rx,pk,s.m],shortChallenge_lt sp _⟩) := by
   dsimp only
   rw [reducedChallenge_eq]
   rw [sampled_response sp s x d dne key]
@@ -265,7 +267,7 @@ theorem round_sampled (sp : Profile) (s : Security.Nonce.Request)
       exact congrArg (fun b => some (b ++ _)) eq.symm
 
 abbrev WireAdversary (tail : Nat) := PackedPoint → OracleComp (Wire tail) (Msg × Bytes)
-abbrev P521Signature := FiatShamir.inROM rSigma keyGen Bytes
+abbrev P521Signature := FiatShamir.inROM proto keyGen Bytes
 
 def adversary (id : String) (tail : Nat) (a : WireAdversary tail) :
     SignatureAlg.UnforgeableAdversary P521Signature where

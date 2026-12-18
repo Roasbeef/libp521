@@ -8,6 +8,7 @@ This avoids treating the overlap scanner as a standalone DLog solver
 that is somehow already able to get chosen-message signatures.
 -/
 namespace P521.Spec.SchnorrAdapter
+open SchnorrCurve.Short256
 
 open OracleComp OracleSpec SchnorrCurve
 
@@ -38,15 +39,15 @@ theorem freshMessage_not_mem (seen : List Bytes) : freshMessage seen ∉ seen :=
   have bound := seenWidth_le _ _ h
   simp [freshMessage] at bound
 
-def witnessResponse (a c : Scalar) : TypedSig :=
-  (SchnorrCurve.encode generator, 1 + c*a)
+def witnessResponse (a : Scalar) (c : E) : TypedSig :=
+  (SchnorrCurve.encode generator, 1 + embed c*a)
 
-theorem witnessResponse_valid (pk : Point) (a c : Scalar) (h : a • generator = pk) :
+theorem witnessResponse_valid (pk : Point) (a : Scalar) (c : E) (h : a • generator = pk) :
     let sig := witnessResponse a c
-    rSigma.verify pk sig.1 c sig.2 = true := by
-  simp only [witnessResponse,rSigma,P521.PackedSchnorr.sigma]
+    proto.verify pk sig.1 c sig.2 = true := by
+  simp only [witnessResponse,proto,P521.Short.sigma]
   refine @decide_eq_true _ ?_ ?_
-  change _ = lift (SchnorrCurve.encode generator) + c • pk
+  change _ = lift (SchnorrCurve.encode generator) + embed c • pk
   rw [lift_encode,add_smul,mul_smul,h]
   rw [one_smul]
 

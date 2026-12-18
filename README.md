@@ -7,8 +7,11 @@ fixed-size limbs for field, scalar and point arithmetic. The root
 module has no external Go dependencies or `math/big` dependency.
 The [packed draft](docs/wiki/specs/packed.md) puts the parity of y
 in the high bit of the first byte. A full verification key and signature
-still take 198 bytes together. Draft 4 combines [66-byte scalar draws](https://github.com/Roasbeef/libp521/pull/12)
-with [packed points](https://github.com/Roasbeef/libp521/pull/13).
+still take 198 bytes together. Draft 5 keeps the [packed points](https://github.com/Roasbeef/libp521/pull/13)
+and [66-byte scalar draws](https://github.com/Roasbeef/libp521/pull/12)
+from draft 4. It uses a [256-bit challenge](docs/wiki/verification/vcvio.md#the-256-bit-challenge)
+for Schnorr, MuSig2 and adaptor signatures. The new domain also
+changes HD wallets. Keep old seeds paired with their original profile.
 The [profile table](docs/wiki/specs/packed.md#profile-history) shows
 which transcripts and examples go together.
 
@@ -22,12 +25,12 @@ verified.
 
 | Protocol | Implemented draft changes | Open design or proof question |
 |---|---|---|
-| [HD derivation](docs/wiki/specs/packed.md#hd-derivation), from BIP 32 | Expand 130 bytes and split them into a 66-byte tweak input and a 64-byte chain code. Preserve the parent point's parity for normal public derivation. Support private and public child paths, neutering and a provisional binary envelope specification. | Choose the final expansion primitive and text encoding. Prove the remaining Go refinement and broader related-key security. |
-| [Schnorr](docs/wiki/specs/packed.md#schnorr-and-batch-verification), from BIP 340 | Use 66-byte packed keys and 132-byte `(R,s)` signatures. Keep masked-secret nonce generation, wide challenge reduction and randomized batch verification. | Review the new point encoding and close the concrete primitive and Go proof gaps. |
-| [MuSig2](docs/wiki/specs/packed.md#musig2), from BIP 327 | Keep both signs, support ordered additive key tweaks and exchange 132-byte public nonce pairs. A signer can [reserve a pair](docs/wiki/specs/packed.md#reserving-before-the-roster-is-known) before learning the other keys or the message. | Prove unforgeability against malicious cosigners, settle the freshness rule and review packed roster ordering. |
+| [HD derivation](docs/wiki/specs/hd.md), from BIP 32 | Expand 130 bytes and split them into a 66-byte tweak input and a 64-byte chain code. Preserve the parent point's parity for normal public derivation. Support private and public child paths, neutering and a provisional binary envelope specification. | Choose the final expansion primitive and text encoding. Prove the remaining Go refinement and broader related-key security. |
+| [Schnorr](docs/wiki/specs/schnorr.md), from BIP 340 | Use 66-byte packed keys and 132-byte `(R,s)` signatures. Keep masked-secret nonce generation, a 32-byte challenge and randomized batch verification. | Review the new point encoding and close the concrete primitive and Go proof gaps. |
+| [MuSig2](docs/wiki/specs/musig2.md), from BIP 327 | Keep both signs, support ordered additive key tweaks and exchange 132-byte public nonce pairs. A signer can [reserve a pair](docs/wiki/specs/packed.md#reserving-before-the-roster-is-known) before learning the other keys or the message. | [Prove unforgeability against malicious cosigners](docs/wiki/verification/musig-short.md), settle the freshness rule and review packed roster ordering. |
 | [Adaptor signatures](docs/wiki/specs/packed.md#adaptor-signatures) | Use a 132-byte pre-signature with a packed nonce and complete it to an ordinary 132-byte Schnorr signature. | Bound forgeries that change the issued nonce. |
 
-A packed point and a scalar draw both take 66 bytes. The point stores
+A packed point and a full-width scalar draw both take 66 bytes. The point stores
 parity and requires six reserved bits to be zero. The [scalar reducer](internal/curve/expand.go)
 uses all 528 bits. Its [one-draw distance from uniform](docs/wiki/specs/packed.md#why-66-bytes)
 is below $2^{-262}$. Serialized scalars must still be canonical.
@@ -54,8 +57,8 @@ Start with [one parity bit](lean/PackedBytes.lean), follow it through
 [Goose](lean-goose/PackedPoint.lean), then see how it changes the
 [security experiments](docs/wiki/verification/vcvio.md#packed-points).
 See [security proof gaps](docs/wiki/open-questions.md#security-proof-gaps)
-for the exact limits of each game. [Both Lean generators](docs/wiki/specs/vectors.md#draft-4)
-reproduce the [Go fixtures](testdata/packed66/).
+for the exact limits of each game. [Both Lean generators](docs/wiki/specs/vectors.md#draft-5)
+reproduce the [Go fixtures](testdata/short256/).
 The [original x-only proofs](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a) remain replayable at that revision.
 
 | Area | Established | Remaining boundary |
@@ -73,6 +76,11 @@ individual Go bodies through the models and audit. The [wiki](docs/wiki/overview
 connects implementation notes to the three drafts.
 
 ## Performance against Go P-521
+
+In a preliminary [12-sample verification benchmark](docs/wiki/implementation/benchmarks.md#short-challenge),
+the median fell from 1,005 µs to 615 µs. Verification with the 32-byte challenge and the full loop took
+1,002 µs. The saving comes from processing 64 four-bit windows for
+$eP$ in the verifier. Nonces and responses still span the full group.
 
 The [affine comparison](docs/wiki/implementation/benchmarks.md#paired-squaring)
 used Go 1.27.3 on an Apple M4 Max. Each entry is the median of 15

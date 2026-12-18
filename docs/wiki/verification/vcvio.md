@@ -1,7 +1,7 @@
 ---
 title: Reading the VCVio security proofs
 type: walkthrough
-updated: 2026-12-15
+updated: 2026-12-17
 sources: [lean-vcv/Security.lean, lean-vcv/lake-manifest.json]
 ---
 
@@ -11,7 +11,7 @@ sources: [lean-vcv/Security.lean, lean-vcv/lake-manifest.json]
 
 Start with a nonzero signing nonce $k$. In draft 1 the verifier saw
 only $x(kG)$. Both $k$ and $n-k$ produced that coordinate. In
-[draft 4](../specs/packed.md), the high bit of $C(kG)$ gives the
+[draft 5](../specs/packed.md), the high bit of $C(kG)$ gives the
 parity of $y$. Pick a commitment and ask how many scalars could have
 produced it. The left inverse in the
 [codec](../../../lean-vcv/P521Schnorr.lean) gives the answer.
@@ -38,12 +38,46 @@ $$
 \delta=\frac{r(n-r)}{nM}<2^{-262}.
 $$
 
-Each signature can need one nonce and one challenge. Verification can
-need a final challenge. A cache hit reuses the answer. In particular,
-changing the width from 98 to 66 does not make the auxiliary mask a
-second scalar. We use those 66 bytes directly. The
-[framed labels](../../../lean-vcv/SchnorrRoute.lean) now distinguish
-roles even when all three calls request the same number of bytes.
+This is a conservative budget. The proof charges each selected read
+at the nonce rate. The actual challenge replacement has distance zero.
+
+## The 256-bit challenge
+
+[Does Schnorr need a full-width challenge?](schnorr-short.md)
+walks through the two guesses in the proof and derives the replay bound.
+
+Take a challenge address and ask the XOF for 66 bytes. The verifier
+only needs the first 32. What happens if a caller later asks for byte 33
+at that same address? The answer must agree with the earlier read.
+
+[`splitCell`](../../../lean-vcv/ChallengePrefix.lean) writes the draw as
+a 32-byte challenge and a 34-byte suffix. This is a bijection. Sampling
+both independently and joining them gives exactly the original distribution.
+The cache keeps the suffix and any further bytes requested by the game.
+
+```lean
+abbrev E := Fin (2^256)
+
+def embed (x : E) : Scalar := x.val
+```
+
+Since $2^{256}<n$, distinct challenges remain distinct in the scalar field.
+The [typed proof](../../../lean-vcv/ShortChallenge.lean) uses that fact
+for special soundness. The commitment still comes from a full-width nonce.
+The chance of repeating one fixed challenge is now $2^{-256}$.
+
+With $h=q_H+q_S+1$, let $\epsilon$ be the adjusted wire advantage after
+the draw and commitment losses in [`wire_euf_cma`](../../../lean-vcv/SchnorrEnd.lean).
+The theorem bounds the reduction's success from below by
+
+$$
+\epsilon\max\left(0,\frac{\epsilon}{h+1}-2^{-256}\right).
+$$
+
+This bound does not establish 256 bits of concrete security. The
+[MuSig2 replay](musig-short.md) also has to account for the other
+signers' choices. An aggregate secret alone does not settle that game.
+
 The [public encoding](../../../lean-vcv/SchnorrRoute.lean#L37) separates
 the mask and challenge. The [disjointness proof](../../../lean-vcv/SchnorrLogCoverage.lean#L31)
 shows that neither can have the private nonce address.
@@ -55,7 +89,9 @@ the same directory.
 ```lean
 import Security
 
-#check P521.PackedSchnorr.predictability
+#check P521.Short.predictability
+#check P521.Spec.SchnorrCurve.Short256.p521_short_cma
+#check P521.Spec.SchnorrRoute.uniform32_exact
 #check P521.Spec.Security.draw_comparison
 #print P521.Spec.SchnorrRoute.encodeCell
 #check P521.Spec.SchnorrRoute.encodeCell_inj
@@ -226,14 +262,15 @@ Allow one challenge per move and one final verification. For win
 probability $p$ set
 
 $$
-Q=c(q+1)+q_o,\qquad \varepsilon=\max(0,p-(Q+1)\delta).
+Q=c(q+1)+q_o,\qquad \varepsilon=p.
 $$
 
-The probability of extracting the aggregate scalar from two valid
+The challenge uses exactly 32 uniform bytes, so replay pays no
+challenge reduction bias. The probability of extracting the aggregate scalar from two valid
 histories is at least
 
 $$
-\varepsilon\max\left(0,\frac{\varepsilon}{Q+1}-\frac1n\right).
+\varepsilon\max\left(0,\frac{\varepsilon}{Q+1}-2^{-256}\right).
 $$
 
 The histories agree on the final aggregate, message and nonce. They
@@ -284,13 +321,13 @@ at nonce generation and no tweaks. The [new reduction](musig2-security.md)
 isolates one signer under additional restrictions.
 The [reservation game](#what-if-alice-publishes-first) allows later
 roster selection. One game covering both modes together as in the
-[mixed example](../specs/vectors.md#draft-4) remains open.
+[mixed example](../specs/vectors.md#draft-5) remains open.
 
 ## Replaying the x-only experiments
 
 The detailed examples below describe draft 1. Use the
 [matching sources](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a)
-for their names, encodings and bounds. For draft 4 see the
+for their names, encodings and bounds. For draft 5 see the
 [current experiment guide](../../../lean-vcv/README.md).
 
 Suppose the Schnorr signer reads 98 bytes from the XOF at address
@@ -2196,7 +2233,7 @@ theorem byte_gap (id : String) (p : ByteProgram tail sp pk) (q : Nat)
 Use the same budget $L=u(q+1)+v+1$ as above, counting only canonical
 challenge reads against the player limits. Even a read of a short
 prefix counts. The loss is at most $L\delta$ for the entire first
-run. The [draft proof](../specs/musig2.md#proof-of-the-byte-experiment-bound)
+run. The [draft proof](../specs/musig2-v1.md#proof-of-the-byte-experiment-bound)
 specializes the replay bound to a peer with live sessions. Both
 accepted traces carry a history with a fresh output. The two paths
 may have different histories after the replay point.

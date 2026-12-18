@@ -73,7 +73,7 @@ theorem combine_accepted (sp : Profile) (m : Bytes) (xs : List Participant)
     (key : (xs.map fun s => s.weight • s.q).sum = .some x y hk)
     (nonce : (xs.map Participant.u).sum + b • (xs.map Participant.v).sum = .some u v hr)
     (checked : ∀ s ∈ xs, s.checked b
-      (hash sp "schnorr/challenge" [pack ⟨u.val,v.val,1⟩,pack ⟨x.val,y.val,1⟩,m])) :
+      (shortChallenge sp [pack ⟨u.val,v.val,1⟩,pack ⟨x.val,y.val,1⟩,m])) :
     accepts sp (pack ⟨x.val,y.val,1⟩) m (pack ⟨u.val,v.val,1⟩)
       (be 66 (xs.foldl (fun z s => (z+s.z)%n) 0)) := by
   let k := xs.foldl (fun z s => (z+s.z)%n) 0

@@ -44,8 +44,8 @@ theorem weighted_key (keys : Fin k → Form q) (w : Weights k) (a : Fin q → Co
 theorem fresh_bound (nonce : Form q) (keys : Fin k → Form q) (w : Weights k)
     (t : Scalar) (a : Fin q → Coeff)
     (nz : ∃ i, residual (Form.weighted keys w) a i ≠ 0) :
-    Pr{let e ← reducedChallenge <$> ($ᵗ ChallengeDraw)}[
-      ∀ i, residual (nonce.signature keys w t e) a i = 0] ≤ 129 / (256^66 : Nat) := by
+    Pr{let e ← shortScalar <$> ($ᵗ ChallengeDraw)}[
+      ∀ i, residual (nonce.signature keys w t e) a i = 0] ≤ shortRate := by
   simp only [signature_residual]
   exact affine_reduced_bound _ _ nz
 
@@ -54,9 +54,9 @@ theorem fresh_bound (nonce : Form q) (keys : Fin k → Form q) (w : Weights k)
 theorem fixed_rows_bound (nonce : Weights k → Form q) (keys : Fin k → Form q)
     (j : Fin k) (honest : keys j = Form.honest) (t : Weights k → Scalar)
     (a : Fin q → Coeff) :
-    Pr{let w ← reducedDraw k; let e ← reducedChallenge <$> ($ᵗ ChallengeDraw)}[
+    Pr{let w ← reducedDraw k; let e ← shortScalar <$> ($ᵗ ChallengeDraw)}[
       ∀ i, residual ((nonce w).signature keys w (t w) e) a i = 0] ≤
-      (n : ℝ≥0∞)⁻¹ + 129 / (256^66 : Nat) + ↑k * drawEpsilon := by
+      (n : ℝ≥0∞)⁻¹ + shortRate + ↑k * drawEpsilon := by
   simp only [signature_residual]
   refine weighted_reduced_bound (fun w => residual (nonce w) a)
     (fun w => residual (Form.weighted keys w) a)

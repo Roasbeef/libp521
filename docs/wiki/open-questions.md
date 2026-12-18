@@ -19,7 +19,7 @@ traces the impact on each signer and the shared challenge.
 
 ## Security proof gaps
 
-These results apply to [draft 4](specs/packed.md). The [primitive boundary](verification/vcvio.md#where-does-shake256-enter)
+These results apply to [draft 5](specs/packed.md). The [primitive boundary](verification/vcvio.md#where-does-shake256-enter)
 depends on the game. A fixed expansion function and a table of random
 answers make different assumptions.
 The [walkthrough](verification/vcvio.md#packed-points) shows how to

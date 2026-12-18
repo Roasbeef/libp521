@@ -49,7 +49,7 @@ def audit (tail : Nat) (id : String) (declare : FirstUse.Declare q) (d : Forgery
   let digest ← readBytes tail id 64 "musig/list" [keys.foldl (· ++ ·) #[]]
   let indices := (List.finRange keys.length).filter fun i => i.val != 1
   let weights ← weightReads tail id digest keys indices
-  let reply ← readBytes tail id 66 "schnorr/challenge"
+  let reply ← readBytes tail id 32 "schnorr/challenge"
     [sub.out.nonce.val,agg.val,sub.out.message]
   let x := address id (sub.out.message,agg,sub.out.nonce)
   let reads := Step.read (Shared.digestAddress id keys) digest :: weights ++ [.read x reply]
