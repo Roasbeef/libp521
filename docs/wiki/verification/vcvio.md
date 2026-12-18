@@ -115,8 +115,171 @@ import Security
   cosigner problem open.
 * **Adaptors.** [Completion and extraction](../../../lean/AdaptorGroup.lean)
   give a discrete-log solver for [a pair of accepted responses](adaptor-security.md)
-  with the same packed nonce. The player has no signing oracle.
-  Adaptive pre-signature unforgeability remains open.
+  with the same packed nonce. The [adaptive version](adaptor-security.md#what-if-the-player-can-request-signatures)
+  also lets the player request signatures and pre-signatures.
+
+## Where does SHAKE256 enter?
+
+Pick a public input, say 32 zero bytes for `schnorr/aux`. Compute the
+66-byte answer locally. Now ask the oracle for those same bytes. How
+often do they agree?
+
+```lean
+import Security
+open P521.Spec.Security.PrimitiveBoundary
+#print address
+#check shake_match
+#check shake_distance
+```
+
+With SHAKE256 the answers always agree. With a fresh ideal cell the
+chance is $256^{-66}$. [Lean proves](../../../lean-vcv/PrimitiveBoundary.lean)
+the exact distance for this observation is $1-2^{-528}$. That rules
+out just adding a small statistical error for replacing a public
+function with an ideal oracle in *every* program. This experiment
+never asks for a signature and says nothing about the probability of
+forging one.
+
+The [draft](../specs/packed.md) frames the profile, purpose, requested
+length and each input. Changing the framed length changes the address.
+A raw probe can still request a prefix of a longer answer at the *same*
+address. Repeated reads must agree.
+
+| Game | Which bytes does it use? |
+|---|---|
+| Schnorr | One table for 66-byte masks, nonces, challenges and bounded raw probes. Only the last two signing draws become scalars. |
+| HD | The master and child split uses 130 bytes, with a 66-byte scalar input followed by a 64-byte chain code. The shared-table experiment programs the master address. The 32-byte wallet identifier is outside the exposure game. |
+| [Online MuSig2 reservations](musig2-security.md#how-does-the-online-proof-work) | One lazy table answers peer probes and every nonce, roster, weight, binding and challenge query. |
+| Adaptors | The adaptive solver runs both byte algorithms with the same fixed profile. It samples the signing key and receives the public adaptor point. |
+
+In [Go](../../../internal/curve/expand.go), the callback is
+`crypto/sha3.SumSHAKE256`. [`ExpansionSpec`](../../../lean-goose/Expand.lean)
+assumes the returned slice owns the requested number of bytes and
+agrees with the Lean expansion at that length. Neither that assumption
+nor the game proves security of the concrete permutation. Switching to
+HKDF-SHA512 would require a separately specified profile and vectors.
+
+### What does the Schnorr solver spend?
+
+Take $q_S=2$ signing requests and $q_H=3$ probes. How can one execution
+make ten reads but charge only eight draws of bias?
+
+```lean
+import Security
+open P521.Spec.SchnorrAdapter
+#check byteGame_read_budget
+#check byteGame_lift_budget
+#check scan_bound
+```
+
+[Count each prefix read](../../../lean-vcv/SchnorrWireBudget.lean),
+including cache hits. Add one for verification. Each signing request
+can read a mask, a nonce and a challenge. The mask stays a byte string.
+
+$$
+N_{\mathrm{reads}}\le q_H+3q_S+1,\qquad
+N_{\mathrm{charged}}\le q_H+2q_S+1.
+$$
+
+The [eager adapter](../../../lean-vcv/SchnorrCost.lean) also pairs
+each logged mask with each raw probe. Here the scanner has at most six
+candidates. `scan_bound` bounds the list length by $q_Sq_H$ per run.
+It may stop at the first match. The bound counts neither repeated
+runs of the solver nor local computation, byte lengths or cache lookup
+costs. An adversary can do arbitrary local work between two queries.
+
+## Which paths can a watcher follow?
+
+Start at the [vector](../../../testdata/packed66/hd.txt) for `m/7'`.
+Give a watcher its packed key and chain code. Ask for child 42, then
+use *that reply* as the parent for child 17. Compare both fields of
+the result with a private derivation followed by neutering.
+
+```lean
+import Security
+open P521.Spec.HDOracle.Multi
+#check watch_path
+#print Tree.watch
+#check play_watch
+#check related_tree
+#check normal_consistent
+#check independent_normal
+```
+
+[`watch_path`](../../../lean-vcv/RelatedTree.lean) preserves the first
+failing index too. Try replacing 17 with $2^{31}$. The public walk
+rejects it before reading the table. For a normal edge the walk uses at
+most one read. The read stays in the solver log. Its `hd/normal` label
+rules it out as a guess at `hd/master`.
+
+The experiment returns a distinguishing bit. For a uniform $w$-byte
+seed, $32\le w\le64$, let $q$ budget potential master probes and $k$
+limit the supply of distinct first hardened children. Write $M=256^{66}$
+and $\rho=(M\bmod n)/M$. [`related_tree`](../../../lean-vcv/RelatedTree.lean)
+bounds the difference in acceptance probabilities by
+
+$$
+\frac{q}{256^w}+\delta+\frac1n+k\rho+\Pr[\mathrm{DLog\ solver\ succeeds}].
+$$
+
+Private disclosures still start with a hardened child of one master.
+Why keep this restriction? On a successful normal path anyone with the
+parent xpub can check a proposed child's packed key and chain code.
+[The real child always agrees](../../../lean-vcv/NormalExposure.lean).
+Even with the correct chain code, an independent uniform nonzero scalar
+agrees with probability at most $1/(n-1)$. This rules out that particular
+simulation. It leaves open other simulations and private paths that
+start normal and harden later.
+
+## What if Alice publishes first?
+
+In the [reservation experiment](../../../lean-vcv/MuSigReservations.lean),
+Alice publishes a pair and a handle. Bob sees it before he selects
+the roster, the ordered tweaks and Alice's position. He may interleave
+handles and probe the byte oracle between moves.
+
+```lean
+import Security
+open P521.Spec.Security.MuSig.Live.RawChallenge.Reservations
+#print Move
+#print bindPair
+#print eligible
+#check one_shot
+#check Replay.aggregate_bound
+```
+
+**Try it.** Bind a pending handle to a valid group but give Alice the
+wrong slot. The failed claim spends the handle. A malformed group fails
+before the claim and leaves it pending. Signing from a ready handle
+consumes it even on rejection. Only releasing a share spends freshness
+for the final aggregate and message, across all rosters and tweak lists.
+`one_shot` counts releases per handle. It does not rule out two equal
+random seeds.
+
+Let $c$ be the number of moves. Bound Bob's probes that route to
+challenge cells by $q$ per move and $q_o$ when submitting his answer.
+Allow one challenge per move and one final verification. For win
+probability $p$ set
+
+$$
+Q=c(q+1)+q_o,\qquad \varepsilon=p.
+$$
+
+The challenge uses exactly 32 uniform bytes, so replay pays no
+challenge reduction bias. The probability of extracting the aggregate scalar from two valid
+histories is at least
+
+$$
+\varepsilon\max\left(0,\frac{\varepsilon}{Q+1}-2^{-256}\right).
+$$
+
+The histories agree on the final aggregate, message and nonce. They
+can have different rosters or tweak lists. The output is a typed point
+and scalar. The signer knows Alice's secret. To see how to remove
+the other signers' contributions, follow [the individual extraction
+proof](musig2-security.md). Try moving Alice to the second slot, where
+her weight is always one. The walkthrough also shows which part of
+the argument still needs Alice's secret.
 
 ## Can Bob sign without Alice?
 
@@ -154,10 +317,11 @@ the additional wins where Alice signed that message with a different
 list that produced the same aggregate key.
 
 The [live game](../../../lean-vcv/MuSigRawLive.lean) uses a known roster
-at nonce generation and no tweaks. Recovering the aggregate secret
-still leaves us with the [individual signer problem](../open-questions.md#security-proof-gaps).
-The [mixed example](../specs/vectors.md#draft-5) tests the new signing
-modes. Their interactive security game remains open.
+at nonce generation and no tweaks. The [new reduction](musig2-security.md)
+isolates one signer under additional restrictions.
+The [reservation game](#what-if-alice-publishes-first) allows later
+roster selection. One game covering both modes together as in the
+[mixed example](../specs/vectors.md#draft-5) remains open.
 
 ## Replaying the x-only experiments
 
@@ -2069,7 +2233,7 @@ theorem byte_gap (id : String) (p : ByteProgram tail sp pk) (q : Nat)
 Use the same budget $L=u(q+1)+v+1$ as above, counting only canonical
 challenge reads against the player limits. Even a read of a short
 prefix counts. The loss is at most $L\delta$ for the entire first
-run. The [draft proof](../specs/musig2.md#proof-of-the-byte-experiment-bound)
+run. The [draft proof](../specs/musig2-v1.md#proof-of-the-byte-experiment-bound)
 specializes the replay bound to a peer with live sessions. Both
 accepted traces carry a history with a fresh output. The two paths
 may have different histories after the replay point.
@@ -2183,14 +2347,17 @@ a challenge query, then `view_fixed` evaluates it with the same stream.
 
 #### Which queries are still separate?
 
-In the random experiment the roster and binding coefficient still
-use the fixed profile. Fixing the stream in the compatibility theorem
-does not prove that a particular XOF behaves like a random oracle.
+In the earlier experiment above we fix the roster and binding
+hashes. The [online game](../../../lean-vcv/MuSigAGMLazyTrial.lean)
+puts them in the same lazy table as the nonce and challenge queries.
+A peer can read just 16 bytes and later ask for the full reply.
 
-The signer also still has its secret. A malicious-cosigner proof
-must simulate its replies from public information, unify the relevant
-XOF domains and relate the aggregate scalar to the individual signer.
-The choice of freshness rule remains open.
+The [online reduction](musig2-security.md#what-does-the-online-bound-leave-open)
+keeps first-use declarations and bounds private probe hits, seed
+collisions and the bias of the nonce draws. We still need to bound
+dependent signature equations and establish solver efficiency. These
+are ideal-oracle statements. The choice of SHAKE256 and the freshness
+rule still require separate arguments.
 
 ## Replay and check the boundary
 

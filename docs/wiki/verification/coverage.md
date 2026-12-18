@@ -146,8 +146,11 @@ curve initialization.
 
 - [`wp_applyTweak`](../../../lean-goose/Group.lean) checks one step of `SigningGroup.ApplyTweak`, including canonical decoding, infinity rejection, point addition, unchanged weights and modular accumulation. It uses field equality and fixed-width slice conversion.
 - [`combined_tweaked_signature`](../../../lean-goose/ShareWire.lean) relates the successful output to the checked shares and one correction. The existing full session trace covers the untweaked reader path.
-- [`wp_claim_spent`](../../../lean-goose/NonceGen.lean) rules out a second claim on a spent `Reservation` with exclusive flag ownership. The model's [`claim_once`](../../../lean/MuSigExtensions.lean) covers the state transition. The first Go claim and concurrent claims still need a full proof.
-- `SigningGroup.signOnce` is checked inside `wp_start_nonces`. The [reservation code](../../../internal/curve/reserve.go) and [public API](../../../schnorr/musig2/session.go) are translated. Full contracts for `Profile.Reserve`, `Reservation.Public`, `GenNonces`, `Nonces.PublicNonce`, `WithPreGeneratedNonce` and `WithTweaks` remain open.
+- [`wp_sign_once`](../../../lean-goose/NonceGen.lean) factors the signing closure out of `wp_start_nonces` so both nonce paths use the same contract. `wp_claim_spent` covers a spent flag.
+- [`wp_reserve` and `wp_reservation_public`](../../../lean-goose/Reservation.lean) cover `Profile.Reserve` and `Reservation.Public`. They relate the early draws to packed commitments and give ownership of the flag and scalar cells. `wp_gen_nonces_missing` and `wp_gen_nonces` check `GenNonces` with the reader, expansion, comparison and slice premises, including reader failure.
+- `wp_claim_nil` rejects a missing reservation. `wp_claim_first` proves that the first claim clears both stored scalars on success and rejection. The supplied scalar must be canonical and nonzero and the slot must contain the stored key. Establishing that the scalar belongs to that key requires the caller's invariant.
+- `wp_claim_shared` uses the [atomic guard](../../../lean-goose/NonceGuard.lean). Only one claimant can receive the cleared cells, by `reservation_exclusive`. `wp_reserved_public_nonce` checks the public 132 bytes separately. The shared invariant owns the public field, so these contracts do not compose a concurrent public read with a claim.
+- `wp_pre_generated_nonce` checks `WithPreGeneratedNonce`, including nil and repeated options. `wp_with_tweaks` checks `WithTweaks` appending in order with separate source and destination ownership. The reserved `NewSession` path, the `NewContext` tweak loop and end-to-end composition with the signing round remain open.
 
 ### [musig.go](../../../internal/curve/musig.go)
 

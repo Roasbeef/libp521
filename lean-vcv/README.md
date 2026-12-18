@@ -29,24 +29,23 @@ replies get reused? What counts as winning?
 | Protocol | What the participant gets to do | What the result tells us |
 | --- | --- | --- |
 | [Schnorr](SchnorrEnd.lean#L109) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
-| [HD derivation](TreeExposure.lean#L161) | See a parent public key and chain code, then choose paths starting with a hardened step. | The bound on distinguishing real replies from simulated ones accounts for seed guesses, sampling bias and discrete-log recovery. |
-| [MuSig2](MuSigRawLive.lean#L501) | Take part in signing sessions, query the hash and submit an aggregate signature. | A replay argument bounds the probability of obtaining two related accepting histories. Recovering an individual honest signer's secret in the malicious-cosigner game remains open. |
-| [Adaptors](AdaptorPair.lean) | Produce a pre-signature and signature for a random adaptor point, without signing queries. | If both verify on the same message and key with a common packed nonce, the response difference recovers the adaptor scalar. |
+| [HD derivation](RelatedTree.lean) | Follow watch-only paths from related public keys and request private descendants below a hardened first step. | The distinguishing bound includes seed guesses, sampling bias and discrete-log recovery. [Normal-only exposures](NormalExposure.lean) rule out replacing the private scalar independently. |
+| [MuSig2](MuSigAGMLazyTrial.lean) | Publish nonce pairs, choose keys and tweaks later, probe the same byte oracle as the signer and verifier. | [Declared wins](MuSigAGMLazyRecord.lean) reduce to a one-more log experiment plus a dependent-equation term and explicit sampling costs. Full unforgeability remains open. |
+| [Adaptors](AdaptorAdaptive.lean) | Request signatures and pre-signatures before and after a challenge. | Completing a fresh challenge with its issued nonce reduces to discrete log. |
 
 See the [security proof gaps](../docs/wiki/open-questions.md#security-proof-gaps) for the scope of each result.
 
-The MuSig2 game uses untweaked groups and a roster fixed at nonce
-generation. [`early_separate` and `early_route`](MuSigRawLive.lean)
-check that the two new reservation labels cannot impersonate a
-roster-bound nonce or a challenge address. The interactive reduction
-does not yet allow the peer to select keys or tweaks after seeing
-a reserved nonce.
+The [original live game](MuSigRawLive.lean) uses an untweaked roster
+fixed at nonce generation. The [reservation game](MuSigReservations.lean)
+models a separate run in which the peer sees the nonce pair first.
+Neither game mixes both kinds of session.
 
 Each game specifies which calls to the extendable-output function (XOF) it
 models as reads from an ideal source of random bytes. For example,
-[MuSig2](MuSigRawLive.lean#L3) can share one table for nonce generation,
-probes and challenges. It still uses a fixed function to hash the
-signer list and compute the nonce binding coefficient.
+the [earlier MuSig2 game](MuSigRawLive.lean#L3) uses a fixed
+function for the roster and nonce binding coefficient. In the
+[online reservation game](MuSigAGMLazyTrial.lean) the signer,
+verifier and peer read those bytes from the same lazy oracle.
 
 The theorems leave two questions open. How well does SHAKE256 realize
 the ideal model? Does the [Go implementation](../lean-goose/) follow
@@ -303,7 +302,13 @@ executable extractor returns the scalar difference. `success_le_dlog`
 bounds the chance of producing that pair by a discrete-log experiment.
 [Try the game](../docs/wiki/verification/adaptor-security.md) to see
 why the same packed nonce matters. This experiment gives the player
-no signing oracle. Adaptive adaptor unforgeability remains open.
+no signing oracle.
+
+[AdaptorAdaptive](AdaptorAdaptive.lean) adds adaptive signing and
+pre-signing queries. `completion_bound` isolates the remaining term,
+a fresh accepted completion for which the executable extractor fails.
+[`extract_fails_iff`](AdaptorAdaptive.lean) identifies exactly the
+different-nonce case for two accepted inputs.
 
 ## Adaptive nonce and derivation games
 
@@ -421,7 +426,53 @@ no signing oracle. Adaptive adaptor unforgeability remains open.
   challenge slot. `shared_trial` follows a stateful peer through the
   draft's signing and verification steps with a fixed stream. The
   roster and binding coefficient still use the fixed profile. A shared XOF across those domains,
-  public-key-only signing simulation and individual extraction remain open.
+  a public simulation of the live game and unrestricted individual
+  extraction remain open.
+* [MuSigAGMPoints](MuSigAGMPoints.lean) expands the packed signature
+  equation over the generator, Alice's key and published pairs.
+  [MuSigAGMTrace](MuSigAGMTrace.lean) preserves the reservation log.
+  [MuSigAGMGame](MuSigAGMGame.lean) answers requests from public points
+  and solves for $2q+1$ logs using at most $2q$ queries whenever a
+  signature gives an independent equation. [MuSigAGMDraw](MuSigAGMDraw.lean)
+  charges the distance for $2q$ independent reduced nonce draws.
+* [MuSigAGMProbeTrial](MuSigAGMProbeTrial.lean) runs a bounded peer
+  through the reservation API. [MuSigAGMOracleGame](MuSigAGMOracleGame.lean)
+  bounds overlaps between adaptive probes and private nonce reads.
+  [MuSigAGMShared](MuSigAGMShared.lean) applies the rank argument to
+  two selected points in the shared cache's query order.
+* [MuSigAGMTransfer](MuSigAGMTransfer.lean) compares the live trial
+  and the scheduled game given a joint distribution.
+  [MuSigAGMStream](MuSigAGMStream.lean) constructs one stream with
+  the scheduled replies at every width. Its distribution still has
+  to match the live experiment for `live_of_law` to apply. The
+  [walkthrough](../docs/wiki/verification/musig2-security.md#how-much-does-the-comparison-cost)
+  explains the terms in that comparison.
+* [MuSigAGMLazyTrial](MuSigAGMLazyTrial.lean) starts with an empty
+  byte table. [MuSigAGMLazyCouple](MuSigAGMLazyCouple.lean) fills
+  private addresses first. [MuSigAGMLazyDeclare](MuSigAGMLazyDeclare.lean)
+  preserves first-use declarations when the reference probes miss
+  those addresses.
+* [MuSigAGMLazyRecord](MuSigAGMLazyRecord.lean) retains the peer
+  transcript, submission, verdict and declaration check. See the
+  [online bound](../docs/wiki/verification/musig2-security.md#what-does-the-online-bound-leave-open)
+  and [MuSigAGMLazyStage](MuSigAGMLazyStage.lean) for the remaining
+  rank term and the hypothesis on the distribution of each schedule.
+* [MuSigDeTweak](MuSigDeTweak.lean) removes the public offset from each
+  branch. [MuSigIndividual](MuSigIndividual.lean) isolates one signer
+  for a designated roster, including the fixed second coefficient.
+  [MuSigPublicFork](MuSigPublicFork.lean) turns this into a discrete-log
+  reduction when there are no signing requests.
+* [MuSigChecked](MuSigChecked.lean) answers adaptive claim-and-sign
+  requests for a given table of pairs. [MuSigTwoRuns](MuSigTwoRuns.lean)
+  keeps one algebraic log budget across resets and charges incompatible
+  equations. [MuSigReservationBridge](MuSigReservationBridge.lean)
+  checks publication, binding and signing on a supplied tape.
+  [MuSigPools](MuSigPools.lean) accounts for four histories using two
+  pools. [MuSigBindingCollision](MuSigBindingCollision.lean) bounds
+  collisions across distinct addresses. [MuSigMarginal](MuSigMarginal.lean)
+  groups wins by the final roster and separates the cost of changing its
+  weights. [Walk through the games](../docs/wiki/verification/musig2-security.md)
+  to see what still separates this simulation from the live fork.
 * [MuSigTranscript](MuSigTranscript.lean) reconstructs the roster and
   round for a share from the ordered public bytes. `Transcript.read_iff` characterizes
   successful reads, including the final signature comparison and

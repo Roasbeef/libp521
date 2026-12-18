@@ -21,24 +21,9 @@ local instance : UniformAnswerMeasure (Unit →ₒ E) :=
 
 variable {tail : Nat} {sp : Profile}
 
-def rawPrefix (v : Raw tail) (len : Nat) : Bytes :=
-  ((be 32 v.1.val ++ be 34 v.2.1.val) ++ be tail v.2.2.val).extract 0 len
+open SchnorrRoute (Raw rawPrefix scalarPrefix first32 first32_prefix)
 
-def noncePrefix (v : Raw tail) : Draw :=
-  wideIndex ⟨be 32 v.1.val ++ be 34 v.2.1.val, by simp [be]⟩
-
-private theorem firstBytes (a b : Bytes) (len : Nat) (h : a.size = len) :
-    (a ++ b).extract 0 len = a := by
-  rw [← h, Array.extract_append_left]
-  exact Array.extract_eq_self_of_le le_rfl
-
-theorem scalarPrefix (v : Raw tail) : rawPrefix v 66 = be 66 (noncePrefix v).val := by
-  rw [rawPrefix, firstBytes _ _ _ (by simp [be])]
-  exact (congrArg Subtype.val (wideBytes_index
-    ⟨be 32 v.1.val ++ be 34 v.2.1.val, by simp [be]⟩)).symm
-
-private theorem shortPrefix (v : Raw tail) : rawPrefix v 32 = be 32 v.1.val := by
-  rw [rawPrefix, Array.append_assoc, firstBytes _ _ _ (by simp [be])]
+abbrev noncePrefix (v : Raw tail) : Draw := v.1
 
 /-- A prefix query does not change the requested length encoded in
     the input. Peers may also inspect the entire bounded response. -/
@@ -51,13 +36,12 @@ theorem ask_prefix (id : String) (tail : Nat) (h : Cell) :
     ask id tail h = (fun b => (⟨num b % 2^256, Nat.mod_lt _ (by decide)⟩ : E)) <$>
       prefixAt tail (address id h) ⟨32,by omega⟩ := by
   rw [ask,prefixAt,Functor.map_map]
-  have eq : (fun v : Raw tail => v.1) =
+  have eq : (fun v : Raw tail => first32 v.1) =
       (fun b => (⟨num b % 2^256, Nat.mod_lt _ (by decide)⟩ : E)) ∘
         (fun v : Raw tail => rawPrefix v 32) := by
     funext v
     apply Fin.ext
-    simp only [Function.comp_apply,shortPrefix,Triple.num_be 32 _ v.1.isLt,
-      Nat.mod_eq_of_lt v.1.isLt]
+    exact (first32_prefix v).symm
   rw [eq]
   rfl
 
@@ -268,7 +252,7 @@ def historyOf (nonce : NonceSource) (sp : Profile) (d : Forgery.Key) (scope : Sc
     ((c.target,next),last) ∈ support ((simulateQ handler ((simulateQ (adapter sp.id tail)
       (a.output past memory)).run s)).run t) ∧
     unused scope past c ∧
-    x.forgery = (c.message,(some c.key,some c.nonce),⟨some c.keys,some c.key,c.s⟩) ∧
+    x.forgery = (c.message,(some c.key,some c.nonce),⟨some c.keys,some c.key,c.s,[]⟩) ∧
     (e,(x.roCache,x.queryLog)) ∈ support
       ((Fork.roImpl Bytes Commitment E x.target).run last)
 
@@ -409,7 +393,7 @@ theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
   cases cmd with
   | probe m j parts =>
     simp only [respond,directStep,simulateQ_bind,draw_fixed,pure_bind,simulateQ_pure]
-    simp [sp,streamProfile,scalarPrefix]
+    simp [sp,streamProfile,scalarPrefix,noncePrefix]
   | finish h m pairs =>
     change simulateQ _ (simulateQ (view id tail) (execute run sp d (.finish h m pairs) st)) = _
     rw [view_fixed,execute_fixed]
@@ -422,8 +406,8 @@ theorem shared_step_fixed (id : String) (stream : Bytes → Raw tail) (d : Nat)
       by_cases valid : s.valid
       · have same := start_eq_sampled sp valid (noncePrefix (stream (s.request id .first)))
           (noncePrefix (stream (s.request id .second)))
-          (by simp [sp,streamProfile,scalarPrefix])
-          (by simp [sp,streamProfile,scalarPrefix])
+          (by simp [sp,streamProfile,scalarPrefix,noncePrefix])
+          (by simp [sp,streamProfile,scalarPrefix,noncePrefix])
         dsimp only [s] at valid same
         simp only [respond,beginShared,directStep,step,hs,valid,ite_true,simulateQ_bind,
           draw_fixed,pure_bind,simulateQ_pure,directNonce,same]

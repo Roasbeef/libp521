@@ -1,4 +1,5 @@
 import MuSigWide
+import SchnorrChallengeCoupling
 import WideScalar
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 
@@ -16,25 +17,10 @@ noncomputable section
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
 
--- Keep the 32-byte challenge, the remaining 34 nonce bytes and the
--- optional suffix separate. A random draw of this product is uniform
--- over the entire bounded stream, even for a non-challenge address.
-abbrev Rest (tail : Nat) := Fin (256^34) × Fin (256^tail)
-abbrev Raw (tail : Nat) := E × Rest tail
-
-def liftWithTail (tail : Nat) (e : E) : ProbComp (Raw tail) :=
-  Prod.mk e <$> ($ᵗ Rest tail)
-
-theorem liftWithTail_support (tail : Nat) (e : E) (v : Raw tail)
-    (h : v ∈ support (liftWithTail tail e)) : v.1 = e := by
-  obtain ⟨_,_,rfl⟩ := mem_support_map_peel _ _ h
-  rfl
-
-theorem liftRaw_factored (tail : Nat) :
-    ($ᵗ Raw tail : ProbComp _) = (($ᵗ E : ProbComp _) >>= liftWithTail tail) := by
-  rw [SampleableType.uniformSample_prod_eq_bind]
-  simp only [bind_pure_comp]
-  rfl
+-- Share the 66-byte cell with the reservation and algebraic games.
+-- Only the first 32 bytes enter the challenge.
+open SchnorrRoute (Raw first32)
+open SchnorrAdapter (liftWithTail)
 
 abbrev Cell := Bytes × PackedPoint × PackedPoint
 abbrev Source (tail : Nat) := unifSpec + (Bytes →ₒ Raw tail)
@@ -154,7 +140,7 @@ theorem adapter_cost (id : String) {α : Type} (p : OracleComp (Source tail) α)
 /-- Every cached challenge is recoverable from the corresponding
     byte string, including when the first request came from a peer. -/
 def Aligned (id : String) (s : Store tail) (t : Table) : Prop :=
-  ∀ h, t.1 (tag h) = (s (address id h)).map (fun v => v.1)
+  ∀ h, t.1 (tag h) = (s (address id h)).map (fun v => first32 v.1)
 
 theorem Aligned.other {id : String} {s : Store tail} {t : Table} (ok : Aligned id s t)
     {x : Bytes} (off : route id x = none) (v : Raw tail) :
@@ -167,7 +153,7 @@ theorem Aligned.other {id : String} {s : Store tail} {t : Table} (ok : Aligned i
   rw [QueryCache.cacheQuery_of_ne _ _ ne,ok]
 
 theorem Aligned.put {id : String} {s : Store tail} {t : Table} (ok : Aligned id s t)
-    (h : Cell) (e : E) (v : Raw tail) (eq : v.1 = e) :
+    (h : Cell) (e : E) (v : Raw tail) (eq : first32 v.1 = e) :
     Aligned id (s.cacheQuery (address id h) v) (t.1.cacheQuery (tag h) e,t.2 ++ [tag h]) := by
   intro j
   by_cases same : j = h

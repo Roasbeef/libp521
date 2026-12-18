@@ -70,9 +70,14 @@ The two labels refer to distinct addresses. At a nonce address
 the signer uses the first 66 bytes. At a challenge address the
 verifier uses the first 32. Either way Bob can read the rest.
 
+The [shared cell](../../../lean-vcv/ChallengePrefix.lean) keeps the first
+66 bytes together. Its bijection splits those bytes into a challenge and
+suffix without losing information.
+
 ```lean
-abbrev Rest (tail : Nat) := Fin (256^34) × Fin (256^tail)
-abbrev Raw (tail : Nat) := E × Rest tail
+def splitCell : E × Suffix ≃ ChallengeDraw := finProdFinEquiv
+
+def first32 (u : ChallengeDraw) : E := (splitCell.symm u).1
 ```
 
 Here $E$ is [`Fin (2^256)`](../../../lean-vcv/ShortChallenge.lean).
@@ -108,31 +113,27 @@ The rosters can differ. The signer in this game has its actual
 secret key. This bound alone doesn't give 256 bits of concrete
 security.
 
-## What carries over to PR #15?
+## What carries over from PR #15?
 
-[PR #15](https://github.com/Roasbeef/libp521/pull/15) studies
-a stronger game for draft 4. In this branch's shared mode the
-signer obtains nonces and challenges from the peer's byte table.
-Roster construction and nonce binding still use a fixed profile.
-The peer starts a signing session with a roster. The proof of
-[`early_route`](../../../lean-vcv/MuSigRawLive.lean) separates
-the pre-roster nonce labels from the challenge domain. It doesn't
-model a complete pre-roster reservation or a tweaked signing session.
+[PR #15](https://github.com/Roasbeef/libp521/pull/15) added a separate
+[reservation game](../../../lean-vcv/MuSigReservations.lean). Alice can
+publish before Bob selects a roster and tweaks. The short-challenge
+version keeps the same one-use checks. The replay bound uses the same
+$2^{-256}$ term as above and drops the cost of replacing a reduced
+challenge with a uniform scalar.
 
-In the [algebraic group argument on #15](https://github.com/Roasbeef/libp521/blob/codex/proof-gaps/lean-vcv/MuSigAGMChallenge.lean),
-the challenge step bounds the chance of hitting one of a set of
-exceptional values. The draft 4 proof uses $129/256^{66}$ per target.
-For a fresh short challenge and $N$ targets fixed before it, a union
-bound gives at most $N/2^{256}$. We can specialize `weighted_hit`
-to $a=1$ for a single unweighted target. The
-[collision calculation for the binding coefficient](https://github.com/Roasbeef/libp521/blob/codex/proof-gaps/lean-vcv/MuSigBindingCollision.lean)
-still concerns a 66-byte draw.
+In the [algebraic group model](musig2-security.md), fix the possible
+targets before the first challenge read. Each target can match at most
+one 32-byte value. The [staged bound](../../../lean-vcv/MuSigAGMChallenge.lean)
+charges at most $(q\ell+1)2^{-256}$ for $q$ slots, $\ell$ table entries
+and one extra target. The [binding coefficient](../../../lean-vcv/MuSigBindingCollision.lean)
+still uses a 66-byte draw. Its bound is unchanged.
 
-To apply this argument to Bob's adaptive choices we still need to
-establish which targets and coefficients were fixed before each first
-read, including reads preceding a signing session. Then we need to
-connect that record to the individual signer's security game. The
-aggregate replay theorem doesn't establish either step.
+The [online reduction](musig2-security.md#what-does-the-online-bound-leave-open)
+still needs to account for adaptive query order, including signer-internal
+reads, and for histories where a forgery adds no independent equation.
+The short challenge changes the costs for covered histories. It does
+not settle those remaining cases.
 
 ## Replay in Lean
 
