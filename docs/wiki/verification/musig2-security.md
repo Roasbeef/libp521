@@ -295,7 +295,7 @@ open P521.Spec.Security.MuSig.AGM
 #check Menu.staged_bound
 ```
 
-Write $\rho=129/256^{66}$ for the largest probability of any one
+Write $\rho=2/2^{521}$ for the largest probability of any one
 binding residue. The [challenge bound](musig-short.md) uses $2^{-256}$
 per fixed target. For this experiment we get
 
@@ -728,7 +728,7 @@ with fresh handle permissions but share a single equation table and
 the same $2h$ query budget. The second can depend on the first scalar
 output. The bound charges the probability of an incompatible pair of
 real histories. [For one independently redrawn binding](../../../lean-vcv/MuSigOMDLReplay.lean),
-the conflict costs at most $1/n$ for a uniform scalar or $129/256^{66}$
+the conflict costs at most $1/n$ for a uniform scalar or $2/2^{521}$
 for a reduced draw. A previously queried or adaptively selected address
 need not have that fresh law.
 
@@ -810,7 +810,7 @@ before choosing the next address. With $k$ reads, the chance that
 distinct addresses give equal reduced bindings is at most
 
 $$
-\binom{k}{2}\frac{129}{256^{66}}.
+\binom{k}{2}\frac{2}{2^{521}}.
 $$
 
 ```lean

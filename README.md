@@ -8,10 +8,10 @@ module has no external Go dependencies or `math/big` dependency.
 The [packed draft](docs/wiki/specs/packed.md) puts the parity of y
 in the high bit of the first byte. A full verification key and signature
 take **197 bytes together**. The [131-byte signature](docs/wiki/specs/packed.md#final-signature-encoding)
-puts the response’s high bit into a spare bit of the nonce point. Draft 5 keeps the [packed points](https://github.com/Roasbeef/libp521/pull/13)
+puts the response’s high bit into a spare bit of the nonce point. Draft 6 keeps the [packed points](https://github.com/Roasbeef/libp521/pull/13)
 and [66-byte scalar draws](https://github.com/Roasbeef/libp521/pull/12)
-from draft 4. It uses a [256-bit challenge](docs/wiki/verification/vcvio.md#the-256-bit-challenge)
-for Schnorr, MuSig2 and adaptor signatures. The new domain also
+from draft 4. It keeps the [256-bit challenge](docs/wiki/verification/vcvio.md#the-256-bit-challenge)
+from draft 5 for Schnorr, MuSig2 and adaptor signatures. The new domain also
 changes HD wallets. Keep old seeds paired with their original profile.
 The [profile table](docs/wiki/specs/packed.md#profile-history) shows
 which transcripts and examples go together.
@@ -33,11 +33,11 @@ verified.
 
 A packed point and a full-width scalar draw both take 66 bytes. The point stores
 parity and requires six reserved bits to be zero. The [scalar reducer](internal/curve/expand.go)
-uses all 528 bits. Its [one-draw distance from uniform](docs/wiki/specs/packed.md#why-66-bytes)
+keeps the low 521 bits, then conditionally subtracts the order once. Its [one-draw distance from uniform](docs/wiki/specs/packed.md#why-66-bytes)
 is below $2^{-262}$. Serialized scalars must still be canonical.
 
 The [expansion profile](docs/wiki/specs/packed.md#domain-separation) currently uses
-domain-separated SHAKE256 and wide reduction. The drafts leave
+domain-separated SHAKE256 and 521-bit scalar draws. The drafts leave
 HKDF-SHA512 with expansion as an open alternative. Changing the
 profile changes keys and signatures. All three proposals are local,
 unnumbered BIP-style drafts with typeset algorithms, Lean code,
@@ -58,9 +58,9 @@ Start with [one parity bit](lean/PackedBytes.lean), follow it through
 [Goose](lean-goose/PackedPoint.lean), then see how it changes the
 [security experiments](docs/wiki/verification/vcvio.md#packed-points).
 See [security proof gaps](docs/wiki/open-questions.md#security-proof-gaps)
-for the exact limits of each game. [Both Lean generators](docs/wiki/specs/vectors.md#draft-5)
-reproduce the [expanded fixtures](testdata/short256/) and
-[compact final signatures](testdata/compact131/).
+for the exact limits of each game. [Both Lean generators](docs/wiki/specs/vectors.md#draft-6)
+reproduce the [expanded fixtures](testdata/masked521/) and
+[compact final signatures](testdata/masked521/compact131/).
 The [original x-only proofs](https://github.com/Roasbeef/libp521/tree/514e95eb571c7954e773dbfc6953d51299dde70a) remain replayable at that revision.
 
 | Area | Established | Remaining boundary |

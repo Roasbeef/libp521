@@ -461,7 +461,7 @@ build a table for the public key and use the same generator table for $sG$.
 The short loop took about 39% less time than the wide control on this
 Apple M4 Max with Go 1.27.3. The machine was under load. These are
 12 samples per variant of one verification with a 32-byte message.
-The [control](../../../internal/curve/challenge_test.go) uses v5 framing
+The [measured control](https://github.com/Roasbeef/libp521/blob/53f98476a83cc1d8c08920dbde0baa3b359eefb0/internal/curve/challenge_test.go) used v5 framing
 for both widths and separate nonce domains. It checks a valid signature
 and a changed message before timing. A batch or partial signature can
 multiply the challenge by a full-width weight, so this comparison only
@@ -472,4 +472,29 @@ Replay the [samples](../../raw/challenge-m4-max.txt) from the repository root.
 ```sh
 go test -run '^$' -bench '^BenchmarkChallengeVerify$' -cpu 1 -count=12 -benchtime=250ms -benchmem ./internal/curve > challenge.txt
 benchstat challenge.txt
+```
+
+## Taking the low 521 bits
+
+How much time do we save once SHAKE256 has returned the bytes?
+[BenchmarkScalar](../../../internal/curve/mont_test.go) feeds the same
+66-byte input to both functions. The wide version folds the seven
+high bits into the residue. The masked version discards them. Both
+return canonical scalars and allocate zero bytes.
+
+| Conversion | Median ns/op | Range |
+| --- | ---: | ---: |
+| Full 528-bit reduction | 38.505 | 38.41–39.53 |
+| Low 521 bits and one conditional subtraction | 33.955 | 33.95–34.00 |
+
+That saves 4.55 ns per conversion, about 11.8% of the original time.
+These [ten samples per function](../../raw/masked-scalar-m4-max.txt)
+used Go 1.27.3 on an Apple M4 Max. They exclude hashing, HD derivation
+and signing. The two functions generally produce different scalars.
+See [the profile change](../specs/packed.md#why-66-bytes) before
+comparing outputs.
+
+```sh
+go test -run '^$' -bench '^BenchmarkScalar$/(wide|masked)$' \
+  -count=10 -benchtime=500ms -benchmem -cpu 1 ./internal/curve
 ```

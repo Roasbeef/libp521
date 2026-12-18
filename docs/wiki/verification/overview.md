@@ -7,7 +7,7 @@ sources: [docs/wiki/sources/references.md]
 
 # From a residue to Go
 
-> **Packed points, draft 5.** Start with the [current protocol](../specs/packed.md#what-can-we-replay), [Go contracts](coverage.md) and [games](vcvio.md#packed-points). The historical explanations below refer to [draft 1 and its source](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/overview.md).
+> **Packed points, draft 6.** Start with the [current protocol](../specs/packed.md#what-can-we-replay), [Go contracts](coverage.md) and [games](vcvio.md#packed-points). The historical explanations below refer to [draft 1 and its source](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/overview.md).
 
 The [field reduction](../implementation/field.md) gives us a first
 contract. Given two arrays representing a and b in [0, p), multiplication
@@ -1725,9 +1725,16 @@ triggers group verification. Run the benchmarks with
 go test ./schnorr/musig2 -run '^$' -bench . -benchmem -cpu 1 -count 8 -benchtime 300ms
 ```
 
-### Coverage in draft 5
+### Coverage in draft 6
 
-The [current inventory](coverage.md) covers 155 named Go functions and
+In draft 6, [the scalar proof](../../../lean-goose/Wide.lean) reads
+66 bytes, keeps 521 bits and subtracts the order when needed.
+[HashScalar](../../../lean-goose/HashScalar.lean) uses this rule for
+nonces, key weights and nonce bindings. [Split](../../../lean-goose/Split.lean)
+applies it to the first 66 bytes of a 130-byte HD stream and preserves
+the last 64. The challenge uses its own 32-byte request.
+
+The [current inventory](coverage.md) covers 157 named Go functions and
 methods across five packages. These include [five internal adaptor
 operations](coverage.md#adaptorgo) and [seven public wrappers](coverage.md#presignaturego).
 The [MuSig2 reservation and tweak entries](coverage.md#musig2-reservations-and-additive-tweaks)
