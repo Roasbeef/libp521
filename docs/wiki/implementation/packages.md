@@ -36,6 +36,16 @@ signature only if the secret matches the point and Verify accepts it. Extract ta
 that signature and the adaptor point and returns the secret. The
 [adaptor draft](../specs/packed.md#adaptor-signatures) gives the equations.
 
+## A shared secret
+
+[PrivateKey.ECDH](../../../ecdh.go) multiplies a peer's public key by the
+private scalar and returns the shared point in the 66-byte packed form.
+The x coordinate is what standard ECDH returns, and clearing the high bit
+gives it. The parity bit stays because $P$ and $-P$ share an x coordinate:
+with x alone, negating a public key would leave the secret unchanged. Run
+the result through a key derivation function together with the public keys.
+It has the same unverified timing behavior as the rest of the library.
+
 ## Signing together
 
 The API follows the btcec context and session sequence. The P-521 drafts

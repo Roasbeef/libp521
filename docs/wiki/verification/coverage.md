@@ -4,8 +4,11 @@ The active bodies use [packed points](../specs/packed.md).
 The [draft 1 inventory](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/coverage.md)
 describes the earlier x-only protocols.
 
-This inventory covers the 157 named functions and methods in the library,
-including generated arithmetic. Anonymous functions belong to their
+This inventory covers 157 of the 159 named functions and methods in the
+library, including generated arithmetic. The other two, `curve.SharedPoint`
+and [`PrivateKey.ECDH`](../../../ecdh.go), have no Goose body proof and are not
+in the snapshots. They call proven bodies (`parseScalar`, `parsePoint`, `mul`
+and `packed`) and are tested against the standard library. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
 outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean),
 [key package initializers](../../../lean-goose/KeyInit.lean)

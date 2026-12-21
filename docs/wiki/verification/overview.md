@@ -1734,7 +1734,7 @@ nonces, key weights and nonce bindings. [Split](../../../lean-goose/Split.lean)
 applies it to the first 66 bytes of a 130-byte HD stream and preserves
 the last 64. The challenge uses its own 32-byte request.
 
-The [current inventory](coverage.md) covers 157 named Go functions and
+The [current inventory](coverage.md) covers 157 named Go functions (all but the two for ECDH) and
 methods across five packages. These include [five internal adaptor
 operations](coverage.md#adaptorgo) and [seven public wrappers](coverage.md#presignaturego).
 The [MuSig2 reservation and tweak entries](coverage.md#musig2-reservations-and-additive-tweaks)
