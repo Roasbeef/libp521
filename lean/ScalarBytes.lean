@@ -3,7 +3,7 @@ import Spec
 namespace P521.Spec.Triple
 
 -- Peeling the last byte divides the remaining prefix by 256.
-private theorem be_step (w x : Nat) :
+theorem be_step (w x : Nat) :
     be (w+1) x = (be w (x/256)).push x.toUInt8 := by
   apply Array.ext
   · simp [be]

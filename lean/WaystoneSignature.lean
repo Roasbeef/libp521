@@ -22,7 +22,7 @@ private theorem be_head (x : Nat) : (be 66 x)[0]! = (x / 2^520).toUInt8 := by
   rw [getElem!_pos _ _ (by simp [be])]
   simp only [be,Array.getElem_map,Array.getElem_range,Nat.shiftRight_eq_div_pow]
 
-private theorem head_append (a b : Bytes) (ha : 0 < a.size) :
+theorem head_append (a b : Bytes) (ha : 0 < a.size) :
     (a ++ b)[0]! = a[0]! := by
   rw [getElem!_pos _ _ (by simp; omega),Array.getElem_append_left ha,getElem!_pos a 0 ha]
 
@@ -38,7 +38,7 @@ private theorem head_tail (a : Bytes) (ha : 0 < a.size) :
   rw [head,Array.extract_append_extract,Nat.max_eq_right ha]
   exact Array.extract_size
 
-private theorem compact_parts (a : Bytes) (s : Nat) (ha : a.size = 66) (hs : s < n) :
+theorem compact_parts (a : Bytes) (s : Nat) (ha : a.size = 66) (hs : s < n) :
     compact (a ++ be 66 s) =
       #[join a[0]! (scalarHead s)] ++ a.extract 1 66 ++ (be 66 s).extract 1 66 := by
   have hb : (be 66 s).size = 66 := by simp [be]
