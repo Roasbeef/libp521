@@ -1,4 +1,4 @@
-import WaystoneVerify
+import WaystoneRefinement
 import TweakedSchnorr
 
 /-! The final verifier in the additive-tweak game. Only the verification
@@ -130,6 +130,28 @@ theorem check_cases (pk m sig : Bytes) :
       refine .inr ⟨Q,R,s,hq,hR,rfl,by rw [val],?_,?_⟩
       · simpa only [val] using concrete_eq Q R m s hq hR
       · simpa only [val] using check_eq Q R m s hq hR
+
+-- For arbitrary bytes, identify the exact typed inputs and the query
+-- the game makes. The deterministic check uses the digest, while the
+-- game receives its challenge from the ambient oracle.
+theorem accepts_iff_typed (pk m sig : Bytes) :
+    Refinement.accepts SHA256.digest pk m sig ↔
+    ∃ (Q R : Point) (s : Scalar), Q ≠ 0 ∧ R ≠ 0 ∧
+      Waystone.point (affinePoint Q) = pk ∧
+      compact (Waystone.point (affinePoint R) ++ be 66 s.val) = sig ∧
+      proto.verify Q (encode R) (digestChallenge R Q m) s = true ∧
+      checkBytes pk m sig = (do
+        let e ← challengeAt (Q,m) (encode R)
+        return proto.verify Q (encode R) e s) := by
+  rw [← Refinement.verify_iff_imported]
+  constructor
+  · intro ok
+    rcases check_cases pk m sig with bad | ⟨Q,R,s,hq,hr,hpk,hsig,det,query⟩
+    · rw [bad.2] at ok
+      contradiction
+    · exact ⟨Q,R,s,hq,hr,hpk,hsig,det.symm.trans ok,query⟩
+  · rintro ⟨Q,R,s,hq,hr,rfl,rfl,ok,_⟩
+    rwa [concrete_eq Q R m s hq hr]
 
 -- The typed game stores a commitment in its own codec. Recover its
 -- mathematical point before applying the Waystone header.
