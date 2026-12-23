@@ -57,6 +57,12 @@ compare both signing methods and MuSig2 sessions with [Lean vectors](testdata/wa
 See [which proofs need to change](docs/wiki/specs/waystone.md#which-proofs-need-to-change)
 for the remaining work.
 
+[Lean and Rocq](lean-rocq/README.md) check the same exported encoding
+and acceptance rules against the Lean verifier and Waystone's C
+contracts. The two developments still use their own SHA256 and
+group operations. We need to relate those implementations before
+claiming identical decisions on every input.
+
 ### Draft 6 proof inventory
 
 The following Goose and VCVio claims refer to [draft 6](docs/wiki/specs/packed.md).

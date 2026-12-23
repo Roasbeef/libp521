@@ -86,8 +86,11 @@ R = sG - eQ.
 
 The second check lets an implementation reconstruct the point and
 compare its x coordinate and y parity. It must reject the identity.
-This is a statement about the two mathematical checks. Proving a
-particular C or Go program implements one still takes a separate proof.
+The [Lean and Rocq walkthrough](../../../lean-rocq/README.md)
+follows this check into the VST contracts for Waystone's C parser and
+verifier. The two developments still supply separate group operations
+and SHA256 implementations. The current Goose proofs cover the earlier
+Go profile.
 
 ### Where does the randomness enter?
 
@@ -111,6 +114,9 @@ open P521.Waystone
 #check check_cases
 #check check_eq
 #check concrete_eq
+#check Refinement.parse_iff
+#check Refinement.verify_iff_imported
+#check accepts_iff_typed
 ```
 
 ### Does this change the bound?

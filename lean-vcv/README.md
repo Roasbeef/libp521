@@ -7,6 +7,11 @@
 > final check in the additive-tweak game. The full byte games still use
 > the earlier SHAKE256 transcripts.
 
+For the Waystone profile, [`accepts_iff_typed`](WaystoneVerifier.lean)
+relates the [rule exported to Rocq](../lean-rocq/README.md) to the
+typed verifier and identifies the query the game would make. The
+oracle supplies the answer in the game.
+
 [Draft 6](../docs/wiki/specs/packed.md) uses 66 bytes for both a packed
 point and a full-width scalar draw. A packed point includes the parity of its y
 coordinate. We keep the low 521 bits of a scalar draw and interpret them
