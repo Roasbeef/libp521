@@ -12,4 +12,4 @@ roots = ["Field", "Shake", "Spec", "ScalarBytes", "PackedBytes", "SecurityTransc
   "WaystoneWire", "WaystoneGroup", "WaystoneGroupProof", "WaystoneField",
   "WaystoneIntegralGroup", "WaystoneByteLists", "WaystoneHash", "WaystoneHashProof",
   "WaystoneWords", "WaystoneNaturalHash", "WaystoneListHash", "WaystoneDecision",
-  "WaystoneRefinement"]
+  "WaystoneRefinement", "WaystoneConcrete"]
