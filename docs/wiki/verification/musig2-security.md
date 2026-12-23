@@ -289,22 +289,51 @@ open P521.Spec.Security.MuSig.AGM
 #check released_address_ne
 #check Late.newHit_bound
 #check Menu.weight_menu_bound
+#check Menu.reduced_weight_menu_bound
 #check Menu.challenge_menu_bound
 #check Menu.raw_report
 #check Menu.rank_failure_explained
 #check Menu.staged_bound
+#check Menu.reduced_staged_bound
+#check Shared.rosterCost
 ```
 
-Write $\rho=2/2^{521}$ for the largest probability of any one
-binding residue. The [challenge bound](musig-short.md) uses $2^{-256}$
-per fixed target. For this experiment we get
+Write $\rho=2/2^{521}$ for the largest probability of any one residue
+on a fresh draw for a variable weight or binding coefficient, before
+any rejection. The [challenge bound](musig-short.md)
+uses $2^{-256}$ per fixed target. Our first proof compared all $k$
+roster weights with uniform scalars. This costs $k\delta$ on top of
+the $(qm+1)/n$ bound for uniform weights.
+
+**Can we use the actual weight distribution?** In the MuSig2* case
+the second distinct key always has weight one. Our roster rejects duplicate
+keys, so that's the second entry. Suppose the key equation is
 
 $$
-\frac{qm+1}{n}+k\delta+pq\rho+(q\ell+1)2^{-256}+rq\rho.
+\beta_1 a_1 + \beta_2 + \beta_3 a_3 = 0.
 $$
 
-The terms pay for the weights, their reduction, intervening reads,
-the challenge and later reads. A cache hit costs no new draw.
+If $\beta_3$ is nonzero, fix the first draw. At most one value of
+$a_3$ satisfies the equation. At most two 521-bit strings reduce to
+that value, giving a probability at most $\rho$. If the only nonzero
+coefficient is $\beta_2$, the equation can't hold.
+
+[The proof](../../../lean-vcv/MuSigAffine.lean) resamples one independent
+coordinate of the raw table. We only need the bound on the probability
+of a single output. The next step can still inspect the complete
+66-byte replies. The [roster argument](../../../lean-vcv/MuSigAGMWeightMenu.lean)
+counts $qm$ possible slot and entry pairs and one key equation.
+The [shared experiment](../../../lean-vcv/MuSigAGMShared.lean) uses
+the smaller of the two bounds, giving
+
+$$
+\min\left(\frac{qm+1}{n}+k\delta, (qm+1)\rho\right)
++ pq\rho + (q\ell+1)2^{-256} + rq\rho.
+$$
+
+The last three terms pay for intervening reads, the challenge and
+later reads. A cache hit costs no new draw. The separate cost of
+replacing nonce draws in the online game still applies.
 [Aggregate freshness](../../../lean-vcv/MuSigAGMOrder.lean) rules out
 a released share at the final challenge address. Bob may already have
 probed that address himself.

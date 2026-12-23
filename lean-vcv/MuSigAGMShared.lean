@@ -38,8 +38,14 @@ def aligned (t : Reads) : Prop :=
   Menu.Consistent (p.choose t).table ∧
     ∀ i, Menu.Available p.first (block p 0) t ((p.choose t).table i)
 
+/-- The uniform comparison and the direct bound on a reduced weight
+    cover the same event, so use whichever is smaller. -/
+def rosterCost (slots entries keys : Nat) : ℝ≥0∞ :=
+  min ((↑(slots*entries) + 1) * (n : ℝ≥0∞)⁻¹ + ↑keys * drawEpsilon)
+    ((↑(slots*entries) + 1) * rate)
+
 def price (pre post : Nat) : ℝ≥0∞ :=
-  ((↑(q*m) + 1) * (n : ℝ≥0∞)⁻¹ + ↑p.roster.encoded.length * drawEpsilon) +
+  rosterCost q m p.roster.encoded.length +
     (pre * (q * rate) + (↑(q*l) * shortRate + shortRate + post * (q * rate)))
 
 /-- A charge at the last cut uses only first reads after the challenge.
@@ -73,7 +79,9 @@ theorem window_bound (pre post : Nat) (slot : Fin l) (ok : Menu.Consistent p.fir
     (cover : ∀ u t v s, Keeps (block p u) t → Keeps (probe p t v) s → event t s →
       Menu.Explained (row p t u v) (Menu.Available (p.choose t).table (probe p t v) s)) :
     Pr{let out ← sample p pre post}[event out.1 out.2] ≤ price p pre post := by
-  have initial := Menu.weight_menu_bound p.roster.keys p.slot p.honest p.first ok
+  have initial := le_min
+    (Menu.weight_menu_bound p.roster.keys p.slot p.honest p.first ok)
+    (Menu.reduced_weight_menu_bound p.roster.keys p.slot p.honest p.first ok)
   rw [WeightFork.reducedDraw,prEvent_map] at initial
   unfold sample price
   refine le_trans ?_ (add_le_add initial le_rfl)

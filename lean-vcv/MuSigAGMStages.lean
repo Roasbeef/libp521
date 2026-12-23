@@ -156,15 +156,17 @@ theorem raw_report (sp : Profile) (pk : Bytes) (a : Single.Strategy q)
 /-- The roster representations precede the weights. The second menu,
     nonce representation and tweak may depend on all intervening reads
     and on the complete weight replies, including their unreduced bytes. -/
-theorem staged_bound (keys : Fin k → Form q) (j : Fin k) (honest : keys j = Form.honest)
-    (table : Fin m → Coeff) (ok : Consistent table) (slot : Fin l)
+private theorem staged_bound_of_initial (keys : Fin k → Form q)
+    (table : Fin m → Coeff) (slot : Fin l)
     (past : Reads) (next : (Fin k → ChallengeDraw) → Binding.Strategy)
-    (choose : (Fin k → ChallengeDraw) → Reads → Round q l) (pre post : Nat) :
+    (choose : (Fin k → ChallengeDraw) → Reads → Round q l) (pre post : Nat)
+    (ρ : ℝ≥0∞)
+    (initial : Pr{let w ← reducedDraw k}[Explained (Form.weighted keys w)
+      (fun c => ∃ u, c = table u)] ≤ ρ) :
     Pr{let win ← rawWeights k >>= fun u =>
         between keys (weightsOf u) table past (next u) (choose u) pre post}[win = True] ≤
-      ((↑(q*m) + 1) * (n : ℝ≥0∞)⁻¹ + ↑k * drawEpsilon) +
+      ρ +
         (pre * (q * rate) + (↑(q*l) * shortRate + shortRate + post * (q * rate))) := by
-  have initial := weight_menu_bound keys j honest table ok
   rw [reducedDraw,prEvent_map] at initial
   refine le_trans ?_ (add_le_add initial le_rfl)
   refine prEvent_bind_le_prEvent_add_of_support (m := ProbComp) _ _ _ (fun x : Prop => x = True) ?_
@@ -181,6 +183,30 @@ theorem staged_bound (keys : Fin k → Form q) (j : Fin k) (honest : keys j = Fo
     rintro ⟨pick,zero⟩
     exact indep (earlier clean (table := table) ⟨_,fun i _ => valid.2 (pick i),zero⟩)
   simp
+
+/-- The roster term uses the point mass of one reduced weight.
+    Subsequent stages can still inspect the entire raw table. -/
+theorem reduced_staged_bound (keys : Fin k → Form q) (j : Fin k) (honest : keys j = Form.honest)
+    (table : Fin m → Coeff) (ok : Consistent table) (slot : Fin l)
+    (past : Reads) (next : (Fin k → ChallengeDraw) → Binding.Strategy)
+    (choose : (Fin k → ChallengeDraw) → Reads → Round q l) (pre post : Nat) :
+    Pr{let win ← rawWeights k >>= fun u =>
+        between keys (weightsOf u) table past (next u) (choose u) pre post}[win = True] ≤
+      (↑(q*m) + 1) * rate +
+        (pre * (q * rate) + (↑(q*l) * shortRate + shortRate + post * (q * rate))) := by
+  exact staged_bound_of_initial keys table slot past next choose pre post _
+    (reduced_weight_menu_bound keys j honest table ok)
+
+theorem staged_bound (keys : Fin k → Form q) (j : Fin k) (honest : keys j = Form.honest)
+    (table : Fin m → Coeff) (ok : Consistent table) (slot : Fin l)
+    (past : Reads) (next : (Fin k → ChallengeDraw) → Binding.Strategy)
+    (choose : (Fin k → ChallengeDraw) → Reads → Round q l) (pre post : Nat) :
+    Pr{let win ← rawWeights k >>= fun u =>
+        between keys (weightsOf u) table past (next u) (choose u) pre post}[win = True] ≤
+      ((↑(q*m) + 1) * (n : ℝ≥0∞)⁻¹ + ↑k * drawEpsilon) +
+        (pre * (q * rate) + (↑(q*l) * shortRate + shortRate + post * (q * rate))) := by
+  exact staged_bound_of_initial keys table slot past next choose pre post _
+    (weight_menu_bound keys j honest table ok)
 
 end
 end P521.Spec.Security.MuSig.AGM.Menu

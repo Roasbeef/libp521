@@ -1,4 +1,5 @@
 import MuSigAGMDraw
+import MuSigBindingCollision
 
 /-!
 The roster and a menu of possible signing rows precede the roster
@@ -7,6 +8,21 @@ either identically or by hitting a root of a nonzero linear form.
 In the first case its binding determines its contribution to the key
 equation whenever the first nonce coefficient is nonzero.
 -/
+namespace P521.Spec.Security.MuSig.AffineFork
+
+open OracleComp OMDL SchnorrCurve WeightFork
+open scoped ENNReal
+
+/-- A nonzero slope needs at most one particular reduced residue,
+    regardless of the number of positions in the roster. -/
+theorem reduced_zero_bound {k : Nat} (β : Weights k) (ne : β ≠ 0) :
+    Pr{let w ← reducedDraw k}[coeff β w = 0] ≤ Binding.rate := by
+  let : SampleableType (Fin k → ChallengeDraw) := SampleableType.ofFintype _
+  rw [reducedDraw,prEvent_map]
+  exact root_bound reducedChallenge Binding.rate Replay.reduced_hit β ne
+
+end P521.Spec.Security.MuSig.AffineFork
+
 namespace P521.Spec.Security.MuSig.AGM.Menu
 
 open OracleComp SchnorrCurve OMDL WeightFork
@@ -18,20 +34,6 @@ set_option maxRecDepth 6000
 set_option exponentiation.threshold 2048
 
 variable {q k m : Nat}
-
-/-- Normalize a nonzero coefficient before applying the roster bound.
-    This also covers a vector supported on the fixed second position. -/
-private theorem root_bound (β : Weights k) :
-    Pr{let w ← draw k}[β ≠ 0 ∧ AffineFork.coeff β w = 0] ≤ (n : ℝ≥0∞)⁻¹ := by
-  by_cases h : β = 0
-  · simp [h]
-  obtain ⟨l,nz⟩ := Function.ne_iff.mp h
-  change β l ≠ 0 at nz
-  refine le_trans ?_ (AffineFork.zero_bound (fun t => β t / β l) l (div_self nz))
-  apply prEvent_mono
-  rintro w ⟨_,eq⟩
-  simp only [AffineFork.coeff,← mul_div_assoc,← Finset.sum_div] at eq ⊢
-  rw [eq,zero_div]
 
 variable (keys : Fin k → Form q) (menu : Fin m → Coeff)
 
@@ -62,25 +64,27 @@ private theorem representative
 
 /-- Only rows that contribute to the key equation need to come from
     the menu. Their assignment to nonce slots may depend on the draw. -/
-theorem weight_menu_bound (keys : Fin k → Form q) (j : Fin k) (honest : keys j = Form.honest)
+private theorem menu_bound (law : ProbComp (Weights k)) (ρ : ℝ≥0∞)
+    (root : ∀ β : Weights k, β ≠ 0 → Pr{let w ← law}[AffineFork.coeff β w = 0] ≤ ρ)
+    (keys : Fin k → Form q) (j : Fin k) (honest : keys j = Form.honest)
     (menu : Fin m → Coeff)
     (unique : ∀ u v, (menu u).b = (menu v).b → (menu u).ea = (menu v).ea) :
-    Pr{let w ← reducedDraw k}[∃ a : Single.Rows q,
+    Pr{let w ← law}[∃ a : Single.Rows q,
       (∀ i, (Form.weighted keys w).first i ≠ 0 → ∃ u, a i = menu u) ∧
       ∀ i, residual (Form.weighted keys w) a i = 0] ≤
-        (↑(q*m) + 1) * (n : ℝ≥0∞)⁻¹ + ↑k * drawEpsilon := by
-  have gap := WeightFork.reduced_bound (k := k) pure (fun w => ∃ a : Single.Rows q,
-    (∀ i, (Form.weighted keys w).first i ≠ 0 → ∃ u, a i = menu u) ∧
-    ∀ i, residual (Form.weighted keys w) a i = 0)
-  simp only [bind_pure] at gap
-  refine gap.trans (add_le_add ?_ le_rfl)
+        (↑(q*m) + 1) * ρ := by
   choose fixed agree using representative keys menu unique
   let β := fun l => residual (keys l) fixed none
-  have key := AffineFork.zero_bound β j (by simp [β,honest,residual,Form.honest])
+  have unit : β j = 1 := by simp [β,honest,residual,Form.honest]
+  have key := root β (fun h => one_ne_zero (unit.symm.trans (congrFun h j)))
   let bad := fun (p : Fin q × Fin m) (w : Weights k) =>
     slope keys menu p.1 p.2 ≠ 0 ∧ AffineFork.coeff (slope keys menu p.1 p.2) w = 0
-  have union := prEvent_exists_le_card_mul (draw k) bad
-    (fun p => root_bound (slope keys menu p.1 p.2))
+  have one (p : Fin q × Fin m) : Pr{let w ← law}[bad p w] ≤ ρ := by
+    by_cases h : slope keys menu p.1 p.2 = 0
+    · simp [bad,h]
+    refine le_trans ?_ (root _ h)
+    exact prEvent_mono _ _ _ (fun _ hit => hit.2)
+  have union := prEvent_exists_le_card_mul law bad one
   rw [Fintype.card_prod,Fintype.card_fin,Fintype.card_fin] at union
   conv_rhs => rw [add_mul,one_mul,add_comm]
   refine le_trans (prEvent_le_prEvent_add_prEvent_of_imp _ ?_) (add_le_add key union)
@@ -100,6 +104,31 @@ theorem weight_menu_bound (keys : Fin k → Form q) (j : Fin k) (honest : keys j
     by_contra ne
     exact clean ⟨(i,u),ne,hit⟩
   rw [hu,agree i u zero w nz]
+
+/-- Charge one reduced residue per nonzero slot and menu slope,
+    plus one for the key equation. -/
+theorem reduced_weight_menu_bound (keys : Fin k → Form q) (j : Fin k) (honest : keys j = Form.honest)
+    (menu : Fin m → Coeff)
+    (unique : ∀ u v, (menu u).b = (menu v).b → (menu u).ea = (menu v).ea) :
+    Pr{let w ← reducedDraw k}[∃ a : Single.Rows q,
+      (∀ i, (Form.weighted keys w).first i ≠ 0 → ∃ u, a i = menu u) ∧
+      ∀ i, residual (Form.weighted keys w) a i = 0] ≤
+        (↑(q*m) + 1) * Binding.rate := by
+  exact menu_bound _ _ AffineFork.reduced_zero_bound keys j honest menu unique
+
+theorem weight_menu_bound (keys : Fin k → Form q) (j : Fin k) (honest : keys j = Form.honest)
+    (menu : Fin m → Coeff)
+    (unique : ∀ u v, (menu u).b = (menu v).b → (menu u).ea = (menu v).ea) :
+    Pr{let w ← reducedDraw k}[∃ a : Single.Rows q,
+      (∀ i, (Form.weighted keys w).first i ≠ 0 → ∃ u, a i = menu u) ∧
+      ∀ i, residual (Form.weighted keys w) a i = 0] ≤
+        (↑(q*m) + 1) * (n : ℝ≥0∞)⁻¹ + ↑k * drawEpsilon := by
+  have gap := WeightFork.reduced_bound (k := k) pure (fun w => ∃ a : Single.Rows q,
+    (∀ i, (Form.weighted keys w).first i ≠ 0 → ∃ u, a i = menu u) ∧
+    ∀ i, residual (Form.weighted keys w) a i = 0)
+  simp only [bind_pure] at gap
+  refine gap.trans (add_le_add ?_ le_rfl)
+  exact menu_bound _ _ AffineFork.uniform_root_bound keys j honest menu unique
 
 end
 end P521.Spec.Security.MuSig.AGM.Menu

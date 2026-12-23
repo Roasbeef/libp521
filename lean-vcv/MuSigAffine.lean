@@ -43,10 +43,10 @@ theorem recover {points : Fin k → Point} {j : Fin k} {α β w : Weights k} {z 
   rw [extract, mul_smul, sub_smul, win, split, add_sub_cancel_left, inv_smul_smul₀ nz]
 
 /-- Swapping an independent draw into one position preserves uniformity. -/
-private def exchange (i : Fin k) (p : Weights k × Scalar) : Weights k × Scalar :=
+private def exchange {α : Type} (i : Fin k) (p : (Fin k → α) × α) : (Fin k → α) × α :=
   (Function.update p.1 i p.2,p.1 i)
 
-private theorem permutes (i : Fin k) : Function.Bijective (exchange i) := by
+private theorem permutes (α : Type) (i : Fin k) : Function.Bijective (exchange (α := α) i) := by
   apply Function.Involutive.bijective
   rintro ⟨w,a⟩
   simp [exchange]
@@ -63,31 +63,52 @@ private theorem varies (β w : Weights k) (i : Fin k) (random : i.val ≠ 1) (nz
     simp [Function.update_of_ne ne]
   · simp
 
-/-- If all non-fixed positions have zero slope, only the second
-    position contributes. Its slope and weight are both one. -/
-theorem zero_bound (β : Weights k) (j : Fin k) (honest : β j = 1) :
-    Pr{let w ← draw k}[coeff β w = 0] ≤ (n : ℝ≥0∞)⁻¹ := by
+/-- Resample one coordinate with nonzero slope. A root determines its
+    decoded weight even when many inputs decode to that weight. If the
+    slope is supported only on the fixed second slot, no root exists. -/
+theorem root_bound {α : Type} [SampleableType α] [SampleableType (Fin k → α)]
+    (decode : α → Scalar) (ρ : ℝ≥0∞)
+    (hit : ∀ b, Pr{let u ← $ᵗ α}[decode u = b] ≤ ρ)
+    (β : Weights k) (ne : β ≠ 0) :
+    Pr{let u ← $ᵗ (Fin k → α)}[coeff β (decode ∘ u) = 0] ≤ ρ := by
   by_cases active : ∃ i : Fin k, i.val ≠ 1 ∧ β i ≠ 0
   · obtain ⟨i,random,nz⟩ := active
-    unfold draw
-    rw [← prEvent_uniformSample_fst (β := Scalar) (fun w => coeff β w = 0),
-      ← prEvent_uniformSample_comp_of_bijective (permutes i)]
-    refine prEvent_uniformSample_prod_le_of_forall_fst _ fun w => ?_
-    have h := prEvent_uniformSample_apply_eq_le (varies β w i random nz) 0
-    rw [Nat.card_eq_fintype_card, ZMod.card] at h
-    exact h
+    rw [← prEvent_uniformSample_fst (β := α) (fun u => coeff β (decode ∘ u) = 0),
+      ← prEvent_uniformSample_comp_of_bijective (permutes α i)]
+    refine prEvent_uniformSample_prod_le_of_forall_fst _ fun u => ?_
+    let f := fun a => coeff β (Function.update (decode ∘ u) i a)
+    have inj : Function.Injective f := varies β _ i random nz
+    refine le_trans ?_ (hit (Function.invFun f 0))
+    apply prEvent_mono
+    intro x hx
+    change coeff β (decode ∘ Function.update u i x) = 0 at hx
+    rw [Function.comp_update] at hx
+    exact (Function.leftInverse_invFun inj (decode x)).symm.trans
+      (congrArg (Function.invFun f) hx)
   push Not at active
+  obtain ⟨j,nz⟩ := Function.ne_iff.mp ne
+  change β j ≠ 0 at nz
   have fixed : j.val = 1 := by
-    by_contra ne
-    exact one_ne_zero (honest.symm.trans (active j ne))
-  have only (w) : coeff β w = 1 := by
+    by_contra h
+    exact nz (active j h)
+  have only (w) : coeff β w = β j := by
     rw [coeff, Finset.sum_eq_single j]
-    · simp [fixed,honest]
-    · intro i _ ne
-      have other : i.val ≠ 1 := fun eq => ne (Fin.ext (eq.trans fixed.symm))
+    · simp [fixed]
+    · intro i _ h
+      have other : i.val ≠ 1 := fun eq => h (Fin.ext (eq.trans fixed.symm))
       simp [active i other]
     · simp
-  simp [only]
+  simp [only,nz]
+
+theorem uniform_root_bound (β : Weights k) (ne : β ≠ 0) :
+    Pr{let w ← draw k}[coeff β w = 0] ≤ (n : ℝ≥0∞)⁻¹ := by
+  refine root_bound (fun a => a) _ ?_ β ne
+  intro b
+  rw [prEvent_uniformSample_eq_singleton,ZMod.card]
+
+theorem zero_bound (β : Weights k) (j : Fin k) (honest : β j = 1) :
+    Pr{let w ← draw k}[coeff β w = 0] ≤ (n : ℝ≥0∞)⁻¹ :=
+  uniform_root_bound β (fun h => one_ne_zero (honest.symm.trans (congrFun h j)))
 
 def solve (α β : Weights k) (adv : WeightFork.Adversary k) : ProbComp Scalar := do
   let w ← draw k

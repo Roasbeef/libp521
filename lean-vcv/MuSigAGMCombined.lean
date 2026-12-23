@@ -34,14 +34,14 @@ def plan (d : Forgery.Key) (uv : Tape q) : Plan q m l tail :=
   a.select (d.val • generator) (publish ∘ uv)
 
 def budget : ℝ≥0∞ :=
-  ((↑(q*m) + 1) * (n : ℝ≥0∞)⁻¹ + ↑a.maxKeys * drawEpsilon) +
+  rosterCost q m a.maxKeys +
     (a.pre * (q * rate) + (↑(q*l) * shortRate + shortRate + a.post * (q * rate)))
 
 theorem price_le (d : Forgery.Key) (uv : Tape q) :
     price (plan a d uv) a.pre a.post ≤ budget a := by
-  unfold price budget
-  exact add_le_add (add_le_add le_rfl (mul_le_mul_left
-    (Nat.cast_le.mpr (a.size _ _)) _)) le_rfl
+  unfold price budget rosterCost
+  exact add_le_add (min_le_min (add_le_add le_rfl (mul_le_mul_left
+    (Nat.cast_le.mpr (a.size _ _)) _)) le_rfl) le_rfl
 
 abbrev History (q : Nat) := Forgery.Key × Tape q × Reads × Reads
 
