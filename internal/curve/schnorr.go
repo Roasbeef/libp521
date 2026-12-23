@@ -19,8 +19,16 @@ func decodeChallenge(buf [32]byte) scalar {
 	return lo
 }
 
-func (s Profile) challenge(r, pk [66]byte, msg []byte) scalar {
-	return decodeChallenge([32]byte(s.Expand(32, "schnorr/challenge", r[:], pk[:], msg)))
+// challenge hashes both typed points in full, with no counter or length
+// prefix. The 256-bit result always fits below the group order.
+func challenge(r, pk [66]byte, msg []byte) scalar {
+	h := taggedHash("challenge")
+	h.Write(r[:])
+	h.Write(pk[:])
+	h.Write(msg)
+	var digest [32]byte
+	h.Sum(digest[:0])
+	return decodeChallenge(digest)
 }
 
 func signature(r [66]byte, z scalar) (sig [132]byte) {
@@ -32,34 +40,29 @@ func signature(r [66]byte, z scalar) (sig [132]byte) {
 
 // Sign masks the secret before deriving the nonce. Verify the
 // result against the same full key before releasing the signature.
-func (s Profile) Sign(secret [66]byte, msg []byte, aux [32]byte) ([132]byte, bool) {
+func (expand NonceXOF) Sign(secret [66]byte, msg []byte, aux [32]byte) ([132]byte, bool) {
 	d, ok := parseScalar(secret)
 	if !ok || d == (scalar{}) {
 		return [132]byte{}, false
 	}
 
 	pk := signingKey(d)
-	db := d.bytes()
-	mask := s.Expand(66, "schnorr/aux", aux[:])
-	for i := range db {
-		db[i] ^= mask[i]
-	}
-
-	k := s.hashScalar("schnorr/nonce", db[:], pk[:], msg)
-	if k == (scalar{}) {
+	k, ok := expand.nonce(secret, pk, aux, msg, nil)
+	if !ok {
 		return [132]byte{}, false
 	}
 
 	r := signingKey(k)
-	sig := signature(r, k.add(s.challenge(r, pk, msg).mul(d)))
-	if !s.Verify(pk, msg, sig) {
+	sig := signature(r, k.add(challenge(r, pk, msg).mul(d)))
+	if !Verify(pk, msg, sig) {
 		return [132]byte{}, false
 	}
 
 	return sig, true
 }
 
-func (s Profile) Verify(pk [66]byte, msg []byte, sig [132]byte) bool {
+// Verify reconstructs the typed nonce point from the verification equation.
+func Verify(pk [66]byte, msg []byte, sig [132]byte) bool {
 	p, ok := parsePacked(pk)
 	if !ok {
 		return false
@@ -71,7 +74,7 @@ func (s Profile) Verify(pk [66]byte, msg []byte, sig [132]byte) bool {
 		return false
 	}
 
-	q := mulBase(z).add(p.mulChallenge(s.challenge(r, pk, msg)).neg())
+	q := mulBase(z).add(p.mulChallenge(challenge(r, pk, msg)).neg())
 
 	// Comparing the canonical encoding also rejects noncanonical or
 	// off-curve R without a second square root.

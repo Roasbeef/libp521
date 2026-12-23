@@ -1,4 +1,4 @@
-// Package schnorr implements the experimental packed-point P-521 signature draft.
+// Package schnorr implements the experimental Waystone P-521 signature draft.
 package schnorr
 
 import (
@@ -9,18 +9,59 @@ import (
 )
 
 const (
-	PubKeyBytesLen = 66
-	SignatureSize  = 131
+	PrivKeyBytesLen = 66
+	PubKeyBytesLen  = 66
+	SignatureSize   = 131
 )
 
-// ParsePubKey decodes a packed public key, preserving its parity.
-func ParsePubKey(b []byte) (*p521.PublicKey, error) {
-	return p521.ParsePacked(b)
+// ParsePrivateKey decodes a typed secret scalar. The root package
+// validates the raw integer and rejects zero and values at least n.
+func ParsePrivateKey(b []byte) (*p521.PrivateKey, error) {
+	if len(b) != PrivKeyBytesLen || (b[0] != 0x10 && b[0] != 0x14) {
+		return nil, errors.New("invalid Schnorr private key encoding")
+	}
+	raw := [PrivKeyBytesLen]byte(b)
+	raw[0] = (raw[0] >> 2) & 1
+	return p521.ParsePrivateKey(raw[:])
 }
 
-// SerializePubKey encodes both coordinates in 66 bytes.
+// SerializePrivateKey returns encscalar(d). PrivateKey.Serialize continues
+// to return the raw integer used by wallets and the signing mask.
+func SerializePrivateKey(k *p521.PrivateKey) []byte {
+	if k == nil {
+		return nil
+	}
+	raw := k.Serialize()
+	if [PrivKeyBytesLen]byte(raw) == ([PrivKeyBytesLen]byte{}) {
+		return nil
+	}
+	raw[0] = 0x10 | raw[0]<<2
+	return raw
+}
+
+// ParsePubKey decodes a typed Schnorr point and checks its curve equation.
+func ParsePubKey(b []byte) (*p521.PublicKey, error) {
+	if len(b) != PubKeyBytesLen {
+		return nil, errors.New("invalid Schnorr public key length")
+	}
+	sec, ok := curve.DecodePoint([PubKeyBytesLen]byte(b))
+	if !ok {
+		return nil, errors.New("invalid Schnorr point header")
+	}
+	return p521.ParsePubKey(sec[:])
+}
+
+// SerializePubKey encodes a finite point with its Y parity in bit one.
 func SerializePubKey(p *p521.PublicKey) []byte {
-	return p.SerializePacked()
+	if p == nil {
+		return nil
+	}
+	sec := [67]byte(p.SerializeCompressed())
+	if sec[0] == 0 {
+		return nil
+	}
+	pk := curve.EncodePoint(sec)
+	return pk[:]
 }
 
 // Signature keeps the packed nonce and response separate until serialization.
@@ -34,8 +75,8 @@ func ParseSignature(b []byte) (*Signature, error) {
 		return nil, errors.New("invalid signature length")
 	}
 
-	sig := curve.ExpandSignature([SignatureSize]byte(b))
-	if !curve.ValidSignature(sig) {
+	sig, ok := curve.ExpandSignature([SignatureSize]byte(b))
+	if !ok {
 		return nil, errors.New("noncanonical signature")
 	}
 
@@ -57,11 +98,12 @@ func (s *Signature) IsEqual(other *Signature) bool {
 func (s *Signature) Verify(msg []byte, pub *p521.PublicKey) bool {
 	x := SerializePubKey(pub)
 	return s != nil && x != nil &&
-		curve.ShakeProfile().Verify([66]byte(x), msg, s.data)
+		curve.Verify([66]byte(x), msg, s.data)
 }
 
 type signOptions struct {
-	aux [32]byte
+	aux    [32]byte
+	expand curve.NonceXOF
 }
 
 // SignOption configures nonce derivation.
@@ -71,6 +113,12 @@ type SignOption func(*signOptions)
 // These bytes never serve directly as the signing scalar.
 func CustomNonce(aux [32]byte) SignOption {
 	return func(o *signOptions) { o.aux = aux }
+}
+
+// WithCSHAKE128 selects the draft's alternative mask and nonce expansion.
+// The signature format and SHA256 challenge stay the same.
+func WithCSHAKE128() SignOption {
+	return func(o *signOptions) { o.expand = curve.CSHAKE128 }
 }
 
 // Sign signs the exact message bytes and checks the result before returning.
@@ -86,7 +134,7 @@ func Sign(key *p521.PrivateKey, msg []byte, opts ...SignOption) (*Signature, err
 	}
 
 	d := [66]byte(key.Serialize())
-	sig, ok := curve.ShakeProfile().Sign(d, msg, o.aux)
+	sig, ok := o.expand.Sign(d, msg, o.aux)
 	if !ok {
 		return nil, errors.New("unable to sign message")
 	}

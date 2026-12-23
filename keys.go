@@ -114,7 +114,8 @@ func ParsePacked(b []byte) (*PublicKey, error) {
 	return ParsePubKey(sec[:])
 }
 
-// SerializePacked returns the protocol encoding, or nil for an invalid key.
+// SerializePacked returns the HD and ECDH encoding, or nil for an invalid key.
+// Schnorr signing uses schnorr.SerializePubKey instead.
 // The all-zero encoding is a finite point, so it cannot signal an error.
 func (k *PublicKey) SerializePacked() []byte {
 	if k == nil || k.key[0] == 0 {

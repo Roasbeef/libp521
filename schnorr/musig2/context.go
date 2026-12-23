@@ -58,7 +58,7 @@ func NewContext(key *p521.PrivateKey, shouldSort bool,
 
 	keys := make([][66]byte, len(o.keys))
 	for i, k := range o.keys {
-		buf := k.SerializePacked()
+		buf := schnorr.SerializePubKey(k)
 		if buf == nil {
 			return nil, errors.New("missing signer")
 		}
@@ -73,7 +73,7 @@ func NewContext(key *p521.PrivateKey, shouldSort bool,
 		})
 	}
 
-	index := slices.Index(keys, [66]byte(self.SerializePacked()))
+	index := slices.Index(keys, [66]byte(schnorr.SerializePubKey(self)))
 	if index < 0 {
 		return nil, errors.New("signing key missing from roster")
 	}
@@ -95,8 +95,7 @@ func NewContext(key *p521.PrivateKey, shouldSort bool,
 
 // CombinedKey returns the aggregate signing key after all tweaks.
 func (c *Context) CombinedKey() (*p521.PublicKey, error) {
-	// Zero is a valid x coordinate, so the key alone cannot tell us
-	// whether this context has a roster.
+	// A zero-value context has no roster or aggregate key.
 	if c == nil || len(c.keys) == 0 {
 		return nil, errors.New("missing signer roster")
 	}
@@ -114,7 +113,7 @@ func (c *Context) PubKey() p521.PublicKey {
 func (c *Context) SigningKeys() []*p521.PublicKey {
 	keys := make([]*p521.PublicKey, len(c.keys))
 	for i, k := range c.keys {
-		keys[i], _ = p521.ParsePacked(k[:])
+		keys[i], _ = schnorr.ParsePubKey(k[:])
 	}
 
 	return keys

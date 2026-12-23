@@ -8,7 +8,7 @@ type Equation struct {
 
 // PrepareEquation decodes both packed points. Individual
 // verification can reconstruct R, but the batch needs R as an input.
-func (s Profile) PrepareEquation(pk [66]byte, msg []byte, sig [132]byte) (Equation, bool) {
+func PrepareEquation(pk [66]byte, msg []byte, sig [132]byte) (Equation, bool) {
 	z, ok := parseScalar([66]byte(sig[66:]))
 	if !ok {
 		return Equation{}, false
@@ -27,7 +27,7 @@ func (s Profile) PrepareEquation(pk [66]byte, msg []byte, sig [132]byte) (Equati
 
 	return Equation{
 		key: p, nonce: nonce, response: z,
-		challenge: s.challenge(r, pk, msg),
+		challenge: challenge(r, pk, msg),
 	}, true
 }
 
@@ -39,7 +39,8 @@ type term struct {
 // CheckBatchNonConst collects the generator terms on the left and checks
 // the weighted nonce and key terms on the right in a single pass.
 func CheckBatchNonConst(rows []Equation, weights [][66]byte) bool {
-	if len(rows) == 0 || len(rows) != len(weights) {
+	// Only the trailing weights may be zero in the deterministic mode.
+	if len(rows) == 0 || len(rows) != len(weights) || weights[0] != ([66]byte{65: 1}) {
 		return false
 	}
 
@@ -47,7 +48,7 @@ func CheckBatchNonConst(rows []Equation, weights [][66]byte) bool {
 	terms := make([]term, 0, 2*len(rows))
 	for i, row := range rows {
 		a, ok := parseScalar(weights[i])
-		if !ok || a == (scalar{}) {
+		if !ok {
 			return false
 		}
 

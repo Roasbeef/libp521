@@ -126,7 +126,7 @@ func BenchmarkScalar(b *testing.B) {
 	k := d.bytes()
 	pk := signingKey(d)
 	aux := [32]byte{1}
-	sig, ok := s.Sign(k, msg, aux)
+	sig, ok := NonceXOF(nil).Sign(k, msg, aux)
 	if !ok {
 		b.Fatal("sign")
 	}
@@ -153,14 +153,14 @@ func BenchmarkScalar(b *testing.B) {
 	})
 	b.Run("Sign", func(b *testing.B) {
 		for b.Loop() {
-			if _, ok := s.Sign(k, msg, aux); !ok {
+			if _, ok := NonceXOF(nil).Sign(k, msg, aux); !ok {
 				b.Fatal("sign")
 			}
 		}
 	})
 	b.Run("Verify", func(b *testing.B) {
 		for b.Loop() {
-			if !s.Verify(pk, msg, sig) {
+			if !Verify(pk, msg, sig) {
 				b.Fatal("verify")
 			}
 		}

@@ -24,3 +24,22 @@ func TestMultiScalar(t *testing.T) {
 		}
 	}
 }
+
+// TestBatchCoefficientDomain distinguishes the fixed first coefficient
+// from the 128-bit draws that follow it in deterministic verification.
+func TestBatchCoefficientDomain(t *testing.T) {
+	// With R = P = G and e = 1, the correct response is 2.
+	row := Equation{
+		key: basePoint(), nonce: basePoint(),
+		response: scalar{2}, challenge: scalar{1},
+	}
+	rows := []Equation{row, row}
+	weights := [][66]byte{{65: 1}, {}}
+	if !CheckBatchNonConst(rows, weights) {
+		t.Fatal("rejected a zero trailing coefficient")
+	}
+	weights[0] = [66]byte{}
+	if CheckBatchNonConst(rows, weights) {
+		t.Fatal("accepted a zero first coefficient")
+	}
+}

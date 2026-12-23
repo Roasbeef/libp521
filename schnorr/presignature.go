@@ -14,8 +14,8 @@ import (
 // PreSignatureSize is a packed nonce point followed by a response.
 const PreSignatureSize = 132
 
-// PreSignature encodes pack(R) || S(s'), where R = k'G + T is the nonce point
-// of the completed signature.
+// PreSignature encodes encpoint(R) || bytes(66, s'). The point R = k'G + T
+// is also the nonce point of the completed signature.
 type PreSignature struct {
 	data [PreSignatureSize]byte
 }
@@ -48,7 +48,7 @@ func (p PreSignature) Serialize() []byte {
 func PreSign(key *p521.PrivateKey, msg []byte, adaptor *p521.PublicKey,
 	opts ...SignOption) (*PreSignature, error) {
 
-	packed := adaptor.SerializePacked()
+	packed := SerializePubKey(adaptor)
 	if key == nil || packed == nil {
 		return nil, errors.New("missing private key or adaptor point")
 	}
@@ -60,7 +60,7 @@ func PreSign(key *p521.PrivateKey, msg []byte, adaptor *p521.PublicKey,
 
 	d := [66]byte(key.Serialize())
 	t := [66]byte(packed)
-	pre, ok := curve.ShakeProfile().PreSign(d, msg, o.aux, t)
+	pre, ok := o.expand.PreSign(d, msg, o.aux, t)
 	if !ok {
 		return nil, errors.New("unable to pre-sign message")
 	}
@@ -72,14 +72,14 @@ func PreSign(key *p521.PrivateKey, msg []byte, adaptor *p521.PublicKey,
 // and the adaptor point. Passing this check is what lets the holder of the
 // adaptor secret complete it into a signature that Verify accepts.
 func (p *PreSignature) Verify(msg []byte, pub, adaptor *p521.PublicKey) bool {
-	packed := adaptor.SerializePacked()
+	packed := SerializePubKey(adaptor)
 	x := SerializePubKey(pub)
 	if p == nil || x == nil || packed == nil {
 		return false
 	}
 
 	t := [66]byte(packed)
-	return curve.ShakeProfile().PreVerify([66]byte(x), msg, t, p.data)
+	return curve.PreVerify([66]byte(x), msg, t, p.data)
 }
 
 // Adapt completes the pre-signature with the adaptor secret t. The result
@@ -104,13 +104,13 @@ func (p *PreSignature) Adapt(secret *p521.PrivateKey) (*Signature, error) {
 func (p *PreSignature) AdaptVerified(secret *p521.PrivateKey, msg []byte,
 	pub, adaptor *p521.PublicKey) (*Signature, error) {
 
-	packed := adaptor.SerializePacked()
+	packed := SerializePubKey(adaptor)
 	x := SerializePubKey(pub)
 	if p == nil || secret == nil || x == nil || packed == nil {
 		return nil, errors.New("missing completion input")
 	}
 
-	sig, ok := curve.ShakeProfile().AdaptVerified([66]byte(x), msg,
+	sig, ok := curve.AdaptVerified([66]byte(x), msg,
 		[66]byte(packed), p.data,
 		[66]byte(secret.Serialize()))
 	if !ok {
@@ -126,7 +126,7 @@ func (p *PreSignature) AdaptVerified(secret *p521.PrivateKey, msg []byte,
 func (p *PreSignature) Extract(sig *Signature,
 	adaptor *p521.PublicKey) (*p521.PrivateKey, error) {
 
-	packed := adaptor.SerializePacked()
+	packed := SerializePubKey(adaptor)
 	if p == nil || sig == nil || packed == nil {
 		return nil, errors.New("missing extraction input")
 	}

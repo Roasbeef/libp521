@@ -24,10 +24,10 @@ func adaptorKeys(t *testing.T, v byte) (*p521.PrivateKey, *p521.PublicKey) {
 
 // TestAdaptorVectors checks the compact signatures from the Lean draft.
 // Secret 3 pre-signs "libp521" with auxiliary integer 4 under adaptor
-// secrets 7 and 9. The nonce point R has even y for the first and odd y
+// secrets 9 and 7. The nonce point R has even y for the first and odd y
 // for the second.
 func TestAdaptorVectors(t *testing.T) {
-	data, err := os.ReadFile("../testdata/masked521/compact131/adaptor.txt")
+	data, err := os.ReadFile("../testdata/waystone/adaptor.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,9 +48,9 @@ func TestAdaptorVectors(t *testing.T) {
 
 	msg := []byte("libp521")
 	aux := [32]byte{31: 4}
-	for label, v := range map[string]byte{"even": 7, "odd": 9} {
+	for label, v := range map[string]byte{"even": 9, "odd": 7} {
 		secret, adaptor := adaptorKeys(t, v)
-		if !bytes.Equal(adaptor.SerializePacked(), values[label+".adaptor"]) {
+		if !bytes.Equal(SerializePubKey(adaptor), values[label+".adaptor"]) {
 			t.Fatalf("%s adaptor point mismatch", label)
 		}
 
@@ -62,7 +62,7 @@ func TestAdaptorVectors(t *testing.T) {
 		if !bytes.Equal(pre.Serialize(), want) {
 			t.Fatalf("%s pre-signature mismatch", label)
 		}
-		if want[0]>>7 != map[string]byte{"even": 0, "odd": 1}[label] {
+		if (want[0]>>1)&1 != map[string]byte{"even": 0, "odd": 1}[label] {
 			t.Fatalf("%s vector has the wrong nonce parity", label)
 		}
 
@@ -164,7 +164,7 @@ func TestAdaptorMisuse(t *testing.T) {
 	// Wrong parity: flipping the parity bit still parses, as the negated point,
 	// but neither verifies nor completes.
 	flipped := pre.Serialize()
-	flipped[0] ^= 0x80
+	flipped[0] ^= 2
 	parity, err := ParsePreSignature(flipped)
 	if err != nil {
 		t.Fatal(err)
@@ -242,7 +242,7 @@ func TestParsePreSignature(t *testing.T) {
 	offCurve := bytes.Clone(good)
 	for {
 		offCurve[65]++
-		if _, err := p521.ParsePacked(offCurve[:66]); err != nil {
+		if _, err := ParsePubKey(offCurve[:66]); err != nil {
 			break
 		}
 	}
@@ -272,7 +272,7 @@ func TestAdaptVerified(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		parities[pre.Serialize()[0]>>7] = true
+		parities[(pre.Serialize()[0]>>1)&1] = true
 
 		sig, err := pre.AdaptVerified(secret, msg, pub, adaptor)
 		want, _ := pre.Adapt(secret)

@@ -9,12 +9,15 @@ import (
 func TestChallengeWidth(t *testing.T) {
 	var pk, r [66]byte
 	pk[65], r[65] = 1, 2
-	profile := ShakeProfile()
 	msg := []byte("challenge")
-	buf := profile.Expand(32, "schnorr/challenge", r[:], pk[:], msg)
+	tag := sha256.Sum256([]byte("secp521r1-schnorr/challenge"))
+	input := append(tag[:], tag[:]...)
+	input = append(input, r[:]...)
+	input = append(input, pk[:]...)
+	buf := sha256.Sum256(append(input, msg...))
 	var want [66]byte
-	copy(want[34:], buf)
-	if profile.challenge(r, pk, msg).bytes() != want {
+	copy(want[34:], buf[:])
+	if challenge(r, pk, msg).bytes() != want {
 		t.Fatal("challenge must use all 32 bytes in big-endian order")
 	}
 
@@ -59,13 +62,13 @@ func BenchmarkChallengeVerify(b *testing.B) {
 	msg := sha256.Sum256([]byte("libp521 verification benchmark"))
 	d := profile.hashScalar("benchmark/key", msg[:])
 	pk := signingKey(d)
-	short, ok := profile.Sign(d.bytes(), msg[:], [32]byte{})
+	short, ok := NonceXOF(nil).Sign(d.bytes(), msg[:], [32]byte{})
 	if !ok {
 		b.Fatal("sign")
 	}
 	k := profile.hashScalar("benchmark/wide-nonce", msg[:])
 	r := signingKey(k)
-	// The wide control reduces all 528 bits under the same v6 framing.
+	// The wide control uses the earlier v6 framing and all 528 bits.
 	wideChallenge := func(r [66]byte, m []byte) scalar {
 		buf := profile.Expand(wideSize, "schnorr/challenge", r[:], pk[:], m)
 		return reduceWide([wideSize]byte(buf))
@@ -87,7 +90,7 @@ func BenchmarkChallengeVerify(b *testing.B) {
 		if full {
 			c = wideChallenge(r, m)
 		} else {
-			c = profile.challenge(r, pk, m)
+			c = challenge(r, pk, m)
 		}
 		q := mulBase(z).add(p.mul(c).neg())
 		got, finite := q.packed()
@@ -99,7 +102,7 @@ func BenchmarkChallengeVerify(b *testing.B) {
 	}{
 		{"Wide", func(m []byte) bool { return control(wide, m, true) }},
 		{"ShortFullLoop", func(m []byte) bool { return control(short, m, false) }},
-		{"Short", func(m []byte) bool { return profile.Verify(pk, m, short) }},
+		{"Short", func(m []byte) bool { return Verify(pk, m, short) }},
 	} {
 		b.Run(test.name, func(b *testing.B) {
 			if !test.verify(msg[:]) || test.verify(msg[1:]) {

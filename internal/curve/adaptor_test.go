@@ -6,7 +6,7 @@ import "testing"
 func adaptorCase(t *testing.T, secret scalar) ([66]byte, [66]byte, [132]byte) {
 	t.Helper()
 
-	s := ShakeProfile()
+	var s NonceXOF
 	pk := signingKey(scalar{3})
 	tp, ok := mulBase(secret).packed()
 	if !ok {
@@ -14,7 +14,7 @@ func adaptorCase(t *testing.T, secret scalar) ([66]byte, [66]byte, [132]byte) {
 	}
 
 	pre, ok := s.PreSign(scalar{3}.bytes(), []byte("test"), [32]byte{1}, tp)
-	if !ok || !s.PreVerify(pk, []byte("test"), tp, pre) {
+	if !ok || !PreVerify(pk, []byte("test"), tp, pre) {
 		t.Fatal("pre-sign")
 	}
 
@@ -24,15 +24,14 @@ func adaptorCase(t *testing.T, secret scalar) ([66]byte, [66]byte, [132]byte) {
 // TestAdaptorParity finds both nonce parities and checks completion and
 // extraction in each, using the same sign of t for both.
 func TestAdaptorParity(t *testing.T) {
-	s := ShakeProfile()
 	seen := [2]bool{}
 	for v := uint64(2); v < 40 && !(seen[0] && seen[1]); v++ {
 		secret := scalar{v}
 		pk, tp, pre := adaptorCase(t, secret)
-		seen[pre[0]>>7] = true
+		seen[(pre[0]>>1)&1] = true
 
 		sig, ok := Adapt(pre, secret.bytes())
-		if !ok || !s.Verify(pk, []byte("test"), sig) {
+		if !ok || !Verify(pk, []byte("test"), sig) {
 			t.Fatalf("completion with parity %d", pre[0])
 		}
 		got, ok := Extract(pre, sig, tp)
@@ -42,7 +41,7 @@ func TestAdaptorParity(t *testing.T) {
 
 		// Adding t directly must work for either parity.
 		plain := signature([66]byte(pre[:66]), z(pre).add(secret))
-		if sig != plain || !s.Verify(pk, []byte("test"), plain) {
+		if sig != plain || !Verify(pk, []byte("test"), plain) {
 			t.Fatalf("parity sign with prefix %d", pre[0])
 		}
 	}
@@ -58,7 +57,7 @@ func z(pre [132]byte) scalar {
 
 // TestPreSignRejects covers the secret and adaptor point checks.
 func TestPreSignRejects(t *testing.T) {
-	s := ShakeProfile()
+	var s NonceXOF
 	tp, _ := mulBase(scalar{7}).packed()
 	for _, bad := range [][66]byte{{}, order().bytes(), prime().bytes()} {
 		if _, ok := s.PreSign(bad, nil, [32]byte{}, tp); ok {
@@ -73,6 +72,7 @@ func TestPreSignRejects(t *testing.T) {
 		offCurve[65]++
 	}
 	wide := prime().bytes()
+	wide[0] |= 8
 	for _, bad := range [][66]byte{{0x7e}, prefix, offCurve, wide} {
 		if _, ok := s.PreSign(scalar{3}.bytes(), nil, [32]byte{}, bad); ok {
 			t.Fatal("bad adaptor point")
@@ -83,7 +83,7 @@ func TestPreSignRejects(t *testing.T) {
 // TestAdaptorNonce checks that the nonce derivation binds the adaptor
 // point and differs from ordinary signing on the same inputs.
 func TestAdaptorNonce(t *testing.T) {
-	s := ShakeProfile()
+	var s NonceXOF
 	_, _, five := adaptorCase(t, scalar{5})
 	_, _, seven := adaptorCase(t, scalar{7})
 	sig, ok := s.Sign(scalar{3}.bytes(), []byte("test"), [32]byte{1})
@@ -108,29 +108,28 @@ func TestAdaptorNonce(t *testing.T) {
 
 // TestPreVerifyRejects changes each input of a valid pre-signature.
 func TestPreVerifyRejects(t *testing.T) {
-	s := ShakeProfile()
 	pk, tp, pre := adaptorCase(t, scalar{7})
 	msg := []byte("test")
 	other, _ := mulBase(scalar{8}).packed()
-	if s.PreVerify(pk, nil, tp, pre) || s.PreVerify(pk, msg, other, pre) {
+	if PreVerify(pk, nil, tp, pre) || PreVerify(pk, msg, other, pre) {
 		t.Fatal("wrong message or adaptor point")
 	}
 
 	pk5 := signingKey(scalar{5})
-	if s.PreVerify(pk5, msg, tp, pre) || s.PreVerify(prime().bytes(), msg, tp, pre) {
+	if PreVerify(pk5, msg, tp, pre) || PreVerify(prime().bytes(), msg, tp, pre) {
 		t.Fatal("wrong or invalid key")
 	}
 
 	badPoint := tp
 	badPoint[0] = 4
-	if s.PreVerify(pk, msg, badPoint, pre) {
+	if PreVerify(pk, msg, badPoint, pre) {
 		t.Fatal("invalid adaptor encoding")
 	}
 
 	for _, i := range []int{0, 1, 33, 66, 67, 100, 131} {
 		changed := pre
 		changed[i] ^= 1
-		if s.PreVerify(pk, msg, tp, changed) {
+		if PreVerify(pk, msg, tp, changed) {
 			t.Fatalf("changed byte %d", i)
 		}
 	}
@@ -140,7 +139,7 @@ func TestPreVerifyRejects(t *testing.T) {
 	wide := pre
 	n := order().bytes()
 	copy(wide[66:], n[:])
-	if s.PreVerify(pk, msg, tp, wide) {
+	if PreVerify(pk, msg, tp, wide) {
 		t.Fatal("response not below the order")
 	}
 
@@ -149,13 +148,13 @@ func TestPreVerifyRejects(t *testing.T) {
 	d := scalar{3}
 	same := [132]byte{}
 	copy(same[:66], tp[:])
-	e := s.challenge(tp, pk, msg)
+	e := challenge(tp, pk, msg)
 	ed := e.mul(d).bytes()
 	copy(same[66:], ed[:])
-	if _, ok := s.AdaptVerified(pk, msg, tp, same, scalar{7}.bytes()); ok {
+	if _, ok := AdaptVerified(pk, msg, tp, same, scalar{7}.bytes()); ok {
 		t.Fatal("completed R = T")
 	}
-	if s.PreVerify(pk, msg, tp, same) {
+	if PreVerify(pk, msg, tp, same) {
 		t.Fatal("accepted R = T")
 	}
 }
@@ -170,7 +169,7 @@ func TestAdaptRejects(t *testing.T) {
 	}
 
 	prefix := pre
-	prefix[0] += 2
+	prefix[0] |= 0x20
 	wide := pre
 	n := order().bytes()
 	copy(wide[66:], n[:])
@@ -183,7 +182,7 @@ func TestAdaptRejects(t *testing.T) {
 
 // TestExtractRejects covers each check on the extraction inputs.
 func TestExtractRejects(t *testing.T) {
-	s := ShakeProfile()
+	var s NonceXOF
 	_, tp, pre := adaptorCase(t, scalar{7})
 	sig, ok := Adapt(pre, scalar{7}.bytes())
 	if !ok {
@@ -209,7 +208,7 @@ func TestExtractRejects(t *testing.T) {
 
 	// Set a reserved bit without changing parity.
 	prefix := pre
-	prefix[0] += 2
+	prefix[0] |= 0x20
 	wide := pre
 	n := order().bytes()
 	copy(wide[66:], n[:])
@@ -244,17 +243,16 @@ func TestExtractRejects(t *testing.T) {
 
 // TestAdaptVerified covers both nonce parities and each check.
 func TestAdaptVerified(t *testing.T) {
-	s := ShakeProfile()
 	msg := []byte("test")
 	seen := [2]bool{}
 	for v := uint64(2); v < 40 && !(seen[0] && seen[1]); v++ {
 		secret := scalar{v}
 		pk, tp, pre := adaptorCase(t, secret)
-		seen[pre[0]>>7] = true
+		seen[(pre[0]>>1)&1] = true
 
 		want, _ := Adapt(pre, secret.bytes())
-		got, ok := s.AdaptVerified(pk, msg, tp, pre, secret.bytes())
-		if !ok || got != want || !s.Verify(pk, msg, got) {
+		got, ok := AdaptVerified(pk, msg, tp, pre, secret.bytes())
+		if !ok || got != want || !Verify(pk, msg, got) {
 			t.Fatalf("checked completion with parity %d", pre[0])
 		}
 	}
@@ -279,7 +277,7 @@ func TestAdaptVerified(t *testing.T) {
 		"wrong message": {pk, nil, tp, pre, scalar{7}},
 		"tampered":      {pk, msg, tp, changed, scalar{7}},
 	} {
-		if _, ok := s.AdaptVerified(c.pk, c.msg, c.tp, c.pre, c.t.bytes()); ok {
+		if _, ok := AdaptVerified(c.pk, c.msg, c.tp, c.pre, c.t.bytes()); ok {
 			t.Fatal(name)
 		}
 	}
@@ -287,13 +285,13 @@ func TestAdaptVerified(t *testing.T) {
 	// A pre-signature made under 8G completes with 8 to a valid signature.
 	// Only the check against T rejects it when the caller expects 7G.
 	_, _, eight := adaptorCase(t, scalar{8})
-	if sig, ok := Adapt(eight, scalar{8}.bytes()); !ok || !s.Verify(pk, msg, sig) {
+	if sig, ok := Adapt(eight, scalar{8}.bytes()); !ok || !Verify(pk, msg, sig) {
 		t.Fatal("completion under 8G")
 	}
-	if _, ok := s.AdaptVerified(pk, msg, tp, eight, scalar{8}.bytes()); ok {
+	if _, ok := AdaptVerified(pk, msg, tp, eight, scalar{8}.bytes()); ok {
 		t.Fatal("wrong adaptor point")
 	}
-	if _, ok := s.AdaptVerified(pk, msg, other, pre, scalar{7}.bytes()); ok {
+	if _, ok := AdaptVerified(pk, msg, other, pre, scalar{7}.bytes()); ok {
 		t.Fatal("wrong adaptor point for the secret")
 	}
 }

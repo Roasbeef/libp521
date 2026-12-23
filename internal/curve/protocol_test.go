@@ -61,44 +61,42 @@ func TestMaskedNonceZero(t *testing.T) {
 	masked := secret
 	masked[0] ^= 0xfe
 	calls := 0
-	s := Profile{"test", func(input []byte, size int) []byte {
+	s := NonceXOF(func(tag string, parts ...[]byte) [66]byte {
 		calls++
-		if size != 66 || calls > 2 {
-			t.Fatalf("unexpected expansion %d of size %d", calls, size)
+		if calls > 2 {
+			t.Fatalf("unexpected expansion %d", calls)
 		}
 		if calls == 1 {
 			aux := [66]byte{0xfe}
-			return aux[:]
+			return aux
 		}
-		if !bytes.Contains(input, masked[:]) {
+		if tag != "nonce" || !bytes.Equal(parts[0], masked[:]) {
 			t.Fatal("auxiliary XOR lost the high bits")
 		}
-		draw := order().bytes()
-		draw[0] |= 0xfe
-		return draw[:]
-	}}
+		return [66]byte{0xfe}
+	})
 	if _, ok := s.Sign(secret, nil, [32]byte{}); ok || calls != 2 {
 		t.Fatal("zero nonce must abort signing after the first draw")
 	}
 }
 
 func TestSchnorr(t *testing.T) {
-	s := ShakeProfile()
+	var s NonceXOF
 	for _, d := range []scalar{{1}, {3}, {1, 8: 257}} {
 		pk := signingKey(d)
 		msg := []byte("test")
 		sig, ok := s.Sign(d.bytes(), msg, [32]byte{1})
-		if !ok || !s.Verify(pk, msg, sig) || s.Verify(pk, nil, sig) {
+		if !ok || !Verify(pk, msg, sig) || Verify(pk, nil, sig) {
 			t.Fatal("sign or verify")
 		}
 		for _, i := range []int{0, 32, 65, 66, 131} {
 			changed := sig
 			changed[i] ^= 1
-			if s.Verify(pk, msg, changed) {
+			if Verify(pk, msg, changed) {
 				t.Fatalf("changed byte %d", i)
 			}
 		}
-		if s.Verify(pk, msg, signature(prime().bytes(), d)) || s.Verify(pk, msg, signature([66]byte(sig[:66]), order())) {
+		if Verify(pk, msg, signature(prime().bytes(), d)) || Verify(pk, msg, signature([66]byte(sig[:66]), order())) {
 			t.Fatal("noncanonical signature")
 		}
 	}
@@ -142,7 +140,7 @@ func TestMuSig(t *testing.T) {
 			}
 		}
 		sig, ok := g.Combine(nonces, shares)
-		if !ok || !s.Verify(g.pk, g.message, sig) {
+		if !ok || !Verify(g.pk, g.message, sig) {
 			t.Fatal("aggregate")
 		}
 		shares[0][65] ^= 1
@@ -169,7 +167,7 @@ func TestNonceMessagePresence(t *testing.T) {
 	secret := scalar{3}.bytes()
 	a, _ := PublicKey(secret)
 	b, _ := PublicKey(scalar{5}.bytes())
-	g, ok := ShakeProfile().Group([][66]byte{Pack(a), Pack(b)}, nil)
+	g, ok := ShakeProfile().Group([][66]byte{EncodePoint(a), EncodePoint(b)}, nil)
 	if !ok {
 		t.Fatal("roster")
 	}
@@ -199,9 +197,42 @@ func TestAggregateParity(t *testing.T) {
 		if !ok || g.Key() != want || g.weights[0] != w || g.weights[1] != (scalar{1}) {
 			t.Fatal("aggregate key or weight changed sign")
 		}
-		seen[want[0]>>7] = true
+		seen[(want[0]>>1)&1] = true
 	}
 	if !seen[0] || !seen[1] {
 		t.Fatal("missing aggregate parity")
+	}
+}
+
+// TestNonceRange checks that discarded bits do not change acceptance.
+// A candidate above the order would give a different answer if reduced.
+func TestNonceRange(t *testing.T) {
+	n := order().bytes()
+	before, after := n, n
+	before[65]--
+	after[65]++
+	for _, test := range []struct {
+		low   [66]byte
+		valid bool
+	}{
+		{[66]byte{}, false}, {scalar{1}.bytes(), true}, {before, true},
+		{n, false}, {after, false}, {prime().bytes(), false},
+	} {
+		for high := range 128 {
+			draw := test.low
+			draw[0] |= byte(high << 1)
+			calls := 0
+			expand := NonceXOF(func(tag string, _ ...[]byte) [66]byte {
+				calls++
+				if tag == "aux" {
+					return [66]byte{}
+				}
+				return draw
+			})
+			k, ok := expand.nonce(scalar{3}.bytes(), [66]byte{8}, [32]byte{}, nil, nil)
+			if calls != 2 || ok != test.valid || (ok && k.bytes() != test.low) {
+				t.Fatalf("unexpected nonce for draw %x", draw)
+			}
+		}
 	}
 }

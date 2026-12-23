@@ -116,7 +116,7 @@ func (g SigningGroup) session(nonces []PublicNonce) (round, bool) {
 		return round{}, false
 	}
 
-	return round{b, g.suite.challenge(r, g.pk, g.message), r}, true
+	return round{b, challenge(r, g.pk, g.message), r}, true
 }
 
 func (g SigningGroup) checkPartial(i int, n PublicNonce, z scalar, t round) bool {
@@ -226,7 +226,7 @@ func (g SigningGroup) Combine(nonces []PublicNonce, shares [][66]byte) ([132]byt
 	// needs e*tweak in the response, regardless of the key's parity.
 	sum = sum.add(t.e.mul(g.tweak))
 	sig := signature(t.r, sum)
-	if !g.suite.Verify(g.pk, g.message, sig) {
+	if !Verify(g.pk, g.message, sig) {
 		return [132]byte{}, false
 	}
 

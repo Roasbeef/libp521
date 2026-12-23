@@ -1,13 +1,13 @@
 package curve
 
-// A pre-signature carries pack(kG + T) and the response k + ed.
+// A pre-signature carries encpoint(kG + T) and the response k + ed.
 // Completion adds t to the response for either parity of kG + T.
 
 // PreSign derives the nonce from the masked secret, the key, the adaptor
 // point and the message under its own tag, so a signature and a
 // pre-signature never share the nonce derivation. The result is checked
 // with PreVerify before it is returned.
-func (s Profile) PreSign(secret [66]byte, msg []byte, aux [32]byte,
+func (expand NonceXOF) PreSign(secret [66]byte, msg []byte, aux [32]byte,
 	adaptor [66]byte) ([132]byte, bool) {
 
 	d, ok := parseScalar(secret)
@@ -17,14 +17,8 @@ func (s Profile) PreSign(secret [66]byte, msg []byte, aux [32]byte,
 	}
 
 	pk := signingKey(d)
-	db := d.bytes()
-	mask := s.Expand(66, "schnorr/aux", aux[:])
-	for i := range db {
-		db[i] ^= mask[i]
-	}
-
-	k := s.hashScalar("schnorr/adaptor/nonce", db[:], pk[:], adaptor[:], msg)
-	if k == (scalar{}) {
+	k, ok := expand.nonce(secret, pk, aux, msg, &adaptor)
+	if !ok {
 		return [132]byte{}, false
 	}
 
@@ -32,8 +26,8 @@ func (s Profile) PreSign(secret [66]byte, msg []byte, aux [32]byte,
 	if !finite {
 		return [132]byte{}, false
 	}
-	pre := signature(r, k.add(s.challenge(r, pk, msg).mul(d)))
-	if !s.PreVerify(pk, msg, adaptor, pre) {
+	pre := signature(r, k.add(challenge(r, pk, msg).mul(d)))
+	if !PreVerify(pk, msg, adaptor, pre) {
 		return [132]byte{}, false
 	}
 
@@ -42,7 +36,7 @@ func (s Profile) PreSign(secret [66]byte, msg []byte, aux [32]byte,
 
 // PreVerify accepts when s'G - eP equals R - T.
 // It rejects R = T, since an honest signer never produces a zero nonce.
-func (s Profile) PreVerify(pk [66]byte, msg []byte, adaptor [66]byte,
+func PreVerify(pk [66]byte, msg []byte, adaptor [66]byte,
 	pre [132]byte) bool {
 
 	p, ok := parsePacked(pk)
@@ -70,7 +64,7 @@ func (s Profile) PreVerify(pk [66]byte, msg []byte, adaptor [66]byte,
 		return false
 	}
 
-	e := s.challenge([66]byte(pre[:66]), pk, msg)
+	e := challenge([66]byte(pre[:66]), pk, msg)
 	return mulBase(z).add(p.mulChallenge(e).neg()).equal(nonce)
 }
 
@@ -114,7 +108,7 @@ func Extract(pre [132]byte, sig [132]byte, adaptor [66]byte) ([66]byte, bool) {
 // under another adaptor point cannot be completed here, even when the
 // result would verify. Reject R = T as PreVerify does. Together with
 // Verify this implies the pre-verification equation.
-func (s Profile) AdaptVerified(pk [66]byte, msg []byte, adaptor [66]byte,
+func AdaptVerified(pk [66]byte, msg []byte, adaptor [66]byte,
 	pre [132]byte, secret [66]byte) ([132]byte, bool) {
 
 	t, ok := parseScalar(secret)
@@ -124,7 +118,7 @@ func (s Profile) AdaptVerified(pk [66]byte, msg []byte, adaptor [66]byte,
 	}
 
 	sig, ok := Adapt(pre, secret)
-	if !ok || !s.Verify(pk, msg, sig) {
+	if !ok || !Verify(pk, msg, sig) {
 		return [132]byte{}, false
 	}
 

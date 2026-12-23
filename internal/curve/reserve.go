@@ -19,7 +19,7 @@ func (s Profile) Reserve(secret [66]byte, fresh [32]byte) (*Reservation, bool) {
 		return nil, false
 	}
 
-	pk := Pack(key)
+	pk := EncodePoint(key)
 	k1 := s.hashScalar("musig/early/nonce1", fresh[:], secret[:], pk[:])
 	k2 := s.hashScalar("musig/early/nonce2", fresh[:], secret[:], pk[:])
 	u, first := mulBase(k1).packed()

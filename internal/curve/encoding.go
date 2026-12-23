@@ -28,13 +28,39 @@ func Unpack(buf [66]byte) (sec [67]byte) {
 	return sec
 }
 
+// EncodePoint converts a validated SEC compressed point to the Schnorr
+// encoding. Keep the root package's Pack format separate for HD and ECDH.
+func EncodePoint(sec [67]byte) [66]byte {
+	buf := [66]byte(sec[1:])
+	buf[0] |= 0x08 | (sec[0]&1)<<1
+	return buf
+}
+
+// DecodePoint restores the SEC prefix after checking the type bits.
+// The caller must validate the resulting point on the curve.
+func DecodePoint(buf [66]byte) ([67]byte, bool) {
+	if buf[0] < 8 || buf[0] > 11 {
+		return [67]byte{}, false
+	}
+
+	var sec [67]byte
+	sec[0] = 2 | (buf[0]>>1)&1
+	buf[0] &= 1
+	copy(sec[1:], buf[:])
+	return sec, true
+}
+
 func parsePacked(buf [66]byte) (point, bool) {
-	return parsePoint(Unpack(buf))
+	sec, ok := DecodePoint(buf)
+	if !ok {
+		return point{}, false
+	}
+	return parsePoint(sec)
 }
 
 func (p point) packed() ([66]byte, bool) {
 	sec, ok := p.compressed()
-	return Pack(sec), ok
+	return EncodePoint(sec), ok
 }
 
 // ValidPacked requires a canonical, finite point.

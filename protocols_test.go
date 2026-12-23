@@ -29,7 +29,7 @@ func signer(t *testing.T, v byte) *p521.PrivateKey {
 }
 
 func TestOracle(t *testing.T) {
-	data, err := os.ReadFile("testdata/masked521/compact131/shake256.txt")
+	data, err := os.ReadFile("testdata/waystone/signing.txt")
 	check(t, err)
 	want := func(label string, b []byte) {
 		t.Helper()
@@ -80,6 +80,13 @@ func TestOracle(t *testing.T) {
 	check(t, err)
 	want("public", schnorr.SerializePubKey(key.PubKey()))
 	want("signature", sig.Serialize())
+	alt, err := schnorr.Sign(key, msg, schnorr.CustomNonce([32]byte{31: 4}),
+		schnorr.WithCSHAKE128())
+	check(t, err)
+	want("alternative.signature", alt.Serialize())
+	if alt.IsEqual(sig) || !alt.Verify(msg, key.PubKey()) {
+		t.Fatal("alternative signer must use a different nonce and the same verifier")
+	}
 	parsed, err := schnorr.ParseSignature(sig.Serialize())
 	check(t, err)
 	if !parsed.IsEqual(sig) || !parsed.Verify(msg, key.PubKey()) || parsed.Verify(nil, key.PubKey()) {
@@ -150,7 +157,7 @@ func TestThreeSigners(t *testing.T) {
 			// same slot available for the peer's valid pair.
 			for _, offset := range []int{0, p521.PubKeyBytesLenPacked} {
 				bad := peer.PublicNonce()
-				bad[offset] = 4
+				bad[offset] |= 0x20
 				before := s.NumRegisteredNonces()
 				done, err := s.RegisterPubNonce(bad)
 				if err == nil || done || s.NumRegisteredNonces() != before {
@@ -240,7 +247,7 @@ func TestSessionVectors(t *testing.T) {
 func checkSessionVector(t *testing.T, name string, first, second byte,
 	opts ...musig2.SessionOption) {
 
-	data, err := os.ReadFile("testdata/masked521/compact131/" + name + ".txt")
+	data, err := os.ReadFile("testdata/waystone/" + name + ".txt")
 	check(t, err)
 	var got bytes.Buffer
 	record := func(name string, b []byte) {
@@ -396,7 +403,8 @@ func TestPreprocessedSession(t *testing.T) {
 	}
 }
 
-// TestPackedPoints checks both lifts, including the valid all-zero wire key.
+// TestPackedPoints checks both lifts, including the all-zero HD encoding.
+// The same point has a nonzero header when serialized for Schnorr.
 func TestPackedPoints(t *testing.T) {
 	for _, key := range []*p521.PublicKey{nil, {}} {
 		if key.SerializePacked() != nil {
@@ -417,7 +425,7 @@ func TestPackedPoints(t *testing.T) {
 		if len(buf) != 66 || buf[0] != sec[1]|(sec[0]&1)<<7 || !bytes.Equal(buf[1:], sec[2:]) {
 			t.Fatal("packed point differs from SEC")
 		}
-		decoded, err := schnorr.ParsePubKey(buf)
+		decoded, err := schnorr.ParsePubKey(schnorr.SerializePubKey(pub))
 		check(t, err)
 		if !decoded.IsEqual(pub) {
 			t.Fatal("point did not round trip")
@@ -462,7 +470,7 @@ func TestParityBinding(t *testing.T) {
 		neg, err := p521.ParsePacked(encoded)
 		check(t, err)
 		raw := sig.Serialize()
-		raw[0] ^= 0x80
+		raw[0] ^= 2
 		flipped, err := schnorr.ParseSignature(raw)
 		check(t, err)
 		good := schnorr.BatchItem{PubKey: pub, Signature: sig, Message: msg}
@@ -494,7 +502,7 @@ func compactEarlier(t *testing.T, sig []byte) []byte {
 		t.Fatal("accepted expanded signature")
 	}
 	wire := append([]byte(nil), sig[:66]...)
-	wire[0] |= sig[66] << 1
+	wire[0] = 0x18 | (wire[0] & 1) | (wire[0]>>7)<<1 | sig[66]<<2
 	return append(wire, sig[67:]...)
 }
 
@@ -509,7 +517,7 @@ func TestLegacyTranscript(t *testing.T) {
 		records[name], err = hex.DecodeString(value)
 		check(t, err)
 	}
-	pk, err := schnorr.ParsePubKey(records["public"])
+	pk, err := p521.ParsePacked(records["public"])
 	check(t, err)
 	sig, err := schnorr.ParseSignature(compactEarlier(t, records["signature"]))
 	check(t, err)
@@ -529,6 +537,10 @@ func TestZeroNoncePair(t *testing.T) {
 		s, err := ctx.NewSession(nonce(byte(90 + i)))
 		check(t, err)
 		var pair [musig2.PubNonceSize]byte
+		if _, err := s.RegisterPubNonce(pair); err == nil {
+			t.Fatal("accepted an untyped all-zero nonce pair")
+		}
+		pair[0], pair[66] = 8, 8
 		done, err := s.RegisterPubNonce(pair)
 		check(t, err)
 		if done || s.NumRegisteredNonces() != 2 {
@@ -540,7 +552,7 @@ func TestZeroNoncePair(t *testing.T) {
 		if _, err := s.RegisterPubNonce(s.PublicNonce()); err == nil {
 			t.Fatal("accepted duplicate local pair")
 		}
-		pair[0] = 0x80
+		pair[0] = 0x0a
 		done, err = s.RegisterPubNonce(pair)
 		check(t, err)
 		if !done {
@@ -549,9 +561,9 @@ func TestZeroNoncePair(t *testing.T) {
 	}
 }
 
-// TestProfileSeparation checks that each profile change separates
-// the signature challenge, wallet and aggregate key.
-// Use the original odd public point for v6 and also check each earlier
+// TestProfileSeparation checks the earlier signatures and aggregate keys.
+// Only v6 and Waystone share the same wallet derivation.
+// Use the original odd public point for Waystone and also check each earlier
 // signature with the exact public bytes that accompanied it.
 func TestProfileSeparation(t *testing.T) {
 	for _, profile := range []struct {
@@ -564,14 +576,15 @@ func TestProfileSeparation(t *testing.T) {
 		{"v3", "testdata/packed/shake256.txt", false},
 		{"v4", "testdata/packed66/shake256.txt", false},
 		{"v5", "testdata/short256/shake256.txt", false},
+		{"v6", "testdata/masked521/shake256.txt", false},
 	} {
 		t.Run(profile.name, func(t *testing.T) {
-			checkEarlierProfile(t, profile.path, profile.xOnly)
+			checkEarlierProfile(t, profile.path, profile.xOnly, profile.name == "v6")
 		})
 	}
 }
 
-func checkEarlierProfile(t *testing.T, path string, xOnly bool) {
+func checkEarlierProfile(t *testing.T, path string, xOnly, sameWallet bool) {
 	t.Helper()
 
 	data, err := os.ReadFile(path)
@@ -597,12 +610,12 @@ func checkEarlierProfile(t *testing.T, path string, xOnly bool) {
 	if !bytes.Equal(encoded, legacy["public"]) {
 		t.Fatal("unexpected public key encoding")
 	}
-	original, err := schnorr.ParsePubKey(legacy["public"])
+	original, err := p521.ParsePacked(legacy["public"])
 	check(t, err)
 	sig, err := schnorr.ParseSignature(compactEarlier(t, legacy["signature"]))
 	check(t, err)
 	if sig.Verify([]byte("libp521"), original) || sig.Verify([]byte("libp521"), pub) {
-		t.Fatal("earlier signature verified under v6")
+		t.Fatal("earlier signature verified under Waystone")
 	}
 
 	var seed [64]byte
@@ -614,10 +627,10 @@ func checkEarlierProfile(t *testing.T, path string, xOnly bool) {
 	priv, err := root.ECPrivKey()
 	check(t, err)
 	old := legacy["master"]
-	if len(old) != 130 || bytes.Equal(priv.Serialize(), old[:66]) ||
-		bytes.Equal(root.ChainCode(), old[66:]) {
+	if len(old) != 130 || bytes.Equal(priv.Serialize(), old[:66]) != sameWallet ||
+		bytes.Equal(root.ChainCode(), old[66:]) != sameWallet {
 
-		t.Fatal("expected a distinct v6 root and chain code")
+		t.Fatal("unexpected root or chain code across profiles")
 	}
 
 	keys := []*p521.PublicKey{pub, signer(t, 5).PubKey()}
@@ -626,9 +639,9 @@ func checkEarlierProfile(t *testing.T, path string, xOnly bool) {
 	aggregate, err := ctx.CombinedKey()
 	check(t, err)
 	if len(legacy["aggregate"]) != 66 ||
-		bytes.Equal(schnorr.SerializePubKey(aggregate), legacy["aggregate"]) {
+		bytes.Equal(aggregate.SerializePacked(), legacy["aggregate"]) {
 
-		t.Fatal("expected a distinct v6 aggregate")
+		t.Fatal("expected a distinct Waystone aggregate")
 	}
 }
 

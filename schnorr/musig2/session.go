@@ -212,8 +212,8 @@ func (s *Session) RegisterPubNonce(buf [PubNonceSize]byte) (bool, error) {
 		Second: [66]byte(buf[66:]),
 	}
 
-	// An all-zero pair encodes two finite points. Only the slots before
-	// the next peer and our own slot have received a pair.
+	// Only the slots before the next peer and our own slot have
+	// received a pair. Check both for duplicate commitments.
 	next := s.peer(s.numNonces)
 	if !curve.ValidPacked(n.First) || !curve.ValidPacked(n.Second) ||
 		s.nonces[s.index] == n || slices.Contains(s.nonces[:next], n) {

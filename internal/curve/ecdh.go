@@ -14,5 +14,6 @@ func SharedPoint(secret [66]byte, pub [67]byte) ([66]byte, bool) {
 		return [66]byte{}, false
 	}
 
-	return p.mul(d).packed()
+	sec, finite := p.mul(d).compressed()
+	return Pack(sec), finite
 }

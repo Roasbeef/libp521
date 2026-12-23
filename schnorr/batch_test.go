@@ -36,7 +36,7 @@ func checkBatch(t *testing.T, items []BatchItem, r io.Reader, want bool) {
 
 // TestBatchLeanVectors mixes a single signer with the final MuSig2 output.
 func TestBatchLeanVectors(t *testing.T) {
-	data, err := os.ReadFile("../testdata/masked521/compact131/shake256.txt")
+	data, err := os.ReadFile("../testdata/waystone/signing.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,8 +66,10 @@ func TestBatchLeanVectors(t *testing.T) {
 
 	draw := [66]byte{0: 1, 65: 2}
 	checkBatch(t, items, bytes.NewReader(draw[:]), true)
+	checkBatch(t, items, nil, true)
 	for i := range items {
 		items[i].Message[0] ^= 1
+		checkBatch(t, items, nil, false)
 		checkBatch(t, items, bytes.NewReader(draw[:]), false)
 		items[i].Message[0] ^= 1
 	}
@@ -94,8 +96,9 @@ func TestBatchValidation(t *testing.T) {
 		checkBatch(t, []BatchItem{a, b, item}, bytes.NewReader(nil), false)
 	}
 
+	checkBatch(t, items, nil, true)
 	for _, r := range []io.Reader{
-		nil, bytes.NewReader(make([]byte, 66)),
+		bytes.NewReader(make([]byte, 66)),
 		bytes.NewReader(bytes.Repeat([]byte{255}, 66)),
 	} {
 		if ok, err := BatchVerify(items, r); ok || err == nil {
@@ -197,6 +200,7 @@ func TestBatchCancellation(t *testing.T) {
 
 	items := []BatchItem{item, item}
 	items[0].Signature, items[1].Signature = &plus, &minus
+	checkBatch(t, items, nil, false)
 	for _, row := range items {
 		checkBatch(t, []BatchItem{row}, nil, false)
 	}
