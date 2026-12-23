@@ -47,6 +47,97 @@ without exposing $s$. Every signing request enters the log, even a
 failure. A submission must contain a finite $R$. Hash queries alone
 never enter the signing log.
 
+## How does the byte verifier fit into the game?
+
+Suppose Bob hands us 131 bytes. The game wants a commitment $R$ and a
+scalar $s$. Before we can use a theorem about those two values, we need
+to show what happens for **every** string Bob can hand us.
+
+The first byte is a good example. Suppose it's `0x1e`. The
+[decoder](../../../lean/WaystoneSignature.lean) recovers the point
+header `0x0a` and the top bit of $s$, which is 1. When we hash $R$,
+we use `0x0a`. Hashing `0x1e` instead would let the response change
+the challenge input. The point still has to exist and $s$ must be
+less than $n$. A response of zero passes the range check.
+
+The [executable verifier](../../../lean/WaystoneVerify.lean) takes a
+callback for the challenge. We can plug in the actual tagged SHA256
+computation or ask VCVio for a 256-bit answer. Both use the same
+parser and the same [group check](../../../lean/WaystoneEquation.lean).
+
+```lean
+import Security
+open P521.Waystone
+#print verifyM
+#print Accepts
+#check verify_correct
+#check verify_reconstructed
+```
+
+The theorem goes both ways. The key and signature must encode finite
+points $Q$ and $R$ and a canonical scalar $s$. For those bytes, these
+two checks accept exactly the same inputs.
+
+```math
+sG = R + eQ
+\quad\Longleftrightarrow\quad
+R = sG - eQ.
+```
+
+The second check lets an implementation reconstruct the point and
+compare its x coordinate and y parity. It must reject the identity.
+This is a statement about the two mathematical checks. Proving a
+particular C or Go program implements one still takes a separate proof.
+
+### Where does the randomness enter?
+
+Take the same parsed signature and consider the two calls to
+[the typed verifier](../../../lean-vcv/WaystoneVerifier.lean).
+
+* In `concrete_eq`, $e$ is the big-endian integer from the 32-byte
+  digest of the tagged payload. We prove it fits in 256 bits.
+* In `check_eq`, $e$ comes from the game's shared oracle at
+  $((Q,m),R)$. If Bob has already asked that question, the verifier
+  gets the same answer. A failed parse makes no query.
+
+The payload is $C(R)\parallel C(Q)\parallel m$. Each point takes
+exactly 66 bytes, so two different finite triples can't give the same
+payload. This says nothing about collisions in the digest itself.
+
+```lean
+import Security
+open P521.Waystone
+#check payload_injective
+#check check_cases
+#check check_eq
+#check concrete_eq
+```
+
+### Does this change the bound?
+
+We leave Alice, Bob and the signing log alone. After Bob submits his
+typed answer, `wireTrial` encodes the final key and signature and runs
+the byte verifier. `wire_trial_eq` proves equality of the two oracle
+programs before we sample any replies. Running either one against the
+same initial cache therefore gives the same distribution of results
+and final caches. The probability of a win is unchanged.
+
+```lean
+import Security
+open P521.Waystone P521.Spec.Tweaked
+#print wireTrial
+#check wire_trial_eq
+#check wire_advantage_eq
+#print axioms wire_advantage_eq
+```
+
+So we can substitute `wireAdvantage` for `keyAdvantage` in
+`nonzero_euf_cma` without another error term. The adversary in this
+theorem still submits typed values. Separately, `check_cases` covers
+arbitrary byte submissions. A full byte game would also have to model
+the caller's raw hash queries and the signing replies it saw along
+the way.
+
 ## How can the proof answer Alice's signing requests?
 
 The ordinary [Schnorr theorem](schnorr-short.md) works with any message
@@ -114,7 +205,8 @@ typed theorem. The signing commitment still ranges over the full group.
 Only the challenge repeat term uses $2^{-256}$.
 
 This is a bounded single-user EUF-CMA reduction in an ideal model.
-It leaves the concrete tagged hashes, deterministic nonce derivation,
-exact byte encodings and a running-time analysis outside the theorem.
+The final check can use the Waystone encoding. The theorem leaves
+concrete hash security, deterministic nonce derivation, signing replies
+on the wire and a running-time analysis open.
 Independent users and MuSig2 cosigners can supply keys whose offsets
 from $P$ are unknown. Those settings need separate arguments.

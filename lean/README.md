@@ -2,7 +2,12 @@
 
 On this branch [Waystone.lean](Waystone.lean) defines both nonce
 methods, the typed headers and the new challenge. [WaystoneProofs.lean](WaystoneProofs.lean)
-checks the point and secret codecs. Run `./lean/check.sh` from the repository
+checks the point and secret codecs. [WaystoneSignature.lean](WaystoneSignature.lean)
+proves the 131-byte signature codec in both directions.
+[WaystoneVerify.lean](WaystoneVerify.lean) connects the executable
+verifier to the group equation. See how [VCVio uses the same check](../docs/wiki/verification/tweaked-schnorr.md#how-does-the-byte-verifier-fit-into-the-game).
+
+Run `./lean/check.sh` from the repository
 root to compare [both signing paths](WaystoneVectors.lean) and the
 [earlier fixtures](../testdata/masked521).
 

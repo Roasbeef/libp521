@@ -47,7 +47,12 @@ the signing flow.
 
 The [Waystone codec proofs](lean/WaystoneProofs.lean) cover typed
 private keys and finite points. [Waystone.lean](lean/Waystone.lean)
-checks the shared header and nonce range. The [Go tests](protocols_test.go)
+checks the shared header and nonce range. The
+[byte verifier](lean/WaystoneVerify.lean) accepts exactly the canonical
+encodings that satisfy the group equation. Using it for the final check
+in the [additive-tweak game](docs/wiki/verification/tweaked-schnorr.md#how-does-the-byte-verifier-fit-into-the-game)
+preserves the win probability. The game still assumes fresh random
+nonces and an ideal challenge oracle. The [Go tests](protocols_test.go)
 compare both signing methods and MuSig2 sessions with [Lean vectors](testdata/waystone).
 See [which proofs need to change](docs/wiki/specs/waystone.md#which-proofs-need-to-change)
 for the remaining work.

@@ -25,6 +25,7 @@ import SchnorrCost
 import AdaptorPair
 import ShortChallenge
 import TweakedSchnorr
+import WaystoneVerifier
 import SchnorrEnd
 import CompactWire
 import SchnorrMemoEager
@@ -425,6 +426,19 @@ run_cmd do
       ``P521.Spec.SchnorrAdapter.CompactWire.advantage_eq,
       ``P521.Spec.SchnorrAdapter.CompactWire.compact_euf_cma,
       ``P521.Spec.SchnorrCurve.Short256.p521_short_cma,
+      ``P521.Waystone.signature_canonical,
+      ``P521.Waystone.read_signature,
+      ``P521.Waystone.equation_iff,
+      ``P521.Waystone.verify_correct,
+      ``P521.Waystone.verify_reconstructed,
+      ``P521.Waystone.challenge_lt,
+      ``P521.Waystone.payload_injective,
+      ``P521.Waystone.reject,
+      ``P521.Waystone.concrete_eq,
+      ``P521.Waystone.check_eq,
+      ``P521.Waystone.check_cases,
+      ``P521.Waystone.wire_trial_eq,
+      ``P521.Waystone.wire_advantage_eq,
       ``P521.Spec.Tweaked.address_injective,
       ``P521.Spec.Tweaked.budget,
       ``P521.Spec.Tweaked.trial_eq,

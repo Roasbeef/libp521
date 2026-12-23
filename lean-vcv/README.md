@@ -3,7 +3,9 @@
 > The byte-level signing paths below describe draft 6. See the [Waystone proof
 > status](../docs/wiki/specs/waystone.md#which-proofs-need-to-change)
 > for the current Go implementation. The typed challenge is still 256 bits.
-> The byte games use the earlier SHAKE256 transcripts.
+> [WaystoneVerifier.lean](WaystoneVerifier.lean) uses the new codecs for the
+> final check in the additive-tweak game. The full byte games still use
+> the earlier SHAKE256 transcripts.
 
 [Draft 6](../docs/wiki/specs/packed.md) uses 66 bytes for both a packed
 point and a full-width scalar draw. A packed point includes the parity of its y

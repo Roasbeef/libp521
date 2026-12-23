@@ -108,7 +108,10 @@ a particular hash supplies uniform draws.
 
 [WaystoneProofs.lean](../../../lean/WaystoneProofs.lean) proves that
 valid private keys and finite curve points round-trip and that every
-successful parse re-encodes to the same bytes. These are Lean results.
+successful parse re-encodes to the same bytes. The
+[signature codec](../../../lean/WaystoneSignature.lean) proves both
+directions for 131-byte signatures. [The verifier](../../../lean/WaystoneVerify.lean)
+checks the resulting points and scalar against the group equation.
 The [generator](../../../lean/WaystoneVectors.lean) exercises the
 [Go implementation](../../../protocols_test.go) with concrete examples.
 The [fixtures](../../../testdata/waystone) include the public nonce
@@ -122,6 +125,7 @@ and checks positive and negative verification rows.
 go test ./...
 ./lean/check.sh
 (cd lean && lake build Proofs)
+(cd lean-vcv && lake build Security)
 go run ./schnorr/testdata/check.go /path/to/test-vectors.csv
 ```
 
@@ -137,10 +141,12 @@ It assumes fresh random nonces. The group equations for
 apply to a given challenge. Three steps remain before claiming the same
 coverage for the new signing implementation.
 
-1. Connect the new wire codec and the tagged SHA256 challenge to the
-   typed experiment. Model the three counter blocks, public-key-bound
-   mask and nonce failures. The cSHAKE alternative needs its own
-   oracle assumptions. The v6 [byte game](../../../lean-vcv/CompactWire.lean)
+1. The [verifier proof](../verification/tweaked-schnorr.md#how-does-the-byte-verifier-fit-into-the-game)
+   covers arbitrary input bytes and the final check of the typed game.
+   Extend the game to raw byte queries and signing replies. Model
+   the three counter blocks, public-key-bound mask and nonce failures.
+   The cSHAKE alternative needs its own oracle assumptions.
+   The v6 [byte game](../../../lean-vcv/CompactWire.lean)
    uses a different transcript.
 2. Regenerate the [Goose translation](../../../lean-goose/README.md)
    and prove the changed parsers, hash calls, rejection branches and
