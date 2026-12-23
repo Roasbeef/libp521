@@ -68,4 +68,33 @@ def digest (input : Bytes) : Bytes := Id.run do
 #guard num (digest (text "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")) ==
   0x248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1
 
+-- The verifier uses all 32 bytes. Only the length of the result is
+-- needed here, independently of the values of the compression rounds.
+private theorem fold_size (step : Array UInt32 → Nat → Array UInt32) (is : List Nat)
+    (state : Array UInt32) (h : state.size = 8)
+    (next : ∀ a i, a.size = 8 → (step a i).size = 8) :
+    (is.foldl step state).size = 8 := by
+  induction is generalizing state with
+  | nil => exact h
+  | cons i is ih => exact ih _ (next state i h)
+
+private theorem compress_size (state : Array UInt32) (block : Bytes) (h : state.size = 8) :
+    (compress state block).size = 8 := by
+  simp only [compress, Std.Legacy.Range.forIn_eq_forIn_range', List.forIn_pure_yield_eq_foldl,
+    pure_bind, Id.run_pure, Array.size_zipWith,h]
+  rw [fold_size _ _ state h (by intros; rfl)]
+  decide
+
+theorem digest_size (input : Bytes) : (digest input).size = 32 := by
+  have out (a : Array UInt32) (h : a.size = 8) :
+      (a.foldl (fun b x => b ++ be 4 x.toNat) (#[] : Bytes)).size = 32 := by
+    have acc := Array.foldl_induction (as := a) (init := (#[] : Bytes))
+      (f := fun b x => b ++ be 4 x.toNat) (fun i b => b.size = i*4)
+      rfl (by intros i b hb; simp [hb,be,Nat.add_mul])
+    rw [acc,h]
+  simp only [digest, Std.Legacy.Range.forIn_eq_forIn_range', List.forIn_pure_yield_eq_foldl,
+    pure_bind, Id.run_pure]
+  apply out
+  exact fold_size _ _ initial rfl (fun a _ ha => compress_size a _ ha)
+
 end P521.SHA256
