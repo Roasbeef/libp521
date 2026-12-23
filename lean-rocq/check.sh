@@ -29,16 +29,19 @@ echo "Proof artifacts in $work"
 (
     cd "$here/../lean"
     lake build WaystoneRefinement
-    lake env "$exporter" WaystoneWire -- WaystoneWire.gx WaystoneWire.gy \
-        WaystoneWire.scalar WaystoneWire.pointBytes WaystoneWire.accepts > "$work/wire.out"
+    lake env "$exporter" WaystoneDecision -- \
+        WaystoneWire.scalar WaystoneWire.pointBytes WaystoneWire.accepts \
+        WaystoneDecision.accepts > "$work/wire.out"
 )
 
 cd "$work"
-for unit in Imported Encoding WireConstants Codec Parse VerifyCanonical Equivalence CVerifier
+for unit in Imported Encoding WireConstants Codec Parse VerifyCanonical Equivalence \
+    AffineGroup HashOps HashBridge ByteLists HashExamples Decision \
+    NatHash NatDigest NatDecision CVerifier
 do
     cp "$here/$unit.v" .
     rocq compile -Q "$src" fv521 "$unit.v"
 done
 
 # Recheck the compiled terms, including every transitive dependency.
-rocqchk -silent -bytecode-compiler yes -Q "$src" fv521 CVerifier
+rocqchk -silent -bytecode-compiler yes -Q "$src" fv521 CVerifier HashExamples

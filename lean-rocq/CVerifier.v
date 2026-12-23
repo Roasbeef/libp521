@@ -2,9 +2,9 @@
     Retain the input bytes as a logical parameter of verification. *)
 Require Import fv521.base fv521.spec_fe fv521.spec_group fv521.spec_schnorr.
 Require fv521.verif_ss_verify fv521.verif_sk_pubkey_parse.
-Require Import Equivalence Codec Parse.
+Require Import Equivalence Codec Parse Decision NatDecision.
 
-Local Opaque Schnorr.decpoint Schnorr.Verify Schnorr.encpoint Sha256.sha256 accepts point_bytes.
+Local Opaque Schnorr.decpoint Schnorr.Verify Schnorr.encpoint Sha256.sha256 accepts point_bytes decision accepted_bytes.
 
 Lemma parse_failed : forall pk m sig,
   Zlength pk = 66 -> is_bytes pk -> Zlength sig = 131 -> is_bytes sig ->
@@ -13,6 +13,15 @@ Proof.
   intros pk m sig Lp Bp Ls Bs D.
   rewrite <- (parsed_iff_imported pk m sig Lp Bp Ls Bs).
   unfold parsedVerify. rewrite D. discriminate.
+Qed.
+
+Corollary decision_parse_failed : forall pk m sig,
+  Zlength pk = 66 -> is_bytes pk -> Zlength sig = 131 -> is_bytes sig -> is_bytes m ->
+  Schnorr.decpoint pk = None -> ~ accepted_bytes pk m sig.
+Proof.
+  intros pk m sig Lp Bp Ls Bs Bm D.
+  rewrite accepted_bytes_iff, decision_iff by assumption.
+  exact (parse_failed pk m sig Lp Bp Ls Bs D).
 Qed.
 
 Local Lemma proj_sumbool (A B : Prop) (d : {A} + {B}) :
@@ -78,7 +87,7 @@ Definition wire_verify_spec :=
         schnorr_consts gv)
  POST [ tint ]
    EX ok : bool,
-   PROP (ok = true <-> accepts Sha256.sha256 pk m sig)
+   PROP (ok = true <-> accepted_bytes pk m sig)
    RETURN (bool_int ok)
    SEP (ctx_base_at c ctx; bytes_at s sig sp; msg_at h m mp; pubkey_at k P key;
         schnorr_consts gv).
@@ -92,7 +101,8 @@ Proof.
   simpl. entailer!!.
   intros. Exists (Schnorr.Verify Sha256.sha256 (Schnorr.encpoint P) m sig).
   entailer!!.
-  pose proof (parsed_iff_imported pk m sig H8 H9 H4 H5) as E.
+  rewrite accepted_bytes_iff by assumption.
+  pose proof (parsed_decision_iff pk m sig H8 H9 H4 H5 H6) as E.
   unfold parsedVerify in E. rewrite H10 in E. exact E.
 Qed.
 
@@ -108,5 +118,6 @@ Proof.
 Qed.
 
 Print Assumptions parse_failed.
+Print Assumptions decision_parse_failed.
 Print Assumptions body_wire_parse.
 Print Assumptions body_wire_verify.
