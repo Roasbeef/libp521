@@ -129,7 +129,10 @@ go run ./schnorr/testdata/check.go /path/to/test-vectors.csv
 
 The [typed short-challenge theorem](../../../lean-vcv/ShortChallenge.lean)
 uses a 256-bit challenge space. Its repeat term is $2^{-256}$ and
-the commitment prediction term is $1/n$. The group equations for
+the commitment prediction term is $1/n$. The
+[additive-tweak game](../verification/tweaked-schnorr.md) lets the
+caller choose a tweak for each request under a single base key.
+It assumes fresh random nonces. The group equations for
 [responses, shares and tweaks](../../../lean/PackedProofs.lean) still
 apply to a given challenge. Three steps remain before claiming the same
 coverage for the new signing implementation.

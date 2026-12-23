@@ -24,6 +24,7 @@ import RelatedTree
 import SchnorrCost
 import AdaptorPair
 import ShortChallenge
+import TweakedSchnorr
 import SchnorrEnd
 import CompactWire
 import SchnorrMemoEager
@@ -424,6 +425,11 @@ run_cmd do
       ``P521.Spec.SchnorrAdapter.CompactWire.advantage_eq,
       ``P521.Spec.SchnorrAdapter.CompactWire.compact_euf_cma,
       ``P521.Spec.SchnorrCurve.Short256.p521_short_cma,
+      ``P521.Spec.Tweaked.address_injective,
+      ``P521.Spec.Tweaked.budget,
+      ``P521.Spec.Tweaked.trial_eq,
+      ``P521.Spec.Tweaked.advantage_eq,
+      ``P521.Spec.Tweaked.nonzero_euf_cma,
       ``P521.Spec.SchnorrRoute.first32_prefix,
       ``P521.Spec.SchnorrRoute.uniform32_exact,
       ``P521.Spec.Security.MuSig.AggregateFork.weighted_hit,

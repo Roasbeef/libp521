@@ -16,6 +16,7 @@ roots = ["Compact", "Field", "Shake", "Spec", "Drafts", "MuSigExtensions", "Adap
 [[lean_lib]]
 name = "Security"
 roots = [
+  "TweakedSchnorr",
   "CompactWire", "MuSigAGMBindingRows", "MuSigAGMCache", "MuSigAGMChallenge",
   "MuSigAGMCombined", "MuSigAGMCoordinates", "MuSigAGMDeclared",
   "MuSigAGMDraw", "MuSigAGMFamily", "MuSigAGMFirstUse",

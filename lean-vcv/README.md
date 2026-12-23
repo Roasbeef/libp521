@@ -1,6 +1,6 @@
 # Ideal-oracle proofs for libp521
 
-> The signing paths below describe draft 6. See the [Waystone proof
+> The byte-level signing paths below describe draft 6. See the [Waystone proof
 > status](../docs/wiki/specs/waystone.md#which-proofs-need-to-change)
 > for the current Go implementation. The typed challenge is still 256 bits.
 > The byte games use the earlier SHAKE256 transcripts.
@@ -34,6 +34,7 @@ replies get reused? What counts as winning?
 | Protocol | What the participant gets to do | What the result tells us |
 | --- | --- | --- |
 | [Schnorr](CompactWire.lean) | Request signatures, query the hash and submit a signature on a fresh message. | A bound relates success in the byte-level game to the success of a discrete-log solver. |
+| [Tweaked Schnorr](TweakedSchnorr.lean) | Choose a new public tweak and message after each reply. | The [typed single-user bound](../docs/wiki/verification/tweaked-schnorr.md) counts freshness by final key and message. It uses fresh random nonces and a 256-bit challenge. |
 | [HD derivation](RelatedTree.lean) | Follow watch-only paths from related public keys and request private descendants below a hardened first step. | The distinguishing bound includes seed guesses, sampling bias and discrete-log recovery. [Normal-only exposures](NormalExposure.lean) rule out replacing the private scalar independently. |
 | [MuSig2](MuSigAGMLazyTrial.lean) | Publish nonce pairs, choose keys and tweaks later, probe the same byte oracle as the signer and verifier. | [Declared wins](MuSigAGMLazyRecord.lean) reduce to a one-more log experiment plus a dependent-equation term and explicit sampling costs. Full unforgeability remains open. |
 | [Adaptors](AdaptorAdaptive.lean) | Request signatures and pre-signatures before and after a challenge. | Completing a fresh challenge with its issued nonce reduces to discrete log. |
