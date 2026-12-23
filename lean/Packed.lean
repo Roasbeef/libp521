@@ -58,15 +58,17 @@ def child (s : Profile) (parent : Nat × Bytes) (i : Nat) : Nat × Bytes :=
 
 -- This two-party oracle knows both scalars, so it can aggregate before
 -- multiplying by G. The Go signers only exchange points and responses.
-def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
-    (preprocess : Bool := false) (earlyA : Bool := false) (tweak : Nat := 0) :
+def musigPairWith (encode : J → Bytes) (challenge : Bytes → Bytes → Bytes → Nat)
+    (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
+    (preprocess earlyA : Bool) (tweak : Nat) :
     List (String × Bytes) :=
+  let pointBytesOf := fun k => encode (base k)
   let a := pointBytesOf d
   let b := pointBytesOf f
   let l := derive s 64 "musig/list" [a ++ b]
   let w := hash s "musig/weight" [l,a]
   let q := base ((w*d+f+tweak)%n)
-  let pk := pack q
+  let pk := encode q
   let nonce := fun (i : String) (seed : Bytes) (x : Nat) (key : Bytes) =>
     if earlyA && key == a then hash s ("musig/early/nonce" ++ i) [seed,be 66 x,key]
     else if preprocess then hash s ("musig/pre/nonce" ++ i) [seed,be 66 x,key,l,pk]
@@ -79,8 +81,8 @@ def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
   let v := (a2+b2)%n
   let c := hash s "musig/binding" [pointBytesOf u,pointBytesOf v,pk,m]
   let r := base ((u+c*v)%n)
-  let rx := pack r
-  let e := shortChallenge s [rx,pk,m]
+  let rx := encode r
+  let e := challenge rx pk m
   let share := fun (x y t : Nat) =>
     response ((x+c*y)%n) e t
   let s₁ := share a1 a2 (w*d%n)
@@ -88,5 +90,11 @@ def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
   [("aggregate",pk), ("nonceA",pointBytesOf a1 ++ pointBytesOf a2),
    ("nonceB",pointBytesOf b1 ++ pointBytesOf b2), ("shareA",be 66 s₁),
    ("shareB",be 66 s₂), ("combined",rx ++ be 66 ((s₁+s₂+e*tweak)%n))]
+
+-- Keep the v6 vector generator replayable with its original challenge.
+def musigPair (s : Profile) (d f : Nat) (m seedA seedB : Bytes)
+    (preprocess : Bool := false) (earlyA : Bool := false) (tweak : Nat := 0) :=
+  musigPairWith pack (fun r pk msg => shortChallenge s [r,pk,msg])
+    s d f m seedA seedB preprocess earlyA tweak
 
 end P521.Packed

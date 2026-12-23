@@ -19,7 +19,9 @@ private theorem squeeze_size (f : Nat → Array UInt64 × Bytes → Id (ForInSte
     omega
 
 theorem shake_size (msg : Bytes) (size : Nat) : (shake256 msg size).size = size := by
-  simp only [shake256, Id.run, bind, pure]
+  -- Expose the shared sponge loop at the SHAKE256 rate.
+  unfold shake256
+  conv => lhs; arg 1; whnf
   rw [Std.Legacy.Range.forIn_eq_forIn_range',squeeze_size]
   · simp [Std.Legacy.Range.size]
   intro i s

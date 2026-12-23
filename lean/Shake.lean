@@ -38,20 +38,35 @@ private def permute (lanes : Array UInt64) : Array UInt64 := Id.run do
     a := a.set! 0 (a[0]! ^^^ rc)
   return a
 
-def shake256 (msg : Bytes) (size : Nat) : Bytes := Id.run do
-  let mut padded := msg.push 0x1f
-  for _ in [:(136 - padded.size % 136) % 136] do padded := padded.push 0
+-- The rate and domain suffix distinguish SHAKE256 from cSHAKE128.
+private def squeeze (rate : Nat) (suffix : UInt8) (msg : Bytes) (size : Nat) : Bytes := Id.run do
+  let mut padded := msg.push suffix
+  for _ in [:(rate - padded.size % rate) % rate] do padded := padded.push 0
   let last := padded.size - 1
   padded := padded.set! last (padded[last]! ||| 0x80)
   let mut a := Array.replicate 25 (0 : UInt64)
   for i in [:padded.size] do
-    let lane := i%136/8
+    let lane := i%rate/8
     a := a.set! lane (a[lane]! ^^^ (padded[i]!.toUInt64 <<< (8*(i%8)).toUInt64))
-    if i%136 == 135 then a := permute a
+    if i%rate == rate-1 then a := permute a
   let mut out := #[]
   for i in [:size] do
-    if i > 0 && i%136 == 0 then a := permute a
-    out := out.push ((a[i%136/8]! >>> (8*(i%8)).toUInt64).toUInt8)
+    if i > 0 && i%rate == 0 then a := permute a
+    out := out.push ((a[i%rate/8]! >>> (8*(i%8)).toUInt64).toUInt8)
   return out
+
+def shake256 (msg : Bytes) (size : Nat) : Bytes :=
+  squeeze 136 0x1f msg size
+
+-- SP 800-185 encodes lengths in bits, with the exception of the bytepad
+-- width. The signer uses an empty function name and a nonempty custom tag.
+def cshake128 (tag msg : Bytes) (size : Nat) : Bytes := Id.run do
+  if tag.isEmpty then return squeeze 168 0x1f msg size
+  let bits := 8*tag.size
+  let width := Nat.log2 bits / 8 + 1
+  let length := (Array.range width).map fun i => (bits >>> (8*(width-1-i))).toUInt8
+  let head := #[1,168,1,0,width.toUInt8] ++ length ++ tag
+  let pad := Array.replicate ((168 - head.size%168)%168) (0 : UInt8)
+  return squeeze 168 0x04 (head ++ pad ++ msg) size
 
 end P521
