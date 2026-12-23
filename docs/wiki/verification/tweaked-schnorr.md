@@ -88,10 +88,12 @@ The second check lets an implementation reconstruct the point and
 compare its x coordinate and y parity. It must reject the identity.
 The [Lean and Rocq walkthrough](../../../lean-rocq/README.md)
 follows this check into the VST contracts for Waystone's C parser and
-verifier. We export the SHA256 rounds and the affine formulas along
-with the encoding. Both kernels check the resulting rule on lists
-of unsigned bytes. The current Goose proofs cover the earlier Go
-profile.
+verifier. The [exported predicate](../../../lean/WaystoneConcrete.lean)
+fixes every operation, including the SHA256 rounds, affine formulas
+and list lookups. Rocq checks that the imported predicate agrees
+with [parsing and verifying](../../../lean-rocq/ConcreteBytes.v)
+on the original byte lists. The current Goose proofs cover the
+earlier Go profile.
 
 ### Where does the randomness enter?
 
@@ -118,8 +120,10 @@ open P521.Waystone
 #check Refinement.parse_iff
 #check Refinement.verify_iff_imported
 #check Refinement.verify_lists
+#check Refinement.verify_concrete
 #check accepts_iff_typed
 #check decision_iff_typed
+#check concrete_iff_typed
 ```
 
 ### Does this change the bound?

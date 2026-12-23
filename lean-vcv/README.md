@@ -7,7 +7,7 @@
 > final check in the additive-tweak game. The full byte games still use
 > the earlier SHAKE256 transcripts.
 
-For the Waystone profile, [`decision_iff_typed`](WaystoneVerifier.lean)
+For the Waystone profile, [`concrete_iff_typed`](WaystoneVerifier.lean)
 relates the [rule exported to Rocq](../lean-rocq/README.md) to the
 typed verifier. It identifies the exact query the game would make.
 The concrete verifier computes SHA256. The game gets its answer from

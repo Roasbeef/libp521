@@ -58,11 +58,11 @@ See [which proofs need to change](docs/wiki/specs/waystone.md#which-proofs-need-
 for the remaining work.
 
 [Lean and Rocq](lean-rocq/README.md) now check both verifiers against
-[one rule](lean/WaystoneDecision.lean) that includes SHA256 and the
-curve arithmetic. We prove both directions, so this covers rejected
-inputs too. The C result applies to the parser and verifier under
-their VST contracts. We still rely on the translation between proof
-assistants and the interpretation of the primitive operations.
+[one rule](lean/WaystoneConcrete.lean), including the SHA256 rounds,
+point arithmetic and the operations on integers and lists. The proofs
+cover acceptance and rejection. They rely on faithful translation of
+the rule between proof assistants. The C result applies to the parser
+and verifier under their VST contracts.
 
 ### Draft 6 proof inventory
 

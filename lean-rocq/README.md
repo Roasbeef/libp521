@@ -5,17 +5,18 @@ The C caller has to parse the public key first. Lean starts with the
 three byte strings. How do we compare the two when one verifier might
 reject the input before the other even computes a challenge?
 
-We wrote [one acceptance rule in Lean](../lean/WaystoneDecision.lean)
-and imported it into Rocq. The rule includes the encoding, the SHA256
-rounds and the affine formulas. Each proof goes both ways. For
+We wrote [one acceptance rule in Lean](../lean/WaystoneDecision.lean).
+We [supply every argument](../lean/WaystoneConcrete.lean) before we
+export it, down to the bit operations in SHA256 and the signed
+arithmetic in the affine formulas. We prove both directions. For
 example, if a key has an invalid header, neither verifier can accept
 a signature under that key.
 
 | Given the same three lists of unsigned bytes | Checked result |
 | --- | --- |
-| [Lean, `verify_lists`](../lean/WaystoneRefinement.lean) | The executable verifier returns true iff the rule holds. |
-| [Rocq, `parsed_natural_iff`](NatDecision.v) | Parsing the public key, then verifying, returns true iff the rule holds. |
-| [VST, `body_wire_parse` and `body_wire_verify`](CVerifier.v) | If a call satisfies its preconditions and returns, its status and memory satisfy the postcondition. |
+| [Lean, `verify_concrete`](../lean/WaystoneConcrete.lean) | The executable verifier returns true iff the rule holds. |
+| [Rocq, `parsed_concrete_iff`](ConcreteBytes.v) | Parsing the public key, then verifying, returns true iff the rule holds. |
+| VST, [`body_wire_parse`](CVerifier.v) and [`body_concrete_verify`](ConcreteVerifier.v) | If a call satisfies its preconditions and returns, its status and memory satisfy the postcondition. |
 
 The shared domain has a 66-byte public key and a 131-byte signature.
 The C caller also needs a valid context, readable input buffers,
@@ -23,8 +24,8 @@ writable space for the parsed key and a message shorter than $2^{60}$
 bytes. A failed parse ends the call sequence. We prove the two
 function bodies separately. VST checks memory safety under the
 contracts and leaves termination open. We rely on the
-[translation and primitive operations](#what-crosses-the-boundary) to
-relate the two kernels.
+[translation of the predicate](#what-crosses-the-boundary) between
+the two kernels.
 
 ## Start with the first byte
 
@@ -134,8 +135,9 @@ silently turn it into zero.
 
 ### What happens when parsing fails?
 
-[`decision_parse_failed`](CVerifier.v) rules out an accepting witness
-if parsing failed. On success, `wire_verify_spec` carries the
+[`concrete_parse_failed`](ConcreteVerifier.v) rules out an accepting
+witness if parsing failed. On success, `concrete_verify_spec` uses
+the [same C contract](CVerifier.v) as `wire_verify_spec`. It carries the
 original public-key bytes along with the parsed object. This lets
 us state the result in terms of what the caller supplied, even
 though the C verifier only receives the object. Both body proofs
@@ -144,7 +146,7 @@ use the upstream contracts for the functions they call.
 ## Where does VCVio enter?
 
 [WaystoneVerifier.lean](../lean-vcv/WaystoneVerifier.lean) proves
-`decision_iff_typed`. A successful deterministic check identifies the
+`concrete_iff_typed`. A successful deterministic check identifies the
 typed public key, nonce and response and the exact oracle query that
 the game would make. The game can get a different answer from the
 concrete digest. [The game equality](../docs/wiki/verification/tweaked-schnorr.md#does-this-change-the-bound)
@@ -154,26 +156,79 @@ This proof covers the final check. Signing has its own transcript and
 failure behavior. The result also leaves timing, compiled machine
 code, and a proof of the Go implementation of this profile open.
 
+## How do we check the operations themselves?
+
+Suppose the SHA256 code asks for word 16 of a list that only has
+16 entries. Indexing starts at zero. What value does it get?
+
+Lean's `a[i]?.getD 0` gives zero. Rocq's `nth i a 0` does too.
+Reading the two call sites used to be how we checked this part.
+[`lookup_val`](LeanLists.v) now proves agreement for every list
+and index. [`lean_get_eq`](LeanDigest.v) applies that proof to the
+function used in the digest. Changing either default to one makes
+the proof fail. This example checks the operation on its whole
+domain. It doesn't imply that a real hash reads beyond its schedule.
+
+We still import the [generic algorithm](Imported.v) so we can
+reason about individual operations in Rocq. A [second export](Concrete.v)
+gives us the predicate with **all** of Lean's arguments supplied.
+Here's how we connect the two.
+
+* [Natural arithmetic](LeanNat.v), [division](LeanDivision.v) and
+  [bit operations](LeanBitwise.v) relate the imported Lean functions
+  to Rocq's arithmetic. [Signed integers](LeanIntegers.v) cover
+  negative slopes and the remainder convention for field division.
+* [Byte conversion](LeanWire.v) and the [codec](LeanCodec.v) relate
+  the two representations of the same input. [`lean_digest_arg`](LeanDigest.v)
+  checks that we proved equality for the digest actually passed to the
+  imported rule. [`pt_scale`](LeanGroup.v) does the arithmetic for an
+  arbitrary scalar and point, including the point at infinity.
+* [`imported_is_claims`](LeanDecision.v) identifies the whole imported
+  predicate. [`claim_equiv`](LeanDecision.v) keeps the same five numbers
+  on each side, the coordinates of $Q$ and $R$ and the response $s$.
+  Lean propositions arrive in Rocq's proof-irrelevant `SProp`. We can
+  construct witnesses there. In the other direction we split on the
+  verifier's Boolean result. If it returned false, the same witnesses
+  would contradict the [natural-number theorem](NatDecision.v). That
+  gives us [both directions](ConcreteBytes.v) without assuming we
+  can extract data from an erased proof.
+
+### Why did UInt32.toBitVec matter?
+
+The pinned importer models the field of `UInt32` as `Fin (2^32)`.
+Lean 4.34.1 projects a `BitVec 32`, which wraps that finite integer.
+The types differ. Rocq rejects the projection before evaluating any
+hash rounds. How did we get here when the rule uses natural numbers?
+
+Generic powers pull in Lean syntax through their typeclass instances.
+List indexing can pull in code for reporting errors. Both paths
+reach strings, characters and ultimately `UInt32`. The [portable
+definition](../lean/WaystoneConcrete.lean) uses explicit powers and
+the head of the list after dropping the preceding entries. It also
+defines bit operations by structural recursion to avoid importing
+Lean's general well-founded recursion machinery. Lean checks
+`bits_eq` on every input, then proves `concrete_eq` for the whole
+predicate. The executable verifier stays the same.
+
 ## What crosses the boundary?
 
 We followed [lf-lean's export and import approach](https://github.com/theorem-labs/lf-lean#how-verification-works).
-[Imported.v](Imported.v) reads a fresh export of the shared definitions.
-Compare [`Refinement.decision`](../lean/WaystoneRefinement.lean) with
-[`natural_decision`](NatDecision.v). Both supply natural numbers,
-signed integer arithmetic for the field, lists, bit operations,
-iteration and logical connectives. You can check the order of
-arguments at those two call sites.
+Lean checks `verify_concrete`. We export the **predicate** it refers to.
+Rocq imports that predicate and checks `parsed_concrete_iff`. Neither
+kernel checks the other kernel's complete proof.
 
-The export includes the rule. The two applications of that rule to
-the host primitives are written separately. We trust the exporter
-and importer to preserve the term and the two sets of primitives to
-have matching meanings. Neither kernel has checked the other
-kernel's complete theorem. The result also depends on the C source
-corresponding to the Clight program used in the proof.
+We still trust the exporter and importer to preserve the term,
+including the importer's predeclared natural numbers, ordering,
+equality and conjunction. We also rely on the C source corresponding
+to the Clight input. The original `parsed_natural_iff` remains closed
+under the Rocq global context. The new `parsed_concrete_iff` reports
+definitional uniqueness of identity proofs (UIP) for `Lean.eq`,
+`Lean.eq_inst1`, `Concrete.True` and `Concrete.HEq_inst1`. This kernel
+setting lets Rocq identify proofs of the same equality by conversion.
+No axiom asserts agreement between the two verifiers.
 
-Rocq reports the functional results closed under the global context.
-The VST body proofs inherit classical reasoning, extensionality and
-the standard library's classical real-number decision principles.
+The VST body proofs also inherit classical reasoning, extensionality
+and the standard library's classical real-number decision principles.
 The replay prints the assumptions. The Lean [axiom check](../lean-vcv/Security.lean)
 permits only propositional extensionality, choice and quotient soundness.
 
