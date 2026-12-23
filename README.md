@@ -57,11 +57,12 @@ compare both signing methods and MuSig2 sessions with [Lean vectors](testdata/wa
 See [which proofs need to change](docs/wiki/specs/waystone.md#which-proofs-need-to-change)
 for the remaining work.
 
-[Lean and Rocq](lean-rocq/README.md) check the same exported encoding
-and acceptance rules against the Lean verifier and Waystone's C
-contracts. The two developments still use their own SHA256 and
-group operations. We need to relate those implementations before
-claiming identical decisions on every input.
+[Lean and Rocq](lean-rocq/README.md) now check both verifiers against
+[one rule](lean/WaystoneDecision.lean) that includes SHA256 and the
+curve arithmetic. We prove both directions, so this covers rejected
+inputs too. The C result applies to the parser and verifier under
+their VST contracts. We still rely on the translation between proof
+assistants and the interpretation of the primitive operations.
 
 ### Draft 6 proof inventory
 

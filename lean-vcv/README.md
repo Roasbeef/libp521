@@ -7,10 +7,12 @@
 > final check in the additive-tweak game. The full byte games still use
 > the earlier SHAKE256 transcripts.
 
-For the Waystone profile, [`accepts_iff_typed`](WaystoneVerifier.lean)
+For the Waystone profile, [`decision_iff_typed`](WaystoneVerifier.lean)
 relates the [rule exported to Rocq](../lean-rocq/README.md) to the
-typed verifier and identifies the query the game would make. The
-oracle supplies the answer in the game.
+typed verifier. It identifies the exact query the game would make.
+The concrete verifier computes SHA256. The game gets its answer from
+the shared oracle. `wire_advantage_eq` compares two games that use
+that same oracle.
 
 [Draft 6](../docs/wiki/specs/packed.md) uses 66 bytes for both a packed
 point and a full-width scalar draw. A packed point includes the parity of its y

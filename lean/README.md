@@ -7,11 +7,13 @@ proves the 131-byte signature codec in both directions.
 [WaystoneVerify.lean](WaystoneVerify.lean) connects the executable
 verifier to the group equation. See how [VCVio uses the same check](../docs/wiki/verification/tweaked-schnorr.md#how-does-the-byte-verifier-fit-into-the-game).
 
-[WaystoneWire.lean](WaystoneWire.lean) contains the definitions we
-export to Rocq. [WaystoneRefinement.lean](WaystoneRefinement.lean)
-connects them to the executable model. Follow the [C parser and
-verifier proofs](../lean-rocq/README.md) to see how the two kernels
-handle the same bytes.
+Start with [`verify_lists`](WaystoneRefinement.lean). It says exactly
+when the executable verifier accepts three lists of unsigned bytes.
+We export the [acceptance rule](WaystoneDecision.lean) to Rocq,
+including the [encodings](WaystoneWire.lean), [SHA256](WaystoneHash.lean)
+and [affine formulas](WaystoneGroup.lean). Follow the [C parser and
+verifier proofs](../lean-rocq/README.md) to see how Rocq checks the
+same rule against Waystone's C contracts.
 
 Run `./lean/check.sh` from the repository
 root to compare [both signing paths](WaystoneVectors.lean) and the
