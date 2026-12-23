@@ -1,4 +1,4 @@
-import WaystoneRefinement
+import WaystoneConcrete
 import TweakedSchnorr
 
 /-! The final verifier in the additive-tweak game. Only the verification
@@ -165,6 +165,19 @@ theorem decision_iff_typed (pk m sig : Bytes) :
         let e ← challengeAt (Q,m) (encode R)
         return proto.verify Q (encode R) e s) := by
   rw [← Refinement.verify_iff_decision,Refinement.verify_iff_imported,accepts_iff_typed]
+
+-- The exported predicate fixes the operations used to interpret the
+-- rule. The oracle query below is the one made by the typed game.
+theorem concrete_iff_typed (pk m sig : Bytes) :
+    Refinement.concrete (ByteLists.unpack pk) (ByteLists.unpack m) (ByteLists.unpack sig) ↔
+    ∃ (Q R : Point) (s : Scalar), Q ≠ 0 ∧ R ≠ 0 ∧
+      Waystone.point (affinePoint Q) = pk ∧
+      compact (Waystone.point (affinePoint R) ++ be 66 s.val) = sig ∧
+      proto.verify Q (encode R) (digestChallenge R Q m) s = true ∧
+      checkBytes pk m sig = (do
+        let e ← challengeAt (Q,m) (encode R)
+        return proto.verify Q (encode R) e s) := by
+  rw [Refinement.concrete_eq,decision_iff_typed]
 
 -- The typed game stores a commitment in its own codec. Recover its
 -- mathematical point before applying the Waystone header.

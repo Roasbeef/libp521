@@ -17,7 +17,7 @@ roots = ["Compact", "Field", "Shake", "Spec", "Drafts", "MuSigExtensions", "Adap
   "WaystoneWire", "WaystoneGroup", "WaystoneGroupProof", "WaystoneField",
   "WaystoneIntegralGroup", "WaystoneByteLists", "WaystoneHash", "WaystoneHashProof",
   "WaystoneWords", "WaystoneNaturalHash", "WaystoneListHash", "WaystoneDecision",
-  "WaystoneRefinement"]
+  "WaystoneRefinement", "WaystoneConcrete"]
 
 [[lean_lib]]
 name = "Security"
