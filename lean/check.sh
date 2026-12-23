@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 export LEAN_PATH="$out"
-for unit in Field Shake Spec Packed ScalarBytes PackedBytes SecurityTranscript WideScalar Drafts MuSigExtensions HDOracle MuSigNonceROM MuSigPrior SchnorrNonceROM Arithmetic Adaptor Compact; do
+for unit in Field Shake Spec Packed ScalarBytes PackedBytes SecurityTranscript WideScalar Drafts MuSigExtensions HDOracle MuSigNonceROM MuSigPrior SchnorrNonceROM Arithmetic Adaptor Compact SHA256 Waystone; do
     lean -DwarningAsError=true -o "$out/$unit.olean" "$unit.lean"
 done
 # Draft 1 is frozen at the common parent of the encoding experiments.
@@ -45,4 +45,10 @@ for mode in shake256 session preprocess adaptor tweaked; do
         lean -DwarningAsError=true --run "$generator.lean" "$mode" --compact > "$out/compact-$mode.txt"
         cmp "$out/compact-$mode.txt" "../testdata/masked521/compact131/$mode.txt"
     done
+done
+
+# The Waystone oracle uses its own headers and signing transcript.
+for mode in signing expanded session preprocess tweaked adaptor; do
+    lean -DwarningAsError=true --run WaystoneVectors.lean "$mode" > "$out/waystone-$mode.txt"
+    cmp "$out/waystone-$mode.txt" "../testdata/waystone/$mode.txt"
 done
