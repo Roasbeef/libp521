@@ -28,20 +28,25 @@ work=$(mktemp -d)
 echo "Proof artifacts in $work"
 (
     cd "$here/../lean"
-    lake build WaystoneRefinement
+    lake build WaystoneRefinement WaystoneConcrete
     lake env "$exporter" WaystoneDecision -- \
         WaystoneWire.scalar WaystoneWire.pointBytes WaystoneWire.accepts \
         WaystoneDecision.accepts > "$work/wire.out"
+    lake env "$exporter" WaystoneConcrete -- \
+        P521.Waystone.Refinement.concrete > "$work/concrete.out"
 )
 
 cd "$work"
 for unit in Imported Encoding WireConstants Codec Parse VerifyCanonical Equivalence \
     AffineGroup HashOps HashBridge ByteLists HashExamples Decision \
-    NatHash NatDigest NatDecision CVerifier
+    NatHash NatDigest NatDecision CVerifier \
+    Concrete LeanNat LeanDivision LeanBitwise LeanLists LeanIntegers \
+    Mirror LeanWire LeanCodec LeanGroup LeanDigest LeanDecision \
+    ConcreteBytes ConcreteVerifier
 do
     cp "$here/$unit.v" .
     rocq compile -Q "$src" fv521 "$unit.v"
 done
 
 # Recheck the compiled terms, including every transitive dependency.
-rocqchk -silent -bytecode-compiler yes -Q "$src" fv521 CVerifier HashExamples
+rocqchk -silent -bytecode-compiler yes -Q "$src" fv521 CVerifier HashExamples ConcreteVerifier

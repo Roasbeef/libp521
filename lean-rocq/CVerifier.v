@@ -74,7 +74,13 @@ Proof.
     end.
 Qed.
 
-Definition wire_verify_spec :=
+(** The two acceptance predicates have the same C preconditions,
+    memory footprint and return convention. Only the proposition
+    describing a successful return changes. *)
+Section Verify.
+Variable accept : list Z -> list Z -> list Z -> Prop.
+
+Definition verify_spec_for :=
  DECLARE _secp521r1_schnorrsig_verify
  WITH ctx : val, sp : val, mp : val, key : val, c : share, s : share,
       h : share, k : share, sig : list Z, m : list Z, P : point, gv : globals, pk : list Z
@@ -87,12 +93,16 @@ Definition wire_verify_spec :=
         schnorr_consts gv)
  POST [ tint ]
    EX ok : bool,
-   PROP (ok = true <-> accepted_bytes pk m sig)
+   PROP (ok = true <-> accept pk m sig)
    RETURN (bool_int ok)
    SEP (ctx_base_at c ctx; bytes_at s sig sp; msg_at h m mp; pubkey_at k P key;
         schnorr_consts gv).
 
-Lemma verify_sub : funspec_sub (snd schnorrsig_verify_spec) (snd wire_verify_spec).
+Hypothesis agrees : forall pk m sig,
+  Zlength pk = 66 -> is_bytes pk -> Zlength sig = 131 -> is_bytes sig -> is_bytes m ->
+  (parsedVerify pk m sig = true <-> accept pk m sig).
+
+Lemma verify_sub_for : funspec_sub (snd schnorrsig_verify_spec) (snd verify_spec_for).
 Proof.
   do_funspec_sub.
   destruct w as [w pk]. destruct w as [[[[[[[[[[[ctx sp] mp] key] c] s] h] k] sig] m] P] gv].
@@ -101,21 +111,39 @@ Proof.
   simpl. entailer!!.
   intros. Exists (Schnorr.Verify Sha256.sha256 (Schnorr.encpoint P) m sig).
   entailer!!.
-  rewrite accepted_bytes_iff by assumption.
-  pose proof (parsed_decision_iff pk m sig H8 H9 H4 H5 H6) as E.
+  pose proof (agrees pk m sig H8 H9 H4 H5 H6) as E.
   unfold parsedVerify in E. rewrite H10 in E. exact E.
 Qed.
 
-Theorem body_wire_verify :
-  semax_body Vprog verif_ss_verify.Gprog f_secp521r1_schnorrsig_verify wire_verify_spec.
+Theorem body_verify_for :
+  semax_body Vprog verif_ss_verify.Gprog f_secp521r1_schnorrsig_verify verify_spec_for.
 Proof.
   eapply semax_body_funspec_sub.
   - exact verif_ss_verify.body_schnorrsig_verify.
-  - exact verify_sub.
+  - exact verify_sub_for.
   - match goal with |- list_norepet ?xs =>
       exact (proj_sumbool _ _ (list_norepet_dec ident_eq xs) eq_refl)
     end.
 Qed.
+
+End Verify.
+
+Definition wire_verify_spec := verify_spec_for accepted_bytes.
+
+Lemma parsed_accepted_iff : forall pk m sig,
+  Zlength pk = 66 -> is_bytes pk -> Zlength sig = 131 -> is_bytes sig -> is_bytes m ->
+  (parsedVerify pk m sig = true <-> accepted_bytes pk m sig).
+Proof.
+  intros pk m sig Lp Bp Ls Bs Bm. rewrite accepted_bytes_iff by assumption.
+  exact (parsed_decision_iff pk m sig Lp Bp Ls Bs Bm).
+Qed.
+
+Lemma verify_sub : funspec_sub (snd schnorrsig_verify_spec) (snd wire_verify_spec).
+Proof. exact (verify_sub_for accepted_bytes parsed_accepted_iff). Qed.
+
+Theorem body_wire_verify :
+  semax_body Vprog verif_ss_verify.Gprog f_secp521r1_schnorrsig_verify wire_verify_spec.
+Proof. exact (body_verify_for accepted_bytes parsed_accepted_iff). Qed.
 
 Print Assumptions parse_failed.
 Print Assumptions decision_parse_failed.
