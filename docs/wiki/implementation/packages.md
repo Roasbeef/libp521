@@ -2,7 +2,7 @@
 
 The root [p521 package](../../../keys.go) accepts a 66-byte secret
 in the interval [1,n). Use ParsePacked and SerializePacked for 66-byte
-[protocol keys](../specs/packed.md). ParsePubKey and SerializeCompressed
+[HD and ECDH points](../specs/packed.md). ParsePubKey and SerializeCompressed
 in the root package retain the 67-byte SEC encoding.
 [internal/curve](../../../internal/curve) owns the fixed-limb arithmetic,
 point encodings and transcript calculations shared by the three protocols.
@@ -16,15 +16,17 @@ The exported packages handle key ownership, wire formats and call order.
    index, either path produces the same compressed point and chain code.
 2. Use ECPrivKey for signing and ECPubKey for verification. Keep the
    parity bit through derivation and MuSig2 key aggregation.
-3. [schnorr.Sign](../../../schnorr/signature.go) accepts arbitrary message
-   bytes. CustomNonce supplies 32 auxiliary bytes. The default is all
-   zeros. SerializePubKey and ParsePubKey preserve the full point.
-   Serialize returns a [131-byte signature](../specs/packed.md#final-signature-encoding).
+3. [schnorr.Sign](../../../schnorr/signature.go) accepts messages shorter
+   than $2^{32}-132$ bytes. CustomNonce supplies 32 auxiliary bytes. The default is all
+   zeros. Use the Schnorr package's ParsePrivateKey and SerializePrivateKey
+   for typed private keys. SerializePubKey and ParsePubKey preserve the
+   full point. Serialize returns a [131-byte signature](../specs/waystone.md).
    ParseSignature recovers the 66-byte packed nonce and 66-byte scalar.
    It rejects the older expanded encoding.
 
 For several signatures, [BatchVerify](batch.md) takes the same typed
-keys and signatures and a caller-supplied source of randomness.
+keys and signatures. Pass nil to derive coefficients from the batch,
+or pass a caller-supplied source of randomness.
 
 For a payment point, [schnorr.PreSign](../../../schnorr/presignature.go)
 takes the adaptor point as a `p521.PublicKey` and returns a
@@ -117,7 +119,7 @@ if err != nil {
 ```
 
 A claim with the wrong signing key consumes the reservation. Copies of
-the handle share that state. The [two-party test](../specs/vectors.md#draft-6)
+the handle share that state. The [two-party test](../../../testdata/waystone/tweaked.txt)
 combines an early reservation with a peer who knows the message.
 
 ### Finishing the round

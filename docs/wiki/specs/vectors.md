@@ -1,5 +1,10 @@
 # Replaying the SHAKE256 examples
 
+For the current signer, [WaystoneVectors.lean](../../../lean/WaystoneVectors.lean)
+writes [separate fixtures](../../../testdata/waystone). The [replay
+instructions](waystone.md#what-do-the-checks-establish) cover both signing
+methods, MuSig2 sessions and adaptor completions.
+
 ## Draft 6
 
 Start with [one two-party signing round](packed.md#completing-the-signing-round).
@@ -15,13 +20,15 @@ signers agree on every byte?
    runs this second calculation with a total tweak of 18.
 3. [check.sh](../../../lean/check.sh) compares each output byte for byte
    with [tweaked.txt](../../../testdata/masked521/compact131/tweaked.txt).
-4. [`TestSessionVectors`](../../../protocols_test.go) runs two Go sessions,
-   verifies the result and compares the aggregate key, both public nonce
+4. At [`88cba29`](https://github.com/Roasbeef/libp521/blob/88cba2909059b9b554085a8a4d6020663c1f728e/protocols_test.go),
+   `TestSessionVectors` compares the aggregate key, both public nonce
    pairs, both partial signatures and the final signature with that file.
+   On this branch the [Go test](../../../protocols_test.go) instead reads
+   the [Waystone fixtures](../../../testdata/waystone).
 
-Run both checks from the repository root. The Go test also runs on its
-own using the committed [compact fixtures](../../../testdata/masked521/compact131/).
-Here `preprocess.txt` contains a final signature whose first byte is
+Run both checks from the repository root. The Lean replay covers both
+profiles. In the [v6 compact fixtures](../../../testdata/masked521/compact131/),
+`preprocess.txt` contains a final signature whose first byte is
 `0x02`. It splits into `0x00` for the packed point and `0x01` for the
 response. Compare the [expanded fixtures](../../../testdata/masked521/).
 The keys, nonce pairs, partial signatures and adaptor pre-signatures

@@ -1,5 +1,8 @@
 # Packed points and a 256-bit Schnorr challenge over P-521, draft 6
 
+> This page records draft 6. See [Waystone signing](waystone.md) for
+> the Go implementation on this branch and the remaining proof obligations.
+
 Draft 6 keeps the [short challenge](https://github.com/Roasbeef/libp521/pull/16)
 and [compact signature](https://github.com/Roasbeef/libp521/pull/17)
 from draft 5. It takes the low 521 bits of each 66-byte scalar draw.
@@ -411,8 +414,10 @@ testing only. The correction is $18e\bmod n$.
 The [checked Lean model](../../../lean/MuSigExtensions.lean) and
 [scalar oracle](../../../lean/Packed.lean) independently generate the
 [vector](../../../testdata/masked521/compact131/tweaked.txt). Run `./lean/check.sh`
-and `go test -count=1 -run TestSessionVectors .` to compare both with
-[the Go sessions](../../../protocols_test.go).
+to replay both. Run `go test -count=1 -run TestSessionVectors .` at
+[`88cba29`](https://github.com/Roasbeef/libp521/blob/88cba2909059b9b554085a8a4d6020663c1f728e/protocols_test.go)
+for the matching Go sessions. The current signer uses the
+[Waystone vector](../../../testdata/waystone/tweaked.txt).
 
 <details><summary>Lean proofs of the share and aggregate equations</summary>
 

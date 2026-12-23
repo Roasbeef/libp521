@@ -19,7 +19,9 @@ traces the impact on each signer and the shared challenge.
 
 ## Security proof gaps
 
-These results apply to [draft 6](specs/packed.md). The [primitive boundary](verification/vcvio.md#where-does-shake256-enter)
+The [Waystone checklist](specs/waystone.md#which-proofs-need-to-change)
+tracks what changes for typed keys, the new transcripts and batches.
+The results below apply to [draft 6](specs/packed.md). The [primitive boundary](verification/vcvio.md#where-does-shake256-enter)
 depends on the game. A fixed expansion function and a table of random
 answers make different assumptions.
 The [walkthrough](verification/vcvio.md#packed-points) shows how to

@@ -7,7 +7,9 @@ sources: [docs/wiki/sources/references.md]
 
 # libp521
 
-> The [packed draft](specs/packed.md) uses one spare bit for parity and keeps a 66-byte key. Its [proof status](specs/packed.md#what-can-we-replay) is separate from draft 1.
+> Start with [Waystone signing](specs/waystone.md) for this branch.
+> Wallets still use [draft 6](specs/hd.md). See [proof status](specs/waystone.md#which-proofs-need-to-change)
+> before applying earlier signing results to this branch.
 
 What changes when we move Bitcoin's elliptic curve operations to
 [secp521r1](curves/secp521r1.md)? Start with a public key. Its x coordinate

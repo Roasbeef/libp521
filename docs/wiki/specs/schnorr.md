@@ -1,5 +1,8 @@
 # Schnorr signatures over P-521
 
+> This page records draft 6. See [Waystone signing](waystone.md) for
+> the Go implementation on this branch and the remaining proof obligations.
+
 **P521-Schnorr · Draft 6 · Experimental, unnumbered.** This adapts
 [BIP 340](https://bips.dev/340/) for the `libp521/v6` profile.
 The [original draft](schnorr-v1.md) uses a different transcript.

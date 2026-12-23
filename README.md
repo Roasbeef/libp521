@@ -5,21 +5,18 @@ libp521 is an experimental Go implementation of the NIST P-521 curve
 prototype built on it. It uses
 fixed-size limbs for field, scalar and point arithmetic. The root
 module has no external Go dependencies or `math/big` dependency.
-The [packed draft](docs/wiki/specs/packed.md) puts the parity of y
-in the high bit of the first byte. A full verification key and signature
-take **197 bytes together**. The [131-byte signature](docs/wiki/specs/packed.md#final-signature-encoding)
-puts the response’s high bit into a spare bit of the nonce point. Draft 6 keeps the [packed points](https://github.com/Roasbeef/libp521/pull/13)
-and [66-byte scalar draws](https://github.com/Roasbeef/libp521/pull/12)
-from draft 4. It keeps the [256-bit challenge](docs/wiki/verification/vcvio.md#the-256-bit-challenge)
-from draft 5 for Schnorr, MuSig2 and adaptor signatures. The new domain also
-changes HD wallets. Keep old seeds paired with their original profile.
-The [profile table](docs/wiki/specs/packed.md#profile-history) shows
-which transcripts and examples go together.
+
+This branch uses the [Waystone signing draft](docs/wiki/specs/waystone.md).
+A 66-byte public key and a 131-byte signature still take **197 bytes**
+together. The new headers distinguish public keys, private keys and
+signatures. Signatures, aggregate keys and nonce pairs are incompatible
+with draft 6. Wallet derivation, SEC keys and ECDH stay on their previous
+encodings.
 
 **Experimental. Do not use real keys.** The P-521 drafts define new
 transcripts and encodings. Their keys and signatures are incompatible
 with existing Bitcoin ones. The complete Go refinement and concrete
-SHAKE256 security arguments remain open. Timing behavior has not been
+primitive security arguments remain open. Timing behavior has not been
 verified.
 
 ## What changes on P-521
@@ -27,21 +24,16 @@ verified.
 | Protocol | Implemented draft changes | Open design or proof question |
 |---|---|---|
 | [HD derivation](docs/wiki/specs/hd.md), from BIP 32 | Expand 130 bytes and split them into a 66-byte tweak input and a 64-byte chain code. Preserve the parent point's parity for normal public derivation. Support private and public child paths, neutering and a provisional binary envelope specification. | Choose the final expansion primitive and text encoding. Prove the remaining Go refinement and broader related-key security. |
-| [Schnorr](docs/wiki/specs/schnorr.md), from BIP 340 | Use 66-byte packed keys and 131-byte `(R,s)` signatures. Keep masked-secret nonce generation, a 32-byte challenge and randomized batch verification. | Review the new point encoding and close the concrete primitive and Go proof gaps. |
-| [MuSig2](docs/wiki/specs/musig2.md), from BIP 327 | Keep both signs, support ordered additive key tweaks and exchange 132-byte public nonce pairs. A signer can [reserve a pair](docs/wiki/specs/packed.md#reserving-before-the-roster-is-known) before learning the other keys or the message. | [Prove unforgeability against malicious cosigners](docs/wiki/verification/musig-short.md), settle the freshness rule and review packed roster ordering. |
-| [Adaptor signatures](docs/wiki/specs/packed.md#adaptor-signatures) | Use a 132-byte pre-signature with a packed nonce and complete it to an ordinary 131-byte Schnorr signature. | Bound forgeries that change the issued nonce. |
+| [Schnorr](docs/wiki/specs/waystone.md), from BIP 340 | Use 66-byte packed keys and 131-byte `(R,s)` signatures. Keep masked-secret nonce generation, a 32-byte challenge and deterministic or reader-backed batches. | Review the new point encoding and close the concrete primitive and Go proof gaps. |
+| [MuSig2](docs/wiki/specs/waystone.md#signing-together), from BIP 327 | Keep both signs, support ordered additive key tweaks and exchange 132-byte public nonce pairs. A signer can [reserve a pair](docs/wiki/specs/packed.md#reserving-before-the-roster-is-known) before learning the other keys or the message. | [Prove unforgeability against malicious cosigners](docs/wiki/verification/musig-short.md), settle the freshness rule and review packed roster ordering. |
+| [Adaptor signatures](docs/wiki/specs/waystone.md#signing-together) | Use a 132-byte pre-signature with a packed nonce and complete it to an ordinary 131-byte Schnorr signature. | Bound forgeries that change the issued nonce. |
 
-A packed point and a full-width scalar draw both take 66 bytes. The point stores
-parity and requires six reserved bits to be zero. The [scalar reducer](internal/curve/expand.go)
-keeps the low 521 bits, then conditionally subtracts the order once. Its [one-draw distance from uniform](docs/wiki/specs/packed.md#why-66-bytes)
-is below $2^{-262}$. Serialized scalars must still be canonical.
-
-The [expansion profile](docs/wiki/specs/packed.md#domain-separation) currently uses
-domain-separated SHAKE256 and 521-bit scalar draws. The drafts leave
-HKDF-SHA512 with expansion as an open alternative. Changing the
-profile changes keys and signatures. All three proposals are local,
-unnumbered BIP-style drafts with typeset algorithms, Lean code,
-test vectors and expandable proof sections.
+The [signer](internal/curve/waystone.go) expands tagged SHA256 by
+default. Callers can select cSHAKE128 with `schnorr.WithCSHAKE128()`.
+Both signers keep the low 521 bits of the nonce draw and reject zero
+or values at least $n$. Both verify with the same tagged SHA256
+challenge. [HD derivation](bip32/extendedkey.go) and MuSig2's own
+hashes retain the v6 SHAKE256 expansion and conditional subtraction.
 
 The exported packages are [key types](keys.go),
 [HD derivation](bip32/extendedkey.go), [Schnorr](schnorr) and
@@ -53,7 +45,16 @@ the signing flow.
 
 ## Proof status
 
-The active proofs use the [packed profile](docs/wiki/specs/packed.md).
+The [Waystone codec proofs](lean/WaystoneProofs.lean) cover typed
+private keys and finite points. [Waystone.lean](lean/Waystone.lean)
+checks the shared header and nonce range. The [Go tests](protocols_test.go)
+compare both signing methods and MuSig2 sessions with [Lean vectors](testdata/waystone).
+See [which proofs need to change](docs/wiki/specs/waystone.md#which-proofs-need-to-change)
+for the remaining work.
+
+### Draft 6 proof inventory
+
+The following Goose and VCVio claims refer to [draft 6](docs/wiki/specs/packed.md).
 Start with [one parity bit](lean/PackedBytes.lean), follow it through
 [Goose](lean-goose/PackedPoint.lean), then see how it changes the
 [security experiments](docs/wiki/verification/vcvio.md#packed-points).
@@ -79,6 +80,7 @@ connects implementation notes to the three drafts.
 
 ## Performance against Go P-521
 
+The protocol timings below predate the Waystone port.
 In a preliminary [12-sample verification benchmark](docs/wiki/implementation/benchmarks.md#short-challenge),
 the median fell from 1,005 µs to 615 µs. Verification with the 32-byte challenge and the full loop took
 1,002 µs. The saving comes from processing 64 four-bit windows for
@@ -139,7 +141,7 @@ go vet ./...
 go test -race -tags stdlib ./...
 ./lean/check.sh
 (cd lean && lake build Proofs)
-# The security games use the same packed profile.
+# The byte-level security games still use draft 6.
 (cd lean-vcv && lake build Security)
 ```
 

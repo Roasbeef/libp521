@@ -1,5 +1,10 @@
 # Following a Go function into Lean
 
+> The signing paths below describe draft 6. See the [Waystone proof
+> status](../docs/wiki/specs/waystone.md#which-proofs-need-to-change)
+> for the current Go implementation. The checked-in translation predates
+> this port. Replay it against the Go sources at `88cba29`.
+
 Take [`mac` in field.go](../internal/curve/field.go). It multiplies two
 64-bit words, adds an accumulator and a carry, and returns two words.
 How do we know we kept every bit?

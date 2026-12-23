@@ -1,5 +1,10 @@
 # Ideal-oracle proofs for libp521
 
+> The signing paths below describe draft 6. See the [Waystone proof
+> status](../docs/wiki/specs/waystone.md#which-proofs-need-to-change)
+> for the current Go implementation. The typed challenge is still 256 bits.
+> The byte games use the earlier SHAKE256 transcripts.
+
 [Draft 6](../docs/wiki/specs/packed.md) uses 66 bytes for both a packed
 point and a full-width scalar draw. A packed point includes the parity of its y
 coordinate. We keep the low 521 bits of a scalar draw and interpret them

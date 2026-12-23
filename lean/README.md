@@ -1,6 +1,12 @@
 # P-521 in Lean
 
-The active model uses [packed points](../docs/wiki/specs/packed.md).
+On this branch [Waystone.lean](Waystone.lean) defines both nonce
+methods, the typed headers and the new challenge. [WaystoneProofs.lean](WaystoneProofs.lean)
+checks the point and secret codecs. Run `./lean/check.sh` from the repository
+root to compare [both signing paths](WaystoneVectors.lean) and the
+[earlier fixtures](../testdata/masked521).
+
+The draft 6 model uses [packed points](../docs/wiki/specs/packed.md).
 [Spec.lean](Spec.lean) defines the transcripts. [Drafts.lean](Drafts.lean)
 also describes rejection. [Packed.lean](Packed.lean) gives a second way to
 calculate the successful examples.

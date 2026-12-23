@@ -1,7 +1,7 @@
 # Checking several Schnorr signatures
 
 Pass a slice of [BatchItem](../../../schnorr/batch.go) values and a
-fresh cryptographic random source. A final MuSig2 signature works here
+fresh cryptographic random source or nil. A final MuSig2 signature works here
 with its aggregate key. A partial signature has a different equation.
 
 ```go
@@ -20,10 +20,18 @@ an error rejects the batch. To find which entries failed, call
 
 An empty batch fails. A singleton uses individual verification.
 A nil message denotes the empty byte string. Missing keys or signatures
-fail before sampling. For larger well-formed batches the reader supplies
-66 bytes per additional item. Never let a peer supply the randomness or
-reuse a deterministic test stream. For a deterministic decision, use
-individual verification.
+fail before sampling. In larger batches the first coefficient is one.
+
+* With a reader, supply 66 fresh bytes per additional item. An invalid
+  draw or short read returns an error. Never let a peer supply that stream.
+* With nil, the verifier hashes all typed keys in order, then all messages,
+  then all compact signatures. SHAKE256 expands that SHA256 digest into
+  successive big-endian 128-bit coefficients. Zero is permitted. This
+  generator choice is local to this implementation. The same ordered
+  batch gives the same coefficients each time.
+
+The proofs below for independent nonzero draws concern the reader path.
+A deterministic batch needs a separate soundness argument.
 
 ## Why the weights matter
 
@@ -34,7 +42,7 @@ Run `go test ./schnorr -run TestBatchCancellation` to see both cases.
 The [packed draft](../specs/packed.md#schnorr-and-batch-verification) preserves
 the [original sampling rule](../specs/schnorr.md#randomized-batch-verification).
 
-Each draw has 528 bits. Go discards the top seven, so the 128
+Each reader draw has 528 bits. Go discards the top seven, so the 128
 encodings of weight one all produce the same cancellation. The test
 checks each encoding. Setting the next bit changes the weight to
 $2^{520}+1$ and the batch fails. The [mask proof](../../../lean/BatchMask.lean)

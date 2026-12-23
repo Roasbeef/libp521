@@ -1,5 +1,8 @@
 # Two-round MuSig2 over P-521
 
+> This page records draft 6. See [Waystone signing](waystone.md) for
+> the Go implementation on this branch and the remaining proof obligations.
+
 **P521-MuSig2 · Draft 6 · Experimental, unnumbered.** This adapts
 [BIP 327](https://bips.dev/327/) for the `libp521/v6` profile.
 The [original draft](musig2-v1.md) uses a different transcript.
