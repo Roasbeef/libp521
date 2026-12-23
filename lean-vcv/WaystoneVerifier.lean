@@ -153,6 +153,19 @@ theorem accepts_iff_typed (pk m sig : Bytes) :
   · rintro ⟨Q,R,s,hq,hr,rfl,rfl,ok,_⟩
     rwa [concrete_eq Q R m s hq hr]
 
+-- Interpret the same rule we export to Rocq at the last step of the
+-- game. The concrete digest supplies the deterministic challenge only.
+theorem decision_iff_typed (pk m sig : Bytes) :
+    Refinement.decision (ByteLists.unpack pk) (ByteLists.unpack m) (ByteLists.unpack sig) ↔
+    ∃ (Q R : Point) (s : Scalar), Q ≠ 0 ∧ R ≠ 0 ∧
+      Waystone.point (affinePoint Q) = pk ∧
+      compact (Waystone.point (affinePoint R) ++ be 66 s.val) = sig ∧
+      proto.verify Q (encode R) (digestChallenge R Q m) s = true ∧
+      checkBytes pk m sig = (do
+        let e ← challengeAt (Q,m) (encode R)
+        return proto.verify Q (encode R) e s) := by
+  rw [← Refinement.verify_iff_decision,Refinement.verify_iff_imported,accepts_iff_typed]
+
 -- The typed game stores a commitment in its own codec. Recover its
 -- mathematical point before applying the Waystone header.
 def wireTrial (d : Scalar) (A : Adversary) : OracleComp Ambient Bool := do
