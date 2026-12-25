@@ -462,6 +462,11 @@ Signing calls the verifier before returning. Its nonce and generator
 multiplication paths are unchanged. The table compares two versions of
 this library. It doesn't measure the standard library or a C implementation.
 
+To repeat the comparison, copy `schnorr/benchmark_test.go` from this
+revision into a clean checkout of `88cba29` first. That revision predates
+the benchmark. Run the first command in each tree and check that both
+`Verify` and `Sign` appear. The second command compares the saved samples.
+
 ```sh
 go test ./schnorr -run '^$' -bench '^BenchmarkPublic$' -benchmem -cpu 1 -count 12 -benchtime 600ms
 benchstat docs/raw/challenge-base-m4-max.txt docs/raw/challenge-tangent-m4-max.txt
