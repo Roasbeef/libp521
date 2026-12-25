@@ -116,6 +116,9 @@ noncomputable def Compact [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def ExpandSignature [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.ExpandSignature"
 
+noncomputable def SharedPoint [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/roasbeef/libp521/internal/curve.SharedPoint"
+
 noncomputable def ValidScalar [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521/internal/curve.ValidScalar"
 

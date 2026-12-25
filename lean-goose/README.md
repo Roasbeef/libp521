@@ -52,7 +52,7 @@ $$
 
 ## What Goose generates
 
-Start at [`mac.impl` in the generated curve package](Code/github_com/roasbeef/libp521/internal/curve.lean#L2499).
+Start at [`mac.impl` in the generated curve package](Code/github_com/roasbeef/libp521/internal/curve.lean#L2502).
 The first few lines introduce the four arguments. Look for `GoLoad`
 to see the reads of `a` and `b`, then `FuncResolve` for the call to
 `bits.Mul64`. The following `Fst` and `Snd` select the two return values.

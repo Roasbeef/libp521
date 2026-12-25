@@ -2,8 +2,8 @@
 module
 
 public import Perennial.Code.errors
-public import Perennial.Code.io
 public import Code.github_com.roasbeef.libp521.internal.curve
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -33,6 +33,8 @@ noncomputable def PublicKey.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] PublicKey.ty
 
+opaque SharedSecretBytesLen [GooseExts] [GoGlobalContext] : val
+
 @[reducible] noncomputable def PrivKeyBytesLen [GooseExts] [GoGlobalContext] : val :=
   #(66 : Int)
 
@@ -56,6 +58,84 @@ noncomputable def ParsePubKey [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def ParsePacked [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/libp521.ParsePacked"
+
+/-- ECDH returns the shared point of k and pub in packed form: the x
+    coordinate with the parity of y in the high bit.
+
+    Standard ECDH returns the x coordinate alone, which is this result with
+    that bit cleared. We keep the bit because P and -P share an x coordinate.
+    With x alone, anyone who negates a peer's public key leaves the secret as
+    it was.
+
+    The result isn't uniform. Pass it through a key derivation function along
+    with the public keys, never use it as a key.
+
+    go: ecdh.go:22:22 -/
+noncomputable def PrivateKey.ECDH.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "k"
+  (Lam "pub"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "k" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PrivateKey.ty)))) (Var "k"))
+  (Let "pub" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PublicKey.ty)))) (Var "pub"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (StructFieldRef PrivateKey.ty go!"key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PrivateKey.ty)))) (Var "k"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 67 go.byte)))) (App (Val (GoInstruction (StructFieldRef PublicKey.ty go!"key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PublicKey.ty)))) (Var "pub"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.roasbeef.libp521.internal.curve.SharedPoint []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "secret" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 66 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 66 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (Var "secret")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 66 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 66)))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"invalid ECDH key"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 66 go.byte)))) (Pair (Var "secret") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType PrivateKey.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PrivateKey.ty)))) (Var "k")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PrivateKey.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType PublicKey.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PublicKey.ty)))) (Var "pub")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PublicKey.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"missing ECDH key"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
 /-- ParsePrivateKey rejects zero and out-of-range scalars without reducing them.
 
@@ -491,7 +571,7 @@ noncomputable def PublicKey.IsEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.roasbeef.libp521 where
-  pkgImportedPkgs := [pkg_id.errors, pkg_id.io, pkg_id.github_com.roasbeef.libp521.internal.curve]
+  pkgImportedPkgs := [pkg_id.errors, pkg_id.github_com.roasbeef.libp521.internal.curve, pkg_id.io]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -504,9 +584,9 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #())))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.io.initialize') (Val #()))))))
+  (App (Val _root_.Perennial.github_com.roasbeef.libp521.internal.curve.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.github_com.roasbeef.libp521.internal.curve.initialize') (Val #()))))))))
+  (App (Val _root_.Perennial.io.initialize') (Val #()))))))))
 
 structure PrivateKey [GooseExts] where
   mk ::
@@ -534,8 +614,9 @@ class PrivateKey.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   get_key : ∀ (x : PrivateKey), go.IsGoStepPureDetTagged under (StructFieldGet PrivateKey.underlying go!"key") #x (Val #(x.key'))
   set_key : ∀ (x : PrivateKey) (y : (GoArray w8 66)), go.IsGoStepPureDetTagged under (StructFieldSet PrivateKey.underlying go!"key") (PairV #x #y) (Val #(({ x with key' := y } : PrivateKey)))
   method_set : go.MethodSetIs PrivateKey.ty [(go!"Serialize", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType PrivateKey.ty) [(go!"PubKey", (some (go.signature.Signature [] false [(go.GoType.PointerType PublicKey.ty)]))), (go!"Serialize", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType PrivateKey.ty) [(go!"ECDH", (some (go.signature.Signature [(go.GoType.PointerType PublicKey.ty)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PubKey", (some (go.signature.Signature [] false [(go.GoType.PointerType PublicKey.ty)]))), (go!"Serialize", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)])))]
   Serialize_unfold : MethodUnfold PrivateKey.ty go!"Serialize" PrivateKey.Serialize.impl
+  ptr_ECDH_unfold : MethodUnfold (go.GoType.PointerType PrivateKey.ty) go!"ECDH" PrivateKey.ECDH.impl
   ptr_PubKey_unfold : MethodUnfold (go.GoType.PointerType PrivateKey.ty) go!"PubKey" PrivateKey.PubKey.impl
   ptr_Serialize_unfold : MethodUnfold (go.GoType.PointerType PrivateKey.ty) go!"Serialize" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve PrivateKey.ty go!"Serialize"))) (App (Val (GoInstruction (GoLoad PrivateKey.ty))) (Var "$r"))))
@@ -547,6 +628,7 @@ attribute [instance] PrivateKey.TypeAssumptions.type_repr
   PrivateKey.TypeAssumptions.method_set
   PrivateKey.TypeAssumptions.ptr_method_set
   PrivateKey.TypeAssumptions.Serialize_unfold
+  PrivateKey.TypeAssumptions.ptr_ECDH_unfold
   PrivateKey.TypeAssumptions.ptr_PubKey_unfold
   PrivateKey.TypeAssumptions.ptr_Serialize_unfold
 
@@ -603,8 +685,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ParsePubKey_unfold : FuncUnfold ParsePubKey [] ParsePubKey.impl
   ParsePacked_unfold : FuncUnfold ParsePacked [] ParsePacked.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
-  import_io_Assumption : _root_.Perennial.io.Assumptions
   import_curve_Assumption : _root_.Perennial.github_com.roasbeef.libp521.internal.curve.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.PrivateKey_instance
   Assumptions.PublicKey_instance
@@ -614,8 +696,8 @@ attribute [instance] Assumptions.PrivateKey_instance
   Assumptions.ParsePubKey_unfold
   Assumptions.ParsePacked_unfold
   Assumptions.import_errors_Assumption
-  Assumptions.import_io_Assumption
   Assumptions.import_curve_Assumption
+  Assumptions.import_io_Assumption
 
 end github_com.roasbeef.libp521
 

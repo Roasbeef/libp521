@@ -6,8 +6,8 @@ describes the earlier x-only protocols.
 
 This inventory covers 157 of the 159 named functions and methods in the
 library, including generated arithmetic. The other two, `curve.SharedPoint`
-and [`PrivateKey.ECDH`](../../../ecdh.go), have no Goose body proof and are not
-in the snapshots. They call proven bodies (`parseScalar`, `parsePoint`, `mul`
+and [`PrivateKey.ECDH`](../../../ecdh.go), have no Goose body proof.
+Goose translates the public wrapper and declares its internal helper. They call proven bodies (`parseScalar`, `parsePoint`, `mul`
 and `packed`) and are tested against the standard library. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
 outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean),
