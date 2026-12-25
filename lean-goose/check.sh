@@ -54,7 +54,7 @@ translate() {
 }
 translate goose Code
 translate proofgen GeneratedProof
-for name in Field Shake Spec ScalarBytes PackedBytes PointModel BucketModel SignTrace HDTrace PublicTrace RowModel WeightModel ShareModel RoundModel FinishModel Drafts Compact BatchDraws BatchOutcome RoundInputs StartModel SessionModel; do
+for name in Field Shake Spec ScalarBytes PackedBytes TangentState PointModel TangentWords BucketModel SignTrace HDTrace PublicTrace RowModel WeightModel ShareModel RoundModel FinishModel Drafts Compact BatchDraws BatchOutcome RoundInputs StartModel SessionModel; do
     lean -DwarningAsError=true --root="$root/lean" -o "$out/$name.olean" "$root/lean/$name.lean"
 done
 compile() {
@@ -70,7 +70,7 @@ for pkg in $packages; do
 done
 for name in Correction Mac Parameters LimbAdd ScalarBit FieldAdd Reduce Product Square \
         FieldMul FieldSquare Squares Inverse FieldSub \
-        PointOps Element PointAdd ScalarOps PointChoose Lookup BuildRows PointMul \
+        PointOps Element PointAdd ScalarOps PointChoose Lookup BuildRows TangentAlias TangentBody PointMul \
         Montgomery ScalarMul Encode Decode DecodeValue Wide DecodeLoop ParseScalar PointEqual Lift \
         SignedDigit MulBase Initialize Compressed PublicKey KeyBytes ChainCode CompactSignature SignatureBytes \
         KeyInit KeyMethods NodeKind PrivateNode Frame Expand CompactWire BindMessage Partial Signature \

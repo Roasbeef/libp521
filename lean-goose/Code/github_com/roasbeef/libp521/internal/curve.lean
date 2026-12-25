@@ -4738,7 +4738,7 @@ noncomputable def point.mulChallenge.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoOp GoAnd go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoShiftr go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef scalar.ty))) (Pair (Var "k") (App (Val (GoInstruction (GoOp GoDiv go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 64))))))) (App (Val (GoInstruction (Convert go.uint go.uint64))) (App (Val (GoInstruction (Convert go.int go.uint))) (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 64)))))))) (Val #(W64 15))))
   (Let "digit" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve point.ty go!"double"))) (App (App (Val (GoInstruction (MethodResolve point.ty go!"double"))) (App (App (Val (GoInstruction (MethodResolve point.ty go!"double"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType point.ty) go!"double"))) (Var "r")) (Val #()))) (Val #()))) (Val #()))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType point.ty) go!"fourDoubles"))) (Var "r")) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (Var "table")
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "digit"))
@@ -9598,6 +9598,241 @@ noncomputable def Profile.Verify.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore point.ty))) (Pair (Var "p") (Var "$r0")))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))))
 
+/-- fourDoubles computes 16P for one window of the public challenge.
+    Keeping the tangent between doublings saves us from computing the
+    slope from scratch for each of the four steps.
+
+    go: tangent.go:6:16 -/
+noncomputable def point.fourDoubles.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "p"
+  (Lam BAnon
+  (Let "r" (App (Val (GoInstruction (GoAlloc point.ty))) (App (Val (GoInstruction (GoZeroVal point.ty))) (Val #())))
+  (Let "$res0" (Var "r")
+  (Seq (App (Val exceptionDo)
+  (Let "p" (App (Val (GoInstruction (GoAlloc point.ty))) (Var "p"))
+  (Let "d2" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "l2" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "v" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "g" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "d" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "b" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "a" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "z2" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "z" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "l" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "n" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "x" (App (Val (GoInstruction (GoAlloc field.ty))) (App (Val (GoInstruction (GoZeroVal field.ty))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad field.ty))) (App (Val (GoInstruction (StructFieldRef point.ty go!"z"))) (Var "p")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad field.ty))) (Var "n"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "nz" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad point.ty))) (Var "r"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore point.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef field.ty))) (Pair (App (Val (GoInstruction (StructFieldRef point.ty go!"y"))) (Var "r")) (Val #(W64 0)))) (App (Val (GoInstruction (GoOp GoOr go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef field.ty))) (Pair (App (Val (GoInstruction (StructFieldRef point.ty go!"y"))) (Var "r")) (Val #(W64 0))))) (App (Val (GoInstruction (GoOp GoXor go.uint64))) (Pair (Val #(W64 1)) (App (Val (GoInstruction (GoOp GoShiftr go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoOr go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nz")) (App (Val (GoInstruction (GoUnOp GoNeg go.uint64))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nz"))))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(63 : Int)))))))))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad field.ty))) (App (Val (GoInstruction (StructFieldRef point.ty go!"z"))) (Var "p")))
+  (Let "w" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val (array.forRange 9 go.uint64)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "nz") (App (Val (GoInstruction (GoOp GoOr go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nz")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "w")))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "w") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore field.ty))) (Pair (App (Val (GoInstruction (StructFieldRef point.ty go!"y"))) (Var "r")) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "z2")
+  (Let "$a1" (Var "z")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"mulTo"))) (App (Val (GoInstruction (StructFieldRef point.ty go!"z"))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "x")
+  (Let "$a1" (Var "z")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"mulTo"))) (App (Val (GoInstruction (StructFieldRef point.ty go!"x"))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "z")
+  (Let "$a1" (Var "z")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"addTo"))) (Var "z")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "z")
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"squareTo"))) (Var "z2")) (Var "$a0")))))))
+  (Let "$range" (Val #(W64 4))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$range_i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$range_i")) (Var "$range"))))) (Lam BAnon
+  (Let "$key" (App (Val (GoInstruction (GoLoad go.int))) (Var "$range_i"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Var "d2")
+  (Let "$a1" (Var "a")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"subTo"))) (Var "l")) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "l")
+  (Let "$a1" (Var "n")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"mulTo"))) (Var "a")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "n")
+  (Let "$a1" (Var "d2")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"subTo"))) (Var "n")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "n")
+  (Let "$a1" (Var "l2")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"subTo"))) (Var "n")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "a")
+  (Let "$a1" (Var "b")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"mulTo"))) (Var "n")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "a")
+  (Let "$a1" (Var "g")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"addTo"))) (Var "a")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "a")
+  (Let "$a1" (Var "g")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"subTo"))) (Var "b")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "l")
+  (Let "$a1" (Var "d")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"addTo"))) (Var "a")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "d")
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"squareTo"))) (Var "d2")) (Var "$a0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 3)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doBreak) (Val #()))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "a")
+  (Let "$a1" (Var "b")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"subTo"))) (Var "n")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "a")
+  (Let "$a1" (Var "a")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"addTo"))) (Var "a")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "g")
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"squareTo"))) (Var "b")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "l")
+  (Let "$a1" (Var "d")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"mulTo"))) (Var "a")) (Var "$a0")) (Var "$a1"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "v")
+  (Let "$a1" (Var "x")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"subTo"))) (Var "d")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "l2")
+  (Let "$a1" (Var "a")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"subTo"))) (Var "x")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "v")
+  (Let "$a1" (Var "v")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"addTo"))) (Var "a")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "l")
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"squareTo"))) (Var "l2")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "g")
+  (Let "$a1" (Var "x")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"mulTo"))) (Var "v")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "n")
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"squareTo"))) (Var "g")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "z")
+  (Let "$a1" (Var "n")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"mulTo"))) (Var "z")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key"))))))))
+  (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Val #())))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$range_i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$range_i")) (Val #(W64 1))))))))))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "l")
+  (Let "$a1" (Var "a")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"addTo"))) (Var "l")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "a")
+  (Let "$a1" (Var "a")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"addTo"))) (Var "l")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "a")
+  (Let "$a1" (Var "z2")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"mulTo"))) (Var "a")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "a")
+  (Let "$a1" (Var "z2")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"subTo"))) (Var "a")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef point.ty go!"x"))) (Var "p"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"squareTo"))) (Var "a")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "n")
+  (Let "$a1" (Var "n")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"addTo"))) (Var "n")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef point.ty go!"y"))) (Var "p"))
+  (Let "$a1" (Var "z2")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"mulTo"))) (Var "n")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef point.ty go!"x"))) (Var "p"))
+  (Let "$a1" (Var "z")
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"mulTo"))) (Var "x")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Var "z")
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType field.ty) go!"squareTo"))) (Var "z2")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore field.ty))) (Pair (Var "z") (Var "$r0"))))))))))))))))))))
+  (App (Val (GoInstruction (GoLoad point.ty))) (Var "$res0")))))))
+
 noncomputable instance info' : PkgInfo pkg_id.github_com.roasbeef.libp521.internal.curve where
   pkgImportedPkgs := [pkg_id.crypto.sha3, pkg_id.encoding.binary, pkg_id.math.bits, pkg_id.sync.atomic]
 
@@ -9721,14 +9956,15 @@ class point.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   set_y : ∀ (x : point) (y : field), go.IsGoStepPureDetTagged under (StructFieldSet point.underlying go!"y") (PairV #x #y) (Val #(({ x with y' := y } : point)))
   get_z : ∀ (x : point), go.IsGoStepPureDetTagged under (StructFieldGet point.underlying go!"z") #x (Val #(x.z'))
   set_z : ∀ (x : point) (y : field), go.IsGoStepPureDetTagged under (StructFieldSet point.underlying go!"z") (PairV #x #y) (Val #(({ x with z' := y } : point)))
-  method_set : go.MethodSetIs point.ty [(go!"github.com/roasbeef/libp521/internal/curve.add", (some (go.signature.Signature [point.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.affine", (some (go.signature.Signature [] false [field.ty, field.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.choose", (some (go.signature.Signature [point.ty, go.uint64] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.compressed", (some (go.signature.Signature [] false [(go.GoType.ArrayType 67 go.byte), go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.double", (some (go.signature.Signature [] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.equal", (some (go.signature.Signature [point.ty] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.isInfinity", (some (go.signature.Signature [] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.mul", (some (go.signature.Signature [scalar.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.mulChallenge", (some (go.signature.Signature [scalar.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.neg", (some (go.signature.Signature [] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.packed", (some (go.signature.Signature [] false [(go.GoType.ArrayType 66 go.byte), go.bool])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType point.ty) [(go!"github.com/roasbeef/libp521/internal/curve.add", (some (go.signature.Signature [point.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.affine", (some (go.signature.Signature [] false [field.ty, field.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.choose", (some (go.signature.Signature [point.ty, go.uint64] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.compressed", (some (go.signature.Signature [] false [(go.GoType.ArrayType 67 go.byte), go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.double", (some (go.signature.Signature [] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.equal", (some (go.signature.Signature [point.ty] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.isInfinity", (some (go.signature.Signature [] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.mul", (some (go.signature.Signature [scalar.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.mulChallenge", (some (go.signature.Signature [scalar.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.neg", (some (go.signature.Signature [] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.packed", (some (go.signature.Signature [] false [(go.GoType.ArrayType 66 go.byte), go.bool])))]
+  method_set : go.MethodSetIs point.ty [(go!"github.com/roasbeef/libp521/internal/curve.add", (some (go.signature.Signature [point.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.affine", (some (go.signature.Signature [] false [field.ty, field.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.choose", (some (go.signature.Signature [point.ty, go.uint64] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.compressed", (some (go.signature.Signature [] false [(go.GoType.ArrayType 67 go.byte), go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.double", (some (go.signature.Signature [] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.equal", (some (go.signature.Signature [point.ty] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.fourDoubles", (some (go.signature.Signature [] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.isInfinity", (some (go.signature.Signature [] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.mul", (some (go.signature.Signature [scalar.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.mulChallenge", (some (go.signature.Signature [scalar.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.neg", (some (go.signature.Signature [] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.packed", (some (go.signature.Signature [] false [(go.GoType.ArrayType 66 go.byte), go.bool])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType point.ty) [(go!"github.com/roasbeef/libp521/internal/curve.add", (some (go.signature.Signature [point.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.affine", (some (go.signature.Signature [] false [field.ty, field.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.choose", (some (go.signature.Signature [point.ty, go.uint64] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.compressed", (some (go.signature.Signature [] false [(go.GoType.ArrayType 67 go.byte), go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.double", (some (go.signature.Signature [] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.equal", (some (go.signature.Signature [point.ty] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.fourDoubles", (some (go.signature.Signature [] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.isInfinity", (some (go.signature.Signature [] false [go.bool]))), (go!"github.com/roasbeef/libp521/internal/curve.mul", (some (go.signature.Signature [scalar.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.mulChallenge", (some (go.signature.Signature [scalar.ty] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.neg", (some (go.signature.Signature [] false [point.ty]))), (go!"github.com/roasbeef/libp521/internal/curve.packed", (some (go.signature.Signature [] false [(go.GoType.ArrayType 66 go.byte), go.bool])))]
   add_unfold : MethodUnfold point.ty go!"add" point.add.impl
   affine_unfold : MethodUnfold point.ty go!"affine" point.affine.impl
   choose_unfold : MethodUnfold point.ty go!"choose" point.choose.impl
   compressed_unfold : MethodUnfold point.ty go!"compressed" point.compressed.impl
   double_unfold : MethodUnfold point.ty go!"double" point.double.impl
   equal_unfold : MethodUnfold point.ty go!"equal" point.equal.impl
+  fourDoubles_unfold : MethodUnfold point.ty go!"fourDoubles" point.fourDoubles.impl
   isInfinity_unfold : MethodUnfold point.ty go!"isInfinity" point.isInfinity.impl
   mul_unfold : MethodUnfold point.ty go!"mul" point.mul.impl
   mulChallenge_unfold : MethodUnfold point.ty go!"mulChallenge" point.mulChallenge.impl
@@ -9746,6 +9982,8 @@ class point.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
 (App (Val (GoInstruction (MethodResolve point.ty go!"double"))) (App (Val (GoInstruction (GoLoad point.ty))) (Var "$r"))))
   ptr_equal_unfold : MethodUnfold (go.GoType.PointerType point.ty) go!"equal" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve point.ty go!"equal"))) (App (Val (GoInstruction (GoLoad point.ty))) (Var "$r"))))
+  ptr_fourDoubles_unfold : MethodUnfold (go.GoType.PointerType point.ty) go!"fourDoubles" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve point.ty go!"fourDoubles"))) (App (Val (GoInstruction (GoLoad point.ty))) (Var "$r"))))
   ptr_isInfinity_unfold : MethodUnfold (go.GoType.PointerType point.ty) go!"isInfinity" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve point.ty go!"isInfinity"))) (App (Val (GoInstruction (GoLoad point.ty))) (Var "$r"))))
   ptr_mul_unfold : MethodUnfold (go.GoType.PointerType point.ty) go!"mul" (LamV "$r"
@@ -9773,6 +10011,7 @@ attribute [instance] point.TypeAssumptions.type_repr
   point.TypeAssumptions.compressed_unfold
   point.TypeAssumptions.double_unfold
   point.TypeAssumptions.equal_unfold
+  point.TypeAssumptions.fourDoubles_unfold
   point.TypeAssumptions.isInfinity_unfold
   point.TypeAssumptions.mul_unfold
   point.TypeAssumptions.mulChallenge_unfold
@@ -9784,6 +10023,7 @@ attribute [instance] point.TypeAssumptions.type_repr
   point.TypeAssumptions.ptr_compressed_unfold
   point.TypeAssumptions.ptr_double_unfold
   point.TypeAssumptions.ptr_equal_unfold
+  point.TypeAssumptions.ptr_fourDoubles_unfold
   point.TypeAssumptions.ptr_isInfinity_unfold
   point.TypeAssumptions.ptr_mul_unfold
   point.TypeAssumptions.ptr_mulChallenge_unfold

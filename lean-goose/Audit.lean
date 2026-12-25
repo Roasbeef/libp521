@@ -181,6 +181,7 @@ run_cmd do
       ``Perennial.wp_num_signers, ``Perennial.wp_final_sig, ``Perennial.wp_num_nonces,
       ``Perennial.peer_bounds, ``Perennial.peer_distinct, ``Perennial.wp_peer,
       ``Perennial.wp_public_nonce,
+      ``Perennial.wp_field_mulLeft, ``Perennial.wp_point_fourDoubles,
       ``Perennial.wp_point_mul, ``Perennial.wp_point_mulChallenge, ``Perennial.wp_point_add, ``Perennial.wp_point_double,
       ``Perennial.wp_finish, ``Perennial.wp_field_addTo, ``Perennial.wp_field_subTo,
       ``Perennial.wp_field_mulTo, ``Perennial.wp_field_squareTo,

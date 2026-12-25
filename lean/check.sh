@@ -5,9 +5,11 @@ cd "$(dirname "$0")"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 export LEAN_PATH="$out"
-for unit in Field Shake Spec Packed ScalarBytes PackedBytes SecurityTranscript WideScalar Drafts MuSigExtensions HDOracle MuSigNonceROM MuSigPrior SchnorrNonceROM Arithmetic Adaptor Compact; do
+for unit in Field Shake Spec TangentState PointModel Packed ScalarBytes PackedBytes SecurityTranscript WideScalar Drafts MuSigExtensions HDOracle MuSigNonceROM MuSigPrior SchnorrNonceROM Arithmetic Adaptor Compact; do
     lean -DwarningAsError=true -o "$out/$unit.olean" "$unit.lean"
 done
+lean -DwarningAsError=true --run TangentVectors.lean > "$out/tangent.txt"
+cmp "$out/tangent.txt" ../testdata/tangent.txt
 # Draft 1 is frozen at the common parent of the encoding experiments.
 # Check its inline proofs against that source and retain the old Go fixtures.
 v1=514e95eb571c7954e773dbfc6953d51299dde70a

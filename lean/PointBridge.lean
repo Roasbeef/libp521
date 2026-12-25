@@ -1,5 +1,4 @@
-import FixedBase
-import PointModel
+import Tangent
 
 namespace P521.Spec.Triple
 open P521.Projective
@@ -7,8 +6,6 @@ open P521.Projective
 set_option exponentiation.threshold 2048
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 6000
-
-def coords (a : Triple) : XYZ K := ⟨a.x,a.y,a.z⟩
 
 private theorem cast_mod (x : Nat) : ((x%p : Nat) : K) = x := by
   rw [← modulus_eq,ZMod.natCast_mod]
@@ -259,17 +256,51 @@ theorem publicKey_correct (k : Nat) (small : k < n) (nonzero : k ≠ 0) :
       exact ⟨x,y,h,rfl,affine_residues a.x a.y a.z rep⟩
 
 -- Both scalar multiplications use the window sizes in Profile.Verify.
--- The final addition in scanDigits reduces y before natural subtraction.
+private theorem windows_bound (a : Triple) (e i : Nat) : (windows a e i).z < p := by
+  cases i with
+  | zero => exact (by decide : 0 < p)
+  | succ i =>
+    rw [windows]
+    exact Nat.mod_lt _ (by decide)
+
+theorem windows_correct (a : Triple) {q : curve.Point} (ha : represents a.coords q)
+    (e i : Nat) (he : e < 16^i) : represents (windows a e i).coords (e • q) := by
+  induction i generalizing e with
+  | zero =>
+    rw [show e = 0 by omega,zero_smul ℕ q,windows]
+    exact ⟨1,one_ne_zero,by simp [coords,Projective.scale,xyz]⟩
+  | succ i ih =>
+    rw [pow_succ] at he
+    have d := fourDoubles_correct _ (ih (e/16) (by omega)) (windows_bound _ _ _)
+    have next := sum_correct _ _ d (row_correct a ha (e%16))
+    rw [← mul_smul,← add_smul,show 16 * (e/16) + e%16 = e by omega] at next
+    rw [windows]
+    exact next
+
+theorem mulChallenge_correct (a : Triple) {q : curve.Point} (ha : represents a.coords q)
+    (e : Nat) (he : e < 2^256) : represents (a.mulChallenge e).coords (e • q) :=
+  windows_correct a ha e 64 he
+
+theorem mulChallenge_agrees (a : Triple) {q : curve.Point} (ha : represents a.coords q)
+    (e : Nat) (he : e < 2^256) :
+    let b := a.mulChallenge e
+    let c := a.scanDigits e 64
+    mul b.x c.z = mul c.x b.z ∧ mul b.y c.z = mul c.y b.z :=
+  (equal_correct _ _ (mulChallenge_correct a ha e he)
+    (scanDigits_correct a ha e 64 (lt_trans he (by decide)))).mpr rfl
+
+
+-- The final addition in windows reduces y before natural subtraction.
 theorem schnorr_nonce_correct (key : Triple) {q : curve.Point}
     (hkey : represents key.coords q) (s e : Nat) (hs : s < n) (he : e < 2^256) :
-    let t := key.scanDigits e 64
+    let t := key.mulChallenge e
     let r := (accumulate s 105).sum ⟨t.x,(p-t.y)%p,t.z⟩
     represents r.coords (s • generator - e • q) := by
   intro t r
   have reduced (a b : Triple) : (a.sum b).y < p := Nat.mod_lt _ (by decide)
   have small : t.y < p := by
     unfold t
-    rw [scanDigits]
+    rw [mulChallenge, windows]
     exact reduced _ _
   have neg : (((p-t.y)%p : Nat) : K) = -(t.y : K) := by
     rw [cast_mod,Nat.cast_sub small.le,
@@ -277,7 +308,7 @@ theorem schnorr_nonce_correct (key : Triple) {q : curve.Point}
   rw [sub_eq_add_neg]
   apply sum_correct _ _ (mulBase_correct s (Nat.lt_trans hs (by decide)))
   simp only [coords,neg]
-  exact negate_coordinates (scanDigits_correct key hkey e 64 (Nat.lt_trans he (by decide)))
+  exact negate_coordinates (mulChallenge_correct key hkey e he)
 
 open WeierstrassCurve.Affine in
 -- Keep the comparison byte-for-byte, as in the final Go return.
@@ -325,7 +356,7 @@ theorem accepts_correct (sp : Profile) (pk m r sBytes : Bytes) :
   let rhs := (((x*x%p + p - 3)%p*x)%p + coeffB)%p
   let root := rhs^(2^519)%p
   let key : Triple := ⟨x,if root%2 = bit then root else (p-root)%p,1⟩
-  let t := key.scanDigits e 64
+  let t := key.mulChallenge e
   let neg : Triple := ⟨t.x,(p-t.y)%p,t.z⟩
   have lift : ((x < p ∧ bit ≤ 1 ∧ root*root%p = rhs) ↔
       ∃ v : K, x < p ∧ curve.Nonsingular x v ∧ v.val%2 = bit) ∧
@@ -369,7 +400,8 @@ end P521.Spec.Triple
 open Lean Elab Command in
 run_cmd do
   for name in [``P521.Spec.Triple.of_cubic, ``P521.Spec.Triple.accepts_correct, ``P521.Spec.Triple.schnorr_nonce_correct, ``P521.Spec.Triple.nonce_matches_correct,
-      ``P521.Spec.Triple.publicKey_correct,
+      ``P521.Spec.Triple.fourDoubles_correct, ``P521.Spec.Triple.mulChallenge_correct,
+      ``P521.Spec.Triple.mulChallenge_agrees, ``P521.Spec.Triple.publicKey_correct,
       ``P521.Spec.Triple.lift_correct, ``P521.Spec.Triple.equal_correct, ``P521.Spec.Triple.sum_correct, ``P521.Spec.Triple.twice_correct,
       ``P521.Spec.Triple.mul_correct, ``P521.Spec.Triple.signedRow_correct,
       ``P521.Spec.Triple.generatorPower_correct, ``P521.Spec.Triple.mulBase_correct] do

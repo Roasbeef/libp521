@@ -1,4 +1,5 @@
 import PointAdd
+import TangentBody
 import Lookup
 
 namespace Perennial
@@ -253,7 +254,7 @@ theorem wp_point_mulChallenge (q : point) (a : Spec.Triple) (xs : List w64)
     (hq : PointEncodes q a) (hx : xs.length = 9) (hk : decodeWords (array.mk 9 xs) < 2^256) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}
       (App (Val (q @!! point.ty @!! go!"mulChallenge")) (Val #(array.mk 9 xs)))
-    {{ (r : point), RET #r; ⌜PointEncodes r (a.scanDigits (decodeWords (array.mk 9 xs)) 64)⌝ }} := by
+    {{ (r : point), RET #r; ⌜PointEncodes r (a.mulChallenge (decodeWords (array.mk 9 xs)))⌝ }} := by
   wp_start
   wp_auto
   let init := List.replicate 16 (zero_val point)
@@ -343,7 +344,7 @@ theorem wp_point_mulChallenge (q : point) (a : Spec.Triple) (xs : List w64)
     -- With j windows left, the accumulator represents the high bits
     -- above bit 4j-1. The signed Go index reaches -4 when j is zero.
     ihave HJ : (∃ (j : Nat) (v : point),
-        "%Hj" ∷ ⌜j ≤ 64 ∧ PointEncodes v (a.scanDigits (m/16^j) (64-j))⌝ ∗
+        "%Hj" ∷ ⌜j ≤ 64 ∧ PointEncodes v (a.windows (m/16^j) (64-j))⌝ ∗
         "i" ∷ i_ptr ↦ W64 (4*(j : Int)-4) ∗
         "r" ∷ r_ptr ↦ v) $$ [i r]
     · iexists 64, identityPoint
@@ -378,10 +379,7 @@ theorem wp_point_mulChallenge (q : point) (a : Spec.Triple) (xs : List w64)
       -- Shift by one hexadecimal digit, then add its multiple.
       wp_method_call
       wp_auto
-      wp_apply wp_point_double _ _ hv as %v1 %h1
-      wp_apply wp_point_double _ _ h1 as %v2 %h2
-      wp_apply wp_point_double _ _ h2 as %v3 %h3
-      wp_apply wp_point_double _ _ h3 as %v4 %h4
+      wp_apply wp_point_fourDoubles _ _ hv as %v4 %h4
       ihave pre : (isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve ∗
           table_ptr ↦ array.mk 16 t) $$ [table]
       · iframe
@@ -398,14 +396,14 @@ theorem wp_point_mulChallenge (q : point) (a : Spec.Triple) (xs : List w64)
       iframe
       ipureintro
       refine ⟨by omega,?_⟩
-      rw [show 64-j = 64-(j+1)+1 by omega,Spec.Triple.scanDigits,
+      rw [show 64-j = 64-(j+1)+1 by omega,Spec.Triple.windows,
         Nat.div_div_eq_div_mul,← Nat.pow_succ,← val]
       exact hu
     · have zero : j = 0 := by word
       subst j
       iapply HΦ
       ipureintro
-      simpa [m] using hv
+      simpa [m,Spec.Triple.mulChallenge] using hv
 
 end
 end Perennial
