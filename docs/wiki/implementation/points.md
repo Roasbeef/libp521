@@ -199,3 +199,27 @@ digit we negate the selected Y coordinate. The main loop needs one
 complete addition per row and no doublings. The [tests](../../../internal/curve/base_test.go)
 check all table entries, both signs and every possible digit and carry
 at every window position.
+
+## Which table entries do we read?
+
+Compare two scalars that differ in a single digit. They select different
+points, but each lookup visits the same slots in the same order.
+[WindowTrace.lean](../../../lean/WindowTrace.lean) records the scalar
+word indices, the branch for a digit that spans two words, the table
+slots and the point operations after the tables have been built.
+
+| Loop | Windows | Slots read in each row |
+|---|---:|---|
+| Generator | 105 | 0 through 15 |
+| Full scalar | 130 after the high bit | 1 through 15 |
+| Public challenge | 64 | 1 through 15 |
+
+For each loop, Lean proves that discarding the trace gives the original
+point computation. It also proves that any two inputs to the same loop
+produce identical traces. For example, the generator reads a second
+word when a digit starts past bit 59. The window index alone determines
+that branch.
+
+The model treats a point load, a masked selection and each point operation
+as indivisible. It covers the loop schedule. Timing inside those operations
+and the instructions emitted by the Go compiler remain open.
