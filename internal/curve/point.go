@@ -184,7 +184,7 @@ func (p point) mulChallenge(k scalar) point {
 	r := infinity()
 	for i := 252; i >= 0; i -= 4 {
 		digit := (k[i/64] >> uint(i%64)) & 15
-		r = r.double().double().double().double()
+		r = r.fourDoubles()
 		r = r.add(lookup(&table, digit))
 	}
 

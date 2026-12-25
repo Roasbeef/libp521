@@ -1,4 +1,5 @@
 import Spec
+import TangentState
 
 namespace P521.Spec
 
@@ -69,6 +70,39 @@ def scanDigits (a : Triple) (k : Nat) : Nat → Triple
   | 0 => if k = 0 then ⟨0,1,0⟩ else a
   | n+1 => (scanDigits a (k/16) n).twice.twice.twice.twice.sum (a.row (k%16))
 
+open Tangent in
+-- The Go loop runs the general step three times, then breaks on i = 3.
+def rawDoubles (a : Triple) : Triple :=
+  let s := start add minus mul a.x a.y a.z
+  let next := step add minus mul false
+  let t := step add minus mul true (next (next (next s)))
+  Tangent.finish add mul Triple.mk t
+
+def fourDoubles (a : Triple) : Triple :=
+  let r := rawDoubles a
+  ⟨r.x, r.y ||| (if a.z = 0 then 1 else 0), r.z⟩
+
+set_option exponentiation.threshold 2048 in
+set_option maxRecDepth 6000 in
+theorem rawDoubles_infinity (a : Triple) (hz : a.z = 0) : rawDoubles a = ⟨0,0,0⟩ := by
+  have zeroStep (b : Bool) : Tangent.step add minus mul b ⟨0,0,0,0⟩ = ⟨0,0,0,0⟩ := by
+    cases b <;> simp [Tangent.step,add,minus,mul]
+  have zeroStart : Tangent.start add minus mul a.x a.y a.z = ⟨0,0,0,0⟩ := by
+    simp [Tangent.start,hz,mul,add]
+  simp only [rawDoubles,zeroStart,zeroStep]
+  rfl
+
+theorem fourDoubles_infinity (a : Triple) (hz : a.z = 0) :
+    fourDoubles a = ⟨0,1,0⟩ := by
+  simp [fourDoubles,rawDoubles_infinity a hz,hz]
+
+-- A challenge is always 256 bits. The accumulator starts at infinity.
+def windows (a : Triple) (e : Nat) : Nat → Triple
+  | 0 => ⟨0,1,0⟩
+  | i+1 => (windows a (e/16) i).fourDoubles.sum (a.row (e%16))
+
+def mulChallenge (a : Triple) (e : Nat) := windows a e 64
+
 -- The last loop of lookupBase selects Y or its additive inverse.
 def signedRow (a : Triple) (d sign : Nat) : Triple :=
   let r := a.row d
@@ -111,7 +145,7 @@ def accepts (sp : Profile) (pk m r sBytes : Bytes) : Prop :=
   let key : Triple := ⟨x,if y%2 = parity then y else (p-y)%p,1⟩
   let s := num sBytes
   let e := shortChallenge sp [r,pk,m]
-  let t := key.scanDigits e 64
+  let t := key.mulChallenge e
   let nonce := (accumulate s 105).sum ⟨t.x,(p-t.y)%p,t.z⟩
   (x < p ∧ parity ≤ 1 ∧ y*y%p = rhs) ∧ s < n ∧
     nonce.z ≠ 0 ∧ pack ⟨nonce.x*nonce.z^(p-2)%p,nonce.y*nonce.z^(p-2)%p,1⟩ = r

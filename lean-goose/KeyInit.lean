@@ -48,8 +48,8 @@ theorem wp_keys_init (get : GoString → IProp GF)
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply wp_curve_init get hc hb hm ha sha $$ Hown as ⟨Hown,#ready⟩
   wp_apply io.wp_initialize' _ hi $$ Hown as ⟨Hown,#input⟩
+  wp_apply wp_curve_init get hc hb hm ha sha $$ Hown as ⟨Hown,#ready⟩
   wp_apply errors.wp_initialize' _ he $$ Hown as ⟨Hown,#err⟩
   ihave #curve := curve_import $$ ready
   iframe Hown

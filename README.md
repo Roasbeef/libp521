@@ -79,6 +79,12 @@ connects implementation notes to the three drafts.
 
 ## Performance against Go P-521
 
+In the [public Schnorr benchmark](docs/wiki/implementation/benchmarks.md#four-doublings-per-window),
+keeping the tangent between doublings reduced median verification time
+from 374.3 µs to 315.6 µs on an Apple M4 Max. Signing verifies its result,
+so it also benefits. The [proof](docs/wiki/implementation/points.md#four-doublings-per-window)
+covers all 256-bit challenges, including zero.
+
 In a preliminary [12-sample verification benchmark](docs/wiki/implementation/benchmarks.md#short-challenge),
 the median fell from 1,005 µs to 615 µs. Verification with the 32-byte challenge and the full loop took
 1,002 µs. The saving comes from processing 64 four-bit windows for

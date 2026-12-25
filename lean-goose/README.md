@@ -52,7 +52,7 @@ $$
 
 ## What Goose generates
 
-Start at [`mac.impl` in the generated curve package](Code/github_com/roasbeef/libp521/internal/curve.lean#L2499).
+Start at [`mac.impl` in the generated curve package](Code/github_com/roasbeef/libp521/internal/curve.lean#L2502).
 The first few lines introduce the four arguments. Look for `GoLoad`
 to see the reads of `a` and `b`, then `FuncResolve` for the call to
 `bits.Mul64`. The following `Fst` and `Snd` select the two return values.
@@ -122,6 +122,14 @@ The `∗` separates the memory each assertion describes. After the call,
 the proof gives back the two input arrays unchanged and the product at
 `z`. This contract requires separate storage. It does not establish
 what happens if the caller passes the same pointer for `z` and `x`.
+
+The challenge loop does use that alias. In
+[`fourDoubles`](../internal/curve/tangent.go), `z.mulTo(&z, &n)` updates
+the scale in place. [`wp_field_mulLeft`](TangentAlias.lean) proves that
+all input reads finish before the product overwrites the left operand.
+[`wp_point_fourDoubles`](TangentBody.lean) uses this result to follow
+the four steps, including the correction at infinity. The
+[group proof](../lean/Tangent.lean) explains why they represent $16P$.
 
 This checkout tracks the [packed profile](../docs/wiki/specs/packed.md).
 For example, [PackedPoint.lean](PackedPoint.lean) proves what
@@ -198,7 +206,7 @@ What lets the verifier stop after just 64 four-bit windows?
 1. [The decoder](Wide.lean#L242) reads four words from the 32-byte
    expansion. Its other five words stay zero.
 2. [The verifier](Verify.lean) uses the bound $e < 2^{256}$ to call
-   [the short multiplication loop](PointMul.lean#L252). Its initial
+   [the short multiplication loop](PointMul.lean#L253). Its initial
    accumulator is the point at infinity, since $e / 16^{64}$ rounds
    down to zero.
 3. The [MuSig2 partial check](CheckPartial.lean) multiplies $e$ by

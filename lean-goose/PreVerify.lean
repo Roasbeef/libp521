@@ -15,7 +15,7 @@ set_option maxRecDepth 6500
 -- Comparing against a finite R - T excludes the zero nonce.
 def preCheck (key nonce : Triple) (z e : Nat) : Bool :=
   if nonce.z = 0 then false else
-    let lhs := (Triple.accumulate z 105).sum (negativeTriple (key.scanDigits e 64))
+    let lhs := (Triple.accumulate z 105).sum (negativeTriple (key.mulChallenge e))
     decide (Triple.mul lhs.x nonce.z = Triple.mul nonce.x lhs.z ∧
       Triple.mul lhs.y nonce.z = Triple.mul nonce.y lhs.z)
 
@@ -43,7 +43,7 @@ variable [go.IsStrictlyComparable field.ty field]
 -- Abstract the comparison so that the WP step does not reduce the
 -- fixed-base multiplication while matching the return value.
 private theorem wp_preCheck (a b : point) (key nonce : Triple) (z e : Nat)
-    (ha : PointEncodes a ((Triple.accumulate z 105).sum (negativeTriple (key.scanDigits e 64))))
+    (ha : PointEncodes a ((Triple.accumulate z 105).sum (negativeTriple (key.mulChallenge e))))
     (hb : PointEncodes b nonce) (finite : nonce.z ≠ 0) (result : Bool)
     (eq : result = preCheck key nonce z e) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.libp521.internal.curve }}

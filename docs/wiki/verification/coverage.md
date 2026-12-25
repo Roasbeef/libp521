@@ -4,10 +4,10 @@ The active bodies use [packed points](../specs/packed.md).
 The [draft 1 inventory](https://github.com/Roasbeef/libp521/blob/514e95eb571c7954e773dbfc6953d51299dde70a/docs/wiki/verification/coverage.md)
 describes the earlier x-only protocols.
 
-This inventory covers 157 of the 159 named functions and methods in the
+This inventory covers 158 of the 160 named functions and methods in the
 library, including generated arithmetic. The other two, `curve.SharedPoint`
-and [`PrivateKey.ECDH`](../../../ecdh.go), have no Goose body proof and are not
-in the snapshots. They call proven bodies (`parseScalar`, `parsePoint`, `mul`
+and [`PrivateKey.ECDH`](../../../ecdh.go), have no Goose body proof.
+Goose translates the public wrapper and declares its internal helper. They call proven bodies (`parseScalar`, `parsePoint`, `mul`
 and `packed`) and are tested against the standard library. Anonymous functions belong to their
 enclosing declarations. The generator, tests and benchmark module are
 outside this count. The generated [curve initializer](../../../lean-goose/Initialize.lean),
@@ -185,6 +185,10 @@ curve initialization.
 - `lift` has [`wp_lift`](../../../lean-goose/Lift.lean) conditional on array equality.
 - `point.compressed` has [`wp_compressed`](../../../lean-goose/Compressed.lean) conditional on array equality.
 - `parsePoint` has [`wp_parsePoint`](../../../lean-goose/ParsePoint.lean) conditional on field equality and slice conversion.
+
+### [tangent.go](../../../internal/curve/tangent.go)
+
+- `point.fourDoubles` has [`wp_point_fourDoubles`](../../../lean-goose/TangentBody.lean), including [left-operand reuse](../../../lean-goose/TangentAlias.lean). [`fourDoubles_correct`](../../../lean/Tangent.lean) checks the group operation for a represented point with reduced Z.
 
 ### [product_generated.go](../../../internal/curve/product_generated.go)
 

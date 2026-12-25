@@ -30,7 +30,7 @@ def verifyTriple (sp : Spec.Profile) (pk m sig : List w8) : Bool :=
     let key := liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)
     let e := Spec.shortChallenge sp
       [transcriptBytes r,transcriptBytes pk,transcriptBytes m]
-    nonceMatches ((Triple.accumulate s 105).sum (negativeTriple (key.scanDigits e 64))) r
+    nonceMatches ((Triple.accumulate s 105).sum (negativeTriple (key.mulChallenge e))) r
   else false
 
 -- The mathematical verifier takes the same two byte strings that
@@ -159,9 +159,9 @@ theorem wp_verify (pr : github_com.roasbeef.libp521.internal.curve.Profile) (sp 
   let challengeValue := Spec.shortChallenge sp
     [transcriptBytes (sig.take 66),transcriptBytes pk,transcriptBytes m]
   let model := (Triple.accumulate (wideValue (sig.drop 66)) 105).sum
-    (negativeTriple ((liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)).scanDigits challengeValue 64))
+    (negativeTriple ((liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)).mulChallenge challengeValue))
   rw [show (Triple.accumulate (wideValue (sig.drop 66)) 105).sum
-    (negativeTriple ((liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)).scanDigits challengeValue 64)) = model by rfl]
+    (negativeTriple ((liftTriple (wideValue pk % 2^527) (wideValue pk / 2^527)).mulChallenge challengeValue)) = model by rfl]
   rw [zval, he.2] at hq
   change PointEncodes q model at hq
   wp_apply wp_packed q model hq convert66 as %got %finite %enc

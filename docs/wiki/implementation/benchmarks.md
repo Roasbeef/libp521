@@ -1,8 +1,8 @@
 ---
 title: P-521 benchmarks
 type: implementation
-updated: 2026-12-14
-sources: [docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt, docs/raw/point-paired-m4-max.txt, docs/raw/squares-base-m4-max.txt, docs/raw/squares-paired-m4-max.txt, docs/raw/scalar-base-m4-max.txt, docs/raw/scalar-mont-m4-max.txt, docs/raw/integrated-m4-max.txt, docs/raw/draw-v3-m4-max.txt, docs/raw/draw-v4-m4-max.txt]
+updated: 2026-12-24
+sources: [docs/raw/challenge-base-m4-max.txt, docs/raw/challenge-tangent-m4-max.txt, docs/raw/field-m4-max.txt, docs/raw/equation-m4-max.txt, docs/raw/stdlib-m4-max.txt, docs/raw/point-m4-max.txt, docs/raw/point-paired-m4-max.txt, docs/raw/squares-base-m4-max.txt, docs/raw/squares-paired-m4-max.txt, docs/raw/scalar-base-m4-max.txt, docs/raw/scalar-mont-m4-max.txt, docs/raw/integrated-m4-max.txt, docs/raw/draw-v3-m4-max.txt, docs/raw/draw-v4-m4-max.txt]
 ---
 
 # P-521 benchmarks
@@ -442,6 +442,34 @@ go test -run '^$' -bench '^BenchmarkScalar$/^(wide|Sign|Verify)$' -benchmem -cpu
 go test -run '^$' -bench '^BenchmarkHD$' -benchmem -cpu=1 -benchtime=200ms ./bip32
 go test -run '^$' -bench '^BenchmarkNewContext$' -benchmem -cpu=1 -benchtime=200ms ./schnorr/musig2
 benchstat docs/raw/draw-v3-m4-max.txt docs/raw/draw-v4-m4-max.txt
+```
+
+## Four doublings per window
+
+We ran [the same benchmark](../../../schnorr/benchmark_test.go) at
+`88cba29` and with [the tangent loop](points.md#four-doublings-per-window).
+Both runs use a 256-bit challenge and the same message, key and auxiliary
+bytes. We built the test binaries first, set `GOMAXPROCS=1` and alternated
+which ran first in each of 12 pairs. Each sample ran for 600 ms on an
+M4 Max with Go 1.27.3. Other jobs ran on the machine during the comparison.
+
+| Public operation | [Before](../../raw/challenge-base-m4-max.txt) | [After](../../raw/challenge-tangent-m4-max.txt) | Time saved | Allocs/op before and after |
+| --- | ---: | ---: | ---: | ---: |
+| Verify | 374.3 µs | 315.6 µs | 15.67% | 7 |
+| Sign | 615.5 µs | 553.1 µs | 10.14% | 31 |
+
+Signing calls the verifier before returning. Its nonce and generator
+multiplication paths are unchanged. The table compares two versions of
+this library. It doesn't measure the standard library or a C implementation.
+
+To repeat the comparison, copy `schnorr/benchmark_test.go` from this
+revision into a clean checkout of `88cba29` first. That revision predates
+the benchmark. Run the first command in each tree and check that both
+`Verify` and `Sign` appear. The second command compares the saved samples.
+
+```sh
+go test ./schnorr -run '^$' -bench '^BenchmarkPublic$' -benchmem -cpu 1 -count 12 -benchtime 600ms
+benchstat docs/raw/challenge-base-m4-max.txt docs/raw/challenge-tangent-m4-max.txt
 ```
 
 ## Short challenge

@@ -1,0 +1,84 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    1963	    365388 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1213	    593001 ns/op	    3216 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    1972	    364010 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1231	    591496 ns/op	    3216 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    1966	    364859 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1243	    582360 ns/op	    3216 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    1995	    363454 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1183	    589118 ns/op	    3216 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    2013	    363204 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1180	    594691 ns/op	    3216 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    1976	    371907 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1147	    615660 ns/op	    3216 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    1824	    389480 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1171	    623283 ns/op	    3216 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    1935	    376614 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1204	    615257 ns/op	    3216 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    1798	    387482 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1136	    660941 ns/op	    3216 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    1790	    404356 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1063	    659210 ns/op	    3216 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    1863	    394338 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1102	    628749 ns/op	    3216 B/op	      31 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/roasbeef/libp521/schnorr
+cpu: Apple M4 Max
+BenchmarkPublic/Verify         	    1782	    392645 ns/op	     816 B/op	       7 allocs/op
+BenchmarkPublic/Sign           	    1094	    669962 ns/op	    3216 B/op	      31 allocs/op
+PASS
