@@ -117,6 +117,39 @@ The [coordinate field](field.md) instead folds each product at bit
 
 [Benchmarks](benchmarks.md) · [Verification](../verification/overview.md)
 
+## Four doublings per window
+
+Every four-bit window of the Schnorr challenge starts by computing $16P$.
+Four calls to `double` would each compute a new tangent from the point
+returned by the previous call. Following [the P-521 tangent formulas](https://github.com/anthropics/crypto-notes/tree/main/notes/000002-fast-p521-p384),
+[`fourDoubles`](../../../internal/curve/tangent.go) carries the tangent
+through the first three rounds. The last round only needs the point.
+
+At an affine point $(x,y)$ with a nonzero scale $Z$ we keep
+
+$$
+X=Z^2 x,\qquad N=2Z^3 y,\qquad L=Z^4(3x^2-3).
+$$
+
+For example, the next scale is $ZN$. The
+[step proof](../../../lean/Tangent.lean) shows that this scale stays
+nonzero and that the updated values represent the doubled point. At the
+end we return to ordinary homogeneous coordinates $(2ZX,N,2Z^3)$.
+
+The first window starts at infinity. The formulas alone would produce
+$(0,0,0)$, which would pass a cross-product comparison against *any*
+point. We OR the low bit of the output ordinate with a mask computed
+from all nine words of the input $Z$. [The bit proof](../../../lean/TangentWords.lean)
+shows that the mask is one exactly when $Z=0$. This restores $(0,1,0)$.
+
+[`mulChallenge_agrees`](../../../lean/PointBridge.lean) compares the two
+scans as group points for every $e < 2^{256}$. Their coordinate triples
+can differ. [Goose](../../../lean-goose/PointMul.lean) checks that each
+iteration computes the new triple. The [test vectors](../../../testdata/tangent.txt)
+also pin its exact coordinates for scaled inputs, infinity and digits
+spanning limb boundaries. The full-width scalar loop still uses four
+ordinary doublings.
+
 ## Why does the formula cover every input?
 
 [Complete.lean](../../../lean/Complete.lean) handles infinity, opposites,
