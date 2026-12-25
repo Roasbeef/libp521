@@ -84,7 +84,8 @@ theorem wp_point_fourDoubles (q : point) (a : Spec.Triple) (h : PointEncodes q a
   -- The first three passes advance the state. The fourth exits via break.
   let initial := Spec.Triple.Tangent.start Spec.Triple.add Spec.Triple.minus Spec.Triple.mul a.x a.y a.z
   let next := Spec.Triple.Tangent.step Spec.Triple.add Spec.Triple.minus Spec.Triple.mul false
-  let state := fun j => next^[j] initial
+  let state (j : Nat) : Spec.Triple.Tangent.State Nat :=
+    Nat.rec initial (fun _ s => next s) j
   icases «$range_i» with counter
   ihave HI : (∃ (j : Nat) (Xv Nv Lv Zv av bv dv d2v gv vv l2v : GoArray w64 9) (idx : w64),
       "%Hj" ∷ ⌜j ≤ 3 ∧ Encodes Xv (state j).x ∧ Encodes Nv (state j).n ∧
@@ -102,7 +103,7 @@ theorem wp_point_fourDoubles (q : point) (a : Spec.Triple) (h : PointEncodes q a
   wp_for HI
   obtain ⟨hj,hX,hN,hL,hZ⟩ := Hj
   wp_if_destruct
-  swap
+  rotate_left
   · exfalso
     word
   wp_apply wp_mulLeft_encodes _ _ hZ hN
@@ -120,7 +121,7 @@ theorem wp_point_fourDoubles (q : point) (a : Spec.Triple) (h : PointEncodes q a
   wp_apply wp_subTo_encodes _ _ _ _ hnv hnx
     $$ [$Hpkg $d $v $X] as ⟨%nd,d,v,X,%hnd⟩
   wp_if_destruct
-  swap
+  rotate_left
   · have lt : j < 3 := by word
     wp_apply wp_squareTo_encodes _ _ _ hnd
       $$ [$Hpkg $d2 $d] as ⟨%nd2,d2,d,%hnd2⟩
@@ -146,7 +147,7 @@ theorem wp_point_fourDoubles (q : point) (a : Spec.Triple) (h : PointEncodes q a
     rw [show W64 (j : Int) + W64 1 = W64 ((j+1 : Nat) : Int) by word]
     iframe
     ipureintro
-    rw [show state (j+1) = next (state j) from Function.iterate_succ_apply' next j initial]
+    rw [show state (j+1) = next (state j) from rfl]
     exact ⟨by omega,hnx,hnn,hnl,hzn⟩
   have done : j = 3 := by word
   subst j
